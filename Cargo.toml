@@ -1,0 +1,216 @@
+[workspace]
+resolver = "2"
+members = [
+  "apps/lotus-explore-rs",
+  "crates/lotus-cli",
+  "crates/lotus-curation",
+  "crates/lotus-explore-core",
+  "crates/lotus-export",
+  "crates/lotus-jsonld",
+  "crates/lotus-model",
+  "crates/lotus-query",
+  "crates/lotus-search",
+  "crates/lotus-server",
+  "crates/lotus-web-assets",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.0"
+# Declared here so `cargo metadata` reports a repository for every package, and
+# so the citation metadata this workspace generates can read it instead of
+# carrying a second copy of the URL.
+repository = "https://github.com/lotus-initiative/lotus-explore-rs"
+license = "AGPL-3.0-only"
+
+[workspace.dependencies]
+anyhow = "1"
+axum = "0.8"
+bytes = "1.12"
+clap = { version = "4", features = ["derive", "env"] }
+clap_complete = "4"
+clap_mangen = "0.3"
+csv = "1.4"
+# Renderer chosen by the app crate (`web`).
+dioxus = { version = "=0.7.10", default-features = false, features = ["asset", "devtools", "document", "minimal", "router"] }
+dioxus-ssr = { version = "=0.7.10", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["miniz_oxide"] }
+futures = { version = "0.3", default-features = false, features = ["async-await", "std"] }
+js-sys = "0.3"
+log = "0.4"
+lotus-curation = { path = "crates/lotus-curation", version = "0.1" }
+lotus-explore-core = { path = "crates/lotus-explore-core", version = "0.1" }
+lotus-export = { path = "crates/lotus-export", version = "0.1" }
+lotus-jsonld = { path = "crates/lotus-jsonld", version = "0.1" }
+lotus-model = { path = "crates/lotus-model", version = "0.1" }
+lotus-query = { path = "crates/lotus-query", version = "0.1" }
+lotus-search = { path = "crates/lotus-search", version = "0.1", default-features = false }
+reqwest = { version = "0.13", default-features = false }
+rustc-hash = "2.1"
+serde = { version = "1.0", features = ["derive", "rc"] }
+serde_json = "1.0"
+sha2 = { version = "0.11", default-features = false }
+# `tar` creates the gzip-compressed tar archive the `lotus archive` subcommand
+# writes; it is pure Rust and wasm-clean.
+tar = "0.4"
+tempfile = "3.27"
+thiserror = "2.0"
+tokio = { version = "1", features = ["net", "time"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["compression-gzip", "cors", "fs", "request-id"] }
+utoipa = "6"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Blob", "BlobPropertyBag", "Document", "Element", "File", "HtmlAnchorElement", "HtmlCollection", "HtmlElement", "HtmlFormElement", "HtmlInputElement", "HtmlTextAreaElement", "Location", "MediaQueryList", "Navigator", "Performance", "StorageManager", "Url", "Window", "console"] }
+# Only Ketcher's release zip is extracted (Deflate/Stored).
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[workspace.lints.clippy]
+# All clippy lints (core lints)
+all = { level = "deny", priority = -1 }
+
+# Clippy pedantic lints (additional quality checks)
+pedantic = { level = "deny", priority = -2 }
+
+# Clippy nursery lints (experimental, may be noisy)
+nursery = { level = "deny", priority = -3 }
+
+# `future_not_send` is in here and denied, and the app still suppresses it in
+# about twenty modules, each with its reason. That is not a gap left over: Dioxus
+# `spawn` is single-threaded by design, and what the lint objects to -- a future
+# holding a `Signal`, which is a `RefCell` -- is how a component updates state.
+# The fix was attempted and does not close. `LotusRepository: Send + Sync` is
+# real and removes one of three causes; the other two are the coordinator and
+# the executor, which exist to hold the `Signal`. Naming the concrete type in a
+# future's signature is what makes the compiler look inside it (`SearchLifecycle`
+# was added to hide it), and behind a trait it cannot be `Send` either:
+# `&dyn T` needs `T: Sync` and `Box<dyn T>` needs `T: Send`, and the implementor
+# holds a `RefCell`. Every route back to a type the compiler can see through is
+# a route to the same error. Making the future `Send` would mean reporting search
+# progress by some channel other than Dioxus state -- a change to how the app is
+# built, not a lint fix.
+#
+# The rest of `nursery` stays denied: the deny catches what is fixable, and the
+# suppressions are the parts that are not.
+
+# Clippy cargo lints (Cargo.toml hygiene)
+# Note: multiple_crate_versions is allow-listed due to transitive deps from dioxus
+cargo = { level = "deny", priority = -1 }
+
+# Catch leftover debug macro calls in production code paths
+dbg_macro = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+# Assertions must explain intent; makes test failures self-documenting
+missing_assert_message = "deny"
+panic = "deny"
+# `shadow_unrelated` was tried and dropped: it fires on ordinary test-local
+# shadowing (`let root = ...` in a block that already has a `root`), which is
+# idiomatic rather than defective, and 28 hits is enough noise that the lint
+# would be ignored rather than obeyed.
+todo = "deny"
+# Any unsafe block must come with a justification comment
+undocumented_unsafe_blocks = "deny"
+# Detect non-canonical Unicode that could break identifier/normalization logic
+unicode_not_nfc = "deny"
+unimplemented = "deny"
+# Selectively enable valuable restriction lints
+# These catch real quality issues and are defensible
+unwrap_used = "deny"
+
+# Allow multiple_crate_versions due to transitive deps from dioxus ecosystem
+multiple_crate_versions = "allow"
+
+[workspace.lints.rust]
+#
+# A lint belongs here when the workspace satisfies it everywhere except at a few
+# named sites whose reason is written beside the suppression. The known sites:
+# `dead_code` on the `#[used]` asset statics in the app's `vendor_assets.rs`,
+# which only the bundler reads; `unused_crate_dependencies` at crate roots and in
+# integration tests, where a self-dev-dependency or a feature-gated
+# dev-dependency is linked without being named; `unreachable_pub` on
+# target-specific items. A lint that needs suppressing in many unrelated places
+# is not a gate and does not go in this table.
+dead_code = "deny"
+missing_debug_implementations = "deny"
+missing_docs = "deny"
+unreachable_pub = "deny"
+unsafe_code = "forbid"
+# Require an explicit unsafe block per unsafe operation inside unsafe fns
+unsafe_op_in_unsafe_fn = "deny"
+unused_crate_dependencies = "deny"
+unused_must_use = "deny"
+
+# `unused_assignments`, `unused_imports`, `unused_variables` and
+# `unused_extern_crates` were tried here and removed. All four are in rustc's
+# default `unused` group, so CI's `RUSTFLAGS: "-D warnings"` already fails on
+# them; listing them only moved the failure earlier -- and that is the problem.
+# Mutation testing rewrites a function body and re-runs the tests, so a mutation
+# leaving an unused binding fails to *compile* instead of failing an assertion,
+# and cargo-mutants reports a build failure as unviable. Promoting these lints
+# turned 230 mutants a test would have caught into ones nothing evaluates: 639
+# caught became 407, with no test and no line of code any worse.
+
+[workspace.lints.rustdoc]
+bare_urls = "warn"
+broken_intra_doc_links = "deny"
+invalid_codeblock_attributes = "deny"
+invalid_html_tags = "warn"
+invalid_rust_codeblocks = "deny"
+missing_crate_level_docs = "warn"
+private_intra_doc_links = "warn"
+redundant_explicit_links = "warn"
+unescaped_backticks = "warn"
+
+# `dev` keeps the debug assertions and overflow checks the release profile drops,
+# which is the point: the two profiles differ in what they check, not only in
+# how fast they are. Incremental is on, which is the default, and the incremental
+# cache is not shared with `test`.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# The shipped wasm bundle and the desktop binary.
+#
+# `opt-level = "z"` and `lto = "fat"` because the payload is downloaded before
+# anything renders, and every byte is a byte the reader waits for. `z` over `s`
+# trades a little speed for size, the right way round for a module this large.
+# `overflow-checks = false` is the one field here that trades correctness for
+# size, and it is deliberate: this is a query client, not a ledger.
+#
+# `strip = "debuginfo"`, not `"symbols"`. This costs about 3 KB of the 475 KB
+# brotli-compressed wasm bundle -- 0.6% -- and it is not optional.
+#
+# `dx build` runs `rustc-objcopy --strip-all` over the linked module *before*
+# wasm-bindgen, because that is how it extracts embedded assets. Since LLVM 23
+# (Rust 1.99) `--strip-all` removes custom sections, and one of them is
+# `__wasm_bindgen_unstable`, which carries the metadata wasm-bindgen needs to
+# generate the JS bindings. Strip it and wasm-bindgen cannot process the module
+# -- reporting `the __wasm_bindgen_unstable custom section is missing, but the
+# module still contains wasm-bindgen shims`. `--strip-debug` leaves custom
+# sections alone, so the module survives; the failure then surfaces much later
+# and misleadingly, as wasm-opt failing to open a `_bg.wasm` that wasm-bindgen
+# never wrote ("Failed opening ...").
+#
+# Verified on both toolchains: `--strip-all` drops the section on 1.99 and keeps
+# it on 1.98.1, which is the whole of the difference between a build that works
+# and one that does not.
+[profile.release]
+opt-level = "z"
+debug = false
+strip = "debuginfo"
+debug-assertions = false
+overflow-checks = false
+lto = "fat"
+codegen-units = 1
+
+# A dependency compiled for tests is built once more than it needs to be; without
+# this the test build recompiles the whole graph with different settings.
+[profile.test]
+debug = "line-tables-only"
+
+[profile.test.package."*"]
+debug = false
