@@ -1,0 +1,300 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
+//! Tests for the `archive` subcommand's helper functions.
+#![allow(clippy::expect_used)]
+
+use super::*;
+
+const VALID_SHA: &str = "0123456789abcdef0123456789abcdef01234567";
+
+#[test]
+fn validate_source_code_url_accepts_https_with_commit_sha() {
+    let url = format!("https://github.com/lotus-initiative/lotus-explore-rs/commit/{VALID_SHA}");
+    assert_eq!(validate_source_code_url(&url).expect("url is valid"), url);
+}
+
+#[test]
+fn validate_source_code_url_rejects_http() {
+    let url = format!("http://github.com/lotus-initiative/lotus-explore-rs/commit/{VALID_SHA}");
+    assert!(validate_source_code_url(&url).is_err());
+}
+
+#[test]
+fn validate_source_code_url_rejects_missing_commit_suffix() {
+    assert!(
+        validate_source_code_url("https://github.com/lotus-initiative/lotus-explore-rs").is_err()
+    );
+}
+
+#[test]
+fn validate_source_code_url_rejects_short_sha() {
+    let url = "https://github.com/lotus-initiative/lotus-explore-rs/commit/abc123".to_string();
+    assert!(validate_source_code_url(&url).is_err());
+}
+
+#[test]
+fn validate_source_code_url_rejects_non_hex_sha() {
+    let url = format!(
+        "https://github.com/lotus-initiative/lotus-explore-rs/commit/{}",
+        "z".repeat(40)
+    );
+    assert!(validate_source_code_url(&url).is_err());
+}
+
+#[test]
+fn validate_source_code_url_rejects_empty_or_whitespace_host() {
+    assert!(validate_source_code_url(&format!("https:///commit/{VALID_SHA}")).is_err());
+    assert!(validate_source_code_url(&format!("https://:443/commit/{VALID_SHA}")).is_err());
+    assert!(validate_source_code_url(&format!("https://bad host/commit/{VALID_SHA}")).is_err());
+}
+
+#[test]
+fn parse_iso_utc_parses_valid_rfc3339() {
+    let dt = parse_iso_utc("2025-01-15T12:30:00Z").expect("valid RFC3339");
+    assert_eq!(dt.year, 2025);
+    assert_eq!(dt.month, 1);
+    assert_eq!(dt.day, 15);
+}
+
+#[test]
+fn parse_deposition_id_some_when_present() {
+    let result = parse_deposition_id("42").expect("42 is numeric");
+    assert!(result.is_some());
+    assert_eq!(result.expect("42 parsed").0, 42);
+}
+
+#[test]
+fn parse_deposition_id_rejects_non_numeric() {
+    let result = parse_deposition_id("not-a-number");
+    assert!(result.is_err());
+}
+
+#[test]
+fn parse_deposition_id_rejects_zero() {
+    let result = parse_deposition_id("0");
+    assert!(result.is_err());
+}
+
+#[test]
+fn zenodo_metadata_builds_with_valid_inputs() {
+    let url = format!("https://github.com/lotus-initiative/lotus-explore-rs/commit/{VALID_SHA}");
+    let date = lotus_model::utc::UtcDateTime {
+        year: 2025,
+        month: 1,
+        day: 15,
+        hour: 0,
+        minute: 0,
+        second: 0,
+    };
+    let metadata = zenodo_metadata("Test Title", "Test Creator", date, &url);
+    assert_eq!(metadata.title, "Test Title".to_string());
+    assert_eq!(metadata.creators.len(), 1);
+    assert_eq!(metadata.upload_type, "dataset");
+    assert_eq!(metadata.access_right, "open");
+    assert_eq!(metadata.license, "cc-by-4.0");
+    assert_eq!(metadata.publication_date, "2025-01-15");
+    assert_eq!(metadata.keywords.len(), 3);
+    assert_eq!(metadata.related_identifiers.len(), 1);
+    assert!(
+        !metadata.description_html.contains("smiles-rs"),
+        "description must not falsely claim a smiles-rs parse-error report"
+    );
+}
+
+/// A fresh, empty directory under the system temp dir, unique to this test.
+fn scratch_dir(test: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("lotus-cli-{test}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+#[test]
+fn write_archive_files_writes_the_three_artifacts_under_their_names() {
+    let dir = scratch_dir("write-archive");
+    let fetched_at = parse_iso_utc("2025-01-15T12:30:05Z").expect("valid RFC3339");
+    let artifacts = lotus_export::archive::ArchiveArtifacts {
+        archive: vec![0x1f, 0x8b, 0x08],
+        manifest: "{\"records\":1}".to_string(),
+        checksums: "abc  archive\n".to_string(),
+    };
+
+    let (archive, manifest, checksums) =
+        write_archive_files(Some(&dir), &archive_filename(fetched_at), &artifacts)
+            .expect("files are written");
+
+    assert_eq!(
+        archive,
+        dir.join("lotus-wikidata-smiles-20250115T123005Z.tar.gz")
+    );
+    assert_eq!(manifest, dir.join("lotus-wikidata-smiles.manifest.json"));
+    assert_eq!(checksums, dir.join("lotus-wikidata-smiles.SHA256SUMS"));
+    assert_eq!(
+        std::fs::read(&archive).expect("archive"),
+        vec![0x1f, 0x8b, 0x08]
+    );
+    assert_eq!(
+        std::fs::read_to_string(&manifest).expect("manifest"),
+        "{\"records\":1}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&checksums).expect("checksums"),
+        "abc  archive\n"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn archive_upload_paths_names_each_upload_after_its_file() {
+    let specs = archive_upload_paths(
+        std::path::Path::new("out/a.tar.gz"),
+        std::path::Path::new("out/m.json"),
+        std::path::Path::new("out/SUMS"),
+    )
+    .expect("three distinct names");
+    let uploaded: Vec<(&str, &std::path::Path)> = specs
+        .iter()
+        .map(|spec| (spec.filename.as_str(), spec.path.as_path()))
+        .collect();
+    assert_eq!(
+        uploaded,
+        vec![
+            ("a.tar.gz", std::path::Path::new("out/a.tar.gz")),
+            ("m.json", std::path::Path::new("out/m.json")),
+            ("SUMS", std::path::Path::new("out/SUMS")),
+        ]
+    );
+}
+
+#[test]
+fn a_dry_run_states_the_plan_for_a_first_record_and_for_a_new_version() {
+    let (archive, manifest, checksums) = (
+        std::path::Path::new("out/a.tar.gz"),
+        std::path::Path::new("out/m.json"),
+        std::path::Path::new("out/SUMS"),
+    );
+    assert_eq!(
+        dry_run_zenodo(archive, manifest, checksums, None).expect("a valid plan"),
+        "lotus: Zenodo dry run OK — metadata valid, 3 files ready, plan: publish the \
+         initial Zenodo record"
+    );
+    assert_eq!(
+        dry_run_zenodo(archive, manifest, checksums, Some(zenodo::DepositionId(42)))
+            .expect("a valid plan"),
+        "lotus: Zenodo dry run OK — metadata valid, 3 files ready, plan: publish a new \
+         version from deposition 42"
+    );
+}
+
+#[test]
+fn a_dry_run_reports_an_upload_plan_that_cannot_be_built() {
+    // Two files with the same name would collide in the Zenodo bucket.
+    // An error, so the command exits non-zero rather than printing "failed"
+    // and reporting success.
+    let err = dry_run_zenodo(
+        std::path::Path::new("one/same"),
+        std::path::Path::new("two/same"),
+        std::path::Path::new("out/SUMS"),
+        None,
+    )
+    .expect_err("a plan with a collision is an error");
+    assert_eq!(
+        err.to_string(),
+        "Zenodo dry run failed: upload spec: prepare Zenodo upload specs: \
+         duplicate upload filename: same"
+    );
+}
+
+/// The checksums file must name the archive by the name it is written under, or
+/// `sha256sum -c` fails for anyone who downloads the deposit.
+#[test]
+fn the_checksums_file_names_the_archive_that_was_written() {
+    let dir = scratch_dir("checksum-names");
+    let fetched_at = parse_iso_utc("2025-01-15T12:30:05Z").expect("valid RFC3339");
+    let filename = archive_filename(fetched_at);
+    let artifacts =
+        lotus_export::archive::write_archive(&lotus_export::archive::WriteArchiveInput {
+            fetched_at: "2025-01-15T12:30:05Z",
+            archive_filename: &filename,
+            endpoint: "https://qlever.example/wikidata",
+            source_records: 0,
+            missing_inchi_key_records: &[],
+            records: &[],
+            parse_errors: &[],
+        })
+        .expect("an empty archive serialises");
+
+    let (archive, _, checksums) =
+        write_archive_files(Some(&dir), &filename, &artifacts).expect("files are written");
+
+    let written = archive
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .expect("a utf-8 file name");
+    let sums = std::fs::read_to_string(&checksums).expect("checksums");
+    assert!(
+        sums.lines()
+            .any(|line| line.ends_with(&format!("  {written}"))),
+        "SHA256SUMS does not name {written}:\n{sums}"
+    );
+}
+
+#[tokio::test]
+async fn archive_rejects_invalid_now_before_contacting_sparql() {
+    let err = archive(ArchiveArgs {
+        output: None,
+        dry_run: false,
+        publish: false,
+        creator: "The LOTUS Initiative".to_string(),
+        now: Some("not-a-timestamp".to_string()),
+    })
+    .await
+    .expect_err("invalid --now must fail before making HTTP requests");
+    assert!(
+        err.to_string().contains("invalid"),
+        "unexpected error: {err}"
+    );
+}
+
+#[tokio::test]
+async fn publish_to_zenodo_rejects_bad_env_or_duplicate_uploads_offline() {
+    let fetched_at = parse_iso_utc("2025-01-15T12:30:05Z").expect("valid RFC3339");
+    let err = publish_to_zenodo(
+        "LOTUS Wikidata SMILES — 2025-01-15",
+        "The LOTUS Initiative",
+        fetched_at,
+        None,
+        std::path::Path::new("one/same"),
+        std::path::Path::new("two/same"),
+        std::path::Path::new("out/SUMS"),
+    )
+    .await
+    .expect_err("missing SOURCE_CODE_URL or colliding upload names must fail offline");
+    let msg = err.to_string();
+    assert!(
+        msg.contains("SOURCE_CODE_URL") || msg.contains("duplicate upload filename"),
+        "unexpected error: {msg}"
+    );
+}
+
+#[test]
+fn env_lookup_helpers_resolve_deposition_id_and_source_url() {
+    assert_eq!(
+        crate::archive_cmd::root_deposition_id_from(|_| Err(std::env::VarError::NotPresent))
+            .expect("absent"),
+        None
+    );
+    assert_eq!(
+        crate::archive_cmd::root_deposition_id_from(|_| Ok("99".to_string()))
+            .expect("present")
+            .map(|id| id.0),
+        Some(99)
+    );
+    let url = format!("https://github.com/lotus-initiative/lotus-explore-rs/commit/{VALID_SHA}");
+    assert_eq!(
+        crate::archive_cmd::source_code_url_from(|_| Ok(url.clone())).expect("valid URL"),
+        url
+    );
+    assert!(
+        crate::archive_cmd::source_code_url_from(|_| Err(std::env::VarError::NotPresent)).is_err()
+    );
+}
