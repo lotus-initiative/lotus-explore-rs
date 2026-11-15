@@ -1,0 +1,42 @@
+[package]
+name = "lotus-explore-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "The LOTUS Explorer's domain logic: state, validation, query building, export. No UI framework, no IO."
+repository.workspace = true
+license.workspace = true
+keywords = ["lotus", "natural-products", "sparql", "state-machine"]
+categories = ["science"]
+publish = false
+
+[features]
+# Enables `utoipa::ToSchema` on shared REST API wire types for `lotus-server`.
+openapi = ["dep:utoipa"]
+
+[dependencies]
+# The library crates this half of the application is built on. `lotus-model`
+# holds the vocabulary, `lotus-query` builds the SPARQL, `lotus-search` owns the
+# search transport contract (`[workspace.dependencies]` sets
+# `default-features = false` on `lotus-search` to keep `reqwest` out of the
+# core), and `lotus-jsonld` builds the metadata document.
+#
+# No `dioxus`. This crate is the half of the application that does not know
+# which UI framework is drawing it, and the boundary is checked mechanically --
+# see `./mk boundary`.
+lotus-jsonld = { workspace = true }
+lotus-model = { workspace = true }
+lotus-query = { workspace = true }
+lotus-search = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+utoipa = { workspace = true, optional = true }
+
+[dev-dependencies]
+# `tokio` drives async unit tests on `ports`.
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

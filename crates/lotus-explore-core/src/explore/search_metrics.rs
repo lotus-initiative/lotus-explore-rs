@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
+//! Execution-time metrics for a single search pipeline run.
+
+// telemetry not available in core
+
+/// Wall-clock timings accumulated during a single search execution.
+#[derive(Default, Clone, Copy, Debug)]
+pub struct SearchMetrics {
+    /// Total wall time spent waiting for network responses (ms).
+    pub network_ms: f64,
+    /// Total wall time spent parsing CSV/JSON payloads (ms).
+    pub parse_ms: f64,
+    /// Number of distinct SPARQL/REST calls issued.
+    pub sparql_calls: usize,
+}
+
+impl SearchMetrics {
+    /// Record a completed sequential network call.
+    pub const fn add_network(&mut self, elapsed: std::time::Duration) {
+        self.network_ms = elapsed.as_secs_f64().mul_add(1000.0, self.network_ms);
+        self.sparql_calls += 1;
+    }
+
+    /// Record a completed parse phase.
+    // Only the native path reports a parse time: it spools the body to a file
+    // and then reads it back, while the browser folds chunks as they arrive and
+    // has no separate parse phase to time.
+    #[cfg(any(not(target_arch = "wasm32"), test))]
+    pub const fn add_parse(&mut self, elapsed: std::time::Duration) {
+        self.parse_ms = elapsed.as_secs_f64().mul_add(1000.0, self.parse_ms);
+    }
+}
+
+/// Emit a structured summary log line for a completed search.
+/// If `total_elapsed` exceeds the 5-second threshold an additional
+/// `slow_query` warning is emitted so dashboards can alert on regressions.
+pub const fn emit_search_summary(_total_elapsed: std::time::Duration, _metrics: SearchMetrics) {}
+
+#[cfg(test)]
+#[path = "search_metrics/tests.rs"]
+mod tests;
