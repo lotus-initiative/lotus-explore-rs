@@ -1,0 +1,362 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
+//! Search panel and its subsection components.
+//!
+//! Three groups — compound, taxon, reference — not one input per criteria field.
+//! Every filter constrains one of the three things a result row is about; the four
+//! boxes this replaced were grouped by input type, which is why a molecular mass
+//! and a publication year looked like peers of a taxon name. See
+//! `form_sections::entity_group` for what is always visible and what collapses.
+
+use crate::components::form_sections::{
+    EntityFilters, FieldExamples, FilterEntity, FormulaSection, MassRangeInput, TaxonInput,
+    TaxonNomenclatureFilters, YearRangeInput,
+};
+use crate::features::explore::selectors::use_criteria_selector;
+use lotus_explore_core::explore::form_actions::FormAction;
+
+use crate::components::form_inputs::{ResetFiltersButton, SearchButton};
+use crate::features::explore::interactions::use_explore_interactions;
+use crate::features::explore::selectors::use_lifecycle_selector;
+use crate::i18n::{TextKey, t, threshold_label};
+use crate::state::form_context::use_form_criteria_context;
+use crate::state::use_results_context;
+use crate::ui::a11y_contract::SEARCH_PANEL_BODY_ID;
+use dioxus::prelude::*;
+
+/// The example buttons, one of each kind the field accepts. The list and its
+/// explanation live in `lotus-model`, next to the input classifier, so the buttons
+/// and the resolver cannot disagree about what is a name and what is a structure.
+use lotus_model::REFERENCE_INPUT_EXAMPLES;
+use lotus_model::STRUCTURE_INPUT_EXAMPLES;
+use lotus_model::SmilesSearchType;
+
+/// JSON Schema for search form autofill / MCP tooling introspection.
+const SEARCH_SCHEMA: &str = r#"{"type":"object","properties":{"taxon":{"type":"string","description":"Taxon name, Wikidata QID, or * for all taxa"},"reference":{"type":"string","description":"Reference as a Wikidata QID or a DOI"},"smiles":{"type":"string","description":"Structure, compound name or InChIKey. A name or InChIKey is resolved to its Wikidata compound; anything else is sent to the structure service as written."},"mass_min":{"type":"number","description":"Minimum molecular mass in Da"},"mass_max":{"type":"number","description":"Maximum molecular mass in Da"},"year_min":{"type":"integer","description":"Minimum publication year"},"year_max":{"type":"integer","description":"Maximum publication year"},"formula_exact":{"type":"string","description":"Exact molecular formula filter, e.g. C7H5NO5"},"formula_enabled":{"type":"boolean","description":"Whether the formula filter is applied"},"stype":{"type":"string","enum":["exact","substructure","similarity"],"description":"How the resolved compound is searched: that compound only, or every compound containing / similar to it"},"similarity_threshold":{"type":"number","exclusiveMinimum":0,"maximum":1,"description":"Minimum Tanimoto similarity threshold (in (0.0, 1.0]) when stype is similarity"}},"additionalProperties":true}"#;
+
+pub fn SearchPanel() -> Element {
+    let state = use_results_context();
+    let form_ctx = use_form_criteria_context();
+    let interactions = use_explore_interactions();
+    let locale = crate::hooks::use_locale::use_locale();
+
+    let loading = *use_lifecycle_selector(state.explore, |lifecycle| lifecycle.loading).read();
+    let is_dirty = form_ctx.is_dirty();
+    let year_max = crate::clock::current_year();
+    let has_filters = form_ctx.has_filters(year_max);
+    let form_search = interactions;
+    let button_search = form_search.clone();
+    // `Copy`, so this is the same context rather than a second handle to it, and
+    // the closure below needs its own because `interactions` moves into `search`.
+    let reset_filters = form_ctx;
+
+    rsx! {
+        form {
+            id: "lotus-search-form",
+            class: "shrink-0 flex flex-col gap-2 rounded-xl border border-border bg-panel-soft p-3.5 w-full min-w-0 min-h-[300px]",
+            aria_label: t(locale, TextKey::Search).to_string(),
+            // WebMCP declarative tool registration. These four `tool*` attributes are
+            // what a WebMCP-capable browser reads: it synthesises the input schema from
+            // the named controls below, and `toolparamdescription` gives each property
+            // its description. The `data-mcp-*` hooks further down are a separate,
+            // non-standard convention kept for tooling that predates WebMCP and register
+            // nothing on their own. See docs/DESIGN_SYSTEM.md.
+            "toolname": "search_lotus",
+            "tooldescription": "Search LOTUS compounds by taxon, structure or compound name, mass range, publication year, and formula.",
+            "toolautosubmit": "true",
+            "data-webmcp-id": "lotus-search-form",
+            "data-webmcp-type": "form",
+            "data-webmcp-name": "LOTUS search form",
+            "data-webmcp-description": "Search compounds by taxon, structure or compound name, mass range, publication year, and formula constraints.",
+            "data-webmcp-schema": "{SEARCH_SCHEMA}",
+            "data-mcp-id": "lotus-search-form",
+            "data-mcp-type": "form",
+            "data-mcp-name": "LOTUS search form",
+            "data-mcp-description": "Search compounds by taxon, structure or compound name, mass range, publication year, and formula constraints.",
+            "data-mcp-schema": "{SEARCH_SCHEMA}",
+            onsubmit: move |evt: Event<FormData>| {
+                evt.prevent_default();
+                form_search.search();
+            },
+            div {
+                id: SEARCH_PANEL_BODY_ID,
+                class: "search-panel-body grid grid-cols-1 items-start gap-3 md:grid-cols-2 lg:grid-cols-3",
+                CompoundFilters {}
+                TaxonFilters {}
+                ReferenceFilters {}
+            }
+
+            // One row rather than stacking: a reset below `Search` reads as part of the
+            // filters above. The grid does the work without fighting `SearchButton`'s own
+            // `w-full`.
+            div {
+                class: "grid w-full grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]",
+                SearchButton {
+                    loading,
+                    is_dirty,
+                    on_click: move |()| button_search.search(),
+                }
+                ResetFiltersButton {
+                    // Disabled, not hidden, when nothing is set: a control that appears
+                    // and disappears moves the buttons under the pointer, and its absence
+                    // says nothing about whether the form is filtered.
+                    disabled: !has_filters,
+                    on_click: move |()| reset_filters.reset(year_max),
+                }
+            }
+        }
+    }
+}
+
+/// Compound: the structure, plus everything that narrows a structure — how it
+/// is matched, how heavy it is, and what it is made of.
+#[component]
+fn CompoundFilters() -> Element {
+    let primary = rsx! { StructureInput {} };
+    let advanced = rsx! {
+        div { class: "flex flex-col gap-3",
+            StructureSearchOptions {}
+            MassRangeInput {}
+            FormulaSection {}
+        }
+    };
+
+    rsx! {
+        EntityFilters {
+            entity: FilterEntity::Compound,
+            primary,
+            advanced: Some(advanced),
+        }
+    }
+}
+
+/// Taxon: the name as typed, plus how far back in its naming history to look.
+#[component]
+fn TaxonFilters() -> Element {
+    let primary = rsx! { TaxonInput {} };
+    let advanced = rsx! { TaxonNomenclatureFilters {} };
+
+    rsx! {
+        EntityFilters {
+            entity: FilterEntity::Taxon,
+            primary,
+            advanced: Some(advanced),
+        }
+    }
+}
+
+/// Reference: which paper, and when it was published.
+///
+/// The identifier makes this group a search rather than a filter: a reference has no
+/// short common string — only a title, which is prose — so a reader has a DOI off a
+/// paper they are reading, or a QID. Both name exactly one item, so both resolve as
+/// the taxon and structure fields do.
+#[component]
+fn ReferenceFilters() -> Element {
+    let primary = rsx! { ReferenceInput {} };
+    let advanced = rsx! {
+        div { class: "flex flex-col gap-3",
+            YearRangeInput {}
+        }
+    };
+
+    rsx! {
+        EntityFilters {
+            entity: FilterEntity::Reference,
+            primary,
+            advanced: Some(advanced),
+        }
+    }
+}
+
+/// The reference identifier field: a Wikidata QID or a DOI.
+#[component]
+fn ReferenceInput() -> Element {
+    let locale = crate::hooks::use_locale::use_locale();
+    let ctx = use_form_criteria_context();
+    let reference = use_criteria_selector(ctx.criteria, |criteria| criteria.reference.clone());
+
+    rsx! {
+        div { class: "flex min-w-0 flex-col gap-1.5",
+            label {
+                class: "text-body font-semibold text-text",
+                r#for: "reference-input",
+                "{t(locale, TextKey::ReferenceField)}"
+            }
+            input {
+                id: "reference-input",
+                name: "reference",
+                r#type: "text",
+                "toolparamdescription": "A Wikidata QID or a DOI.",
+                "aria-describedby": "reference-input-examples-heading",
+                autocomplete: "off",
+                spellcheck: "false",
+                placeholder: "10.1002/andp.18280880206",
+                value: "{reference.read()}",
+                list: "reference-suggestions",
+                oninput: move |e| ctx.update(FormAction::Reference(e.value())),
+                class: "min-h-[44px] font-mono w-full rounded-xl border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+            }
+            datalist { id: "reference-suggestions",
+                for item in REFERENCE_INPUT_EXAMPLES {
+                    option { value: "{item}" }
+                }
+            }
+            FieldExamples {
+                target: "reference-input",
+                values: &REFERENCE_INPUT_EXAMPLES,
+                heading: TextKey::Examples,
+                onfill: move |value: String| ctx.update(FormAction::Reference(value)),
+            }
+        }
+    }
+}
+
+/// The structure field: the compound group's primary filter, plus what kind of
+/// input it currently holds.
+#[component]
+fn StructureInput() -> Element {
+    let locale = crate::hooks::use_locale::use_locale();
+    let ctx = use_form_criteria_context();
+    // Only the field this draws. The search mode and threshold live in the advanced
+    // panel, and subscribing to them would re-render this field on every slider tick.
+    let smiles = use_criteria_selector(ctx.criteria, |criteria| criteria.structure.clone());
+
+    rsx! {
+        div { class: "flex min-w-0 flex-col gap-1.5",
+            label {
+                class: "text-body font-semibold text-text",
+                r#for: "smiles-input",
+                "{t(locale, TextKey::StructureSmilesOrMol)}"
+            }
+            textarea {
+                id: "smiles-input",
+                name: "smiles",
+                "toolparamdescription": "Structure, compound name or InChIKey.",
+                autocomplete: "off",
+                spellcheck: "false",
+                placeholder: "{t(locale, TextKey::StructurePlaceholder)}",
+                "aria-describedby": "smiles-input-examples-heading",
+                value: "{smiles.read()}",
+                oninput: move |e| ctx.update(FormAction::Smiles(e.value())),
+                rows: "2",
+                class: "resize-field min-h-16 font-mono w-full rounded-xl border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+            }
+            FieldExamples {
+                target: "smiles-input",
+                values: &STRUCTURE_INPUT_EXAMPLES,
+                heading: TextKey::Examples,
+                onfill: move |value: String| ctx.update(FormAction::Smiles(value)),
+            }
+        }
+    }
+}
+
+/// How the structure is matched: contains a substructure, or is similar to it.
+///
+/// Available for every kind of input, not just structures: a name, an `InChIKey` and
+/// a QID all resolve to a compound, and "compounds containing this one" is a real
+/// question that knowing which compound does not settle. Reserving the control for
+/// SMILES would make the two narrower modes unreachable from the input people use.
+///
+/// Exact is the default and needs no control to be understood: it answers "which
+/// compound did I just name" and is the one route that skips the structure service.
+///
+/// The threshold follows the mode, so it sits here rather than in the primary slot.
+#[component]
+fn StructureSearchOptions() -> Element {
+    let locale = crate::hooks::use_locale::use_locale();
+    let ctx = use_form_criteria_context();
+    let structure_fields = use_criteria_selector(ctx.criteria, |criteria| {
+        (criteria.structure_search, criteria.structure_threshold)
+    });
+    let (smiles_search_type, similarity_threshold) = *structure_fields.read();
+    let show_similarity_threshold = smiles_search_type == SmilesSearchType::Similarity;
+
+    rsx! {
+        fieldset { class: "m-0 flex flex-col gap-1.5 border-0 p-0",
+            // On the fieldset, not on each radio: WebMCP describes a radio group as one
+            // parameter, and repeating it synthesises a conflicting property that fails
+            // schema validation.
+            "toolparamdescription": "How the resolved compound is searched: exact (that compound; a pasted structure can also match its stereoisomers), substructure, or similarity.",
+            legend { class: "text-micro font-semibold uppercase tracking-wide text-subtle", "{t(locale, TextKey::StructureSearchMode)}" }
+            label { class: "flex min-h-[44px] cursor-pointer items-center gap-2.5 py-2 text-ui text-muted",
+                input {
+                    r#type: "radio",
+                    id: "smiles-search-type-exact",
+                    name: "stype",
+                    value: "exact",
+                    autocomplete: "off",
+                    class: "accent-accent size-6 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                    checked: smiles_search_type == SmilesSearchType::Exact,
+                    onchange: move |_| {
+                        ctx.update(FormAction::SmilesSearchType(SmilesSearchType::Exact));
+                    },
+                }
+                "{t(locale, TextKey::Exact)}"
+            }
+            label { class: "flex min-h-[44px] cursor-pointer items-center gap-2.5 py-2 text-ui text-muted",
+                input {
+                    r#type: "radio",
+                    id: "smiles-search-type-substructure",
+                    name: "stype",
+                    value: "substructure",
+                    autocomplete: "off",
+                    class: "accent-accent size-6 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                    checked: smiles_search_type == SmilesSearchType::Substructure,
+                    onchange: move |_| {
+                        ctx.update(FormAction::SmilesSearchType(SmilesSearchType::Substructure));
+                    },
+                }
+                "{t(locale, TextKey::Substructure)}"
+            }
+            label { class: "flex min-h-[44px] cursor-pointer items-center gap-2.5 py-2 text-ui text-muted",
+                input {
+                    r#type: "radio",
+                    id: "smiles-search-type-similarity",
+                    name: "stype",
+                    value: "similarity",
+                    autocomplete: "off",
+                    class: "accent-accent size-6 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                    checked: smiles_search_type == SmilesSearchType::Similarity,
+                    onchange: move |_| {
+                        ctx.update(FormAction::SmilesSearchType(SmilesSearchType::Similarity));
+                    },
+                }
+                "{t(locale, TextKey::Similarity)}"
+            }
+            if show_similarity_threshold {
+                div { class: "flex flex-col gap-1",
+                    label {
+                        class: "text-micro font-semibold uppercase tracking-wide text-subtle",
+                        r#for: "threshold-input",
+                        "{threshold_label(locale, similarity_threshold)}"
+                    }
+                    input {
+                        id: "threshold-input",
+                        name: "similarity_threshold",
+                        autocomplete: "off",
+                        r#type: "range",
+                        min: "0.01",
+                        max: "1.0",
+                        step: "0.01",
+                        value: "{similarity_threshold}",
+                        aria_valuemin: "0.01",
+                        aria_valuemax: "1",
+                        aria_valuenow: "{similarity_threshold}",
+                        class: "min-h-[44px] w-full bg-transparent accent-accent cursor-pointer focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                        oninput: move |e| {
+                            if let Ok(v) = e.value().parse::<f64>() {
+                                ctx.update(FormAction::SimilarityThreshold(v));
+                            }
+                        },
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "search_panel/tests.rs"]
+mod tests;

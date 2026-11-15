@@ -1,0 +1,104 @@
+{
+  "site": {
+    "name": "LOTUS Explorer",
+    "short_name": "LOTUS Explorer",
+    "description": "Explore LOTUS with taxon filters, structure search, and Wikidata curation workflows.",
+    "base_url": "https://lotus-initiative.github.io/lotus-explore-rs/",
+    "repo_url": "https://github.com/lotus-initiative/lotus-explore-rs",
+    "issues_url": "https://github.com/lotus-initiative/lotus-explore-rs/issues",
+    "discussions_url": "https://github.com/lotus-initiative/lotus-explore-rs/discussions",
+    "paper_doi_url": "https://doi.org/10.7554/eLife.70780",
+    "paper_landing_url": "https://elifesciences.org/articles/70780",
+    "app_license_url": "https://www.gnu.org/licenses/agpl-3.0.html",
+    "data_license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "security_contact_url": "https://github.com/lotus-initiative/lotus-explore-rs/security/advisories/new",
+    "security_policy_url": "https://github.com/lotus-initiative/lotus-explore-rs/blob/main/SECURITY.md",
+    "source_path": "https://github.com/lotus-initiative/lotus-explore-rs"
+  },
+  "manifest": {
+    "id": "lotus-explore-rs",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+    "orientation": "any",
+    "background_color": "#f6f8fb",
+    "theme_color": "#0b5cab",
+    "lang": "en",
+    "dir": "ltr",
+    "categories": ["science", "education", "research"],
+    "prefer_related_applications": false,
+    "icons": [
+      {
+        "src": "favicon.ico",
+        "sizes": "16x16",
+        "type": "image/x-icon",
+        "purpose": "any"
+      },
+      {
+        "src": "favicon.ico",
+        "sizes": "32x32",
+        "type": "image/x-icon",
+        "purpose": "any"
+      },
+      {
+        "src": "apple-touch-icon.png",
+        "sizes": "180x180",
+        "type": "image/png",
+        "purpose": "any"
+      },
+      {
+        "src": "favicon-16x16.png",
+        "sizes": "16x16",
+        "type": "image/png",
+        "purpose": "any"
+      },
+      {
+        "src": "favicon-32x32.png",
+        "sizes": "32x32",
+        "type": "image/png",
+        "purpose": "any"
+      },
+      {
+        "src": "android-chrome-192x192.png",
+        "sizes": "192x192",
+        "type": "image/png",
+        "purpose": "any"
+      },
+      {
+        "src": "android-chrome-512x512.png",
+        "sizes": "512x512",
+        "type": "image/png",
+        "purpose": "any"
+      },
+      {
+        "src": "favicon.svg",
+        "sizes": "any",
+        "type": "image/svg+xml",
+        "purpose": "any maskable"
+      }
+    ],
+    "shortcuts": [
+      {
+        "name": "Search Compounds",
+        "short_name": "Search",
+        "description": "Search for chemical compounds",
+        "url": "./search",
+        "icons": [
+          {
+            "src": "favicon.ico",
+            "sizes": "16x16",
+            "type": "image/x-icon",
+            "purpose": "any"
+          },
+          {
+            "src": "favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
+
+use lotus_explore_core::sort::{SortColumn, SortDir, SortState};
+use lotus_model::ColumnarResultSet;
+#[cfg(test)]
+use lotus_model::CompoundEntry;
+use std::sync::{Arc, Mutex};
+
+/// The cache slot for a column: one per `SortColumn` variant, and the order is
+/// what the match below says it is.
+const fn sort_column_index(col: SortColumn) -> usize {
+    match col {
+        SortColumn::Name => 0,
+        SortColumn::Mass => 1,
+        SortColumn::Formula => 2,
+        SortColumn::TaxonName => 3,
+        SortColumn::PubYear => 4,
+        SortColumn::RefTitle => 5,
+    }
+}
+
+/// Number of sortable columns.
+///
+/// Derived from the match, not written down beside it: a variant added to `SortColumn`
+/// without a slot here would silently index past the end of the cache array.
+const NUM_SORT_COLS: usize = match SortColumn::all().last() {
+    Some(last) => sort_column_index(*last) + 1,
+    None => 0,
+};
+
+struct SortCacheInner {
+    set: Arc<ColumnarResultSet>,
+    /// Ascending sort indices per column; `None` until first access.
+    asc_by_col: Mutex<[Option<Arc<[u32]>>; NUM_SORT_COLS]>,
+    /// Descending sort indices per column; derived from ascending once and then reused.
+    desc_by_col: Mutex<[Option<Arc<[u32]>>; NUM_SORT_COLS]>,
+}
+
+/// Lazily-populated, cheaply-cloneable sort index cache.
+/// Each column's ascending sort index is built on the first `indices_for_sort`
+#[derive(Clone)]
+pub(super) struct SortIndexCache(Arc<SortCacheInner>);
+
+impl PartialEq for SortIndexCache {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0.set, &other.0.set)
+    }
+}
+
+impl std::fmt::Debug for SortIndexCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SortIndexCache")
+            .field("row_count", &self.0.set.row_count())
+            .finish_non_exhaustive()
+    }
+}
+
+/// Build a new lazy sort index cache backed by `set`. No sort work happens here;
+/// indices are computed on first access per column.
+///
+/// Keyed on the set's identity, not its contents, so a new result set replaces every
+/// cached order and a stale order cannot outlive the data it was sorted from.
+#[must_use]
+pub(super) fn build_sort_index_cache(set: Arc<ColumnarResultSet>) -> SortIndexCache {
+    SortIndexCache(Arc::new(SortCacheInner {
+        set,
+        asc_by_col: Mutex::new(Default::default()),
+        desc_by_col: Mutex::new(Default::default()),
+    }))
+}
+
+impl SortIndexCache {
+    fn ascending_for(&self, col: SortColumn) -> Arc<[u32]> {
+        let idx = sort_column_index(col);
+        // Fast path: return the cached value while holding the lock briefly.
+        {
+            // Recover from poisoning (a panicking writer leaves valid data).
+            let guard = self
+                .0
+                .asc_by_col
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(Some(cached)) = guard.get(idx) {
+                return cached.clone();
+            }
+        }
+        // Compute outside the lock so that other columns can be accessed
+        // concurrently on native; on WASM the Mutex is a no-op anyway.
+        let computed = build_sorted_indices_for_column(&self.0.set, col);
+        // A benign race on native means two threads compute the same column; both
+        // results are identical, so `get_or_insert` discards the last writer's value.
+        //
+        // `if let Some` rather than `expect`: `expect_used` is denied, and a `SortColumn`
+        // variant without a slot in `all()` is an invariant the type system cannot see.
+        // The honest result is freshly computed indices with nothing cached, not a
+        // panic in a render path.
+        {
+            let mut guard = self
+                .0
+                .asc_by_col
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            match guard.get_mut(idx) {
+                Some(slot) => slot.get_or_insert(computed).clone(),
+                None => computed,
+            }
+        }
+    }
+
+    fn descending_for(&self, col: SortColumn) -> Arc<[u32]> {
+        let idx = sort_column_index(col);
+        // Fast path: return the cached value while holding the lock briefly.
+        {
+            // Recover from poisoning (a panicking writer leaves valid data).
+            let guard = self
+                .0
+                .desc_by_col
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(Some(cached)) = guard.get(idx) {
+                return cached.clone();
+            }
+        }
+
+        let ascending = self.ascending_for(col);
+        let computed = reversed_indices(&ascending);
+
+        // `if let Some` rather than `expect`, for the reason given in
+        // `ascending_for`.
+        {
+            let mut guard = self
+                .0
+                .desc_by_col
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            match guard.get_mut(idx) {
+                Some(slot) => slot.get_or_insert(computed).clone(),
+                None => computed,
+            }
+        }
+    }
+}
+
+/// Returns the sorted index sequence for the given `SortState`.
+#[must_use]
+pub(super) fn indices_for_sort(cache: &SortIndexCache, sort: SortState) -> Arc<[u32]> {
+    if sort.dir == SortDir::Asc {
+        cache.ascending_for(sort.col)
+    } else {
+        cache.descending_for(sort.col)
+    }
+}
+
+/// Test-only helper: directly build a sorted index from a slice without caching.
+///
+/// Takes [`CompoundEntry`] values so the tests can state a result set as rows without
+/// knowing how one is stored. The columnar path is the one under test: the rows are
+/// folded into a set and sorted out of it, so a reader bug in either the builder or
+/// the comparison shows up here.
+#[cfg(test)]
+#[must_use]
+pub(super) fn build_sorted_indices(rows: &[CompoundEntry], sort: SortState) -> Arc<[u32]> {
+    let set = Arc::new(ColumnarResultSet::from_entries(rows));
+    let ascending = build_sorted_indices_for_column(&set, sort.col);
+    if sort.dir == SortDir::Asc {
+        ascending
+    } else {
+        reversed_indices(&ascending)
+    }
+}
+
+fn build_sorted_indices_for_column(set: &ColumnarResultSet, column: SortColumn) -> Arc<[u32]> {
+    match column {
+        SortColumn::Name => set.sort_by_name(),
+        SortColumn::Mass => set.sort_by_mass(),
+        SortColumn::Formula => set.sort_by_formula(),
+        SortColumn::TaxonName => set.sort_by_taxon_name(),
+        SortColumn::PubYear => set.sort_by_pub_year(),
+        SortColumn::RefTitle => set.sort_by_ref_title(),
+    }
+}
+
+fn reversed_indices(indices: &[u32]) -> Arc<[u32]> {
+    let mut reversed = Vec::with_capacity(indices.len());
+    reversed.extend(indices.iter().rev().copied());
+    Arc::from(reversed.into_boxed_slice())
+}
+
+#[cfg(test)]
+#[path = "sort_model/tests.rs"]
+mod tests;
