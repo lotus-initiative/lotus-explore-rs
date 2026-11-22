@@ -1,0 +1,39 @@
+# Repository-specific settings for ./mk. Sourced by ./mk after mk.versions.
+# Everything here belongs to this repository; mk and mk.versions are standard
+# and kept in sync by the template's scripts/adopt.sh.
+#
+# LOCAL_CI_GATES=(task ...)       cargo-make tasks added to ./mk ci (shown as local:task)
+# LOCAL_NIGHTLY_GATES=(task ...)  cargo-make tasks added to ./mk ci-nightly
+# LOCAL_OVERRIDES=(gate=task ...) standard gates run as this repository's own cargo-make
+#                                 task (`gate` alone: same name); say why next to each one
+# LOCAL_SETUP=(task ...)          cargo-make tasks ./mk setup runs in every tier, CI included,
+#                                 for installs LOCAL_CARGO_TOOLS cannot express
+# LOCAL_CARGO_TOOLS=(crate@x.y.z) extra tools, installed and version-checked like mk.versions
+#                                 (`crate@x.y.z:binary` when the binary has another name)
+# LOCAL_SYSTEM_PACKAGES=(pkg ...) apt packages ./mk setup installs on CI (Linux runners)
+#
+# Any ./mk task name the standard runner does not know runs that cargo-make task.
+
+# dx builds the release wasm bundle in check-wasm (check-wasm-build).
+LOCAL_CARGO_TOOLS=(cargo-make@0.37.24 cargo-nextest@0.9.151 dioxus-cli@0.7.10:dx)
+LOCAL_SYSTEM_PACKAGES=()
+# Dev tools for working on the app (dx, cargo-edit, ...): ./mk setup-extra
+
+# Standard gates this repository runs its own way.
+LOCAL_OVERRIDES=(
+  test             # nextest over default and server builds plus doctests
+  wasm=check-wasm  # only the wasm-compatible crates; the CLI and server are native-only
+)
+# Repository gates added to ./mk ci.
+LOCAL_CI_GATES=(license-headers check lint-native-builds boundary lint-wasm metadata opt-levels)
+
+# Ratchet: may only go up (./mk ratchet). Set with ./mk coverage-baseline.
+COVERAGE_FAIL_UNDER_LINES="58"
+# miri on the crates without I/O in their tests: the app, CLI, search and asset
+# crates spawn processes or open sockets, and lotus-curation's tests drive an async
+# HTTP transport, none of which miri can run.
+MIRI_PACKAGES=(lotus-model lotus-query lotus-jsonld)
+# Every crate but the app, whose ~2,700 rendering mutants are opt-in
+# (`./mk local:mutants-ui`; the reason is in .cargo/mutants.toml).
+MUTANTS_PACKAGES=(lotus-model lotus-search lotus-query lotus-curation lotus-jsonld
+  lotus-cli lotus-web-assets lotus-explore-core lotus-export lotus-server)

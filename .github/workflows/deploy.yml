@@ -1,0 +1,194 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # The build fetches ~115 MB and compiles the wasm bundle. Without a ceiling a hung
+    # network call holds the job for the six-hour runner limit instead of failing in
+    # one where the log says what happened.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 1 }
+
+      # No Rust toolchain on the host, and no cargo cache. Every build step below runs
+      # inside the image -- `dx build` compiles the wasm bundle in the Dockerfile's
+      # own `wasm-builder` stage -- so a host toolchain would be installed, cached
+      # and never used. The compiler that produces this site is the one in
+      # `rust-toolchain.toml`, read by the Dockerfile.
+      #
+      # This replaces a pinned `dtolnay/rust-toolchain` step that existed to keep
+      # the deploy's compiler in step with the gate's. That concern moved into the
+      # Dockerfile, which reads the same file, so it cannot drift.
+      - uses: docker/setup-buildx-action@594f3bf4285d9ea8dc53c9a0c9c4092420091003
+
+      # The build fetches ~115 MB from four hosts. The retries inside fetch-assets cover
+      # a blip within one request; this covers the run as a whole, where a network
+      # cut part way through leaves a build context the next attempt would reuse with
+      # half its layers cached. A fresh _final_site each time matters for the same
+      # reason: a partial output from a failed attempt would otherwise be published by
+      # the one that followed.
+      - name: Build webapp with Docker (fetches Ketcher + dx build)
+        run: |
+          REPONAME="${GITHUB_REPOSITORY#*/}"
+          for attempt in 1 2; do
+            rm -rf _final_site
+            mkdir -p _final_site
+            if docker buildx build \
+              --target export \
+              --build-arg DX_BASE_PATH="/${REPONAME}" \
+              --output "_final_site" .; then
+              exit 0
+            fi
+            echo "::warning::docker build attempt $attempt failed"
+            [ "$attempt" = 2 ] && exit 1
+            sleep 15
+          done
+
+      # A `dx build` that dies after emitting the module but before wasm-opt leaves the
+      # unoptimised intermediate in place, and the export stage copies the whole
+      # `public` tree — so a build that somehow completed with one would publish it.
+      # 65 MB of debug-info wasm has no business on the site.
+      - name: Verify no unoptimised wasm reached the export
+        run: |
+          test ! -e _final_site/wasm
+          big=$(find _final_site -name '*.wasm' -size +8M | head -5)
+          if [ -n "$big" ]; then
+            echo "::error::oversized wasm in the export:"
+            echo "$big"
+            exit 1
+          fi
+          find _final_site -name '*.wasm' -exec ls -l {} \;
+
+      - name: Verify the exported site
+        run: |
+          test "$(find _final_site -type f -name lotus-explore.css | wc -l | tr -d ' ')" -eq 1
+          test "$(wc -l < _final_site/assets/lotus-explore.css | tr -d ' ')" -le 2
+          test -f _final_site/assets/lotus-explore.css
+          test -f _final_site/assets/lotus-explore.css.br
+          # The WebMCP tool surface. The document loads it by name, so a bundle
+          # without it publishes a page whose agent-facing tools do not exist.
+          test -f _final_site/assets/js/webmcp.js
+          test -f _final_site/404.html
+          test -f _final_site/search/index.html
+          test -f _final_site/network/index.html
+          test -f _final_site/curation/index.html
+          test -f _final_site/draw/index.html
+          test -f _final_site/faq/index.html
+          test ! -e _final_site/tailwind/styles.css
+          test ! -e _final_site/assets/styles.css
+          ! grep -Eq '(@import "tailwindcss"|@source)' _final_site/assets/lotus-explore.css
+
+      # The structure editor and the toolkit are fetched, gitignored, and now referenced
+      # with `option_asset!` so a bare checkout can compile. That trade has a cost:
+      # if `fetch-assets` fails inside the image, the build no longer fails -- it
+      # produces a site with no editor and no toolkit, and every other check here
+      # still passes. Assert them in the export, where a missing one is otherwise
+      # indistinguishable from a working site.
+      - name: Verify the third-party assets are exported
+        run: |
+          for f in assets/ketcher/index.html \
+                   assets/vendor/rdkit/RDKit_minimal.js \
+                   assets/vendor/rdkit/RDKit_minimal.wasm \
+                   assets/vendor/citation-js/citation.js; do
+            test -f "_final_site/$f" || {
+              echo "::error::missing $f from the export"; exit 1; }
+          done
+          # Ketcher's entry bundle is content-hashed (`static/js/main.<hash>.js`) and
+          # `fetch-assets` pulls the latest release, so resolve the relative `src`/`href`
+          # paths from `ketcher/index.html` itself rather than pinning one release's hash.
+          refs=$({ grep -oE '(src|href)="\./[^"]+"' _final_site/assets/ketcher/index.html || true; } \
+            | sed -E 's/^[a-z]+="//; s/"$//' | sort -u)
+          printf '%s\n' "$refs" | grep -qE '\.js$' || {
+            echo "::error::ketcher/index.html references no relative .js entry bundle"; exit 1; }
+          while IFS= read -r ref; do
+            [ -n "$ref" ] || continue
+            test -f "_final_site/assets/ketcher/${ref#./}" || {
+              echo "::error::ketcher/index.html references $ref, which is missing from the export"; exit 1; }
+          done <<< "$refs"
+          # The editor loads its lazy chunks by relative path too, so the directory has
+          # to have travelled whole rather than only the files named in `index.html`.
+          n=$(find _final_site/assets/ketcher -type f | wc -l | tr -d ' ')
+          test "$n" -ge 20 || {
+            echo "::error::only $n ketcher files exported; expected the whole directory"; exit 1; }
+
+      # Agent discoverability lives entirely in this one directory, and the upload step
+      # strips dot-directories by default (see include-hidden-files below). Every
+      # file here 404'd for exactly that reason, which is what an ARD registry
+      # reports as "catalog file could not be loaded". Assert them in the exported
+      # tree so that class of regression is a red build.
+      - name: Verify agent-discovery manifests are exported
+        run: |
+          for f in ai-catalog.json api-catalog.json agent-skills.json security.txt; do
+            test -f "_final_site/.well-known/$f" || {
+              echo "::error::missing .well-known/$f from the export"; exit 1; }
+          done
+          python3 -c "import json,sys;json.load(open('_final_site/.well-known/ai-catalog.json'))"
+
+      # `.DS_Store` is not tracked, so a clean checkout has none — but a local `dx build`
+      # copies any that sit in the source `public/` into the bundle, and the export
+      # runs on a machine that may have them. The upload now includes dotfiles, so
+      # strip the junk here rather than publish it. The glob also catches
+      # `.DS_Store.br`, the precompressed sibling `dx` emits.
+      - name: Strip editor and OS junk from the export
+        run: find _final_site -name '.DS_Store*' -delete
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+        with:
+          path: _final_site
+          # Defaults to false, which tars the bundle with `--exclude=.[^/]*` and
+          # silently drops `.well-known/` — the entire agent-discovery surface.
+          # `.git` and `.github` stay excluded regardless.
+          include-hidden-files: true
+
+  # Separate job from `build` for two reasons observed in run 44295793507:
+  # 1. Running `deploy-pages` in the same job ~340 ms after `upload-pages-artifact`
+  #    races the Actions artifact index (`No artifacts named "github-pages" were found`).
+  # 2. Re-running a failed single-job deploy re-runs `upload-pages-artifact` in the
+  #    same workflow run, attaching a second `github-pages` artifact that permanently
+  #    fails `deploy-pages` (`Multiple artifacts named "github-pages" ... count is 2`).
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+        id: deployment
+
+      # The thing that actually matters is the catalog being fetchable, which no
+      # amount of inspecting the export can prove. Pages can take a moment to
+      # propagate, so retry before failing the deploy.
+      - name: Verify the deployed catalog is fetchable
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          url="$PAGE_URL/.well-known/ai-catalog.json"
+          for attempt in 1 2 3 4 5 6; do
+            code=$(curl -sL -o /dev/null -w '%{http_code}' "$url" || true)
+            if [ "$code" = "200" ]; then
+              echo "catalog reachable at $url"
+              exit 0
+            fi
+            echo "attempt $attempt: HTTP $code from $url"
+            sleep 10
+          done
+          echo "::error::ai-catalog.json is not fetchable from the deployed site ($url)"
+          exit 1
