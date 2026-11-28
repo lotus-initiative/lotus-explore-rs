@@ -39,7 +39,7 @@ Baseline commit: `908ecec` (`main`, matching `origin/main`)
 
 | ID | type | location | evidence | blocks | status | commit |
 | --- | --- | --- | --- | --- | --- | --- |
-| `GAP-01` | FINDING | `crates/lotus-server/src/handlers/prepare.rs`, `crates/lotus-search/src/search/resolve_structure.rs` | `prepare_query` acquires `upstream_permits` only when `structure_search == Exact` and not a compound QID, skipping permit gating on all `Substructure`/`Similarity` input lookups (`QID`, `InChIKey`, name, SMILES) inside `resolve_search_inputs` | M1 | todo | — |
+| `GAP-01` | FINDING | `crates/lotus-server/src/handlers/prepare.rs`, `crates/lotus-search/src/search/resolve_structure.rs` | `prepare_query` acquires `upstream_permits` only when `structure_search == Exact` and not a compound QID, skipping permit gating on all `Substructure`/`Similarity` input lookups (`QID`, `InChIKey`, name, SMILES) inside `resolve_search_inputs` | M1 | done | Slice 1 |
 | `GAP-02` | FINDING | `crates/lotus-explore-core/src/explore/service/build_query.rs`, `docs/QUERY_MATRIX.md` | `build_sparql_query` drops `taxon = "*"` to optional `P703` in `Exact` mode, diverging from `lotus-search` and web `Substructure`/`Similarity`; `docs/QUERY_MATRIX.md` lists 4 cells as `optional` that `crates/lotus-search/tests/matrix.rs` asserts `required` | M1 | todo | — |
 | `GAP-03` | DEBT-BLOCKER | `crates/lotus-explore-core/Cargo.toml`, `crates/lotus-explore-core/src/ports.rs` | Native-only `tempfile` dependency and `LotusRepository::sparql_tempfile` violate the zero-I/O contract of `lotus-explore-core`; used only by `apps/lotus-explore-rs` | M2 | todo | — |
 | `GAP-04` | MISSING | `crates/lotus-cli/src/{archive_cmd.rs,export_cmd.rs,curate/mod.rs}` | All four CLI output writers write directly in place via `std::fs::write` or `std::fs::File::create`, risking truncated files on failure (`.github/ai/PITFALLS.md` Known gap #3) | M3 | todo | — |
@@ -56,7 +56,7 @@ Baseline commit: `908ecec` (`main`, matching `origin/main`)
 
 | Slice | Gap | Acceptance criteria | Tests added | Docs updated | Gates passed | Commit(s) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Slice 1 | `GAP-01` | `lotus_search::inputs_require_lookup` matches `resolve_inputs` network behavior; `lotus-server` gates all upstream input lookups behind `upstream_permits` | planned | planned | planned | — |
+| Slice 1 | `GAP-01` | `lotus_search::inputs_require_lookup` matches `resolve_inputs` network behavior; `lotus-server` gates all upstream input lookups behind `upstream_permits` | `inputs_require_lookup_matches_resolve_inputs_network_calls` (72-case Cartesian matrix in `lotus-search`), `input_lookup_routes_shed_with_retry_after_when_upstream_slots_are_busy` (5 shed cases + exact QID bypass in `lotus-server`) | Docstrings on `inputs_require_lookup`, `PROGRESS.md` | `./mk check -p lotus-search`, `./mk check -p lotus-server`, `./mk test-fast -p lotus-search`, `./mk test-fast -p lotus-server`, `./mk mutants-diff --iterate` (11 caught, 1 unviable, 0 missed) | pending commit |
 | Slice 2 | `GAP-02` | `build_sparql_query` matches `lotus-search` across all 12 matrix cells including `taxon = "*"` in `Exact` mode; `docs/QUERY_MATRIX.md` matches `matrix.rs` | planned | planned | planned | — |
 | Slice 3 | `GAP-03` | `lotus-explore-core` drops `tempfile` dependency and `sparql_tempfile`; app-local `AppRepository` owns native spooling | planned | planned | planned | — |
 | Slice 4 | `GAP-04` | All CLI output files (`archive`, `export`, `export-pubchem-tree`, `curate --output`) write atomically via same-directory tempfiles | planned | planned | planned | — |
@@ -89,7 +89,7 @@ None recorded at baseline (`908ecec`).
 
 ## 6. API changes and migrations
 
-None recorded at baseline (`908ecec`).
+- `lotus_search`: Added `pub fn inputs_require_lookup(criteria: &SearchCriteria) -> bool` (additive; no migration required).
 
 ---
 

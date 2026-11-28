@@ -24,7 +24,9 @@ pub use query_plan::{
     ResolvedInputs, build_base_query, build_execution_query, build_execution_query_with,
 };
 pub use resolve_reference::resolve_reference;
-pub use resolve_structure::{StructureResolution, resolve_inputs, resolve_structure};
+pub use resolve_structure::{
+    StructureResolution, inputs_require_lookup, resolve_inputs, resolve_structure,
+};
 pub use resolve_taxon::resolve_taxon;
 pub use stream_search::{
     StreamProgress, columnar_from_chunks, columnar_from_chunks_reporting, enrich_columnar_reader,

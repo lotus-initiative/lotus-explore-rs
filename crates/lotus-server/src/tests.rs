@@ -340,6 +340,87 @@ async fn a_search_is_shed_with_a_retry_after_when_every_upstream_slot_is_busy() 
 }
 
 #[tokio::test]
+async fn input_lookup_routes_shed_with_retry_after_when_upstream_slots_are_busy() {
+    let config = AppConfig::from_provider(|name| match name {
+        "UPSTREAM_CONCURRENCY" => Some("1".to_string()),
+        "REQUEST_TIMEOUT_MS" => Some("4000".to_string()),
+        _ => None,
+    })
+    .expect("valid config");
+    let mut state = AppState::new(&config);
+    state.upstream_queue_wait = Duration::from_millis(5);
+    let metrics = state.metrics.clone();
+    let semaphore = state.upstream_permits.clone();
+    let held = semaphore.acquire_owned().await.expect("the single permit");
+    let app = build_router(config.max_body_bytes, &config, state);
+
+    let bodies = [
+        r#"{"smiles":"Q23118","smiles_search_type":"similarity"}"#,
+        r#"{"smiles":"Berberine","smiles_search_type":"substructure"}"#,
+        r#"{"smiles":"DBOVHQOUSDWAPQ-WTONXPSSSA-N","smiles_search_type":"similarity"}"#,
+        r#"{"smiles":"c1ccccc1","smiles_search_type":"similarity"}"#,
+        r#"{"reference":"10.7554/eLife.70780"}"#,
+    ];
+
+    for (expected_shed, body) in (1_u64..).zip(bodies) {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v1/export-url")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(body))
+                    .expect("request"),
+            )
+            .await
+            .expect("export-url response");
+
+        assert_eq!(
+            response.status(),
+            StatusCode::SERVICE_UNAVAILABLE,
+            "input lookup for {body} must shed before hitting upstream"
+        );
+        assert_eq!(
+            response
+                .headers()
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok()),
+            Some("5"),
+            "shed response for {body} must carry Retry-After"
+        );
+        assert_eq!(
+            metrics
+                .upstream_shed
+                .load(std::sync::atomic::Ordering::Relaxed),
+            expected_shed,
+            "upstream_shed metric must increment for {body}"
+        );
+    }
+
+    let exact_qid = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/export-url")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"smiles":"Q23118","reference":"Q108766178"}"#,
+                ))
+                .expect("request"),
+        )
+        .await
+        .expect("exact QID export-url response");
+    assert_eq!(
+        exact_qid.status(),
+        StatusCode::OK,
+        "exact compound QID + reference QID needs no upstream lookup and must not shed"
+    );
+
+    drop(held);
+}
+
+#[tokio::test]
 async fn health_route_returns_ok() {
     let config = test_config();
     let app = build_router(config.max_body_bytes, &config, AppState::new(&config));

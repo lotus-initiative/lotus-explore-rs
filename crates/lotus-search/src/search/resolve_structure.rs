@@ -13,6 +13,24 @@ use super::resolve_reference::resolve_reference;
 use crate::client::Http;
 use crate::error::{FetchError, ResponseFormat};
 
+/// Whether [`resolve_inputs`] will send at least one upstream lookup request
+/// for `criteria`.
+///
+/// Matches [`resolve_inputs`] and [`resolve_reference`] exactly: any non-empty
+/// structure requires an upstream lookup unless it is a compound QID in
+/// `Exact` mode, and any non-empty reference requires a DOI lookup unless it
+/// is already a QID.
+#[must_use]
+pub fn inputs_require_lookup(criteria: &SearchCriteria) -> bool {
+    let structure = normalize_structure(&criteria.structure);
+    let structure_needs_lookup = !structure.is_empty()
+        && (criteria.structure_search != lotus_model::SmilesSearchType::Exact
+            || !is_qid(structure.trim()));
+    let reference = criteria.reference.trim();
+    let reference_needs_lookup = !reference.is_empty() && !is_qid(reference);
+    structure_needs_lookup || reference_needs_lookup
+}
+
 /// Resolve every input that is not already an identifier.
 ///
 /// # Errors

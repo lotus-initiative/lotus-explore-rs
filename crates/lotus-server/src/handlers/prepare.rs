@@ -101,14 +101,7 @@ async fn prepare_query(
 
     apply_resolved_taxon(&mut criteria, resolved_taxon_qid.as_deref());
 
-    let structure = criteria.structure.trim();
-    let reference = criteria.reference.trim();
-    let structure_needs_lookup = !structure.is_empty()
-        && criteria.structure_search == lotus_model::SmilesSearchType::Exact
-        && !lotus_model::looks_like_a_compound_qid(structure);
-    let reference_needs_lookup =
-        !reference.is_empty() && !lotus_model::looks_like_reference_qid(reference);
-    let inputs_need_permit = structure_needs_lookup || reference_needs_lookup;
+    let inputs_need_permit = lotus_search::inputs_require_lookup(&criteria);
     let inputs_permit = if inputs_need_permit {
         Some(
             acquire_upstream_permit(

@@ -42,7 +42,8 @@ pub use search::{
     ResolvedInputs, SearchError, StreamProgress, StructureResolution, build_base_query,
     build_execution_query, build_execution_query_with, columnar_from_chunks,
     columnar_from_chunks_reporting, counts, enrich_columnar_reader, feed_chunks_reporting,
-    resolve_inputs, resolve_reference, resolve_structure, resolve_taxon, search, search_columnar,
+    inputs_require_lookup, resolve_inputs, resolve_reference, resolve_structure, resolve_taxon,
+    search, search_columnar,
 };
 
 #[cfg(feature = "reqwest")]

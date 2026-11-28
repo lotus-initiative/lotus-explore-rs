@@ -1043,3 +1043,68 @@ async fn a_qid_in_the_structure_box_fetches_its_smiles_only_for_non_exact_search
         "got: {err}"
     );
 }
+
+#[tokio::test]
+async fn inputs_require_lookup_matches_resolve_inputs_network_calls() {
+    use lotus_model::SmilesSearchType;
+
+    const REF_CSV: &str = "ref\nhttp://www.wikidata.org/entity/Q108766178\n";
+
+    let structures = [
+        "",
+        "   ",
+        "q23118",
+        "  Q23118  ",
+        "DBOVHQOUSDWAPQ-WTONXPSSSA-N",
+        "Berberine",
+        "c1ccccc1",
+        MOLFILE,
+    ];
+    let modes = [
+        SmilesSearchType::Exact,
+        SmilesSearchType::Substructure,
+        SmilesSearchType::Similarity,
+    ];
+    let references = ["", "Q108766178", "10.7554/eLife.70780"];
+
+    for structure in structures {
+        for mode in modes {
+            for reference in references {
+                let crit = SearchCriteria {
+                    structure: structure.into(),
+                    structure_search: mode,
+                    reference: reference.into(),
+                    ..criteria("")
+                };
+                let predicted = lotus_search::inputs_require_lookup(&crit);
+                let struct_trimmed = lotus_model::normalize_structure(structure);
+                let needs_struct = !struct_trimmed.is_empty()
+                    && (mode != SmilesSearchType::Exact
+                        || !lotus_model::is_qid(struct_trimmed.trim()));
+                let needs_ref =
+                    !reference.trim().is_empty() && !lotus_model::is_qid(reference.trim());
+
+                let mut replies = Vec::new();
+                if needs_struct {
+                    replies.push((200, LOOKUP_CSV));
+                }
+                if needs_ref {
+                    replies.push((200, REF_CSV));
+                }
+                let http = Scripted::new(replies);
+                lotus_search::resolve_inputs(&http, &crit)
+                    .await
+                    .unwrap_or_else(|e| {
+                        panic!(
+                            "resolve_inputs failed for structure={structure:?} mode={mode:?} reference={reference:?}: {e}"
+                        )
+                    });
+                assert_eq!(
+                    http.call_count() > 0,
+                    predicted,
+                    "inputs_require_lookup disagreed with resolve_inputs for structure={structure:?} mode={mode:?} reference={reference:?}"
+                );
+            }
+        }
+    }
+}
