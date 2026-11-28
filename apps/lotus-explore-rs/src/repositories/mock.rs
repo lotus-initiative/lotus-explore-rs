@@ -56,3 +56,6 @@ impl LotusRepository for MockRepository {
         self.sparql_response.clone()
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+impl super::AppRepository for MockRepository {}

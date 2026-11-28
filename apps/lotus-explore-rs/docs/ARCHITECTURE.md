@@ -55,7 +55,7 @@ src/
   hooks/                Dioxus reactive hooks (debounced inputs, theme, viewport)
   services/             Cross-feature browser/host services (clipboard, storage, error formatting)
   state/                Dioxus signal wrappers around application state
-  repositories/         Data access layer streaming SPARQL CSV / JSON responses
+  repositories/         Data access layer (`AppRepository` + `HybridRepository` streaming SPARQL CSV / JSON responses and native tempfile spool)
   clock.rs              The one place in the app that reads a wall clock
   sparql.rs             The app's HTTP layer: the only place that names reqwest
 ```
@@ -85,7 +85,7 @@ When a user submits the search form or loads a shared URL:
    ([`controller.rs`](../src/features/explore/orchestrator/controller.rs)) while
    cancelling any previous in-flight task, transitions `ExploreState` to loading
    via `reduce_mut`, and spawns `executor::do_search`
-   ([`features/explore/executor.rs`](../src/features/explore/executor.rs)).
+   ([`features/explore/executor.rs`](../src/features/explore/executor.rs)) over `AppRepository`.
 3. **Sequential input resolution ([`features/explore/service/results_pipeline/plan.rs`](../src/features/explore/service/results_pipeline/plan.rs)):**
    Before building the main occurrence query, `build_execution_plan` resolves
    free-text inputs in sequence:

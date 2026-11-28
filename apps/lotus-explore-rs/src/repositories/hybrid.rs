@@ -152,8 +152,10 @@ impl LotusRepository for HybridRepository {
         }
         sparql_columnar_split(query, on_progress).await
     }
+}
 
-    #[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(target_arch = "wasm32"))]
+impl super::AppRepository for HybridRepository {
     async fn sparql_tempfile(
         &self,
         query: &str,

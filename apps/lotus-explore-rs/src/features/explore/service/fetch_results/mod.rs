@@ -11,12 +11,12 @@
 //! This module is **Dioxus-free**: the phase-change callback (`fetching`)
 //! is a plain `Fn()` closure so that tests can supply a no-op.
 
+use crate::repositories::AppRepository;
 use crate::services::search_telemetry as telemetry;
 use lotus_explore_core::explore::error::DomainError;
 #[cfg(target_arch = "wasm32")]
 use lotus_explore_core::explore::error::QueryStage;
 use lotus_explore_core::explore::search_metrics::SearchMetrics;
-use lotus_explore_core::ports::LotusRepository;
 use lotus_model::ColumnarResultSet;
 use std::sync::Arc;
 
@@ -110,7 +110,7 @@ struct PlannedResultsFetch<'a> {
     )
 )]
 pub(super) async fn fetch<
-    R: LotusRepository,
+    R: AppRepository,
     OnFetching: Fn(),
     OnProcessing: Fn(),
     OnProgress: FnMut(usize),

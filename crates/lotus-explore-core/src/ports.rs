@@ -12,8 +12,6 @@
 use crate::api::dto::SearchResponse;
 use lotus_model::ColumnarResultSet;
 use lotus_model::SearchCriteria;
-#[cfg(not(target_arch = "wasm32"))]
-use std::io::{Seek, Write};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -140,26 +138,6 @@ pub trait LotusRepository: Clone + 'static {
         Err(RepositoryError::network(
             "this transport cannot read a response body in chunks",
         ))
-    }
-
-    /// Execute a result query and spool the whole answer to a temporary file.
-    ///
-    /// The native path for an export too large to hold in memory: the body
-    /// goes to disk and the caller reads it back in chunks.
-    #[cfg(not(target_arch = "wasm32"))]
-    async fn sparql_tempfile(
-        &self,
-        query: &str,
-    ) -> Result<tempfile::NamedTempFile, RepositoryError> {
-        let body = self.sparql_body(query).await?;
-        let mut file = tempfile::NamedTempFile::new()
-            .map_err(|e| RepositoryError::parse(format!("tempfile create failed: {e}")))?;
-        file.write_all(&body)
-            .map_err(|e| RepositoryError::parse(format!("tempfile write failed: {e}")))?;
-        file.as_file_mut()
-            .rewind()
-            .map_err(|e| RepositoryError::parse(format!("tempfile rewind failed: {e}")))?;
-        Ok(file)
     }
 }
 

@@ -38,10 +38,5 @@ utoipa = { workspace = true, optional = true }
 # `tokio` drives async unit tests on `ports`.
 tokio = { workspace = true, features = ["macros", "rt"] }
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# The native transport spools a body to a temporary file rather than holding it
-# in memory. Native-only, so the wasm build does not carry it.
-tempfile = { workspace = true }
-
 [lints]
 workspace = true

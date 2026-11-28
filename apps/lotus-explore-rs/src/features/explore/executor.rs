@@ -23,6 +23,7 @@
 
 use crate::features::explore::service::{api_pipeline, results_pipeline};
 use crate::perf;
+use crate::repositories::AppRepository;
 use crate::services::search_telemetry as telemetry;
 use lotus_explore_core::explore::error::{DomainError, QueryPhase};
 use lotus_explore_core::explore::outcome::SearchOutcome;
@@ -31,11 +32,10 @@ use lotus_explore_core::explore::search_metrics::{SearchMetrics, emit_search_sum
 use lotus_explore_core::explore::service::{
     build_query::normalize_smiles, strategy::ExecutionStrategy,
 };
-use lotus_explore_core::ports::LotusRepository;
 
 pub struct SearchExecutor<R, P, G>
 where
-    R: LotusRepository,
+    R: AppRepository,
     P: Fn(QueryPhase),
     G: Fn(usize),
 {
@@ -47,7 +47,7 @@ where
 
 impl<R, P, G> SearchExecutor<R, P, G>
 where
-    R: LotusRepository,
+    R: AppRepository,
     P: Fn(QueryPhase),
     G: Fn(usize),
 {
@@ -131,7 +131,7 @@ where
 
 /// Execute the full search pipeline; returns a [`SearchOutcome`] or a
 /// [`DomainError`]. No locale strings are produced here.
-pub async fn do_search<R: LotusRepository>(
+pub async fn do_search<R: AppRepository>(
     request: &SearchRequest,
     repo: R,
     on_phase: impl Fn(QueryPhase),

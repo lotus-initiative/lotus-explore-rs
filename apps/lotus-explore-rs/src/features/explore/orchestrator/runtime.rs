@@ -12,6 +12,7 @@ use super::controller::SearchTaskController;
 use crate::features::explore::executor::do_search;
 use crate::features::explore::lifecycle::{ErrorHandlingOutcome, SearchLifecycleCoordinator};
 use crate::features::explore::search_state::dispatch_explore_action;
+use crate::repositories::AppRepository;
 use crate::repositories::hybrid::reset_wdqs_fallback_flag;
 use crate::services::search_telemetry as telemetry;
 use dioxus::prelude::*;
@@ -22,7 +23,6 @@ use lotus_explore_core::explore::outcome::SearchOutcome;
 use lotus_explore_core::explore::request::SearchRequest;
 use lotus_explore_core::explore::search_state::ExploreState;
 use lotus_explore_core::explore::service::finalize;
-use lotus_explore_core::ports::LotusRepository;
 use lotus_model::SearchCriteria;
 use std::time::Duration;
 
@@ -48,7 +48,7 @@ impl Drop for RunFinishGuard {
     clippy::needless_pass_by_value,
     reason = "task_controller is a cheap Rc handle passed by value across callers"
 )]
-pub fn start_search<R: LotusRepository>(
+pub fn start_search<R: AppRepository>(
     criteria: Signal<SearchCriteria>,
     command: SearchCommand,
     explore: Signal<ExploreState>,
@@ -98,7 +98,7 @@ fn dispatch_search_request(explore: Signal<ExploreState>, request: SearchRequest
     request.with_request_token(explore.peek().lifecycle.search_request_token)
 }
 
-async fn execute_search_with_retries<R: LotusRepository>(
+async fn execute_search_with_retries<R: AppRepository>(
     request: SearchRequest,
     repo: R,
     coordinator: SearchLifecycleCoordinator,

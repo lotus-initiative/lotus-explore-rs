@@ -10,10 +10,10 @@
 
 use super::{FetchResult, PlannedResultsFetch};
 use crate::perf;
+use crate::repositories::AppRepository;
 use crate::services::search_telemetry as telemetry;
 use lotus_explore_core::explore::error::{DomainError, ParseFault, QueryStage};
 use lotus_explore_core::explore::search_metrics::SearchMetrics;
-use lotus_explore_core::ports::LotusRepository;
 use lotus_model::ColumnarResultSet;
 // Named here because only the native fetch path streams a file; going through the
 // shared shims made it look unused on the wasm build.
@@ -36,7 +36,7 @@ struct ProcessedResults {
     parse_elapsed: Duration,
 }
 
-pub(super) async fn fetch_results<R: LotusRepository>(
+pub(super) async fn fetch_results<R: AppRepository>(
     repo: &R,
     plan: &PlannedResultsFetch<'_>,
     metrics: &mut SearchMetrics,
@@ -60,7 +60,7 @@ pub(super) async fn fetch_results<R: LotusRepository>(
     Ok(FetchResult::from_set(processed.set))
 }
 
-async fn fetch_results_csv<R: LotusRepository>(
+async fn fetch_results_csv<R: AppRepository>(
     repo: &R,
     plan: &PlannedResultsFetch<'_>,
 ) -> Result<FetchedResultsCsv, DomainError> {

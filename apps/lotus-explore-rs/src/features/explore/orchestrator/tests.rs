@@ -148,6 +148,9 @@ impl lotus_explore_core::ports::LotusRepository for PendingRepo {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+impl crate::repositories::AppRepository for PendingRepo {}
+
 type CapturedHarness = (
     Signal<ExploreState>,
     Signal<SearchCriteria>,

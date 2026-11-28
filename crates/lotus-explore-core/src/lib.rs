@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 #![doc = include_str!("../README.md")]
-// `ports::LotusRepository` exposes `async fn` returning `!Send` futures on
-// wasm32 because the browser transport and UI signals hold `Rc`/`RefCell`.
+// `ports::LotusRepository` exposes `async fn` transport methods (zero file I/O)
+// returning `!Send` futures on wasm32 because the browser transport and UI
+// signals hold `Rc`/`RefCell`.
 #![cfg_attr(
     target_arch = "wasm32",
     allow(
