@@ -173,23 +173,25 @@ fn serialize_metadata_csv(lines: &[MetaLine]) -> Result<String, ExportError> {
         .map_err(|e| ExportError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e)))
 }
 
-/// Run the full LOTUS export: fetch every table, index by QID, join, and
-/// serialize `frozen.csv` plus `frozen_metadata.csv`.
+/// Run the full LOTUS export and stream `frozen.csv` directly into
+/// `frozen_out`, returning `(frozen_metadata.csv, summary)`.
 ///
 /// `on_progress` is called before each of the [`EXPORT_QUERY_COUNT`] table
 /// requests with its name.
 ///
-/// The fetched tables, their indexes and the finished CSV are all in memory
-/// at once, so peak memory grows with the graph. The caller writes the returned
-/// strings to disk; this crate performs no file I/O, so it stays wasm-clean.
+/// The fetched tables and their indexes are still held in memory during the join
+/// and dropped immediately afterward, while `frozen.csv` streams directly to
+/// `frozen_out` without buffering the full output file in RAM. This crate
+/// performs no file I/O, so it stays wasm-clean.
 ///
 /// # Errors
-/// Returns [`ExportError`] when a fetch, a parse, or a serialization fails.
-pub async fn run_lotus_exporter<H: Http>(
+/// Returns [`ExportError`] when a fetch, a parse, or writing to `frozen_out` fails.
+pub async fn run_lotus_exporter_to_writer<H: Http, W: std::io::Write>(
     http: &H,
     options: &PipelineOptions<'_>,
+    frozen_out: &mut W,
     mut on_progress: impl FnMut(&'static str),
-) -> Result<(String, String, ExportSummary), ExportError> {
+) -> Result<(String, ExportSummary), ExportError> {
     let triplets = {
         let bytes = fetch_export_bytes(
             http,
@@ -239,8 +241,7 @@ pub async fn run_lotus_exporter<H: Http>(
         build_reference_index(&bytes)?
     };
 
-    let mut buffer = Vec::new();
-    let rows_written = write_joined_rows(&triplets, &compounds, &taxa, &references, &mut buffer)?;
+    let rows_written = write_joined_rows(&triplets, &compounds, &taxa, &references, frozen_out)?;
     let summary = ExportSummary {
         triplets: triplet_count,
         compounds: compounds.len(),
@@ -249,9 +250,6 @@ pub async fn run_lotus_exporter<H: Http>(
         rows_written,
     };
     drop((triplets, compounds, taxa, references));
-
-    let frozen_csv = String::from_utf8(buffer)
-        .map_err(|e| ExportError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e)))?;
 
     let meta_lines = vec![
         MetaLine {
@@ -277,6 +275,27 @@ pub async fn run_lotus_exporter<H: Http>(
     ];
     let metadata_csv = serialize_metadata_csv(&meta_lines)?;
 
+    Ok((metadata_csv, summary))
+}
+
+/// Run the full LOTUS export: fetch every table, index by QID, join, and
+/// serialize `frozen.csv` plus `frozen_metadata.csv` in memory.
+///
+/// For large exports where buffering `frozen.csv` in RAM is undesirable, prefer
+/// [`run_lotus_exporter_to_writer`].
+///
+/// # Errors
+/// Returns [`ExportError`] when a fetch, a parse, or a serialization fails.
+pub async fn run_lotus_exporter<H: Http>(
+    http: &H,
+    options: &PipelineOptions<'_>,
+    on_progress: impl FnMut(&'static str),
+) -> Result<(String, String, ExportSummary), ExportError> {
+    let mut buffer = Vec::new();
+    let (metadata_csv, summary) =
+        run_lotus_exporter_to_writer(http, options, &mut buffer, on_progress).await?;
+    let frozen_csv = String::from_utf8(buffer)
+        .map_err(|e| ExportError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e)))?;
     Ok((frozen_csv, metadata_csv, summary))
 }
 

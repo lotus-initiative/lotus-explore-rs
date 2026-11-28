@@ -129,6 +129,8 @@ the named test fails if it breaks.
 
 ## Known gaps (open, not fixed)
 
-- `lotus export` holds the whole graph in memory (docs say so).
+- `lotus export` indexes the four entity tables in memory during the join,
+  while `frozen.csv` output streams directly to disk via a same-directory
+  temporary file (`run_lotus_exporter_to_writer`).
 - `lotus-web-assets` fetches RDKit and Ketcher at `latest`, with no checksum
   and with redirects followed.

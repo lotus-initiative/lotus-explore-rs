@@ -317,10 +317,11 @@ The two files are:
 | `frozen.csv` | One row per compound–taxon–reference association |
 | `frozen_metadata.csv` | Export metadata: version, generated timestamp, source endpoint, row counts |
 
-Memory: the export does not stream. All four tables are fetched into memory,
-indexed, joined, and the whole of `frozen.csv` is built before anything is
-written, so peak memory grows with the size of the graph. Run it on a machine
-with room for several copies of the output file.
+Memory: the four SPARQL entity tables (`compound_taxon_reference`, `compounds`,
+`taxa`, `references`) are fetched and indexed in memory during the join, while
+`frozen.csv` is streamed directly to a same-directory temporary file and renamed
+atomically rather than buffered as a full output string in RAM. Run it on a
+machine with room for the indexed entity tables.
 
 ## export-pubchem-tree
 

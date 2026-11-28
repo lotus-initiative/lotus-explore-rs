@@ -917,6 +917,6 @@ Per the behavior-preservation contract, the following cross-crate discrepancies 
 
 ## 8. Residual Debt & Risk
 
-- **In-memory four-table join (`crates/lotus-export/src/pipeline/mod.rs`):** While raw byte payloads and lookup maps are now dropped at the earliest safe phase boundaries (DEBT-22), `run_lotus_exporter` still holds all indexed tables simultaneously in RAM and serializes `frozen.csv` in memory per its wasm-clean contract.
+- **In-memory four-table join (`crates/lotus-export/src/pipeline/mod.rs`):** While raw byte payloads and lookup maps are dropped at phase boundaries (DEBT-22) and `run_lotus_exporter_to_writer` now streams `frozen.csv` directly to a writer (`run_lotus_exporter` retains the buffered wrapper), the pipeline still holds the four indexed tables simultaneously in RAM during the join.
 - **Divergent cross-surface logic (`FINDING-01` .. `FINDING-03`):** Functional differences between CLI/server (`lotus-search`) and browser (`apps/lotus-explore-rs` / `lotus-explore-core`) remain open until maintainer confirmation of the intended scientific behavior.
 - **WASM bundle size / `apps/lotus-explore-rs` mutant coverage:** Dioxus UI components (`~2,700` mutants) remain excluded from default `./mk mutants` via `.cargo/mutants.toml` (`./mk local:mutants-ui` remains opt-in); release WASM compilation and packaging were verified via `./mk local:lint-wasm` and `./mk wasm` (`dx build --release`).

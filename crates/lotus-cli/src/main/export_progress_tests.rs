@@ -118,3 +118,109 @@ fn write_pubchem_trees_writes_all_six_json_files_atomically() {
     let count = std::fs::read_dir(&out_dir).expect("read trees dir").count();
     assert_eq!(count, 6, "only the 6 tree JSON files may exist");
 }
+
+#[tokio::test]
+#[allow(clippy::expect_used)]
+async fn run_export_to_dir_streams_frozen_csv_and_metadata_atomically() {
+    let replies = vec![
+        (
+            200,
+            "compound_inchikey,compound,taxon,reference\nIK1,http://www.wikidata.org/entity/Q1,http://www.wikidata.org/entity/Q2,http://www.wikidata.org/entity/Q3\n",
+        ),
+        (
+            200,
+            "compound,compound_smiles_can,compound_smiles_iso,compound_cid\nhttp://www.wikidata.org/entity/Q1,CCO,,12\n",
+        ),
+        (
+            200,
+            "taxon,taxon_name,taxon_ncbi,taxon_ott,taxon_gbif,taxon_parent,taxon_rank,taxon_rank_label\nhttp://www.wikidata.org/entity/Q2,Gentiana lutea,4204,,,,,,\n",
+        ),
+        (
+            200,
+            "reference,doi,pmid,pmcid,title,date,journal,journal_label\nhttp://www.wikidata.org/entity/Q3,10.1/a,,,,2026-01-01,,\n",
+        ),
+    ];
+    let http = lotus_search::testing::Scripted::new(replies);
+    let options = lotus_export::pipeline::PipelineOptions {
+        endpoint: lotus_search::Endpoint::new(lotus_search::Service::Qlever),
+        now: "2026-03-04T05:06:07Z",
+        year: 2026,
+    };
+    let dir = tempfile::TempDir::new().expect("tempdir");
+    let out_dir = dir.path().join("export");
+    let mut progress =
+        ExportProgress::new(Vec::new(), true, lotus_export::pipeline::EXPORT_QUERY_COUNT);
+
+    let summary = crate::export_cmd::run_export_to_dir(&http, &options, &out_dir, &mut progress)
+        .await
+        .expect("streaming export succeeds");
+
+    assert_eq!(summary.rows_written, 1);
+    assert_eq!(summary.compounds, 1);
+    assert_eq!(summary.taxa, 1);
+    assert_eq!(summary.references, 1);
+    let frozen = std::fs::read_to_string(out_dir.join("frozen.csv")).expect("frozen.csv readable");
+    assert!(frozen.contains("Q1,IK1,CCO,,12,Q2,Gentiana lutea,4204"));
+    let meta = std::fs::read_to_string(out_dir.join("frozen_metadata.csv"))
+        .expect("frozen_metadata.csv readable");
+    assert!(meta.contains("rows_written,1"));
+    assert!(
+        String::from_utf8_lossy(&progress.writer).contains("3/4 Fetching references"),
+        "progress bar must advance across all 4 tables"
+    );
+    assert_eq!(
+        std::fs::read_dir(&out_dir).expect("read dir").count(),
+        2,
+        "only frozen.csv and frozen_metadata.csv may exist"
+    );
+}
+
+#[tokio::test]
+#[allow(clippy::expect_used)]
+async fn run_export_to_dir_preserves_existing_files_and_cleans_up_on_fetch_error() {
+    let dir = tempfile::TempDir::new().expect("tempdir");
+    let out_dir = dir.path().join("export");
+    std::fs::create_dir_all(&out_dir).expect("create export dir");
+    std::fs::write(out_dir.join("frozen.csv"), b"existing-frozen").expect("seed frozen");
+    std::fs::write(out_dir.join("frozen_metadata.csv"), b"existing-meta").expect("seed meta");
+
+    let http = lotus_search::testing::Scripted::new(vec![(400, "bad query")]);
+    let options = lotus_export::pipeline::PipelineOptions {
+        endpoint: lotus_search::Endpoint::new(lotus_search::Service::Qlever),
+        now: "2026-03-04T05:06:07Z",
+        year: 2026,
+    };
+    let mut progress = ExportProgress::new(
+        Vec::new(),
+        false,
+        lotus_export::pipeline::EXPORT_QUERY_COUNT,
+    );
+
+    crate::export_cmd::run_export_to_dir(&http, &options, &out_dir, &mut progress)
+        .await
+        .expect_err("fetch failure must fail export");
+
+    assert_eq!(
+        std::fs::read(out_dir.join("frozen.csv")).expect("frozen preserved"),
+        b"existing-frozen"
+    );
+    assert_eq!(
+        std::fs::read(out_dir.join("frozen_metadata.csv")).expect("meta preserved"),
+        b"existing-meta"
+    );
+    assert_eq!(
+        std::fs::read_dir(&out_dir).expect("read dir").count(),
+        2,
+        "failed export must leave zero temporary files behind"
+    );
+
+    let missing_dir = dir.path().join("uncreated-export");
+    let http_missing = lotus_search::testing::Scripted::new(vec![(400, "bad query")]);
+    crate::export_cmd::run_export_to_dir(&http_missing, &options, &missing_dir, &mut progress)
+        .await
+        .expect_err("fetch failure must fail export");
+    assert!(
+        !missing_dir.exists(),
+        "failed fetch must not create a new output directory"
+    );
+}

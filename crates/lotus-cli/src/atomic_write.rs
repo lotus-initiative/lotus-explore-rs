@@ -26,6 +26,17 @@ pub fn write_bytes_atomic(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
     })
 }
 
+/// `fsync` `tmp` and atomically rename it onto `path`.
+fn sync_and_persist(tmp: tempfile::NamedTempFile, path: &Path) -> anyhow::Result<()> {
+    tmp.as_file()
+        .sync_all()
+        .with_context(|| format!("could not sync temporary output for {}", path.display()))?;
+
+    tmp.persist(path)
+        .map_err(|err| anyhow::anyhow!("could not write {}: {}", path.display(), err.error))?;
+    Ok(())
+}
+
 /// Stream output into a same-directory temporary file, flush and `sync_all` it,
 /// and atomically replace `path` only if `write_fn` succeeds.
 pub fn write_with_atomic(
@@ -49,20 +60,71 @@ pub fn write_with_atomic(
             .with_context(|| format!("could not flush temporary output for {}", path.display()))?;
     }
 
-    tmp.as_file()
-        .sync_all()
-        .with_context(|| format!("could not sync temporary output for {}", path.display()))?;
+    sync_and_persist(tmp, path)
+}
 
-    tmp.persist(path)
-        .map_err(|err| anyhow::anyhow!("could not write {}: {}", path.display(), err.error))?;
-    Ok(())
+/// Buffered same-directory temporary file writer that creates the parent
+/// directory and temporary file only on the first `write` call.
+///
+/// If an upstream operation fails before any bytes are written, no directory or
+/// temporary file is created on disk.
+pub struct LazyAtomicWriter<'a> {
+    target: &'a Path,
+    inner: Option<BufWriter<tempfile::NamedTempFile>>,
+}
+
+impl<'a> LazyAtomicWriter<'a> {
+    /// Prepare a lazy atomic writer targeting `target`.
+    #[must_use]
+    pub const fn new(target: &'a Path) -> Self {
+        Self {
+            target,
+            inner: None,
+        }
+    }
+
+    /// Flush buffered bytes, `sync_all`, and atomically persist onto `target`.
+    pub fn finish(mut self) -> anyhow::Result<()> {
+        let Some(writer) = self.inner.take() else {
+            return write_bytes_atomic(self.target, &[]);
+        };
+        let tmp = writer.into_inner().map_err(|err| {
+            anyhow::anyhow!(
+                "could not flush temporary output for {}: {}",
+                self.target.display(),
+                err.error()
+            )
+        })?;
+        sync_and_persist(tmp, self.target)
+    }
+}
+
+impl Write for LazyAtomicWriter<'_> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        if self.inner.is_none() {
+            let parent = parent_dir_for(self.target);
+            std::fs::create_dir_all(parent)?;
+            let tmp = tempfile::Builder::new()
+                .prefix(".lotus-tmp-")
+                .tempfile_in(parent)?;
+            self.inner = Some(BufWriter::new(tmp));
+        }
+        let Some(writer) = self.inner.as_mut() else {
+            unreachable!("inner writer initialized immediately above");
+        };
+        writer.write(buf)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.as_mut().map_or(Ok(()), Write::flush)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used)]
 
-    use super::{parent_dir_for, write_bytes_atomic, write_with_atomic};
+    use super::{LazyAtomicWriter, parent_dir_for, write_bytes_atomic, write_with_atomic};
     use std::io::Write as _;
     use std::path::Path;
 
@@ -134,6 +196,53 @@ mod tests {
             entries.len(),
             1,
             "temporary file must be removed on failure"
+        );
+    }
+
+    #[test]
+    fn lazy_atomic_writer_defers_dir_creation_until_first_write_and_flushes() {
+        let dir = tempfile::TempDir::new().expect("tempdir");
+        let missing_dir = dir.path().join("never-created");
+        let target = missing_dir.join("out.csv");
+
+        let mut unused = LazyAtomicWriter::new(&target);
+        unused.flush().expect("flush before write is a no-op");
+        drop(unused);
+        assert!(
+            !missing_dir.exists(),
+            "dropping LazyAtomicWriter with no writes must not create parent directory"
+        );
+
+        let empty_target = dir.path().join("empty/out.csv");
+        LazyAtomicWriter::new(&empty_target)
+            .finish()
+            .expect("finish with zero writes writes empty file");
+        assert_eq!(
+            std::fs::read(&empty_target).expect("empty target readable"),
+            b""
+        );
+
+        let streamed_dir = dir.path().join("streamed");
+        let streamed_target = streamed_dir.join("out.csv");
+        let mut writer = LazyAtomicWriter::new(&streamed_target);
+        writer.write_all(b"hello ").expect("first write");
+        writer.flush().expect("flush");
+        let staged_path = std::fs::read_dir(&streamed_dir)
+            .expect("read staged dir")
+            .next()
+            .expect("staged temp file exists")
+            .expect("dir entry")
+            .path();
+        assert_eq!(
+            std::fs::read(&staged_path).expect("staged temp file readable"),
+            b"hello ",
+            "flush must push buffered bytes to the staged tempfile"
+        );
+        writer.write_all(b"world").expect("second write");
+        writer.finish().expect("finish persists");
+        assert_eq!(
+            std::fs::read(&streamed_target).expect("streamed target readable"),
+            b"hello world"
         );
     }
 }

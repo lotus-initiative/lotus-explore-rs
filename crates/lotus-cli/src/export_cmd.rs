@@ -86,30 +86,21 @@ pub async fn export(args: ExportArgs) -> anyhow::Result<ExitCode> {
         is_terminal,
         lotus_export::pipeline::EXPORT_QUERY_COUNT,
     );
-    let result = lotus_export::pipeline::run_lotus_exporter(
-        &http,
-        &lotus_export::pipeline::PipelineOptions {
-            endpoint,
-            now: &now,
-            year,
-        },
-        |table| progress.step(table),
-    )
-    .await;
-    progress.finish();
-    let (frozen_csv, metadata_csv, summary) = result?;
-
     let output_dir = args
         .output
         .as_deref()
         .unwrap_or_else(|| std::path::Path::new("."));
-    std::fs::create_dir_all(output_dir)?;
+    let options = lotus_export::pipeline::PipelineOptions {
+        endpoint,
+        now: &now,
+        year,
+    };
+    let result = run_export_to_dir(&http, &options, output_dir, &mut progress).await;
+    progress.finish();
+    let summary = result?;
 
     let frozen_path = output_dir.join("frozen.csv");
     let metadata_path = output_dir.join("frozen_metadata.csv");
-    crate::atomic_write::write_bytes_atomic(&frozen_path, frozen_csv.as_bytes())?;
-    crate::atomic_write::write_bytes_atomic(&metadata_path, metadata_csv.as_bytes())?;
-
     eprintln!(
         "lotus: wrote {} rows ({} compounds, {} taxa, {} references) to {} and {}",
         summary.rows_written,
@@ -120,6 +111,31 @@ pub async fn export(args: ExportArgs) -> anyhow::Result<ExitCode> {
         metadata_path.display(),
     );
     Ok(ExitCode::SUCCESS)
+}
+
+/// Stream `frozen.csv` directly into a same-directory temporary file, sync and
+/// persist it atomically, then write `frozen_metadata.csv` atomically.
+pub async fn run_export_to_dir<H: lotus_search::Http, W: Write>(
+    http: &H,
+    options: &lotus_export::pipeline::PipelineOptions<'_>,
+    output_dir: &std::path::Path,
+    progress: &mut ExportProgress<W>,
+) -> anyhow::Result<lotus_export::pipeline::ExportSummary> {
+    let frozen_path = output_dir.join("frozen.csv");
+    let metadata_path = output_dir.join("frozen_metadata.csv");
+
+    let mut frozen_writer = crate::atomic_write::LazyAtomicWriter::new(&frozen_path);
+    let (metadata_csv, summary) = lotus_export::pipeline::run_lotus_exporter_to_writer(
+        http,
+        options,
+        &mut frozen_writer,
+        |table| progress.step(table),
+    )
+    .await?;
+
+    frozen_writer.finish()?;
+    crate::atomic_write::write_bytes_atomic(&metadata_path, metadata_csv.as_bytes())?;
+    Ok(summary)
 }
 
 /// Build `PubChem`-format trees (biological, chemical, `NPClassifier`) as `JSON`,

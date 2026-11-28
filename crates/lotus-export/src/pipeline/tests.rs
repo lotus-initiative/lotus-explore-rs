@@ -248,3 +248,78 @@ async fn pipeline_rejects_missing_columns_and_strips_utf8_bom() {
         "missing triplet column must return MissingColumn, got: {err:?}"
     );
 }
+
+#[tokio::test]
+async fn run_lotus_exporter_to_writer_is_bit_identical_to_run_lotus_exporter() {
+    let triplets = triplet_csv();
+    let compounds = compounds_csv();
+    let taxa = taxa_csv();
+    let references = references_csv();
+    let replies = vec![
+        csv(200, &triplets),
+        csv(200, &compounds),
+        csv(200, &taxa),
+        csv(200, &references),
+    ];
+    let http_mem = script(replies.clone());
+    let http_stream = script(replies);
+
+    let mut stages_mem = Vec::new();
+    let (frozen_csv, metadata_csv, summary) =
+        run_lotus_exporter(&http_mem, &options(), |table| stages_mem.push(table))
+            .await
+            .expect("buffered exporter succeeds");
+
+    let mut streamed_bytes = Vec::new();
+    let mut stages_stream = Vec::new();
+    let (streamed_meta, streamed_summary) =
+        run_lotus_exporter_to_writer(&http_stream, &options(), &mut streamed_bytes, |table| {
+            stages_stream.push(table);
+        })
+        .await
+        .expect("streaming exporter succeeds");
+
+    assert_eq!(stages_stream, stages_mem);
+    assert_eq!(
+        String::from_utf8(streamed_bytes).expect("utf-8 csv"),
+        frozen_csv
+    );
+    assert_eq!(streamed_meta, metadata_csv);
+    assert_eq!(streamed_summary.triplets, summary.triplets);
+    assert_eq!(streamed_summary.compounds, summary.compounds);
+    assert_eq!(streamed_summary.taxa, summary.taxa);
+    assert_eq!(streamed_summary.references, summary.references);
+    assert_eq!(streamed_summary.rows_written, summary.rows_written);
+}
+
+struct FailingWriter;
+
+impl std::io::Write for FailingWriter {
+    fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
+        Err(std::io::Error::other("disk full"))
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn run_lotus_exporter_to_writer_propagates_write_errors() {
+    let http = script(vec![
+        csv(200, &triplet_csv()),
+        csv(200, &compounds_csv()),
+        csv(200, &taxa_csv()),
+        csv(200, &references_csv()),
+    ]);
+    let mut writer = FailingWriter;
+
+    let err = run_lotus_exporter_to_writer(&http, &options(), &mut writer, |_| {})
+        .await
+        .expect_err("write failure must propagate");
+    assert!(
+        matches!(err, ExportError::Io(_)),
+        "expected Io error, got: {err:?}"
+    );
+    assert!(err.to_string().contains("disk full"));
+}
