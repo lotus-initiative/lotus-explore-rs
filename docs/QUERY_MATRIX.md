@@ -9,17 +9,17 @@ changing which results are returned.
 | taxon    | structure | reference | occurrence |
 | -------- | --------- | --------- | ---------- |
 | absent   | absent    | absent    | optional   |
-| absent   | absent    | present   | optional   |
+| absent   | absent    | present   | required   |
 | absent   | present   | absent    | optional   |
-| absent   | present   | present   | optional   |
+| absent   | present   | present   | required   |
 | specific | absent    | absent    | required   |
 | specific | absent    | present   | required   |
 | specific | present   | absent    | required   |
 | specific | present   | present   | required   |
 | "*"      | absent    | absent    | required   |
 | "*"      | absent    | present   | required   |
-| "*"      | present   | absent    | optional   |
-| "*"      | present   | present   | optional   |
+| "*"      | present   | absent    | required   |
+| "*"      | present   | present   | required   |
 
 ## How to read it
 
@@ -31,16 +31,14 @@ cells instead of being dropped.
 
 Three rules produce the whole column:
 
-1. **A named taxon requires an occurrence**, with or without a structure. A match
-   that is not an occurrence in the requested taxon is not an answer.
-2. **No named taxon makes it optional**, because a compound nobody has tied to an
-   organism is one of the things being asked for.
-3. **`*` requires an occurrence unless a structure is given.** `*` is the
-   explicit request for what has been reported, so it keeps requiring one. With a
-   structure there is no taxon to filter by and "every taxon" is expressed by not
-   filtering, which leaves the occurrence optional.
-
-Rule 3 is why the last two rows differ from the two above them.
+1. **A named taxon or `*` requires an occurrence**, with or without a structure.
+   A match that is not an occurrence in the requested taxon (or any recorded
+   taxon for `*`) is not an answer.
+2. **A reference requires an occurrence**, with or without a taxon or structure,
+   because `?r` is bound inside the occurrence block and `FILTER(BOUND(?statement_id))`
+   excludes unbound occurrences.
+3. **No taxon and no reference makes it optional**, because a compound nobody
+   has tied to an organism is one of the things being asked for.
 
 ## A reference is a constraint on `?r`, not a filter on a projected value
 
@@ -68,11 +66,9 @@ instead of the narrower one it documents. The fix reads `criteria.taxon`, and
 `a_wildcard_taxon_requires_an_occurrence_and_an_empty_taxon_does_not` in
 `matrix.rs` is the test that fails without it.
 
-The same gap exists in the structure branch and is **not** fixed, on purpose:
-there a wildcard is already expressed by not filtering the taxon, and routing it
-through the root taxon `Q2382443` would require an occurrence and so could return
-fewer compounds than "every taxon" is supposed to. That is a judgement about
-result size rather than a bug fix, so it is left open.
+In the structure and exact-compound branches, `*` is passed as `Some("*")`
+(without expanding a `P171*` closure over Biota `Q2382443`), so `p:P703` is
+required directly whenever `taxon` is `*` or a `reference` is set.
 
 ## The empty-taxon cells return the whole graph
 
@@ -137,8 +133,9 @@ plus **orthogonal filter layers**, and the layers compose with any shape.
 | `*`                           | none                                 | required     | no                |
 | named taxon, nomenclature on  | nomenclatural subquery, then `P171*` | required     | no                |
 | named taxon, nomenclature off | bare `P171*`                         | required     | no                |
-| structure only                | none                                 | **optional** | yes               |
-| structure + named taxon       | nomenclatural subquery, then `P171*` | required     | yes               |
+| structure only (no taxon, no ref) | none                               | **optional** | yes               |
+| structure + `*`                   | none                               | required     | yes               |
+| structure + named taxon           | nomenclatural subquery, then `P171*` | required     | yes               |
 
 | Filter layer | What it adds                                                           | Composes with |
 | ------------ | ---------------------------------------------------------------------- | ------------- |

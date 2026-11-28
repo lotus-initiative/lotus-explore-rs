@@ -203,7 +203,7 @@ fn the_wildcard_taxon_with_no_structure_is_exactly_the_all_compounds_query() {
 }
 
 #[test]
-fn an_exact_search_filters_by_a_real_taxon_and_not_by_the_wildcard() {
+fn an_exact_search_filters_by_real_taxon_or_wildcard_and_keeps_empty_optional() {
     let crit = SearchCriteria {
         structure: "amarogentina".into(),
         ..SearchCriteria::up_to_year(YEAR)
@@ -217,12 +217,28 @@ fn an_exact_search_filters_by_a_real_taxon_and_not_by_the_wildcard() {
     let nomenclature = lotus_query::Nomenclature::from(&crit);
 
     assert_eq!(
+        build_sparql_query(&resolved, &crit, None),
+        lotus_query::exact_compounds_query(&compounds, None),
+        "empty taxon and empty reference must leave occurrence optional"
+    );
+    assert_eq!(
         build_sparql_query(&resolved, &crit, Some("Q156598")),
         lotus_query::exact_compounds_query(&compounds, Some(("Q156598", &nomenclature)))
     );
     assert_eq!(
         build_sparql_query(&resolved, &crit, Some("*")),
-        lotus_query::exact_compounds_query(&compounds, None)
+        lotus_query::exact_compounds_query(&compounds, Some(("*", &nomenclature))),
+        "wildcard taxon must require an occurrence in Exact mode without P171* closure"
+    );
+
+    let wildcard_text = SearchCriteria {
+        taxon: " * ".into(),
+        ..crit.clone()
+    };
+    assert_eq!(
+        build_sparql_query(&resolved, &wildcard_text, None),
+        lotus_query::exact_compounds_query(&compounds, Some(("*", &nomenclature))),
+        "unresolved wildcard text must require an occurrence in Exact mode"
     );
 
     let with_ref = SearchCriteria {
@@ -274,4 +290,71 @@ fn server_filters_are_the_query_crates_filters() {
     let filtered = apply_server_filters(&base, &crit, YEAR);
     assert_eq!(filtered, lotus_query::with_filters(&base, &crit, YEAR));
     assert_ne!(filtered, base, "a mass range adds a constraint");
+}
+
+#[test]
+fn build_sparql_query_matches_lotus_search_across_the_matrix() {
+    let taxa = [
+        ("", None, None),
+        ("*", Some("*"), None),
+        (" * ", None, None),
+        ("Q156598", Some("Q156598"), Some("Q156598")),
+    ];
+    let structures = [
+        (
+            "",
+            SmilesSearchType::Exact,
+            ResolvedStructure::unresolved(""),
+            lotus_search::ResolvedInputs::default(),
+        ),
+        (
+            "CCO",
+            SmilesSearchType::Substructure,
+            ResolvedStructure::unresolved("CCO"),
+            lotus_search::ResolvedInputs::default(),
+        ),
+        (
+            "amarogentina",
+            SmilesSearchType::Exact,
+            ResolvedStructure {
+                compound: Some("Q3613679".into()),
+                compounds: vec!["Q3613679".into()],
+                structure: "CCO".into(),
+            },
+            lotus_search::ResolvedInputs {
+                compounds: vec!["Q3613679".into()],
+                smiles: Some("CCO".into()),
+                reference_qid: None,
+            },
+        ),
+    ];
+    let references = ["", "Q999"];
+
+    for (taxon_input, web_qid, search_qid) in taxa {
+        for (structure_input, mode, resolved, resolved_inputs) in &structures {
+            for reference in references {
+                let crit = SearchCriteria {
+                    taxon: taxon_input.into(),
+                    structure: (*structure_input).into(),
+                    structure_search: *mode,
+                    reference: reference.into(),
+                    ..SearchCriteria::up_to_year(YEAR)
+                };
+                let web_query = apply_server_filters(
+                    &build_sparql_query(resolved, &crit, web_qid),
+                    &crit,
+                    YEAR,
+                );
+                let search_query = lotus_search::build_execution_query_with(
+                    &lotus_search::SearchRequest::new(crit, YEAR),
+                    search_qid,
+                    resolved_inputs,
+                );
+                assert_eq!(
+                    web_query, search_query,
+                    "web and lotus-search queries diverged for taxon={taxon_input:?} web_qid={web_qid:?} structure={structure_input:?} mode={mode:?} reference={reference:?}"
+                );
+            }
+        }
+    }
 }
