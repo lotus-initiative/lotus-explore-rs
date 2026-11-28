@@ -43,7 +43,7 @@ Baseline commit: `908ecec` (`main`, matching `origin/main`)
 | `GAP-02` | FINDING | `crates/lotus-explore-core/src/explore/service/build_query.rs`, `docs/QUERY_MATRIX.md` | `build_sparql_query` drops `taxon = "*"` to optional `P703` in `Exact` mode, diverging from `lotus-search` and web `Substructure`/`Similarity`; `docs/QUERY_MATRIX.md` lists 4 cells as `optional` that `crates/lotus-search/tests/matrix.rs` asserts `required` | M1 | done | `17a57ff` |
 | `GAP-03` | DEBT-BLOCKER | `crates/lotus-explore-core/Cargo.toml`, `crates/lotus-explore-core/src/ports.rs` | Native-only `tempfile` dependency and native tempfile-spool port method violated the zero-I/O contract of `lotus-explore-core`; used only by `apps/lotus-explore-rs` | M2 | done | `fce0bdf` |
 | `GAP-04` | MISSING | `crates/lotus-cli/src/{archive_cmd.rs,export_cmd.rs,curate/mod.rs}` | All four CLI output writers write directly in place via `std::fs::write` or `std::fs::File::create`, risking truncated files on failure (`.github/ai/PITFALLS.md` Known gap #3) | M3 | done | `69fb0fd` |
-| `GAP-05` | MISSING | `crates/lotus-export/src/pipeline/mod.rs`, `crates/lotus-cli/src/export_cmd.rs` | `run_lotus_exporter` materializes the full `frozen.csv` payload in a heap `Vec<u8>` and `String` alongside all four entity tables even though `write_joined_rows` streams to `W: Write` (`.github/ai/PITFALLS.md` Known gap #1) | M3 | done | Slice 5 |
+| `GAP-05` | MISSING | `crates/lotus-export/src/pipeline/mod.rs`, `crates/lotus-cli/src/export_cmd.rs` | `run_lotus_exporter` materializes the full `frozen.csv` payload in a heap `Vec<u8>` and `String` alongside all four entity tables even though `write_joined_rows` streams to `W: Write` (`.github/ai/PITFALLS.md` Known gap #1) | M3 | done | `5874c2c` |
 | `GAP-06` | FINDING | `crates/lotus-search/src/search/resolve_taxon.rs`, `apps/lotus-explore-rs/src/features/explore/service/resolve_taxon/match_selection.rs` | `lotus-search` uses ASCII case-folding (`eq_ignore_ascii_case`) and `candidates.len() > 1` for ambiguity, whereas the web app uses Unicode case-folding, prefers `TaxonNameSource::Scientific`, and checks `exact > 1 \|\| (exact == 0 && matches.len() > 1)` | M1 | blocked (`OQ-1`) | — |
 | `GAP-07` | MISSING | `crates/lotus-web-assets/src/fetch_assets/{vendor.rs,ketcher.rs}` | `fetch-assets` pulls RDKit, Ketcher, and Citation.js at `latest`/`main` without pinned default versions or SHA-256 verification (`.github/ai/PITFALLS.md` Known gap #2) | M4 | blocked (`OQ-3`) | — |
 | `GAP-08` | MISSING | `crates/lotus-search/tests/matrix.rs`, `docs/QUERY_MATRIX.md` | Matrix tests check balanced braces/parens and scoped `^` rather than full SPARQL 1.1 grammar (`spargebra`); set completeness over live data is unverified against a local QLever instance | M4 | blocked (`OQ-4`) | — |
@@ -60,24 +60,24 @@ Baseline commit: `908ecec` (`main`, matching `origin/main`)
 | Slice 2 | `GAP-02` | `build_sparql_query` matches `lotus-search` across all 12 matrix cells including `taxon = "*"` in `Exact` mode; `docs/QUERY_MATRIX.md` matches `matrix.rs` | `build_sparql_query_matches_lotus_search_across_the_matrix` (24 cross-surface exact SPARQL parity cases), updated `an_exact_search_filters_by_real_taxon_or_wildcard_and_keeps_empty_optional` | `docs/QUERY_MATRIX.md`, `PROGRESS.md` | `./mk check -p lotus-explore-core`, `./mk test-fast -p lotus-explore-core`, `./mk test-fast -p lotus-search`, `./mk test-fast -p lotus-explore-rs`, `./mk refquiem`, `./mk mutants-diff --iterate` (5 caught, 0 missed) | `17a57ff` |
 | Slice 3 | `GAP-03` | `lotus-explore-core` drops `tempfile` dependency and `sparql_tempfile`; app-local `AppRepository` owns native spooling | `default_sparql_tempfile_spools_body_and_rewinds`, `default_sparql_tempfile_propagates_transport_error` in `apps/lotus-explore-rs/src/repositories/mod.rs` | Docstrings on `AppRepository`, `apps/lotus-explore-rs/docs/ARCHITECTURE.md`, `CONTRIBUTING.md`, `PROGRESS.md` | `./mk check`, `./mk local:boundary`, `./mk local:lint-wasm`, `./mk test-fast -p lotus-explore-core`, `./mk test-fast -p lotus-explore-rs`, `./mk refquiem`, `./mk mutants-diff --iterate` (0 surviving) | `fce0bdf` |
 | Slice 4 | `GAP-04` | All CLI output files (`archive`, `export`, `export-pubchem-tree`, `curate --output`) write atomically via same-directory tempfiles | `parent_dir_for_handles_bare_and_nested_paths`, `write_bytes_atomic_creates_nested_dirs_and_writes_exact_bytes`, `write_bytes_atomic_overwrites_existing_file_without_temp_debris`, `write_with_atomic_preserves_existing_file_and_cleans_up_on_writer_error`, `curate_run_writes_output_file_atomically_in_nested_dir`, `write_pubchem_trees_writes_all_six_json_files_atomically` | `.github/ai/PITFALLS.md`, `docs/cli.md`, `PROGRESS.md` | `./mk check -p lotus-cli`, `./mk test-fast -p lotus-cli`, `./mk local:license-headers`, `./mk refquiem`, `./mk mutants-diff --iterate` (8 caught, 1 unviable, 0 missed) | `69fb0fd` |
-| Slice 5 | `GAP-05` | `lotus-export` exposes streaming `run_lotus_exporter_to_writer`; `lotus export` streams `frozen.csv` to a same-directory tempfile | `run_lotus_exporter_to_writer_is_bit_identical_to_run_lotus_exporter`, `run_lotus_exporter_to_writer_propagates_write_errors`, `run_export_to_dir_streams_frozen_csv_and_metadata_atomically`, `run_export_to_dir_preserves_existing_files_and_cleans_up_on_fetch_error`, `lazy_atomic_writer_defers_dir_creation_until_first_write_and_flushes` | Docstrings on `run_lotus_exporter_to_writer` and `LazyAtomicWriter`, `docs/cli.md`, `.github/ai/PITFALLS.md`, `DEBT.md`, `PROGRESS.md` | `./mk check -p lotus-export`, `./mk check -p lotus-cli`, `./mk test-fast -p lotus-export`, `./mk test-fast -p lotus-cli`, `./mk local:lint-wasm`, `./mk refquiem`, `./mk mutants-diff --iterate` (15 caught, 0 missed) | pending commit |
+| Slice 5 | `GAP-05` | `lotus-export` exposes streaming `run_lotus_exporter_to_writer`; `lotus export` streams `frozen.csv` to a same-directory tempfile | `run_lotus_exporter_to_writer_is_bit_identical_to_run_lotus_exporter`, `run_lotus_exporter_to_writer_propagates_write_errors`, `run_export_to_dir_streams_frozen_csv_and_metadata_atomically`, `run_export_to_dir_preserves_existing_files_and_cleans_up_on_fetch_error`, `lazy_atomic_writer_defers_dir_creation_until_first_write_and_flushes` | Docstrings on `run_lotus_exporter_to_writer` and `LazyAtomicWriter`, `docs/cli.md`, `.github/ai/PITFALLS.md`, `DEBT.md`, `PROGRESS.md` | `./mk check`, `./mk test`, `./mk local:lint-wasm`, `./mk refquiem`, `./mk ci`, `./mk mutants-diff` (36 caught, 2 unviable, 0 missed across `908ecec..HEAD`) | `5874c2c`, `9c96f4b` |
 
 ---
 
 ## 4. Metrics before -> after
 
-| Metric | Baseline (`908ecec`) | After Slices 1–5 | Delta |
+| Metric | Baseline (`908ecec`) | After Slices 1–5 (`9c96f4b`) | Delta |
 | --- | --- | --- | --- |
-| Tracked files (`git ls-files`) | 793 | — | — |
-| `./mk check` real time | 7.15s | — | — |
-| `./mk test` real time | 49.71s | — | — |
-| Test count (`nextest` + doctests) | 1,945 + 8 | — | — |
-| TODO/FIXME/HACK/XXX count (`crates/`, `apps/`) | 0 | — | — |
-| Production `unsafe` count | 0 | — | — |
-| Non-test `#[allow(` count | 1 (`apps/lotus-explore-rs/build.rs:9`) | — | — |
-| Banned-vocabulary sweep hits | 0 | — | — |
-| `lotus-explore-core` native `tempfile` dep | present | — | — |
-| `mutants-diff` (`908ecec..HEAD`) | — | — | — |
+| Tracked files (`git ls-files`) | 793 | 796 | +3 (`PROGRESS.md`, `atomic_write.rs`, `atomic_write/tests.rs`) |
+| `./mk check` real time | 7.15s | 4.22s | -2.93s (warm) |
+| `./mk test` real time | 49.71s | 30.42s | -19.29s |
+| Test count (`nextest` + doctests) | 1,945 + 8 | 1,961 + 8 | +16 nextest (+1 server route test) |
+| TODO/FIXME/HACK/XXX count (`crates/`, `apps/`) | 0 | 0 | 0 |
+| Production `unsafe` count | 0 | 0 | 0 |
+| Non-test `#[allow(` count | 1 (`apps/lotus-explore-rs/build.rs:9`) | 1 (`apps/lotus-explore-rs/build.rs:9`) | 0 |
+| Banned-vocabulary sweep hits | 0 | 0 | 0 |
+| `lotus-explore-core` native `tempfile` dep | present | removed | eliminated |
+| `mutants-diff` (`908ecec..HEAD`) | — | 38 tested: 36 caught, 2 unviable, 0 missed | 0 survivors |
 
 ---
 
