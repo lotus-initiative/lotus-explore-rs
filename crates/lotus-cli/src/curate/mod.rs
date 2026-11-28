@@ -161,9 +161,9 @@ pub async fn run(args: &CurateArgs) -> anyhow::Result<ExitCode> {
     }
 
     if let Some(path) = &args.output {
-        let mut file = std::fs::File::create(path)
-            .map_err(|e| anyhow::anyhow!("could not write {}: {e}", path.display()))?;
-        write_report(&mut file, &report, args.format)?;
+        crate::atomic_write::write_with_atomic(path, |writer| {
+            write_report(writer, &report, args.format)
+        })?;
     } else {
         let stdout = io::stdout();
         let mut handle = stdout.lock();

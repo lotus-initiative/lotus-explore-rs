@@ -30,6 +30,7 @@ use clap::Parser;
 
 mod archive_cmd;
 mod args;
+mod atomic_write;
 mod clock;
 mod criteria;
 mod curate;

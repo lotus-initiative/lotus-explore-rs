@@ -107,8 +107,8 @@ pub async fn export(args: ExportArgs) -> anyhow::Result<ExitCode> {
 
     let frozen_path = output_dir.join("frozen.csv");
     let metadata_path = output_dir.join("frozen_metadata.csv");
-    std::fs::write(&frozen_path, frozen_csv)?;
-    std::fs::write(&metadata_path, metadata_csv)?;
+    crate::atomic_write::write_bytes_atomic(&frozen_path, frozen_csv.as_bytes())?;
+    crate::atomic_write::write_bytes_atomic(&metadata_path, metadata_csv.as_bytes())?;
 
     eprintln!(
         "lotus: wrote {} rows ({} compounds, {} taxa, {} references) to {} and {}",
@@ -150,11 +150,19 @@ pub async fn export_pubchem_tree(args: ExportPubchemTreeArgs) -> anyhow::Result<
         .output
         .as_deref()
         .unwrap_or_else(|| std::path::Path::new("."));
-    std::fs::create_dir_all(output_dir)?;
+    write_pubchem_trees(output_dir, &outputs)?;
 
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Write all six `PubChem` tree JSON files into `output_dir` atomically.
+pub fn write_pubchem_trees(
+    output_dir: &std::path::Path,
+    outputs: &lotus_export::pubchem_tree::PubchemTreeOutputs,
+) -> anyhow::Result<()> {
     let write = |name: &str, content: &str| -> anyhow::Result<()> {
         let path = output_dir.join(name);
-        std::fs::write(&path, content)?;
+        crate::atomic_write::write_bytes_atomic(&path, content.as_bytes())?;
         eprintln!("lotus: wrote {} bytes to {}", content.len(), path.display());
         Ok(())
     };
@@ -175,5 +183,5 @@ pub async fn export_pubchem_tree(args: ExportPubchemTreeArgs) -> anyhow::Result<
         &outputs.npclassifier_pubchem,
     )?;
 
-    Ok(ExitCode::SUCCESS)
+    Ok(())
 }

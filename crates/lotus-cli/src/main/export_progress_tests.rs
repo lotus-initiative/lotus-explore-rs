@@ -82,3 +82,39 @@ fn zero_or_exceeded_total_does_not_divide_by_zero_or_underflow() {
     small.step("t2");
     assert_ne!(small.writer, [] as [u8; 0]);
 }
+
+#[test]
+#[allow(clippy::expect_used)]
+fn write_pubchem_trees_writes_all_six_json_files_atomically() {
+    let dir = tempfile::TempDir::new().expect("tempdir");
+    let out_dir = dir.path().join("trees");
+    let outputs = lotus_export::pubchem_tree::PubchemTreeOutputs {
+        biological_full: "{\"b\":1}".into(),
+        chemical_full: "{\"c\":2}".into(),
+        npclassifier_full: "{\"n\":3}".into(),
+        biological_pubchem: "{\"bp\":4}".into(),
+        chemical_pubchem: "{\"cp\":5}".into(),
+        npclassifier_pubchem: "{\"np\":6}".into(),
+    };
+
+    crate::export_cmd::write_pubchem_trees(&out_dir, &outputs)
+        .expect("write_pubchem_trees succeeds");
+
+    let expected = [
+        ("lotus_biological_tree.json", "{\"b\":1}"),
+        ("lotus_chemical_tree.json", "{\"c\":2}"),
+        ("lotus_npclassifier_tree.json", "{\"n\":3}"),
+        ("lotus_biological_tree_pubchem.json", "{\"bp\":4}"),
+        ("lotus_chemical_tree_pubchem.json", "{\"cp\":5}"),
+        ("lotus_npclassifier_tree_pubchem.json", "{\"np\":6}"),
+    ];
+    for (name, content) in expected {
+        assert_eq!(
+            std::fs::read_to_string(out_dir.join(name)).expect("tree file readable"),
+            content,
+            "mismatch for {name}"
+        );
+    }
+    let count = std::fs::read_dir(&out_dir).expect("read trees dir").count();
+    assert_eq!(count, 6, "only the 6 tree JSON files may exist");
+}

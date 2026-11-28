@@ -157,9 +157,9 @@ pub fn write_archive_files(
     let manifest_path = output_dir.join("lotus-wikidata-smiles.manifest.json");
     let checksums_path = output_dir.join("lotus-wikidata-smiles.SHA256SUMS");
 
-    std::fs::write(&archive_path, &artifacts.archive)?;
-    std::fs::write(&manifest_path, &artifacts.manifest)?;
-    std::fs::write(&checksums_path, &artifacts.checksums)?;
+    crate::atomic_write::write_bytes_atomic(&archive_path, &artifacts.archive)?;
+    crate::atomic_write::write_bytes_atomic(&manifest_path, artifacts.manifest.as_bytes())?;
+    crate::atomic_write::write_bytes_atomic(&checksums_path, artifacts.checksums.as_bytes())?;
 
     Ok((archive_path, manifest_path, checksums_path))
 }

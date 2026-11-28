@@ -192,7 +192,9 @@ Quercetin   O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc(O)c12  Gentiana lutea  10.7554/
 ```
 
 Pass `-` or nothing to read stdin. `--format` takes `table`, `tsv`, `json` or
-`jsonl`.
+`jsonl`. File outputs (`--output` here, and the files written by `export`,
+`export-pubchem-tree`, and `archive`) are staged in a same-directory temporary
+file and renamed atomically once complete.
 
 ### What a run looks up
 

@@ -434,3 +434,29 @@ fn temp_dir(label: &str) -> std::path::PathBuf {
     std::fs::create_dir_all(&dir).expect("the temp directory is creatable");
     dir
 }
+
+#[tokio::test]
+async fn curate_run_writes_output_file_atomically_in_nested_dir() {
+    let dir = tempfile::TempDir::new().expect("tempdir");
+    let input = dir.path().join("findings.tsv");
+    let output = dir.path().join("nested/statements.txt");
+    std::fs::write(&input, "name\tsmiles\ttaxon\tdoi\nQuercetin\tCCO\t\t\n")
+        .expect("fixture writable");
+
+    let args = CurateArgs {
+        input: Some(input.display().to_string()),
+        offline: true,
+        quiet: true,
+        format: super::ReportFormat::Tsv,
+        output: Some(output.clone()),
+        log: super::LogLevel::Error,
+    };
+
+    let code = super::run(&args).await.expect("curate run succeeds");
+    assert_eq!(
+        format!("{code:?}"),
+        format!("{:?}", std::process::ExitCode::SUCCESS)
+    );
+    let written = std::fs::read_to_string(&output).expect("output file readable");
+    assert!(written.contains("Quercetin\tCCO"));
+}

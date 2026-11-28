@@ -111,6 +111,7 @@ the named test fails if it breaks.
   `apps/lotus-explore-rs/build.rs`) and `docker/snippets/security-headers.conf`
   (by hand). A build test checks both against `index.html`.
 - CSV output ends after the last row's newline. No blank last line.
+- CLI file-writing commands (`lotus archive`, `lotus export`, `lotus export-pubchem-tree`, `lotus curate --output`) stage output into same-directory `.lotus-tmp-*` tempfiles, `sync_all`, and `persist` atomically (`crates/lotus-cli/src/atomic_write.rs`) so interrupted writes leave pre-existing files intact.
 
 ## Tooling
 
@@ -131,4 +132,3 @@ the named test fails if it breaks.
 - `lotus export` holds the whole graph in memory (docs say so).
 - `lotus-web-assets` fetches RDKit and Ketcher at `latest`, with no checksum
   and with redirects followed.
-- CLI output files are written in place, not atomically.
