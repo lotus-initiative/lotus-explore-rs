@@ -40,3 +40,12 @@ fn a_streamed_export_is_handed_over_as_its_parts() {
         "the collected chunks are what gets saved, not a decoded string"
     );
 }
+
+#[test]
+fn wasm_download_does_not_swallow_download_url_failures() {
+    let swallowed = concat!("let _ = crate::upload::", "download_url(");
+    assert!(
+        !WASM_DOWNLOAD.contains(swallowed),
+        "wasm download triggers must propagate download_url failures instead of discarding bool return"
+    );
+}

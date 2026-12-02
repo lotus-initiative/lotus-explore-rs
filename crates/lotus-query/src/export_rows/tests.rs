@@ -821,3 +821,32 @@ fn turtle_export_distinguishes_isomeric_smiles_pads_years_and_escapes_iris_and_c
         "{rdf}"
     );
 }
+
+#[test]
+fn non_finite_mass_is_omitted_and_full_statement_iri_is_not_double_prefixed() {
+    let row = CompoundEntry {
+        compound_qid: arc("Q42"),
+        taxon_qid: arc("Q16521"),
+        mass: Some(f64::NAN),
+        statement: Some(arc("http://www.wikidata.org/entity/statement/Q42-1")),
+        ..empty_row()
+    };
+    let set = set_of(&[row]);
+
+    let rdf = render(ExportFormat::Rdf, &set);
+    assert!(
+        !rdf.contains("wdt:P2067") && !rdf.contains("NaN"),
+        "non-finite mass must be omitted from RDF export: {rdf}"
+    );
+    assert!(
+        rdf.contains("<http://www.wikidata.org/entity/statement/Q42-1>")
+            && !rdf.contains("http://www.wikidata.org/entity/statement/http://"),
+        "already-qualified statement IRI must not be double-prefixed: {rdf}"
+    );
+
+    let json = render(ExportFormat::Json, &set);
+    assert!(
+        !json.contains("\"compound_mass\":") && !json.contains("NaN"),
+        "non-finite mass must be omitted from JSON bindings: {json}"
+    );
+}

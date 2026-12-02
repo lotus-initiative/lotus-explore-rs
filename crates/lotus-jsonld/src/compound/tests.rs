@@ -113,5 +113,36 @@ fn a_row_always_contributes_at_least_its_wikidata_identifier() {
     };
     let out = identifiers(&entry, "http://www.wikidata.org/entity/Q1");
     assert_eq!(out.len(), 1, "the Wikidata identifier is always there");
-    assert_eq!(out[0]["propertyID"], "wikidata");
+    assert_eq!(
+        out[0]["propertyID"], "wikidata",
+        "expected wikidata propertyID"
+    );
+}
+
+#[test]
+fn compound_normalizes_qids_and_drops_blank_optionals_or_non_finite_mass() {
+    let dirty = CompoundEntry {
+        compound_qid: Arc::from("q123"),
+        name: Arc::from("  "),
+        inchikey: Some(Arc::from("   ")),
+        smiles: Some(Arc::from("\t")),
+        formula: Some(Arc::from(" ")),
+        mass: Some(f64::INFINITY),
+        ref_doi: Some(Arc::from(" ")),
+        ..CompoundEntry::default()
+    };
+    let node = compound_jsonld(&dirty);
+    assert_eq!(
+        node["@id"],
+        json!("http://www.wikidata.org/entity/Q123"),
+        "lowercase QID must normalize to uppercase"
+    );
+    assert!(
+        node.get("smiles").is_none()
+            && node.get("inChIKey").is_none()
+            && node.get("molecularFormula").is_none()
+            && node.get("molecularWeight").is_none()
+            && node.get("citation").is_none(),
+        "blank optional properties and non-finite mass must be omitted: {node}"
+    );
 }

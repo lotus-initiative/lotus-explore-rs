@@ -385,4 +385,9 @@ fn a_quoted_scalar_escapes_what_would_end_the_quotes() {
         r"a\b",
         "a plain scalar needs no escaping"
     );
+    assert_eq!(
+        yaml_scalar("line1\nline2\r\t\"\\"),
+        r#""line1\nline2\r\t\"\\""#,
+        "newlines, tabs, quotes, and backslashes must be escaped cleanly in YAML scalars"
+    );
 }
