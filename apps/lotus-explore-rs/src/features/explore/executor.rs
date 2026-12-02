@@ -28,7 +28,7 @@ use crate::services::search_telemetry as telemetry;
 use lotus_explore_core::explore::error::{DomainError, QueryPhase};
 use lotus_explore_core::explore::outcome::SearchOutcome;
 use lotus_explore_core::explore::request::SearchRequest;
-use lotus_explore_core::explore::search_metrics::{SearchMetrics, emit_search_summary};
+use lotus_explore_core::explore::search_metrics::SearchMetrics;
 use lotus_explore_core::explore::service::{
     build_query::normalize_smiles, strategy::ExecutionStrategy,
 };
@@ -78,8 +78,7 @@ where
                 if let Some(outcome) =
                     api_pipeline::try_execute(request, &smiles, &self.repo, &mut metrics).await
                 {
-                    let total_elapsed = perf::end_timer("LOTUS:search_total", search_timer);
-                    emit_search_summary(total_elapsed, metrics);
+                    let _total_elapsed = perf::end_timer("LOTUS:search_total", search_timer);
                     return Ok(outcome);
                 }
             }
@@ -112,7 +111,6 @@ where
         if strategy.is_download_only() {
             let total_elapsed = perf::end_timer("LOTUS:search_total", search_timer);
             telemetry::direct_download_ready(total_elapsed);
-            emit_search_summary(total_elapsed, metrics);
             return Ok(SearchOutcome::from_results_pipeline(pipeline_outcome));
         }
 
@@ -124,7 +122,6 @@ where
             outcome.set.row_count(),
             outcome.set.stats().n_entries,
         );
-        emit_search_summary(total_elapsed, metrics);
         Ok(outcome)
     }
 }

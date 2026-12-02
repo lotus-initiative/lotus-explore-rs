@@ -128,11 +128,20 @@ fn read_status_head(reader: &mut impl Read) -> std::io::Result<String> {
     // `filled` is what `read` reported, so it is in range; `.get` rather than a
     // slice because a zero-length read is a real case here (a peer that closes
     // without answering) and must be an error, not a panic.
-    Ok(buf
-        .get(..filled)
-        .and_then(|b| std::str::from_utf8(b).ok())
-        .unwrap_or_default()
-        .to_owned())
+    let bytes = buf.get(..filled).ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "response header exceeded buffer",
+        )
+    })?;
+    std::str::from_utf8(bytes)
+        .map(ToOwned::to_owned)
+        .map_err(|_| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "non-UTF-8 HTTP status line",
+            )
+        })
 }
 
 fn target_from(

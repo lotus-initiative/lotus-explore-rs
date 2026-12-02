@@ -5,6 +5,15 @@
 use super::statements::property;
 use crate::CURATION_SPARQL_PREFIXES;
 
+fn sanitize_qid(value: &str) -> Option<String> {
+    let trimmed = value.trim();
+    lotus_model::is_qid(trimmed).then(|| trimmed.to_ascii_uppercase())
+}
+
+fn sanitize_qid_or_sentinel(value: &str) -> String {
+    sanitize_qid(value).unwrap_or_else(|| "Q0".to_string())
+}
+
 /// Whether a compound already has an occurrence in a taxon (excluding deprecated statements).
 #[must_use]
 pub fn has_occurrence_query(compound_qid: &str, taxon_qid: &str) -> String {
@@ -16,9 +25,9 @@ pub fn has_occurrence_query(compound_qid: &str, taxon_qid: &str) -> String {
                  wikibase:rank ?rank .\n  \
            FILTER(?rank != wikibase:DeprecatedRank)\n\
          }}",
-        compound = compound_qid,
+        compound = sanitize_qid_or_sentinel(compound_qid),
         occurs = property::OCCURS_IN_TAXON,
-        taxon = taxon_qid,
+        taxon = sanitize_qid_or_sentinel(taxon_qid),
     )
 }
 
@@ -37,10 +46,10 @@ pub fn has_occurrence_with_ref_query(compound_qid: &str, taxon_qid: &str, ref_qi
            ?refnode pr:P248 wd:{reference} .\n  \
            FILTER(?rank != wikibase:DeprecatedRank)\n\
          }}",
-        compound = compound_qid,
+        compound = sanitize_qid_or_sentinel(compound_qid),
         occurs = property::OCCURS_IN_TAXON,
-        taxon = taxon_qid,
-        reference = ref_qid,
+        taxon = sanitize_qid_or_sentinel(taxon_qid),
+        reference = sanitize_qid_or_sentinel(ref_qid),
     )
 }
 
@@ -49,7 +58,13 @@ pub fn has_occurrence_with_ref_query(compound_qid: &str, taxon_qid: &str, ref_qi
 pub fn build_occurrence_query(pairs: &[(String, String)]) -> String {
     let values = pairs
         .iter()
-        .map(|(compound, taxon)| format!("(wd:{compound} wd:{taxon})"))
+        .filter_map(|(compound, taxon)| {
+            Some(format!(
+                "(wd:{} wd:{})",
+                sanitize_qid(compound)?,
+                sanitize_qid(taxon)?
+            ))
+        })
         .collect::<Vec<_>>()
         .join(" ");
     format!(
@@ -70,7 +85,14 @@ pub fn build_occurrence_query(pairs: &[(String, String)]) -> String {
 pub fn build_occurrence_with_ref_query(triples: &[(String, String, String)]) -> String {
     let values = triples
         .iter()
-        .map(|(compound, taxon, reference)| format!("(wd:{compound} wd:{taxon} wd:{reference})"))
+        .filter_map(|(compound, taxon, reference)| {
+            Some(format!(
+                "(wd:{} wd:{} wd:{})",
+                sanitize_qid(compound)?,
+                sanitize_qid(taxon)?,
+                sanitize_qid(reference)?
+            ))
+        })
         .collect::<Vec<_>>()
         .join(" ");
     format!(

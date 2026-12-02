@@ -123,8 +123,9 @@ pub(super) fn statements_for(
             if let Some(inchikey) = converted.inchikey.as_deref() {
                 let _ = write!(
                     block,
-                    "\n  LAST|{key}|\"{inchikey}\"",
-                    key = property::INCHIKEY
+                    "\n  LAST|{key}|\"{val}\"",
+                    key = property::INCHIKEY,
+                    val = escape_quickstatements(inchikey),
                 );
             }
             if let Some(inchi) = converted.inchi.as_deref().filter(|s| !s.trim().is_empty()) {

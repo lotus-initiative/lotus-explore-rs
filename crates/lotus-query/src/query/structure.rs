@@ -77,14 +77,21 @@ fn idsm_service_clause(structure: &str, search: SmilesSearchType, threshold: f64
       ].
   }}"
         ),
-        SmilesSearchType::Similarity => format!(
-            "SERVICE idsm:wikidata {{
+        SmilesSearchType::Similarity => {
+            let safe_threshold = if threshold.is_finite() {
+                threshold
+            } else {
+                lotus_model::DEFAULT_STRUCTURE_THRESHOLD
+            };
+            format!(
+                "SERVICE idsm:wikidata {{
     ?c sachem:similarCompoundSearch [
       sachem:query {literal};
-      sachem:cutoff \"{threshold}\"^^xsd:double
+      sachem:cutoff \"{safe_threshold}\"^^xsd:double
     ].
   }}"
-        ),
+            )
+        }
         SmilesSearchType::Substructure => format!(
             "SERVICE idsm:wikidata {{
     ?c sachem:substructureSearch [

@@ -2,8 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! SPARQL query construction. Pure, synchronous, zero-I/O.
 
-// telemetry not available in core
-use lotus_model::{SearchCriteria, SmilesSearchType};
+use lotus_model::SearchCriteria;
 
 /// Normalize a raw SMILES/Molfile string from the criteria.
 /// * Line endings are unified to `\n`.
@@ -60,21 +59,7 @@ pub fn build_sparql_query(
     crit: &SearchCriteria,
     taxon_qid: Option<&str>,
 ) -> String {
-    if crit.structure_search == SmilesSearchType::Exact && !resolved.compounds.is_empty() {
-        let nomenclature = lotus_query::Nomenclature::from(crit);
-        let taxon = taxon_qid
-            .or_else(|| {
-                (crit.taxon.trim() == "*" || !crit.reference.trim().is_empty()).then_some("*")
-            })
-            .map(|t| (t, &nomenclature));
-        return lotus_query::exact_compounds_query(&resolved.compounds, taxon);
-    }
-
-    // The mode is used as asked for, molfiles included: the similarity service
-    // was measured accepting a multi-line CTAB, so the format does not decide it.
-    // `Some("*")` passes straight through so `structure_search_query_with`
-    // requires an occurrence without expanding a `P171*` closure over Biota.
-    lotus_query::base_query_for_criteria(crit, resolved.structure.as_str(), taxon_qid)
+    lotus_query::plan_base_query(crit, &resolved.structure, &resolved.compounds, taxon_qid)
 }
 
 /// Apply server-side filters.

@@ -49,11 +49,16 @@ fn slug(name: &str) -> String {
 /// The `Dataset` for a result set, conforming to the Bioschemas Dataset profile.
 #[must_use]
 pub fn result_set_jsonld(set: &ResultSet<'_>) -> Value {
-    let taxon_slug = slug(if set.taxon.is_empty() {
+    let raw_slug = slug(if set.taxon.is_empty() {
         "all-taxa"
     } else {
         set.taxon
     });
+    let taxon_slug = if raw_slug.is_empty() {
+        "query".to_string()
+    } else {
+        raw_slug
+    };
     let url = result_dataset_url(&taxon_slug, set.query_hash);
 
     let description = if set.taxon.is_empty() {

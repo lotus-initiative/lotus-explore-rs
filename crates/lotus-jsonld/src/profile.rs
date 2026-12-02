@@ -116,14 +116,7 @@ impl Profile {
                 "license",
                 "softwareVersion",
             ],
-            Self::ScholarlyArticle => &[
-                "author",
-                "datePublished",
-                "identifier",
-                "license",
-                "sameAs",
-                "url",
-            ],
+            Self::ScholarlyArticle => &["author", "datePublished", "license", "sameAs", "url"],
         }
     }
 
@@ -261,7 +254,8 @@ fn has_non_empty_property(object: &serde_json::Map<String, serde_json::Value>, k
     object.get(key).is_some_and(|value| {
         !value.is_null()
             && !value.as_array().is_some_and(Vec::is_empty)
-            && !value.as_str().is_some_and(str::is_empty)
+            && !value.as_object().is_some_and(serde_json::Map::is_empty)
+            && !value.as_str().is_some_and(|s| s.trim().is_empty())
     })
 }
 

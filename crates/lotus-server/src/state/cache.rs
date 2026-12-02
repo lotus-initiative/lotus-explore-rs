@@ -4,9 +4,16 @@
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
 };
+
+fn lock_or_recover<'a, T>(mutex: &'a Mutex<T>, name: &'static str) -> MutexGuard<'a, T> {
+    mutex.lock().unwrap_or_else(|err: PoisonError<_>| {
+        log::error!("event=cache state=poisoned_mutex cache={name}");
+        err.into_inner()
+    })
+}
 
 use super::{
     AppState, CACHE_PRUNE_INTERVAL, EXPORT_CACHE_TTL, MAX_EXPORT_CACHE_ENTRIES,
@@ -31,7 +38,7 @@ fn cache_get<V: Clone>(
     max_entries: usize,
     key: &str,
 ) -> Option<V> {
-    let mut cache = cache.lock().ok()?;
+    let mut cache = lock_or_recover(cache, "read");
     let now = Instant::now();
     maybe_prune_cache_at(&mut cache, prune_after, ttl, max_entries, now, |entry| {
         entry.inserted_at
@@ -47,22 +54,21 @@ fn cache_put<V>(
     key: String,
     value: V,
 ) {
-    if let Ok(mut cache) = cache.lock() {
-        let now = Instant::now();
-        maybe_prune_cache_at(&mut cache, prune_after, ttl, max_entries, now, |entry| {
-            entry.inserted_at
-        });
-        ensure_capacity(&mut cache, &key, ttl, max_entries, now, |entry| {
-            entry.inserted_at
-        });
-        cache.insert(
-            key,
-            CachedEntry {
-                inserted_at: now,
-                value,
-            },
-        );
-    }
+    let mut cache = lock_or_recover(cache, "write");
+    let now = Instant::now();
+    maybe_prune_cache_at(&mut cache, prune_after, ttl, max_entries, now, |entry| {
+        entry.inserted_at
+    });
+    ensure_capacity(&mut cache, &key, ttl, max_entries, now, |entry| {
+        entry.inserted_at
+    });
+    cache.insert(
+        key,
+        CachedEntry {
+            inserted_at: now,
+            value,
+        },
+    );
 }
 
 pub fn search_cache_get(state: &AppState, key: &str) -> Option<SearchResponse> {
@@ -175,14 +181,15 @@ pub fn maybe_prune_cache_at<V, F>(
 ) where
     F: Fn(&V) -> Instant,
 {
-    let should_prune = prune_after.lock().map_or(true, |mut next_prune| {
+    let should_prune = {
+        let mut next_prune = lock_or_recover(prune_after, "prune_after");
         if now < *next_prune {
             false
         } else {
             *next_prune = now + CACHE_PRUNE_INTERVAL;
             true
         }
-    });
+    };
 
     if should_prune {
         prune_cache_at(cache, ttl, max_entries, now, inserted_at);

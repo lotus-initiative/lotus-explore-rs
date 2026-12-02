@@ -65,10 +65,8 @@ pub(super) fn push_triples(out: &mut String, set: &ColumnarResultSet, row: usize
         .map(|t| t.trim().to_string())
         .filter(|t| !t.is_empty());
     let statement = statement_text(set, row);
-    // Bracketed: a bare URI is not a Turtle IRI, and the endpoint's own export
-    // emits them bracketed. Unbracketed, a strict parser rejects the file.
     let statement = (!statement.trim().is_empty())
-        .then(|| bracket_iri(WIKIDATA_STATEMENT_BASE, statement.trim()));
+        .then(|| bracket_wikidata_or_iri(WIKIDATA_STATEMENT_BASE, statement.trim()));
 
     match (&statement, &taxon) {
         (Some(statement_uri), Some(taxon)) => {
@@ -94,13 +92,7 @@ pub(super) fn push_triples(out: &mut String, set: &ColumnarResultSet, row: usize
         .reference_node_text(row)
         .map(|n| n.trim().to_string())
         .filter(|n| !n.is_empty())
-        .map(|hash| {
-            if hash.starts_with("http://") || hash.starts_with("https://") {
-                bracket_iri("", &hash)
-            } else {
-                bracket_iri(WIKIDATA_REFERENCE_BASE, &hash)
-            }
-        });
+        .map(|hash| bracket_wikidata_or_iri(WIKIDATA_REFERENCE_BASE, &hash));
     let publication = set
         .reference_qid_text(row)
         .map(|r| r.trim().to_string())
@@ -140,31 +132,37 @@ fn emit(out: &mut String, subject: &str, predicate: &str, object: &str) {
     if object.is_empty() || subject.is_empty() {
         return;
     }
-    // `writeln!` rather than `write!` with a trailing `\n`: the clippy lint exists
-    // because the two forms drift, and this one has no reason to be the exception.
     let _ = writeln!(out, "{subject} {predicate} {object} .");
 }
 
 pub(super) fn render_mass(value: Option<f64>) -> String {
-    value.map_or_else(String::new, |mass| {
-        // `{}` on an `f64` already gives the shortest representation that round-trips,
-        // so a trailing `.0` is only added for a whole number to keep the column
-        // looking like the others.
-        if mass.fract() == 0.0 && mass.is_finite() {
-            format!("{mass:.1}")
-        } else {
-            format!("{mass}")
-        }
-    })
+    value
+        .filter(|mass| mass.is_finite())
+        .map_or_else(String::new, |mass| {
+            if mass.fract() == 0.0 {
+                format!("{mass:.1}")
+            } else {
+                format!("{mass}")
+            }
+        })
 }
 
 /// A Turtle typed number, or nothing when there is none.
 pub(super) fn number(value: Option<f64>) -> String {
-    value
-        .filter(|mass| mass.is_finite())
-        .map_or_else(String::new, |mass| {
-            format!("\"{}\"^^xsd:decimal", render_mass(Some(mass)))
-        })
+    let rendered = render_mass(value);
+    if rendered.is_empty() {
+        String::new()
+    } else {
+        format!("\"{rendered}\"^^xsd:decimal")
+    }
+}
+
+fn bracket_wikidata_or_iri(base: &str, value: &str) -> String {
+    if value.starts_with("http://") || value.starts_with("https://") {
+        bracket_iri("", value)
+    } else {
+        bracket_iri(base, value)
+    }
 }
 
 fn bracket_iri(base: &str, local: &str) -> String {

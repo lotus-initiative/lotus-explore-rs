@@ -5,8 +5,8 @@
 #![allow(clippy::expect_used, clippy::panic)]
 
 use super::{
-    CHUNK_TARGET, COLUMNS, ExportFormat, RowExporter, csv_field, json_string, number, render_mass,
-    render_qid,
+    CHUNK_TARGET, COLUMNS, ExportFormat, RowExporter, csv_field, number, push_escaped_quoted,
+    render_mass, render_qid,
 };
 use csv::StringRecord;
 use lotus_model::testing::{empty_row, full_row};
@@ -432,7 +432,7 @@ fn a_turtle_mass_is_a_typed_number_or_the_empty_list() {
 fn a_json_string_escapes_everything_that_would_break_the_document() {
     let render = |value: &str| {
         let mut out = String::new();
-        json_string(&mut out, value);
+        push_escaped_quoted(&mut out, value);
         out
     };
 

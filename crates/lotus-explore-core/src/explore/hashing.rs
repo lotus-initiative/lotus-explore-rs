@@ -26,7 +26,6 @@ pub(in crate::explore) fn compute_hashes(
         String::with_capacity(normalized_qid.len() + normalized_taxon.len() + 64);
     let _ = write!(query_source, "{normalized_qid}|{normalized_taxon}");
 
-    // Build `|key=value&key=value&…` suffix without an intermediate Vec<String>.
     let params = crate::explore::url_codec::criteria_query_params(criteria, year);
     for (i, (k, v)) in params.into_iter().enumerate() {
         if i == 0 {

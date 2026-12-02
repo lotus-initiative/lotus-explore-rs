@@ -135,7 +135,7 @@ fn is_values_reference_dictionary(query: &str) -> bool {
 /// DOI-to-reference lookup.
 #[must_use]
 pub fn is_reference_lookup(query: &str) -> bool {
-    query.contains("SELECT ?ref WHERE {")
+    (query.contains("SELECT ?ref WHERE {") || query.contains("SELECT ?lookup ?ref WHERE {"))
         && query.contains("wdt:P356")
         && !query.contains("SERVICE")
         && !query.contains("OPTIONAL")
@@ -154,18 +154,7 @@ pub(super) fn normalize_digits_expr(var: &str) -> String {
 /// Escape a value for a SPARQL string literal.
 #[must_use]
 pub fn escape_sparql_string(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    for ch in value.chars() {
-        match ch {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            other => out.push(other),
-        }
-    }
-    out
+    lotus_model::escape_double_quoted(value)
 }
 
 /// Escape a structure for a SPARQL literal: triple-quoted if it spans lines

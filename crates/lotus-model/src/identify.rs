@@ -137,6 +137,23 @@ pub fn standardize_taxon_name(input: &str) -> String {
     out
 }
 
+/// Escape `\`, `"`, `\n`, `\r`, and `\t` for double-quoted SPARQL and YAML string literals.
+#[must_use]
+pub fn escape_double_quoted(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 /// Byte-level case-insensitive search. ASCII, because every needle here is an
 /// ASCII literal in a URL, DOI, or molfile marker.
 #[expect(

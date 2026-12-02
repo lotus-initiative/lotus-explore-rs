@@ -149,6 +149,7 @@ async fn convert_rows<H: Http>(
 ) -> Result<Vec<ConvertedStructure>, CurationError> {
     let keys = convert_all(http, rows, "inchikey").await?;
     let canonical = convert_all(http, rows, "canonicalsmiles").await?;
+    // InChI enrichment is optional: an unavailable endpoint degrades to `None` rather than failing the batch.
     let inchi = convert_all(http, rows, "inchi").await.unwrap_or_default();
 
     (0..rows.len())
