@@ -388,19 +388,25 @@ pub fn citation_cff(software: &Software) -> String {
 
 /// Quote a scalar only when it needs it, so an ordinary word stays readable.
 fn yaml_scalar(value: &str) -> String {
-    let needs_quotes = value.contains(':')
+    let starts_with_indicator = value.starts_with([
+        '"', '\'', '-', '?', '[', ']', '{', '}', '&', '*', '!', '|', '>', '%', '@', '`', ',',
+    ]);
+    let is_reserved_literal = matches!(
+        value.to_ascii_lowercase().as_str(),
+        "true" | "false" | "null" | "~" | "yes" | "no" | "on" | "off"
+    );
+    let needs_quotes = value.is_empty()
+        || value.contains(':')
         || value.contains('#')
         || value.contains('\n')
-        || value.starts_with(' ')
-        || value.ends_with(' ')
-        // A leading quote is not just a quote: in a plain scalar it opens one, and
-        // the value ends up as a quoted scalar with no terminator. Anywhere else a
-        // `"` is an ordinary character and the value stays readable.
-        || value.starts_with('"')
-        || value.starts_with('\'')
-        || value.is_empty();
+        || value.contains('\r')
+        || value.contains('\t')
+        || value.starts_with(char::is_whitespace)
+        || value.ends_with(char::is_whitespace)
+        || starts_with_indicator
+        || is_reserved_literal;
     if needs_quotes {
-        format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
+        format!("\"{}\"", lotus_model::escape_double_quoted(value))
     } else {
         value.to_string()
     }

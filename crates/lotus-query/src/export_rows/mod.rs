@@ -43,7 +43,6 @@ use crate::export::ExportFormat;
 #[cfg(test)]
 use self::{
     csv::csv_field,
-    json::json_string,
     turtle::{number, render_mass},
 };
 

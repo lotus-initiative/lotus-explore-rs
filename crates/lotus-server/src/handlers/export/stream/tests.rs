@@ -39,7 +39,14 @@ async fn run(format: ExportFormat, compress: bool) -> Vec<Result<Bytes, std::io:
     let upstream = CutShort {
         pieces: ["compound,taxon\n", "Q1,Q2\n"].into(),
     };
-    pump_export(upstream, tx, format, compress).await;
+    pump_export(
+        upstream,
+        tx,
+        format,
+        compress,
+        std::time::Duration::from_secs(5),
+    )
+    .await;
     let mut sent = Vec::new();
     while let Some(item) = rx.recv().await {
         sent.push(item);
@@ -102,7 +109,14 @@ async fn complete_upstream_flushes_csv_json_and_gzip_trailers() {
         let upstream = CompleteUpstream {
             pieces: ["compound,taxon\n", "Q1,Q2\n"].into(),
         };
-        pump_export(upstream, tx, format, compress).await;
+        pump_export(
+            upstream,
+            tx,
+            format,
+            compress,
+            std::time::Duration::from_secs(5),
+        )
+        .await;
         let mut bytes = Vec::new();
         while let Some(item) = rx.recv().await {
             assert!(item.is_ok(), "unexpected stream error");
@@ -137,16 +151,25 @@ async fn push_chunk_and_stream_helpers_handle_closed_channels_and_status() {
     let (tx, rx) = tokio::sync::mpsc::channel::<Result<Bytes, std::io::Error>>(1);
     drop(rx);
     let mut encoder = Some(GzEncoder::new(Vec::new(), Compression::default()));
-    assert!(!push_chunk(&tx, &mut encoder, b"data").await);
+    assert!(matches!(
+        push_chunk(&tx, &mut encoder, b"data").await,
+        PushStatus::ClientDisconnected
+    ));
 
     let (tx_open, rx_open) = tokio::sync::mpsc::channel::<Result<Bytes, std::io::Error>>(4);
     let mut empty_encoder = Some(GzEncoder::new(Vec::new(), Compression::default()));
-    assert!(push_chunk(&tx_open, &mut empty_encoder, b"data").await);
+    assert!(matches!(
+        push_chunk(&tx_open, &mut empty_encoder, b"data").await,
+        PushStatus::Sent
+    ));
 
     // After flushing header+data on an open channel, an empty write leaves `ready` empty,
-    // which must return `true` even after the receiver closes (`ready.is_empty() || send`).
+    // which must return `Sent` even after the receiver closes.
     drop(rx_open);
-    assert!(push_chunk(&tx_open, &mut empty_encoder, b"").await);
+    assert!(matches!(
+        push_chunk(&tx_open, &mut empty_encoder, b"").await,
+        PushStatus::Sent
+    ));
 
     assert!(check_upstream_status(200).is_ok());
     assert_eq!(

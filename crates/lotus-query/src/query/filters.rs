@@ -52,7 +52,8 @@ pub fn with_filters(base: &str, criteria: &SearchCriteria, year_max: u16) -> Str
     let mut required = String::new();
     let mut filters = String::new();
 
-    if criteria.has_mass_filter() {
+    if criteria.has_mass_filter() && criteria.mass_min.is_finite() && criteria.mass_max.is_finite()
+    {
         let _ = write!(
             filters,
             "FILTER(?compound_mass >= {:.6} && ?compound_mass <= {:.6})",

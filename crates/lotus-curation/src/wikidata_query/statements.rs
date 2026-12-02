@@ -46,9 +46,10 @@ pub fn escape_sparql_string(value: &str) -> String {
 /// The QID out of a Wikidata entity URI, or `None` for anything else.
 #[must_use]
 pub fn qid_from_uri(value: &str) -> Option<&str> {
-    value.rsplit('/').next().filter(|last| {
-        last.starts_with('Q') && last.len() > 1 && last[1..].chars().all(|c| c.is_ascii_digit())
-    })
+    value
+        .rsplit('/')
+        .next()
+        .filter(|last| last.starts_with('Q') && lotus_model::is_qid(last))
 }
 
 /// Numeric value of a Wikidata QID (`Q20` -> `20`), or `u64::MAX` for anything

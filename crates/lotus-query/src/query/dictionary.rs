@@ -11,7 +11,7 @@ use super::prefixes::{COMPOUND_PROPERTIES, PREFIXES, REFERENCE_METADATA, SELECT_
 /// Public `QLever` deployments enforce a 1 MB `client_max_body_size` at the reverse
 /// proxy (`50,000` `wd:Q…` tokens is ~750 KB URL-encoded). Above this threshold,
 /// compound enrichment switches to a single parameter-free LOTUS compound scan and
-/// reference enrichment chunks `VALUES ?r` slices of at most this size.
+/// reference enrichment switches to a full LOTUS reference scan.
 pub const DICTIONARY_VALUES_LIMIT: usize = 50_000;
 
 const OCCURRENCES_SELECT: &str = r#"
@@ -21,6 +21,19 @@ SELECT
   ?taxon_name
   (xsd:integer(STRAFTER(STR(?r), "Q")) AS ?ref_qid)
 "#;
+
+const YEAR_FILTER_MARKER: &str = "FILTER(BOUND(?ref_date)";
+const YEAR_REBIND_PREFIX: &str = "BIND(COALESCE(?r, wd:Q0) AS ?_year_ref)\n?_year_ref wdt:P577 ?ref_date .\nFILTER(BOUND(?ref_date)";
+
+fn strip_metadata_and_rebind_year(fragment: &str) -> String {
+    let mut stripped = fragment
+        .replace(REFERENCE_METADATA, "")
+        .replace(COMPOUND_PROPERTIES, "");
+    if stripped.contains(YEAR_FILTER_MARKER) {
+        stripped = stripped.replacen(YEAR_FILTER_MARKER, YEAR_REBIND_PREFIX, 1);
+    }
+    stripped
+}
 
 /// Wrap a `SELECT` in a `COUNT`, keeping the filters but dropping everything the
 /// count does not depend on.
@@ -43,30 +56,9 @@ pub fn counts_query(base: &str) -> String {
         return base.to_string();
     };
     let prefixes = &base[..select_at];
-    let mut stripped = base[select_at..]
-        .replace(REFERENCE_METADATA, "")
-        .replace(COMPOUND_PROPERTIES, "");
-
-    // The year filter constrains `?ref_date`, and the block stripped above is what binds
-    // it. Left alone, the filter references an unbound variable, every solution is filtered
-    // out, and every count reads zero -- silently, confidently wrong.
-    //
-    // Rebinding is not a workaround: the metadata OPTIONAL and this triple both supply
-    // `?ref_date` from `?r wdt:P577`, and the filter's own `BOUND()` drops dateless rows
-    // either way, so both queries count the same set. Wrapping `?r` in `COALESCE(?r, wd:Q0)`
-    // prevents an unbound `?r` (on optional-occurrence queries) from enumerating every dated
-    // item in Wikidata.
-    //
-    // The triple goes immediately before the filter, inside the same group. Appended at
-    // the end it would land after the base query's closing brace -- outside the filter's
-    // scope, and beside a sub-select, which SPARQL does not allow.
-    if stripped.contains("FILTER(BOUND(?ref_date)") {
-        stripped = stripped.replacen(
-            "FILTER(BOUND(?ref_date)",
-            "BIND(COALESCE(?r, wd:Q0) AS ?_year_ref)\n?_year_ref wdt:P577 ?ref_date .\nFILTER(BOUND(?ref_date)",
-            1,
-        );
-    }
+    // Rebinding `?ref_date` via `COALESCE(?r, wd:Q0)` keeps the year filter working
+    // after `REFERENCE_METADATA` is stripped without enumerating every dated item in Wikidata.
+    let stripped = strip_metadata_and_rebind_year(&base[select_at..]);
 
     format!(
         "{prefixes}
@@ -99,13 +91,7 @@ pub fn occurrences_query(base: &str) -> String {
     if !base.contains(SELECT_CLAUSE) {
         return base.to_string();
     }
-    base.replacen(SELECT_CLAUSE, OCCURRENCES_SELECT, 1)
-        .replace(REFERENCE_METADATA, "")
-        .replace(COMPOUND_PROPERTIES, "")
-        .replace(
-            "FILTER(BOUND(?ref_date)",
-            "BIND(COALESCE(?r, wd:Q0) AS ?_year_ref)\n?_year_ref wdt:P577 ?ref_date .\nFILTER(BOUND(?ref_date)",
-        )
+    strip_metadata_and_rebind_year(&base.replacen(SELECT_CLAUSE, OCCURRENCES_SELECT, 1))
 }
 
 fn format_values_clause(var: &str, qids: &[u32]) -> String {

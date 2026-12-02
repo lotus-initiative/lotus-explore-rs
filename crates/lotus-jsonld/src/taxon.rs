@@ -28,12 +28,12 @@ pub fn taxon_jsonld(
     taxon_name: &str,
     rank: Option<&str>,
 ) -> Result<Option<Value>, serde_json::Error> {
-    let qid = taxon_qid.trim();
+    let qid = lotus_model::normalize_qid(taxon_qid);
     let name = taxon_name.trim();
     if qid.is_empty() || name.is_empty() {
         return Ok(None);
     }
-    let entity = wikidata_uri(qid);
+    let entity = wikidata_uri(&qid);
 
     let mut node = json!({
         "@type": "Taxon",

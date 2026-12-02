@@ -4,10 +4,8 @@
 
 // The escaper lives in the curation crate because the web client builds the same
 // statements, and two escapers is one duplicated bug waiting to happen.
-use lotus_curation::escape_quickstatements;
-
 use lotus_curation::CurationInputRow;
-use lotus_curation::property;
+use lotus_curation::escape_quickstatements;
 
 use super::CuratedReport;
 
@@ -77,33 +75,12 @@ pub(super) fn not_checked_row(finding: &CurationInputRow) -> lotus_curation::Cur
             "## {name}\n# no SMILES provided; cannot build compound creation statements."
         )]
     } else {
-        let mut compound_block = format!(
-            "## {name}\nCREATE\nLAST|{label}|\"{name}\"\n\
-             LAST|P31|{entity_type}\n\
-             LAST|P279|{compound_class}",
-            label = property::LABEL,
-            entity_type = lotus_curation::WD_TYPE_CHEMICAL_ENTITY_QID,
-            compound_class = lotus_curation::WD_CHEMICAL_COMPOUND_QID,
+        let block = lotus_curation::create_compound_statements(
+            finding.name.trim(),
+            &canonical,
+            isomeric_smiles.as_deref().unwrap_or(""),
         );
-        if !canonical.trim().is_empty() {
-            use std::fmt::Write as _;
-            let _ = write!(
-                compound_block,
-                "\nLAST|{prop}|\"{canonical}\"",
-                prop = property::CANONICAL_SMILES,
-                canonical = escape_quickstatements(&canonical),
-            );
-        }
-        if isomeric_smiles.is_some() {
-            use std::fmt::Write as _;
-            let _ = write!(
-                compound_block,
-                "\nLAST|{prop}|\"{isomeric}\"",
-                prop = property::ISOMERIC_SMILES,
-                isomeric = escape_quickstatements(raw_smiles),
-            );
-        }
-        vec![compound_block]
+        vec![format!("## {name}\n{block}")]
     };
     let named = |field: Option<&str>| field.map(str::trim).is_some_and(|v| !v.is_empty());
     let unresolved: Vec<&str> = [

@@ -2,8 +2,6 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Execution-time metrics for a single search pipeline run.
 
-// telemetry not available in core
-
 /// Wall-clock timings accumulated during a single search execution.
 #[derive(Default, Clone, Copy, Debug)]
 pub struct SearchMetrics {
@@ -31,11 +29,6 @@ impl SearchMetrics {
         self.parse_ms = elapsed.as_secs_f64().mul_add(1000.0, self.parse_ms);
     }
 }
-
-/// Emit a structured summary log line for a completed search.
-/// If `total_elapsed` exceeds the 5-second threshold an additional
-/// `slow_query` warning is emitted so dashboards can alert on regressions.
-pub const fn emit_search_summary(_total_elapsed: std::time::Duration, _metrics: SearchMetrics) {}
 
 #[cfg(test)]
 #[path = "search_metrics/tests.rs"]

@@ -42,13 +42,8 @@ pub(super) fn push_row<'a>(
             out.push(',');
         }
         let _ = write!(out, "\"{name}\":{{\"type\":\"literal\",\"value\":");
-        json_string(out, value);
+        super::push_escaped_quoted(out, value);
         out.push('}');
     }
     out.push('}');
-}
-
-/// Append `value` as a JSON string, quotes included.
-pub(super) fn json_string(out: &mut String, value: &str) {
-    super::push_escaped_quoted(out, value);
 }

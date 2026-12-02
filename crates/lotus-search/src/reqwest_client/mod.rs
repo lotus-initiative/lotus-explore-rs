@@ -76,13 +76,7 @@ impl Http for ReqwestClient {
         accept: &str,
         body: String,
     ) -> Result<reqwest::Response, FetchError> {
-        let request = self
-            .0
-            .post(endpoint)
-            .header("Accept", accept)
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .body(body);
-        send_request(request).await
+        self.post_form(endpoint, accept, body, &[]).await
     }
 
     async fn post_form(

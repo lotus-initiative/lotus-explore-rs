@@ -164,12 +164,10 @@ pub async fn run_archive<H: Http>(
 ) -> Result<(ArchiveArtifacts, ArchiveSummary), ArchiveError> {
     let client = QleverClient::new(http, options.endpoint.clone());
 
-    // 1. Fetch every page of both archive queries.
     let source_records = client.fetch_lotus_smiles().await?;
     let source_records_count = source_records.len();
     let missing_inchi_key_records = client.fetch_missing_inchi_key_smiles().await?;
 
-    // 2. Deduplicate by InChIKey (preferring isomeric P2017 over canonical P233).
     let records = deduplicate_by_inchi_key(source_records);
 
     // SMILES validation is omitted: `smiles-rs` has no wasm32 story. Parse

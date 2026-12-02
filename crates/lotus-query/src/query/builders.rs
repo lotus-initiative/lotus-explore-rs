@@ -136,9 +136,7 @@ pub fn base_query_for_criteria(
 ) -> String {
     let nomenclature = Nomenclature::from(criteria);
     if !structure.is_empty() {
-        let effective_taxon = taxon_qid.or_else(|| {
-            (criteria.taxon.trim() == "*" || !criteria.reference.trim().is_empty()).then_some("*")
-        });
+        let effective_taxon = effective_occurrence_taxon(criteria, taxon_qid);
         return super::structure_search_query_with(
             structure,
             criteria.structure_search,
@@ -157,4 +155,31 @@ pub fn base_query_for_criteria(
         }
         None => all_compounds_including_untaxonomised_query(),
     }
+}
+
+/// Plan the base `SELECT` query across exact-compound resolution and structure/taxon search.
+#[must_use]
+pub fn plan_base_query(
+    criteria: &lotus_model::SearchCriteria,
+    structure: &str,
+    exact_compounds: &[String],
+    taxon_qid: Option<&str>,
+) -> String {
+    if criteria.structure_search == lotus_model::SmilesSearchType::Exact
+        && !exact_compounds.is_empty()
+    {
+        let nomenclature = Nomenclature::from(criteria);
+        let taxon = effective_occurrence_taxon(criteria, taxon_qid).map(|t| (t, &nomenclature));
+        return exact_compounds_query(exact_compounds, taxon);
+    }
+    base_query_for_criteria(criteria, structure, taxon_qid)
+}
+
+fn effective_occurrence_taxon<'a>(
+    criteria: &lotus_model::SearchCriteria,
+    taxon_qid: Option<&'a str>,
+) -> Option<&'a str> {
+    taxon_qid.or_else(|| {
+        (criteria.taxon.trim() == "*" || !criteria.reference.trim().is_empty()).then_some("*")
+    })
 }

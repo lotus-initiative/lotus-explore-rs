@@ -106,9 +106,10 @@ pub async fn export_file(
         requested_filename.unwrap_or_else(|| format!("{cache_key}.{}.gz", format.extension()));
 
     let (tx, rx) = tokio::sync::mpsc::channel::<Result<Bytes, std::io::Error>>(8);
+    let chunk_timeout = state.request_timeout;
     tokio::spawn(async move {
         let _held = (permit, upstream_permit);
-        pump_export(response, tx, format, compress).await;
+        pump_export(response, tx, format, compress, chunk_timeout).await;
     });
 
     let stream = futures::stream::unfold(rx, |mut rx| async move {
@@ -132,85 +133,47 @@ pub async fn export_file(
         .map_err(|e| ApiError::upstream(format!("response build failed: {e}")))
 }
 
-/// Pump one export from the upstream response to the client.
-async fn pump_export<H>(
-    mut response: H,
-    tx: tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+enum PushStatus {
+    Sent,
+    ClientDisconnected,
+    CompressionError(std::io::Error),
+}
+
+enum PumpOutcome {
+    Continue,
+    Aborted,
+    Failed,
+}
+
+async fn push_and_handle(
+    tx: &tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+    encoder: &mut Option<GzEncoder<Vec<u8>>>,
+    data: &[u8],
     format: ExportFormat,
-    compress: bool,
-) where
-    H: lotus_search::HttpResponse + Send + 'static,
-{
-    let log = |state: &str, detail: String| {
-        log::warn!(
-            "event=export_file state={state} format={} detail={detail}",
-            format.log_name()
-        );
-    };
-    let mut encoder = compress.then(|| GzEncoder::new(Vec::new(), Compression::default()));
-    let mut reader = (format != ExportFormat::Csv).then(CsvColumnarReader::new);
-    let mut failed = false;
-    let mut aborted = false;
-
-    loop {
-        tokio::select! {
-            biased;
-            () = tx.closed() => {
-                aborted = true;
-                break;
-            }
-            chunk = response.chunk() => match chunk {
-                Ok(Some(chunk)) => match reader.as_mut() {
-                    Some(reader) => {
-                        if let Err(e) = reader.feed(&chunk) {
-                            log("parse_failed", e.to_string());
-                            failed = true;
-                            break;
-                        }
-                    }
-                    None => {
-                        if !push_chunk(&tx, &mut encoder, &chunk).await {
-                            aborted = true;
-                            break;
-                        }
-                    }
-                },
-                Ok(None) => break,
-                Err(e) => {
-                    log("upstream_truncated", e.to_string());
-                    failed = true;
-                    break;
-                }
-            }
+) -> PumpOutcome {
+    match push_chunk(tx, encoder, data).await {
+        PushStatus::Sent => PumpOutcome::Continue,
+        PushStatus::ClientDisconnected => PumpOutcome::Aborted,
+        PushStatus::CompressionError(err) => {
+            log_pump_warn(format, "gzip_write_failed", &err);
+            PumpOutcome::Failed
         }
     }
+}
 
-    if aborted {
-        return;
-    }
+fn log_pump_warn(format: ExportFormat, state: &str, detail: &dyn std::fmt::Display) {
+    log::warn!(
+        "event=export_file state={state} format={} detail={detail}",
+        format.log_name()
+    );
+}
 
-    if let (false, Some(reader)) = (failed, reader) {
-        match reader.finish() {
-            Ok(set) => {
-                let mut exporter = RowExporter::new(format, &set);
-                while let Some(chunk) = exporter.next_chunk() {
-                    if !push_chunk(&tx, &mut encoder, chunk.as_bytes()).await {
-                        aborted = true;
-                        break;
-                    }
-                }
-            }
-            Err(e) => {
-                log("parse_failed", e.to_string());
-                failed = true;
-            }
-        }
-    }
-
-    if aborted {
-        return;
-    }
-
+async fn finish_pump(
+    tx: &tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+    encoder: Option<GzEncoder<Vec<u8>>>,
+    format: ExportFormat,
+    failed: bool,
+) {
     if failed {
         let _ = tx
             .send(Err(std::io::Error::other(
@@ -228,35 +191,132 @@ async fn pump_export<H>(
                 }
             }
             Err(err) => {
-                log("gzip_finish_failed", err.to_string());
+                log_pump_warn(format, "gzip_finish_failed", &err);
                 let _ = tx.send(Err(err)).await;
             }
         }
     }
 }
 
+/// Pump one export from the upstream response to the client.
+async fn pump_export<H>(
+    mut response: H,
+    tx: tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+    format: ExportFormat,
+    compress: bool,
+    chunk_timeout: std::time::Duration,
+) where
+    H: lotus_search::HttpResponse + Send + 'static,
+{
+    let mut encoder = compress.then(|| GzEncoder::new(Vec::new(), Compression::default()));
+    let mut reader = (format != ExportFormat::Csv).then(CsvColumnarReader::new);
+    let mut failed = false;
+    let mut aborted = false;
+
+    loop {
+        tokio::select! {
+            biased;
+            () = tx.closed() => {
+                aborted = true;
+                break;
+            }
+            chunk = timeout(chunk_timeout, response.chunk()) => match chunk {
+                Ok(Ok(Some(chunk))) => match reader.as_mut() {
+                    Some(reader) => {
+                        if let Err(e) = reader.feed(&chunk) {
+                            log_pump_warn(format, "parse_failed", &e);
+                            failed = true;
+                            break;
+                        }
+                    }
+                    None => match push_and_handle(&tx, &mut encoder, &chunk, format).await {
+                        PumpOutcome::Continue => {}
+                        PumpOutcome::Aborted => {
+                            aborted = true;
+                            break;
+                        }
+                        PumpOutcome::Failed => {
+                            failed = true;
+                            break;
+                        }
+                    },
+                },
+                Ok(Ok(None)) => break,
+                Ok(Err(e)) => {
+                    log_pump_warn(format, "upstream_truncated", &e);
+                    failed = true;
+                    break;
+                }
+                Err(_) => {
+                    log_pump_warn(
+                        format,
+                        "upstream_chunk_timeout",
+                        &format!("chunk timed out after {}ms", chunk_timeout.as_millis()),
+                    );
+                    failed = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    if aborted {
+        return;
+    }
+
+    if let (false, Some(reader)) = (failed, reader) {
+        match reader.finish() {
+            Ok(set) => {
+                let mut exporter = RowExporter::new(format, &set);
+                while let Some(chunk) = exporter.next_chunk() {
+                    match push_and_handle(&tx, &mut encoder, chunk.as_bytes(), format).await {
+                        PumpOutcome::Continue => {}
+                        PumpOutcome::Aborted => return,
+                        PumpOutcome::Failed => {
+                            failed = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            Err(e) => {
+                log_pump_warn(format, "parse_failed", &e);
+                failed = true;
+            }
+        }
+    }
+
+    finish_pump(&tx, encoder, format, failed).await;
+}
+
 async fn push_chunk(
     tx: &tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
     encoder: &mut Option<GzEncoder<Vec<u8>>>,
     data: &[u8],
-) -> bool {
+) -> PushStatus {
     if data.is_empty() {
-        return true;
+        return PushStatus::Sent;
     }
     match encoder {
         Some(encoder) => {
             use std::io::Write as _;
-            if encoder
-                .write_all(data)
-                .and_then(|()| encoder.flush())
-                .is_err()
-            {
-                return false;
+            if let Err(err) = encoder.write_all(data).and_then(|()| encoder.flush()) {
+                return PushStatus::CompressionError(err);
             }
             let ready = std::mem::take(encoder.get_mut());
-            tx.send(Ok(Bytes::from(ready))).await.is_ok()
+            if tx.send(Ok(Bytes::from(ready))).await.is_ok() {
+                PushStatus::Sent
+            } else {
+                PushStatus::ClientDisconnected
+            }
         }
-        None => tx.send(Ok(Bytes::from(data.to_vec()))).await.is_ok(),
+        None => {
+            if tx.send(Ok(Bytes::from(data.to_vec()))).await.is_ok() {
+                PushStatus::Sent
+            } else {
+                PushStatus::ClientDisconnected
+            }
+        }
     }
 }
 
@@ -283,6 +343,13 @@ fn check_upstream_status(status: u16) -> Result<(), ApiError> {
 fn sanitized_attachment(filename: Option<&str>) -> Option<String> {
     filename
         .map(lotus_query::sanitize_download_filename)
+        .map(|name| {
+            name.chars()
+                .filter(|c| c.is_ascii() && !c.is_ascii_control())
+                .collect::<String>()
+                .trim_matches(|c: char| c.is_ascii_whitespace() || c == '.')
+                .to_owned()
+        })
         .filter(|name| !name.is_empty())
 }
 

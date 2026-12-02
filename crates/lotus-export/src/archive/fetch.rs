@@ -162,7 +162,7 @@ fn decode_missing_inchi_key_bindings(
 fn wikidata_id(uri: &str) -> Result<String, ArchiveError> {
     uri.rsplit('/')
         .next()
-        .filter(|id| id.starts_with('Q'))
+        .filter(|id| id.starts_with('Q') && lotus_model::is_qid(id))
         .ok_or_else(|| {
             ArchiveError::Io(std::io::Error::new(
                 std::io::ErrorKind::InvalidData,

@@ -37,8 +37,8 @@ pub use endpoints::{
 pub use entry::{CompoundEntry, Rows, TaxonMatch, TaxonNameSource};
 pub use hex::{encode_hex_lower, push_hex_lower};
 pub use identify::{
-    is_qid, non_empty, normalize_doi, normalize_formula_subscripts, normalize_qid,
-    standardize_taxon_name,
+    escape_double_quoted, is_qid, non_empty, normalize_doi, normalize_formula_subscripts,
+    normalize_qid, standardize_taxon_name,
 };
 pub use percent::{percent_decode, percent_encode};
 pub use reference::{looks_like_doi, looks_like_reference_qid, strip_doi_prefix};

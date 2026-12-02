@@ -3,7 +3,7 @@
 //! Structure planning and SPARQL execution-query assembly.
 
 use lotus_model::{SearchCriteria, normalize_structure};
-use lotus_query::{Nomenclature, base_query_for_criteria, exact_compounds_query, with_filters};
+use lotus_query::{base_query_for_criteria, plan_base_query, with_filters};
 
 use super::execute_search::SearchError;
 use super::resolve_structure::resolve_inputs;
@@ -68,17 +68,8 @@ pub fn build_execution_query_with(
         criteria.structure.clone_from(smiles);
     }
 
-    let base = if !resolved.compounds.is_empty()
-        && criteria.structure_search == lotus_model::SmilesSearchType::Exact
-    {
-        let taxon = qid.or_else(|| {
-            (criteria.taxon.trim() == "*" || !criteria.reference.trim().is_empty()).then_some("*")
-        });
-        let nomenclature = Nomenclature::from(&criteria);
-        exact_compounds_query(&resolved.compounds, taxon.map(|t| (t, &nomenclature)))
-    } else {
-        build_base_query(&criteria, qid)
-    };
+    let structure = normalize_structure(&criteria.structure);
+    let base = plan_base_query(&criteria, &structure, &resolved.compounds, qid);
 
     with_filters(&base, &criteria, request.year_max)
 }
