@@ -103,7 +103,7 @@ dispatch!(warn_ambiguous_taxon, best_name: &str, best_qid: &str, names: &str);
 dispatch!(warn_ambiguous_compound, best_name: &str, best_qid: &str, names: &str);
 
 #[cfg(target_arch = "wasm32")]
-pub fn error_hint_memory(locale: Locale) -> &'static str {
+pub const fn error_hint_memory(locale: Locale) -> &'static str {
     match locale {
         Locale::En => en::error_hint_memory(),
         Locale::Fr => fr::error_hint_memory(),

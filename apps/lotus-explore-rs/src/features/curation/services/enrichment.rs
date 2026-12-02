@@ -408,11 +408,18 @@ fn pending_messages<'a>(row: &'a Row<'_>) -> &'a [String] {
 async fn create_new(row: &Row<'_>) -> Result<CurationResultRow, CurationError> {
     let structure = row.structure;
     let mass_resolution = resolve_exact_mass(&row.input.smiles, &structure.canonical_smiles).await;
-    // A structure the toolkit cannot read is not "no undefined stereo", so the
-    // flag stays off rather than claiming the compound is fully specified.
-    let undefined_stereo = has_undefined_stereo(&row.input.smiles)
-        .await
-        .unwrap_or(false);
+    // If the stereochemistry check fails, leave the undefined-stereo flag off and log the
+    // error rather than failing the entire compound-creation row.
+    let undefined_stereo = match has_undefined_stereo(&row.input.smiles).await {
+        Ok(flag) => flag,
+        Err(err) => {
+            log::warn!(
+                "event=curation_stereo state=unavailable name={:?} error={err}",
+                row.input.name
+            );
+            false
+        }
+    };
     Ok(build_new_compound_row(
         row,
         mass_resolution,

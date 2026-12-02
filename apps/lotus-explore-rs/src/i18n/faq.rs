@@ -500,7 +500,7 @@ pub struct FaqChrome {
 
 /// The furniture around the questions, per locale.
 #[must_use]
-pub fn faq_chrome(locale: Locale) -> FaqChrome {
+pub const fn faq_chrome(locale: Locale) -> FaqChrome {
     match locale {
         Locale::En => FaqChrome {
             heading: "Frequently asked questions",

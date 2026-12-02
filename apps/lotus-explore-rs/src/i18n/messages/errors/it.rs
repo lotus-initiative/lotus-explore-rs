@@ -124,7 +124,7 @@ pub fn warn_salt_or_mixture() -> String {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn error_hint_memory() -> &'static str {
+pub const fn error_hint_memory() -> &'static str {
     "Risultato troppo grande per la memoria disponibile sul dispositivo."
 }
 

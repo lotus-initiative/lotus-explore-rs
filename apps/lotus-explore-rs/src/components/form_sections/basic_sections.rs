@@ -52,7 +52,7 @@ impl NomenclatureToggle {
     ];
 
     /// The value in a criteria.
-    pub(super) fn read(self, criteria: &SearchCriteria) -> bool {
+    pub(super) const fn read(self, criteria: &SearchCriteria) -> bool {
         criteria.taxon_names.for_relation(self.relation())
     }
 

@@ -43,7 +43,7 @@ impl RouteQuery {
         self.params.get(key).map(String::as_str)
     }
 
-    pub fn params(&self) -> &BTreeMap<String, String> {
+    pub const fn params(&self) -> &BTreeMap<String, String> {
         &self.params
     }
 
@@ -164,7 +164,7 @@ impl Route {
         }
     }
 
-    pub fn view_key(&self) -> &'static str {
+    pub const fn view_key(&self) -> &'static str {
         match self {
             // `/` is the search form, so the Search tab is the current one there.
             Self::Landing { .. } | Self::Search { .. } => "search",
@@ -317,6 +317,13 @@ impl Route {
     }
 }
 
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    expect(
+        clippy::missing_const_for_fn,
+        reason = "wasm32 arm normalizes browser location.href"
+    )
+)]
 pub fn normalize_empty_query() {
     #[cfg(target_arch = "wasm32")]
     {

@@ -3,29 +3,24 @@
 //! The tests for `selectors`, in their own file.
 
 use super::*;
+use crate::ui::content_phase::ContentPhase;
+
 #[test]
-fn explore_ui_state_all_false_by_default() {
+fn explore_ui_state_defaults_to_welcome_with_inactive_flags() {
     let explore = ExploreState::default();
     let ui_state = ExploreUiState {
-        loading: explore.lifecycle.loading,
-        has_error: explore.lifecycle.error.is_some(),
+        phase: ContentPhase::from_explore_state(&explore, false),
         searched_once: explore.lifecycle.searched_once,
-        download_only_mode: explore.lifecycle.download_only_mode,
         download_dispatching: explore.lifecycle.download_dispatching,
         has_entries: !explore.result.set.is_empty(),
-        has_query: explore.result.sparql_query.is_some(),
-        has_resolved_qid: explore.result.resolved_qid.is_some(),
-        criteria_dirty: false,
     };
 
-    assert!(!ui_state.loading);
-    assert!(!ui_state.has_error);
+    assert_eq!(ui_state.phase, ContentPhase::Welcome);
+    assert!(!ui_state.is_loading());
+    assert!(!ui_state.has_error());
     assert!(!ui_state.searched_once);
-    assert!(!ui_state.download_only_mode);
     assert!(!ui_state.download_dispatching);
     assert!(!ui_state.has_entries);
-    assert!(!ui_state.has_query);
-    assert!(!ui_state.has_resolved_qid);
 }
 
 #[test]

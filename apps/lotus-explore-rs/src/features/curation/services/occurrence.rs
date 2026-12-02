@@ -27,7 +27,7 @@ impl Resolved<'_> {
     ///
     /// A row naming a `DOI` with no item yet is the case: the reference's own
     /// statements go in the dependency block and `P703` goes in a later pass.
-    fn reference_is_pending(&self) -> bool {
+    const fn reference_is_pending(&self) -> bool {
         self.row_has_doi && self.taxon_qid.is_some() && self.reference_qid.is_none()
     }
 

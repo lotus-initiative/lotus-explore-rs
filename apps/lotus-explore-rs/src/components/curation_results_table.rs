@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 const NA_TEXT: &str = "n/a";
 
-fn status_badge_class(status: &CurationStatus) -> &'static str {
+const fn status_badge_class(status: &CurationStatus) -> &'static str {
     match status {
         CurationStatus::ExistingComplete => {
             "inline-flex items-center rounded-full border border-shell-border bg-shell-raised px-2 py-0.5 text-micro font-semibold uppercase tracking-wide text-wd-taxon"

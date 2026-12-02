@@ -87,69 +87,53 @@ pub(super) struct DownloadToolbarModel {
     pub(super) ui_url: Option<String>,
 }
 
-#[must_use]
-// Only the tests below read this, so it is not compiled into a binary that
-// has no tests to run.
-#[cfg(test)]
-pub(super) fn build_download_toolbar_model(
-    criteria: &SearchCriteria,
-    sparql_query: Option<&str>,
-    metadata_json: Option<&str>,
-    query_hash: Option<&str>,
-    result_hash: Option<&str>,
-    year: u16,
-    now: &str,
-) -> DownloadToolbarModel {
-    build_download_toolbar_model_with_endpoint(
-        criteria,
-        sparql_query,
-        metadata_json,
-        query_hash,
-        result_hash,
-        year,
-        now,
-        SparqlEndpointUI::default(),
-    )
+#[derive(Clone, Copy, Debug)]
+pub(super) struct DownloadToolbarInputs<'a> {
+    pub(super) criteria: &'a SearchCriteria,
+    pub(super) sparql_query: Option<&'a str>,
+    pub(super) metadata_json: Option<&'a str>,
+    pub(super) query_hash: Option<&'a str>,
+    pub(super) result_hash: Option<&'a str>,
+    pub(super) year: u16,
+    pub(super) now: &'a str,
+    pub(super) endpoint: SparqlEndpointUI,
 }
 
-#[allow(
-    clippy::too_many_arguments,
-    reason = "every argument is a distinct piece of the export model; grouping them would add a struct with no other use"
-)]
 #[must_use]
-pub(super) fn build_download_toolbar_model_with_endpoint(
-    criteria: &SearchCriteria,
-    sparql_query: Option<&str>,
-    metadata_json: Option<&str>,
-    query_hash: Option<&str>,
-    result_hash: Option<&str>,
-    year: u16,
-    now: &str,
-    endpoint: SparqlEndpointUI,
+pub(super) fn build_download_toolbar_model(
+    inputs: &DownloadToolbarInputs<'_>,
 ) -> DownloadToolbarModel {
     DownloadToolbarModel {
-        export_available: sparql_query.is_some() || metadata_json.is_some(),
+        export_available: inputs.sparql_query.is_some() || inputs.metadata_json.is_some(),
         csv_filename: lotus_explore_core::export::filename::generate_filename(
-            criteria,
+            inputs.criteria,
             ExportFormat::Csv.extension(),
-            year,
-            now,
+            inputs.year,
+            inputs.now,
         ),
         json_filename: lotus_explore_core::export::filename::generate_filename(
-            criteria,
+            inputs.criteria,
             ExportFormat::Json.extension(),
-            year,
-            now,
+            inputs.year,
+            inputs.now,
         ),
         rdf_filename: lotus_explore_core::export::filename::generate_filename(
-            criteria,
+            inputs.criteria,
             ExportFormat::Rdf.extension(),
-            year,
-            now,
+            inputs.year,
+            inputs.now,
         ),
-        metadata_filename: build_metadata_filename(criteria, query_hash, result_hash, year, now),
-        sparql_endpoint_ui: endpoint,
-        ui_url: sparql_query.map(|query| build_sparql_ui_url(query, endpoint)),
+        metadata_filename: build_metadata_filename(
+            inputs.criteria,
+            inputs.query_hash,
+            inputs.result_hash,
+            inputs.year,
+            inputs.now,
+        ),
+        sparql_endpoint_ui: inputs.endpoint,
+        ui_url: inputs
+            .sparql_query
+            .map(|query| build_sparql_ui_url(query, inputs.endpoint)),
     }
 }
 

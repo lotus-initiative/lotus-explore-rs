@@ -168,7 +168,7 @@ pub struct BrowserDownload {
 #[cfg(target_arch = "wasm32")]
 impl BrowserDownload {
     #[must_use]
-    pub fn new(
+    pub const fn new(
         criteria: Arc<SearchCriteria>,
         rows: Option<Arc<lotus_model::ColumnarResultSet>>,
     ) -> Self {
@@ -257,7 +257,7 @@ pub fn trigger_download(
 /// A label rather than the format's own name because the perf panel groups by
 /// timer, and `"LOTUS:download_csv"` is what the existing dashboards key on.
 #[must_use]
-pub fn export_timer_label(format: lotus_query::ExportFormat) -> &'static str {
+pub const fn export_timer_label(format: lotus_query::ExportFormat) -> &'static str {
     match format {
         lotus_query::ExportFormat::Csv => "LOTUS:download_csv",
         lotus_query::ExportFormat::Json => "LOTUS:download_json",

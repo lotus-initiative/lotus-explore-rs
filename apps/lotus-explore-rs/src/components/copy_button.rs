@@ -75,6 +75,13 @@ async fn sleep_ms(ms: u32) {
     }
 }
 
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    expect(
+        clippy::missing_const_for_fn,
+        reason = "wasm32 arm writes to browser clipboard"
+    )
+)]
 pub fn copy_to_clipboard(text: &str) {
     #[cfg(target_arch = "wasm32")]
     {

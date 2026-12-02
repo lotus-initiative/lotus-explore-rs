@@ -185,7 +185,7 @@ pub fn FaqPage(query: RouteQuery, hash: String) -> Element {
 /// `rsx!` interpolates a `&str` and `FaqCategory` is an enum without one. Deriving
 /// `as_str` would put the id next to the category it names; this match keeps it next to
 /// the markup, and the test below asserts they cannot drift.
-fn category_anchor(category: FaqCategory) -> &'static str {
+const fn category_anchor(category: FaqCategory) -> &'static str {
     match category {
         FaqCategory::About => "faq-about",
         FaqCategory::Searching => "faq-searching",

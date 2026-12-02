@@ -34,6 +34,13 @@ use std::sync::Arc;
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::JsCast;
 
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    expect(
+        clippy::missing_const_for_fn,
+        reason = "wasm32 arm reads URL query params"
+    )
+)]
 fn resolve_startup_dark_mode(
     startup: &crate::features::explore::url_state::InitialUrlState,
 ) -> bool {

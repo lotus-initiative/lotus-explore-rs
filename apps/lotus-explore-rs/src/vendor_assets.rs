@@ -85,8 +85,7 @@ const ASSET_DIR: &str = "assets";
 /// every asset 404s. A relative URL resolves against the document, so it is
 /// correct at any base path: `/` for a local dev server, `/lotus-explore-rs/`
 /// for the deployed site, and a preview build's own.
-// Only the browser build asks for this shape, and the tests assert both.
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+#[cfg(any(target_arch = "wasm32", test))]
 fn web_asset_url(bundled: &str) -> String {
     let name = last_segment(bundled);
     if name == ASSET_DIR {
@@ -97,8 +96,7 @@ fn web_asset_url(bundled: &str) -> String {
 }
 
 /// The URL a bundled folder is served at when rooted under `/assets/`.
-// Exercised by native unit tests alongside `web_asset_url`.
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn native_asset_url(bundled: &str) -> String {
     let name = last_segment(bundled);
     if name == ASSET_DIR {

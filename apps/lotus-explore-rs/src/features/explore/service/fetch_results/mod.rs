@@ -56,7 +56,7 @@ impl FetchResult {
 
     /// A set, and nothing else.
     #[must_use]
-    pub fn from_set(set: Arc<ColumnarResultSet>) -> Self {
+    pub const fn from_set(set: Arc<ColumnarResultSet>) -> Self {
         Self {
             display_capped_rows: false,
             set,

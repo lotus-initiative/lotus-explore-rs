@@ -45,6 +45,10 @@ pub(super) fn open(label: &str) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+#[expect(
+    clippy::missing_const_for_fn,
+    reason = "wasm32 arm calls web_sys::console::time_with_label"
+)]
 pub(super) fn open(_label: &str) {}
 
 /// Close the browser's timer for `label`, if it was open.
@@ -54,6 +58,10 @@ pub(super) fn close(label: &str) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+#[expect(
+    clippy::missing_const_for_fn,
+    reason = "wasm32 arm calls web_sys::console::time_end_with_label"
+)]
 pub(super) fn close(_label: &str) {}
 
 /// How long `handle` has been open.

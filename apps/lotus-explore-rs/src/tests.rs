@@ -6,7 +6,7 @@
 
 use crate::features::curation::page_controller::rows_to_tsv;
 use crate::features::explore::selectors::toolbar_snapshot_from_result;
-use crate::ui::content_phase::{ContentPhase, LifecycleBooleans};
+use crate::ui::content_phase::ContentPhase;
 use lotus_explore_core::explore::search_state::ExploreState;
 use lotus_query::ExportFormat;
 
@@ -40,14 +40,14 @@ fn integration_explore_snapshot_drives_loaded_phase_and_toolbar_data() {
     explore.result.total_matches = Some(3);
 
     let snapshot = toolbar_snapshot_from_result(&explore.result);
-    let phase = ContentPhase::from(LifecycleBooleans {
-        loading: explore.lifecycle.loading,
-        has_error: explore.lifecycle.error.is_some(),
-        searched_once: explore.lifecycle.searched_once,
-        download_only_mode: explore.lifecycle.download_only_mode,
-        has_entries: true,
-        criteria_dirty: false,
-    });
+    let phase = ContentPhase::derive(
+        explore.lifecycle.loading,
+        explore.lifecycle.error.is_some(),
+        explore.lifecycle.searched_once,
+        explore.lifecycle.download_only_mode,
+        true,
+        false,
+    );
 
     assert_eq!(snapshot.total_matches, Some(3));
     assert!(snapshot.sparql_query.is_some());
@@ -65,14 +65,7 @@ fn integration_explore_snapshot_drives_loaded_phase_and_toolbar_data() {
 #[test]
 fn editing_the_form_takes_the_previous_results_away() {
     let phase = |criteria_dirty: bool| {
-        ContentPhase::from(LifecycleBooleans {
-            loading: false,
-            has_error: false,
-            searched_once: true,
-            download_only_mode: false,
-            has_entries: true,
-            criteria_dirty,
-        })
+        ContentPhase::derive(false, false, true, false, true, criteria_dirty)
     };
 
     assert_eq!(phase(false), ContentPhase::Loaded);
@@ -86,14 +79,7 @@ fn editing_the_form_takes_the_previous_results_away() {
 /// once, and the second would be wrong within a second.
 #[test]
 fn loading_outranks_a_dirty_form() {
-    let phase = ContentPhase::from(LifecycleBooleans {
-        loading: true,
-        has_error: false,
-        searched_once: true,
-        download_only_mode: false,
-        has_entries: true,
-        criteria_dirty: true,
-    });
+    let phase = ContentPhase::derive(true, false, true, false, true, true);
     assert_eq!(phase, ContentPhase::Loading);
 }
 

@@ -73,7 +73,7 @@ where
     }
 }
 
-fn should_fallback_to_wdqs(error: &FetchError) -> bool {
+const fn should_fallback_to_wdqs(error: &FetchError) -> bool {
     matches!(
         error,
         FetchError::Http { status: 502, .. } | FetchError::Network(_)

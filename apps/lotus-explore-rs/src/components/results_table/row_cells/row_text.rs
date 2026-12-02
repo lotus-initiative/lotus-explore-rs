@@ -18,7 +18,7 @@ pub(in crate::components::results_table) struct RowText {
 
 /// Build a `RowText` bundle for the given locale.
 #[must_use]
-pub(in crate::components::results_table) fn row_text(locale: Locale) -> RowText {
+pub(in crate::components::results_table) const fn row_text(locale: Locale) -> RowText {
     RowText {
         open_full_size_depiction: t(locale, TextKey::OpenFullSizeDepiction),
         open_in_wikidata: t(locale, TextKey::OpenInWikidata),

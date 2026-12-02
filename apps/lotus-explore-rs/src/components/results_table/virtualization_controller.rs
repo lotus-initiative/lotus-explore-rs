@@ -153,8 +153,16 @@ impl ResultsTableVirtualizationController {
             reason = "native stub matching wasm32 handle_scroll signature"
         )
     )]
-    #[cfg_attr(not(target_arch = "wasm32"), allow(unused_variables))]
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        expect(
+            clippy::missing_const_for_fn,
+            reason = "wasm32 arm schedules animation frames"
+        )
+    )]
     pub(super) fn handle_scroll(&self, total_rows: usize) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = total_rows;
         #[cfg(target_arch = "wasm32")]
         self.schedule_scroll_frame(total_rows, *self.row_height_px.read());
     }
@@ -197,7 +205,10 @@ pub(super) fn server_viewport_height_px(total_rows: usize, row_height_px: usize)
 
 #[cfg(any(target_arch = "wasm32", test))]
 #[must_use]
-pub(super) fn should_reset_first_visible_row(total_rows: usize, first_visible_row: usize) -> bool {
+pub(super) const fn should_reset_first_visible_row(
+    total_rows: usize,
+    first_visible_row: usize,
+) -> bool {
     total_rows == 0 && first_visible_row != 0
 }
 

@@ -7,7 +7,7 @@ use dioxus::prelude::*;
 use lotus_explore_core::graph::{GraphProjection, NodeKind};
 
 /// Localized display label for an entity [`NodeKind`].
-pub(super) fn entity_kind_label(locale: crate::i18n::Locale, kind: NodeKind) -> &'static str {
+pub(super) const fn entity_kind_label(locale: crate::i18n::Locale, kind: NodeKind) -> &'static str {
     match kind {
         NodeKind::Compound => t(locale, TextKey::Compound),
         NodeKind::Taxon => t(locale, TextKey::Taxon),
@@ -36,7 +36,7 @@ pub(super) const fn entity_css_color(kind: NodeKind) -> &'static str {
 }
 
 /// Localized label for a [`GraphProjection`].
-pub(super) fn projection_label(
+pub(super) const fn projection_label(
     locale: crate::i18n::Locale,
     projection: GraphProjection,
 ) -> &'static str {
@@ -74,7 +74,7 @@ pub(super) const fn scholia_aria_key(kind: NodeKind) -> TextKey {
 }
 
 /// Corroboration unit label (`refs`, `taxa`, or `compounds`) for an edge in `projection`.
-pub(super) fn corroboration_unit(
+pub(super) const fn corroboration_unit(
     locale: crate::i18n::Locale,
     projection: GraphProjection,
 ) -> &'static str {

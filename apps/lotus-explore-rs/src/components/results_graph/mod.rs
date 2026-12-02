@@ -20,7 +20,7 @@ use crate::features::explore::url_state::{
 use crate::i18n::{TextKey, t};
 use crate::state::form_context::{FormCriteriaContext, use_form_criteria_context};
 use crate::state::{use_app_state_context, use_results_context};
-use crate::ui::content_phase::{ContentPhase, LifecycleBooleans};
+use crate::ui::content_phase::ContentPhase;
 use dioxus::prelude::*;
 use lotus_explore_core::explore::url_codec::{GraphViewParams, parse_graph_view_from_params};
 use lotus_explore_core::filters::ColumnFilters;
@@ -135,8 +135,10 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
 
     use_effect(move || {
         let snap = *ui_state.read();
-        let searched_ever =
-            *searched_once_sig.read() || snap.searched_once || snap.loading || snap.has_entries;
+        let searched_ever = *searched_once_sig.read()
+            || snap.searched_once
+            || snap.is_loading()
+            || snap.has_entries;
         if !searched_ever {
             return;
         }
@@ -149,20 +151,13 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
     });
 
     let ui_snap = *ui_state.read();
-    let phase = ContentPhase::from(LifecycleBooleans {
-        loading: ui_snap.loading,
-        has_error: ui_snap.has_error,
-        searched_once: ui_snap.searched_once,
-        download_only_mode: ui_snap.download_only_mode,
-        has_entries: ui_snap.has_entries,
-        criteria_dirty: ui_snap.criteria_dirty,
-    });
+    let phase = ui_snap.phase;
     let current_model = graph_model.read().clone();
     let has_renderable_graph =
         current_model.empty_reason.is_none() && !current_model.nodes.is_empty();
     let resolved_selected_idx = resolve_selected_index(&current_model, *last_selected_key.read());
     let searched_ever = *searched_once_sig.read() || ui_snap.searched_once;
-    let is_loading = ui_snap.loading;
+    let is_loading = ui_snap.is_loading();
     let show_canvas = has_renderable_graph || (is_loading && *had_rendered_graph.read());
 
     setup_graph_effects(&GraphBridgeEffects {
@@ -303,7 +298,7 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
                             },
                         }
                     }
-                } else if !ui_snap.has_error {
+                } else if !ui_snap.has_error() {
                     GraphEmptyReasonNotice {
                         reason: current_model.empty_reason,
                         locale,
@@ -467,7 +462,7 @@ fn attach_bridge_mount_and_sync(ctx: &GraphBridgeEffects) {
         if has_data && !*had_rendered_graph.peek() {
             had_rendered_graph.set(true);
         }
-        let show_canvas = has_data || (ui_state.read().loading && *had_rendered_graph.read());
+        let show_canvas = has_data || (ui_state.read().is_loading() && *had_rendered_graph.read());
         let can_mount = show_canvas && *script_ready.read();
         if can_mount {
             if !*mounted.peek() {
@@ -499,7 +494,7 @@ fn attach_bridge_mount_and_sync(ctx: &GraphBridgeEffects) {
         if !*gl_ready.read() {
             return;
         }
-        bridge::push_loading(ui_state.read().loading);
+        bridge::push_loading(ui_state.read().is_loading());
     });
 
     use_effect(move || {
@@ -530,7 +525,7 @@ fn handle_png_data(data_url: &str, mut png_notice: Signal<Option<String>>) {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn handle_png_data(_data_url: &str, _png_notice: Signal<Option<String>>) {}
+const fn handle_png_data(_data_url: &str, _png_notice: Signal<Option<String>>) {}
 
 #[component]
 fn GraphEmptyReasonNotice(

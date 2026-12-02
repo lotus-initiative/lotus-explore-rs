@@ -131,7 +131,13 @@ fn compounds_by_key(json: &Value) -> HashMap<String, WikidataCompound> {
             isomeric_smiles: binding_value(binding, "iso"),
             inchi: binding_value(binding, "inchi"),
             formula: binding_value(binding, "formula"),
-            mass: binding_str(binding, "mass").and_then(|v| v.parse::<f64>().ok()),
+            mass: binding_str(binding, "mass").and_then(|raw| match raw.parse::<f64>() {
+                Ok(mass) if mass.is_finite() => Some(mass),
+                Ok(_) | Err(_) => {
+                    log::warn!("event=curation_wikidata state=invalid_mass qid={qid} raw={raw}");
+                    None
+                }
+            }),
         };
         insert_lowest_by_qid(&mut resolved, key, candidate, |c| &c.qid);
     }

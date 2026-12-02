@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! The tests for `row_text`, in their own file.
+//! Locale coverage tests for [`row_text`].
 
 #![allow(clippy::indexing_slicing)]
 

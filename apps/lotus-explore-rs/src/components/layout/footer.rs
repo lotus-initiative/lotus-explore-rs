@@ -1,12 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
-// Dioxus's `asset!` macro resolves to `&[u8]`, flagged by `volatile_composites`
-// at every call site; the value type is fixed by the framework.
-#![allow(
-    clippy::volatile_composites,
-    reason = "expands from Dioxus's `asset!` macro, which reads bytes through a volatile pointer; the shape is fixed by the macro"
-)]
 //! Site footer component shared across pages.
 
 use crate::hooks::use_locale::use_locale;
@@ -169,6 +163,10 @@ pub fn Footer() -> Element {
     }
 }
 
+#[allow(
+    clippy::volatile_composites,
+    reason = "expands from Dioxus's `asset!` macro, which reads bytes through a volatile pointer; the shape is fixed by the macro"
+)]
 #[component]
 fn FooterCitationRow(locale: Locale) -> Element {
     rsx! {

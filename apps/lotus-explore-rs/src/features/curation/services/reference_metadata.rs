@@ -25,25 +25,43 @@ fn parse_quickstatements_text(text: &str) -> Option<Vec<String>> {
 /// `QuickStatements`, using `document::eval` so both browser and desktop
 /// `WebView` run the same path.
 pub(super) async fn fetch_reference_quickstatements(doi: &str) -> Option<Vec<String>> {
-    let doi_literal = serde_json::to_string(doi.trim()).ok()?;
+    let trimmed = doi.trim();
+    let doi_literal = match serde_json::to_string(trimmed) {
+        Ok(literal) => literal,
+        Err(err) => {
+            log::warn!("event=curation_reference state=serialize_error doi={trimmed} error={err}");
+            return None;
+        }
+    };
     let script = format!(
         r"(async () => {{
             try {{
                 const bridge = window.__lotusCitation;
                 if (!bridge || typeof bridge.quickStatements !== 'function') {{
-                    dioxus.send({{ lotus_citation_value: null }});
+                    dioxus.send({{ lotus_citation_value: null, lotus_citation_error: 'bridge_unavailable' }});
                     return;
                 }}
                 const value = await bridge.quickStatements({doi_literal});
                 dioxus.send({{ lotus_citation_value: typeof value === 'string' ? value : null }});
-            }} catch (_error) {{
-                dioxus.send({{ lotus_citation_value: null }});
+            }} catch (error) {{
+                dioxus.send({{ lotus_citation_value: null, lotus_citation_error: String(error) }});
             }}
         }})();"
     );
 
     let mut eval = document::eval(&script);
-    let outcome: Value = eval.recv().await.ok()?;
+    let outcome: Value = match eval.recv().await {
+        Ok(outcome) => outcome,
+        Err(err) => {
+            log::warn!(
+                "event=curation_reference state=eval_recv_error doi={trimmed} error={err:?}"
+            );
+            return None;
+        }
+    };
+    if let Some(error) = outcome.get("lotus_citation_error").and_then(Value::as_str) {
+        log::warn!("event=curation_reference state=bridge_error doi={trimmed} error={error}");
+    }
     let text = outcome.get("lotus_citation_value")?.as_str()?;
     parse_quickstatements_text(text)
 }

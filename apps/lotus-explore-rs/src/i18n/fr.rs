@@ -6,7 +6,7 @@ use crate::i18n::TextKey;
 
 // One flat match arm per `TextKey` variant; splitting the table into helper
 // fns would hurt readability more than the line count helps it.
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "one flat table of translations; splitting it would mean a key is not findable by name"
 )]

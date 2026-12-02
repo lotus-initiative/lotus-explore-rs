@@ -7,7 +7,7 @@ use crate::components::loading::{DownloadDispatchState, DownloadOnlyState, Loadi
 use crate::components::results_table::ResultsTable;
 use crate::i18n::{TextKey, t};
 use crate::state::use_results_context;
-use crate::ui::content_phase::{ContentPhase, LifecycleBooleans};
+use crate::ui::content_phase::ContentPhase;
 use dioxus::prelude::*;
 use std::sync::Arc;
 
@@ -24,17 +24,7 @@ pub fn ResultsViewport() -> Element {
     // the table no longer describes the query above it.
     let ui_state = use_memo(move || ExploreUiState::from_explore(explore, form.is_dirty()));
 
-    let phase = use_memo(move || {
-        let s = *ui_state.read();
-        ContentPhase::from(LifecycleBooleans {
-            loading: s.loading,
-            has_error: s.has_error,
-            searched_once: s.searched_once,
-            download_only_mode: s.download_only_mode,
-            has_entries: s.has_entries,
-            criteria_dirty: s.criteria_dirty,
-        })
-    });
+    let phase = use_memo(move || ui_state.read().phase);
 
     // The query is available on the error path too, and is offered behind a
     // disclosure rather than shown: a failed search should lead with why it

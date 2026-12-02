@@ -21,7 +21,7 @@ mod it;
 macro_rules! dispatch {
     // no args → &'static str
     ($name:ident) => {
-        pub fn $name(locale: Locale) -> &'static str {
+        pub const fn $name(locale: Locale) -> &'static str {
             match locale {
                 Locale::En => en::$name(),
                 Locale::Fr => fr::$name(),
