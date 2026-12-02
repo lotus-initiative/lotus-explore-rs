@@ -31,7 +31,7 @@ impl ContentPhase {
         )
     }
 
-    #[allow(
+    #[expect(
         clippy::fn_params_excessive_bools,
         reason = "internal decision table over independent lifecycle flags"
     )]

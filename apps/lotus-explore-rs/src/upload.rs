@@ -196,14 +196,12 @@ impl UploadBlobLines {
 /// Extract a blob from the first entry of `evt.data().files()`.
 /// # Errors
 /// Returns a message if the file is not a `Blob`.
-// `Result` is genuinely used: the wasm branch returns `Err` for a file that is not
-// a `Blob`. It is an `allow` rather than an `expect` because the lint fires on one
-// target and not the other -- an `expect` is unfulfilled wherever it does not, and
-// `unfulfilled_lint_expectations` is denied, so the wasm and native builds would
-// each fail the other's expectation.
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "the wasm branch returns `Err`; the lint fires only where that branch is compiled"
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "the wasm branch returns `Err`; the lint fires only where that branch is absent"
+    )
 )]
 #[cfg_attr(
     not(target_arch = "wasm32"),

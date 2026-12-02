@@ -9,39 +9,43 @@
 use crate::app::routes::Route;
 use crate::components::layout::notices::{ErrorNotice, LookupNotice, ShareNotice};
 use crate::components::loading::LoadingState;
-use crate::components::ui::button::Button;
-use crate::features::explore::interactions::{ExploreInteractions, use_explore_interactions};
+use crate::features::explore::interactions::use_explore_interactions;
 use crate::features::explore::selectors::{
-    ExploreUiState, use_lifecycle_selector, use_result_arc_selector, use_result_selector,
+    ExploreUiState, use_result_arc_selector, use_result_selector,
 };
 use crate::features::explore::url_state::{
     build_network_shareable_url, network_query_params, read_url_query_params,
 };
 use crate::i18n::{TextKey, t};
-use crate::state::form_context::{FormCriteriaContext, use_form_criteria_context};
+use crate::state::form_context::use_form_criteria_context;
 use crate::state::{use_app_state_context, use_results_context};
 use crate::ui::content_phase::ContentPhase;
 use dioxus::prelude::*;
 use lotus_explore_core::explore::url_codec::{GraphViewParams, parse_graph_view_from_params};
 use lotus_explore_core::filters::ColumnFilters;
-use lotus_explore_core::graph::{
-    DEFAULT_EGO_MAX_NEIGHBORS, GraphEmptyReason, GraphModel, GraphProjection, GraphScope, NodeKey,
-    NodeKind, build_graph, pivot_criteria_for_node,
-};
+use lotus_explore_core::graph::{GraphScope, NodeKind, build_graph, pivot_criteria_for_node};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+mod actions;
 mod bridge;
+mod bridge_effects;
 mod canvas_stage;
+mod empty_notice;
 mod empty_starter;
 mod history;
 mod inspector;
 mod presentation;
 mod toolbar;
 
-use bridge::{CANVAS_ID, GraphEvent, LABELS_ID};
+use actions::{
+    SearchRunnerSignals, apply_projection_change, focus_ego_scope, resolve_selected_index,
+    run_search_criteria, select_node_from_ui,
+};
+use bridge_effects::{GraphBridgeEffects, setup_graph_effects};
 use canvas_stage::GraphCanvasStage;
+use empty_notice::GraphEmptyReasonNotice;
 use empty_starter::NetworkEmptyStarter;
 use history::PivotHistory;
 use inspector::GraphInspector;
@@ -50,10 +54,6 @@ use toolbar::{GraphToolbar, NODE_FINDER_INPUT_ID};
 fn initial_graph_view_params() -> GraphViewParams {
     let params = Route::current_query_params().unwrap_or_else(read_url_query_params);
     parse_graph_view_from_params(&params)
-}
-
-fn resolve_selected_index(model: &GraphModel, selected_key: Option<NodeKey>) -> Option<usize> {
-    selected_key.and_then(|key| model.index_of(key))
 }
 
 /// Full interactive network workspace mounted inside [`crate::pages::network_page::NetworkPage`].
@@ -86,7 +86,6 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
     let ui_state = use_memo(move || ExploreUiState::from_explore(explore, form.is_dirty()));
     let set_arc = use_result_arc_selector(explore, |r| r.set.clone());
     let filters = use_result_selector(explore, |r| r.filters.clone());
-    let searched_once_sig = use_lifecycle_selector(explore, |l| l.searched_once);
 
     let filtered_rows = use_memo(move || {
         let set_guard = set_arc.read();
@@ -135,11 +134,7 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
 
     use_effect(move || {
         let snap = *ui_state.read();
-        let searched_ever = *searched_once_sig.read()
-            || snap.searched_once
-            || snap.is_loading()
-            || snap.has_entries;
-        if !searched_ever {
+        if !(snap.searched_once || snap.is_loading() || snap.has_entries) {
             return;
         }
         let criteria_guard = form.criteria.read();
@@ -156,7 +151,7 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
     let has_renderable_graph =
         current_model.empty_reason.is_none() && !current_model.nodes.is_empty();
     let resolved_selected_idx = resolve_selected_index(&current_model, *last_selected_key.read());
-    let searched_ever = *searched_once_sig.read() || ui_snap.searched_once;
+    let searched_ever = ui_snap.searched_once;
     let is_loading = ui_snap.is_loading();
     let show_canvas = has_renderable_graph || (is_loading && *had_rendered_graph.read());
 
@@ -312,271 +307,7 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
     }
 }
 
-#[derive(Clone, Copy)]
-struct SearchRunnerSignals {
-    form: FormCriteriaContext,
-    pivot_history: Signal<PivotHistory>,
-    last_selected_key: Signal<Option<NodeKey>>,
-    scope: Signal<GraphScope>,
-}
-
-fn run_search_criteria(
-    new_criteria: lotus_model::SearchCriteria,
-    push_history: bool,
-    interactions: &ExploreInteractions,
-    mut runner: SearchRunnerSignals,
-) {
-    if push_history {
-        let prev = runner.form.criteria.peek().clone();
-        runner.pivot_history.write().push(prev);
-    }
-    runner.last_selected_key.set(None);
-    runner.scope.set(GraphScope::default());
-    let mut criteria_sig = runner.form.criteria;
-    *criteria_sig.write() = new_criteria;
-    interactions.search();
-}
-
-fn select_node_from_ui(
-    idx: Option<usize>,
-    graph_model: Memo<Arc<GraphModel>>,
-    mut last_selected_key: Signal<Option<NodeKey>>,
-) {
-    let key = idx.and_then(|i| graph_model.peek().nodes.get(i).map(|n| n.key));
-    last_selected_key.set(key);
-    bridge::push_select_node(idx);
-}
-
-fn apply_projection_change(
-    next: GraphProjection,
-    mut projection: Signal<GraphProjection>,
-    mut scope: Signal<GraphScope>,
-) {
-    let current_scope = *scope.peek();
-    if let GraphScope::Ego { center, .. } = current_scope
-        && next != GraphProjection::Auto
-        && !next.includes_kind(center.kind)
-    {
-        scope.set(GraphScope::default());
-    }
-    projection.set(next);
-}
-
-fn focus_ego_scope(
-    key: NodeKey,
-    mut last_selected_key: Signal<Option<NodeKey>>,
-    mut scope: Signal<GraphScope>,
-) {
-    last_selected_key.set(Some(key));
-    scope.set(GraphScope::Ego {
-        center: key,
-        max_neighbors: DEFAULT_EGO_MAX_NEIGHBORS,
-    });
-}
-
-#[derive(Clone, Copy)]
-struct GraphBridgeEffects {
-    app_state: Signal<crate::app_state::AppState>,
-    ui_state: Memo<ExploreUiState>,
-    graph_model: Memo<Arc<GraphModel>>,
-    is_3d: Signal<bool>,
-    paused: Signal<bool>,
-    script_ready: Signal<bool>,
-    gl_ready: Signal<bool>,
-    mounted: Signal<bool>,
-    webgl_unavailable: Signal<bool>,
-    context_lost: Signal<bool>,
-    png_notice: Signal<Option<String>>,
-    last_selected_key: Signal<Option<NodeKey>>,
-    had_rendered_graph: Signal<bool>,
-}
-
-fn setup_graph_effects(ctx: &GraphBridgeEffects) {
-    attach_bridge_listener(ctx);
-    attach_bridge_mount_and_sync(ctx);
-    use_drop(bridge::destroy_graph);
-}
-
-fn attach_bridge_listener(ctx: &GraphBridgeEffects) {
-    let GraphBridgeEffects {
-        graph_model,
-        mut script_ready,
-        mut gl_ready,
-        mut webgl_unavailable,
-        mut context_lost,
-        png_notice,
-        mut last_selected_key,
-        ..
-    } = *ctx;
-    use_effect(move || {
-        spawn(async move {
-            let mut eval = document::eval(bridge::listener_script());
-            while let Ok(message) = eval.recv::<serde_json::Value>().await {
-                let Some(event) = bridge::parse_graph_event(&message) else {
-                    continue;
-                };
-                match event {
-                    GraphEvent::ScriptLoaded => script_ready.set(true),
-                    GraphEvent::Ready => {
-                        gl_ready.set(true);
-                        webgl_unavailable.set(false);
-                        context_lost.set(false);
-                    }
-                    GraphEvent::Unavailable => {
-                        webgl_unavailable.set(true);
-                        gl_ready.set(false);
-                    }
-                    GraphEvent::Select(idx) => {
-                        let key = idx.and_then(|i| graph_model.peek().nodes.get(i).map(|n| n.key));
-                        last_selected_key.set(key);
-                    }
-                    GraphEvent::Hover(_) | GraphEvent::Settled => {}
-                    GraphEvent::ContextLost => context_lost.set(true),
-                    GraphEvent::ContextRestored => context_lost.set(false),
-                    GraphEvent::PngData(data_url) => {
-                        handle_png_data(&data_url, png_notice);
-                    }
-                }
-            }
-        });
-    });
-}
-
-fn attach_bridge_mount_and_sync(ctx: &GraphBridgeEffects) {
-    let GraphBridgeEffects {
-        app_state,
-        ui_state,
-        graph_model,
-        is_3d,
-        paused,
-        script_ready,
-        mut gl_ready,
-        mut mounted,
-        last_selected_key,
-        mut had_rendered_graph,
-        ..
-    } = *ctx;
-    use_effect(move || {
-        let model = graph_model.read();
-        let has_data = model.empty_reason.is_none() && !model.nodes.is_empty();
-        if has_data && !*had_rendered_graph.peek() {
-            had_rendered_graph.set(true);
-        }
-        let show_canvas = has_data || (ui_state.read().is_loading() && *had_rendered_graph.read());
-        let can_mount = show_canvas && *script_ready.read();
-        if can_mount {
-            if !*mounted.peek() {
-                bridge::mount_graph(CANVAS_ID, LABELS_ID, cfg!(not(target_arch = "wasm32")));
-                mounted.set(true);
-            }
-        } else if *mounted.peek() {
-            bridge::destroy_graph();
-            mounted.set(false);
-            gl_ready.set(false);
-        }
-    });
-
-    use_effect(move || {
-        if !*gl_ready.read() {
-            return;
-        }
-        bridge::push_theme(app_state.read().dark_mode);
-    });
-
-    use_effect(move || {
-        if !*gl_ready.read() {
-            return;
-        }
-        bridge::push_mode(*is_3d.read());
-    });
-
-    use_effect(move || {
-        if !*gl_ready.read() {
-            return;
-        }
-        bridge::push_loading(ui_state.read().is_loading());
-    });
-
-    use_effect(move || {
-        if !*gl_ready.read() {
-            return;
-        }
-        bridge::push_paused(*paused.read());
-    });
-
-    use_effect(move || {
-        let model = graph_model.read();
-        let has_data = model.empty_reason.is_none() && !model.nodes.is_empty();
-        if !*gl_ready.read() || !has_data {
-            return;
-        }
-        let payload = model.to_payload();
-        bridge::push_graph_payload(&payload);
-        let next_sel = resolve_selected_index(&model, *last_selected_key.peek());
-        bridge::push_select_node(next_sel);
-    });
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn handle_png_data(data_url: &str, mut png_notice: Signal<Option<String>>) {
-    if let Ok(path) = crate::download::save_png_data_url(data_url, "lotus-network.png") {
-        png_notice.set(Some(path.display().to_string()));
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-const fn handle_png_data(_data_url: &str, _png_notice: Signal<Option<String>>) {}
-
-#[component]
-fn GraphEmptyReasonNotice(
-    reason: Option<GraphEmptyReason>,
-    locale: crate::i18n::Locale,
-    has_active_filters: bool,
-    on_back_to_overview: EventHandler<()>,
-    on_clear_filters: EventHandler<()>,
-) -> Element {
-    let msg = match reason {
-        Some(GraphEmptyReason::NoOccurrenceEdges) => t(locale, TextKey::GraphNoOccurrenceEdges),
-        Some(GraphEmptyReason::CenterNotInRows) => t(locale, TextKey::GraphCenterNotInRows),
-        Some(GraphEmptyReason::NoRows) | None => t(locale, TextKey::NoResults),
-    };
-    let btn_class = "inline-flex items-center justify-center rounded-xl border border-border bg-surface px-3.5 py-2 text-ui font-semibold text-text shadow-xs hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 min-h-[44px] min-w-[44px]";
-
-    rsx! {
-        div {
-            role: "status",
-            aria_live: "polite",
-            class: "flex flex-col items-center justify-center gap-3 rounded-xl border border-panel-border bg-panel p-8 text-center",
-            p { class: "m-0 max-w-[54ch] text-body text-muted", "{msg}" }
-            div { class: "flex flex-wrap items-center justify-center gap-2",
-                if matches!(reason, Some(GraphEmptyReason::CenterNotInRows)) {
-                    Button {
-                        r#type: "button",
-                        label: t(locale, TextKey::GraphBackToOverview).to_string(),
-                        class: btn_class,
-                        onclick: move |_| on_back_to_overview.call(()),
-                    }
-                }
-                if matches!(reason, Some(GraphEmptyReason::NoOccurrenceEdges)) {
-                    Button {
-                        r#type: "button",
-                        label: t(locale, TextKey::TableAndFilters).to_string(),
-                        class: btn_class,
-                        onclick: move |_| Route::navigate_to_view("search"),
-                    }
-                }
-                if has_active_filters {
-                    Button {
-                        r#type: "button",
-                        label: t(locale, TextKey::ClearFilters).to_string(),
-                        class: btn_class,
-                        onclick: move |_| on_clear_filters.call(()),
-                    }
-                }
-            }
-        }
-    }
-}
-
+#[cfg(test)]
+use bridge::CANVAS_ID;
 #[cfg(test)]
 mod tests;

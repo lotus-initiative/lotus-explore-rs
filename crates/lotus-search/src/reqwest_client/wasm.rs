@@ -15,7 +15,7 @@ use wasm_bindgen_futures::JsFuture;
 fn now_epoch_ms() -> u64 {
     let raw = js_sys::Date::now();
     if raw.is_finite() && raw > 0.0 {
-        #[allow(
+        #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
             reason = "Date::now() is checked finite and positive; integer milliseconds fit below 2^53"
