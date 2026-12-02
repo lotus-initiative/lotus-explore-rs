@@ -12,6 +12,7 @@ use crate::clock::{current_year, now_iso_utc};
 
 /// Character width of the visual progress bar (`[====>---]`).
 const PROGRESS_BAR_WIDTH: usize = 40;
+const PROGRESS_BAR_WIDTH_U64: u64 = 40;
 
 /// Transient single-line `stderr` progress bar for multi-query exports.
 pub struct ExportProgress<W> {
@@ -34,11 +35,8 @@ impl<W: Write> ExportProgress<W> {
     pub fn step(&mut self, table: &'static str) {
         if self.is_terminal && self.total > 0 {
             let completed = self.completed.min(self.total);
-            #[expect(
-                clippy::cast_possible_truncation,
-                reason = "completed <= total and PROGRESS_BAR_WIDTH is 40, so the quotient fits in usize"
-            )]
-            let filled = ((completed * PROGRESS_BAR_WIDTH as u64) / self.total) as usize;
+            let filled = usize::try_from((completed * PROGRESS_BAR_WIDTH_U64) / self.total)
+                .unwrap_or(PROGRESS_BAR_WIDTH);
             let rest = PROGRESS_BAR_WIDTH.saturating_sub(filled);
             let _ = write!(
                 self.writer,

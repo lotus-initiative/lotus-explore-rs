@@ -16,7 +16,7 @@ pub const APP_NAME: &str = "LOTUS Explorer";
 const APP_URL: &str = env!("CARGO_PKG_REPOSITORY");
 
 /// Everything the metadata document is built from.
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct MetadataInputs<'a> {
     /// The search the document describes.
     pub criteria: &'a SearchCriteria,

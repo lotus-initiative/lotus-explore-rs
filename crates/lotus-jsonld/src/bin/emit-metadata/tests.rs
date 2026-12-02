@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `emit-metadata`, in their own file.
 
+#![allow(clippy::expect_used)]
+
 use super::{ExitCode, Options, files, run, stale_files, write_files};
 use std::path::Path;
 
@@ -74,7 +76,7 @@ fn a_root_is_matched_on_its_prefix_not_its_whole_text() {
 #[test]
 fn files_written_are_not_stale() {
     let root = temp_root("fresh");
-    let files = files();
+    let files = files().expect("metadata files");
     write_files(&root, &files).expect("write");
     assert!(
         stale_files(&root, &files).is_empty(),
@@ -88,7 +90,7 @@ fn only_the_file_that_differs_is_reported() {
     // One byte different in one file: exactly that file is named, so the
     // message points at the one to regenerate.
     let root = temp_root("stale-one");
-    let generated = files();
+    let generated = files().expect("metadata files");
     write_files(&root, &generated).expect("write");
     let (name, contents) = &generated[0];
     std::fs::write(root.join(name), format!("{contents} ")).expect("write");
@@ -98,7 +100,7 @@ fn only_the_file_that_differs_is_reported() {
     // And the same for the other one, so the two are not symmetric by
     // accident of ordering.
     let root = temp_root("stale-two");
-    let generated = files();
+    let generated = files().expect("metadata files");
     write_files(&root, &generated).expect("write");
     let (name, contents) = &generated[1];
     std::fs::write(root.join(name), contents.trim_end()).expect("write");
@@ -110,7 +112,7 @@ fn only_the_file_that_differs_is_reported() {
 fn a_trailing_newline_is_enough_to_fail_the_check() {
     // The difference between a current file and one an editor touched.
     let root = temp_root("newline");
-    let generated = files();
+    let generated = files().expect("metadata files");
     write_files(&root, &generated).expect("write");
     let (name, contents) = &generated[0];
     std::fs::write(root.join(name), contents.trim_end()).expect("write");
@@ -128,7 +130,10 @@ fn a_missing_file_is_stale_rather_than_skipped() {
     // it as "nothing to report" would make the check pass on an empty
     // directory, which is the opposite of what it is for.
     let root = temp_root("missing");
-    assert_eq!(stale_files(&root, &files()).len(), 2);
+    assert_eq!(
+        stale_files(&root, &files().expect("metadata files")).len(),
+        2
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -137,8 +142,11 @@ fn writing_reports_which_path_failed() {
     // The path is in the message, because the two generated files are
     // written from one run and a failure names only one of them.
     let root = temp_root("unwritable");
-    let err = write_files(Path::new("/nonexistent-root-for-tests"), &files())
-        .expect_err("writing under a missing directory fails");
+    let err = write_files(
+        Path::new("/nonexistent-root-for-tests"),
+        &files().expect("metadata files"),
+    )
+    .expect_err("writing under a missing directory fails");
     assert!(err.to_string().contains("codemeta.json"), "got {err}");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -174,7 +182,7 @@ fn writing_then_checking_succeeds() {
 fn checking_after_a_file_changed_fails() {
     let root = temp_root("run-edited");
     assert_eq!(run(&options(false, &root)), ExitCode::SUCCESS);
-    let generated = files();
+    let generated = files().expect("metadata files");
     std::fs::write(root.join(generated[0].0), "edited").expect("write");
     assert_eq!(run(&options(true, &root)), ExitCode::FAILURE);
     let _ = std::fs::remove_dir_all(&root);

@@ -114,36 +114,6 @@ fn request_builder_sends_a_threshold_only_for_a_similarity_search_with_a_structu
 }
 
 #[test]
-fn server_stats_become_dataset_stats_counter_for_counter() {
-    let counted = SearchStats {
-        n_compounds: 3,
-        n_taxa: 4,
-        n_references: 5,
-        n_entries: Some(12),
-        n_entries_unique: Some(9),
-    };
-    assert_eq!(
-        DatasetStats::from(counted),
-        DatasetStats {
-            n_compounds: 3,
-            n_taxa: 4,
-            n_references: 5,
-            n_entries: 12,
-            n_entries_unique: 9,
-        }
-    );
-
-    let uncounted = SearchStats {
-        n_compounds: 1,
-        n_taxa: 1,
-        n_references: 1,
-        n_entries: Some(7),
-        n_entries_unique: None,
-    };
-    assert_eq!(DatasetStats::from(uncounted).n_entries_unique, 7);
-}
-
-#[test]
 fn request_builder_serializes_disabled_taxon_nomenclature_switches_only() {
     let default_req =
         SearchRequest::from_criteria(&SearchCriteria::up_to_year(YEAR), 10, false, YEAR);

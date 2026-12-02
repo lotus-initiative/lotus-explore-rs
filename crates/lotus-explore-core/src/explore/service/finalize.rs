@@ -19,7 +19,7 @@ pub struct FinalizedMeta {
 }
 
 /// Inputs needed to compute query/result hashes and export metadata.
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct FinalizeInputs<'a> {
     /// Search criteria used for the query.
     pub criteria: &'a SearchCriteria,
@@ -45,10 +45,6 @@ pub struct FinalizeInputs<'a> {
 /// `set` carries its own exact counts, so nothing is recomputed: the numbers the
 /// reader sees are the numbers the fetch produced.
 #[must_use]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "callers pass inline FinalizeInputs literals by value"
-)]
 pub fn finalize(inputs: FinalizeInputs<'_>) -> FinalizedMeta {
     // Absent in download-only mode: no result was fetched, and the empty set's zero
     // would claim the search matched nothing rather than that it never ran.

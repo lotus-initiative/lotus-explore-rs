@@ -3,7 +3,7 @@
 //! Data Transfer Objects (DTOs) for the LOTUS API client.
 
 use lotus_model::WIKIDATA_STATEMENT_BASE;
-use lotus_model::{CompoundEntry, DatasetStats, ElementState, SearchCriteria, SmilesSearchType};
+use lotus_model::{CompoundEntry, ElementState, SearchCriteria, SmilesSearchType};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -221,12 +221,6 @@ pub struct SearchResponse {
 /// Where an export can be downloaded from.
 #[cfg(target_arch = "wasm32")]
 #[derive(Debug, Clone, Deserialize)]
-// Field names mirror the `/v1` JSON wire format (`*_url`); renaming would
-// break deserialization without per-field `serde(rename)` churn.
-#[allow(
-    clippy::struct_field_names,
-    reason = "field names match the /v1 JSON wire format (*_url)"
-)]
 pub struct ExportUrlResponse {
     /// The uncompressed CSV.
     pub csv_url: String,
@@ -243,45 +237,6 @@ pub struct ExportUrlResponse {
     /// The gzipped RDF, if the server made one.
     #[serde(default)]
     pub rdf_gz_url: Option<String>,
-}
-
-/// How many of what the result set holds.
-///
-/// The counters the server reports, folded into the same shape the columnar
-/// set computes for itself.
-#[derive(Debug, Deserialize)]
-// Field names mirror `DatasetStats` counters (`n_*`); renaming would break
-// the serde DTO mapping without per-field `serde(rename)` churn.
-#[allow(
-    clippy::struct_field_names,
-    reason = "field names match DatasetStats wire counters (n_*)"
-)]
-pub struct SearchStats {
-    /// How many distinct compounds.
-    pub n_compounds: usize,
-    /// How many distinct taxa.
-    pub n_taxa: usize,
-    /// How many distinct references.
-    pub n_references: usize,
-    /// How many entries, counting duplicates across taxa.
-    #[serde(default)]
-    pub n_entries: Option<usize>,
-    /// How many distinct entries, when the server counted them.
-    #[serde(default)]
-    pub n_entries_unique: Option<usize>,
-}
-
-impl From<SearchStats> for DatasetStats {
-    fn from(value: SearchStats) -> Self {
-        let n_entries = value.n_entries.unwrap_or(0);
-        Self {
-            n_compounds: value.n_compounds,
-            n_taxa: value.n_taxa,
-            n_references: value.n_references,
-            n_entries,
-            n_entries_unique: value.n_entries_unique.unwrap_or(n_entries),
-        }
-    }
 }
 
 /// One row of a search answer.
