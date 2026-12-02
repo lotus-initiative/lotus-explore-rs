@@ -17,9 +17,8 @@ pub enum DispatchPhase {
     WaitingForQuery { format: ExportFormat },
     /// All preconditions met — ready to dispatch download.
     Ready {
-        /// Criteria snapshot for the in-browser export, which embeds metadata a
-        /// desktop write does not. Held on both targets so the variant's shape does
-        /// not change with the build; only `execute_download` reads it.
+        /// Criteria snapshot for the wasm32 `execute_download` path (API export URLs).
+        /// Held on both targets so the variant's shape stays uniform across builds.
         criteria: Arc<SearchCriteria>,
         /// Query to pass to download executor.
         query: Arc<str>,

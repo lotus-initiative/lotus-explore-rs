@@ -5,7 +5,10 @@ use super::DownloadError;
 use super::SinkPreference;
 use super::file_sink::{FileSink, OpfsSink, opfs_available, take_file_sink};
 use crate::api;
-use crate::download::{export_timer_label, export_trigger_timer_label};
+use crate::download::{
+    api_export_url, append_filename_query, export_timer_label, export_trigger_timer_label,
+    log_download_timing,
+};
 use crate::perf;
 use crate::repositories::hybrid::is_wdqs_fallback_used;
 use crate::sparql::wdqs_download_query;
@@ -61,15 +64,13 @@ pub(super) async fn execute_download_from_rows(
     }
 
     let elapsed = perf::end_timer(export_timer_label(format), dl_timer);
-    perf::log_timing(
-        "download",
-        &format!(
-            "event=download format={} phase=rows state=success source=local_rows rows={rows} \
-             bytes={bytes} sink={}",
-            format.log_name(),
-            sink.name()
-        ),
-        Some(elapsed),
+    log_download_timing(
+        format,
+        "rows",
+        "success",
+        "local_rows",
+        &format!("rows={rows} bytes={bytes} sink={}", sink.name()),
+        elapsed,
     );
 
     if rows == 0 {
@@ -89,13 +90,13 @@ pub(super) async fn execute_download_from_rows(
         );
         return Err(error);
     }
-    perf::log_timing(
-        "download",
-        &format!(
-            "event=download format={} phase=trigger state=success source=local_rows filename={safe}",
-            format.log_name()
-        ),
-        Some(trigger_elapsed),
+    log_download_timing(
+        format,
+        "trigger",
+        "success",
+        "local_rows",
+        &format!("filename={safe}"),
+        trigger_elapsed,
     );
     Ok(())
 }
@@ -264,27 +265,17 @@ pub(super) async fn execute_download_wasm(
             };
             let url = append_filename_query(url, &filename);
             let fetch_elapsed = perf::end_timer(export_timer_label(format), dl_timer);
-            perf::log_timing(
-                "download",
-                &format!(
-                    "event=download format={} phase=fetch state=success source=api_url",
-                    format.log_name()
-                ),
-                Some(fetch_elapsed),
-            );
+            log_download_timing(format, "fetch", "success", "api_url", "", fetch_elapsed);
 
             let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
-            let _ = crate::upload::download_url(&url, &filename);
+            if !crate::upload::download_url(&url, &filename) {
+                return Err(DownloadError::Browser(
+                    "the browser refused to start the download".into(),
+                ));
+            }
             let trigger_elapsed =
                 perf::end_timer(&export_trigger_timer_label(format), trigger_timer);
-            perf::log_timing(
-                "download",
-                &format!(
-                    "event=download format={} phase=trigger state=success source=api_url",
-                    format.log_name()
-                ),
-                Some(trigger_elapsed),
-            );
+            log_download_timing(format, "trigger", "success", "api_url", "", trigger_elapsed);
             Ok(())
         }
         Err(err) => {
@@ -386,15 +377,13 @@ async fn execute_download_wasm_wdqs(
     }
 
     let fetch_elapsed = perf::end_timer(export_timer_label(format), dl_timer);
-    perf::log_timing(
-        "download",
-        &format!(
-            "event=download format={} phase=fetch state=success source=wdqs body_bytes={} chunks={}",
-            format.log_name(),
-            bytes,
-            chunks.len()
-        ),
-        Some(fetch_elapsed),
+    log_download_timing(
+        format,
+        "fetch",
+        "success",
+        "wdqs",
+        &format!("body_bytes={bytes} chunks={}", chunks.len()),
+        fetch_elapsed,
     );
 
     // A query that matched nothing comes back as an empty body. That is a result,
@@ -407,8 +396,7 @@ async fn execute_download_wasm_wdqs(
         );
     }
 
-    // Determine the MIME type for the downloaded file
-    let mime = wdqs_content_type(format);
+    let mime = format.content_type();
 
     let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
     if let Err(e) = crate::upload::download_byte_chunks_as_blob(&chunks, &filename, "", mime) {
@@ -416,24 +404,8 @@ async fn execute_download_wasm_wdqs(
         return Err(e.into());
     }
     let trigger_elapsed = perf::end_timer(&export_trigger_timer_label(format), trigger_timer);
-    perf::log_timing(
-        "download",
-        &format!(
-            "event=download format={} phase=trigger state=success source=wdqs",
-            format.log_name()
-        ),
-        Some(trigger_elapsed),
-    );
+    log_download_timing(format, "trigger", "success", "wdqs", "", trigger_elapsed);
     Ok(())
-}
-
-/// Returns the MIME type for downloaded file content.
-const fn wdqs_content_type(format: ExportFormat) -> &'static str {
-    match format {
-        ExportFormat::Csv => "text/csv",
-        ExportFormat::Json => "application/sparql-results+json",
-        ExportFormat::Rdf => "text/turtle",
-    }
 }
 
 async fn execute_download_wasm_browser_post(
@@ -446,13 +418,13 @@ async fn execute_download_wasm_browser_post(
     let action = format.qlever_action().to_string();
 
     let fetch_elapsed = perf::end_timer(export_timer_label(format), dl_timer);
-    perf::log_timing(
-        "download",
-        &format!(
-            "event=download format={} phase=fetch state=delegated source=browser_post",
-            format.log_name(),
-        ),
-        Some(fetch_elapsed),
+    log_download_timing(
+        format,
+        "fetch",
+        "delegated",
+        "browser_post",
+        "",
+        fetch_elapsed,
     );
 
     let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
@@ -466,54 +438,38 @@ async fn execute_download_wasm_browser_post(
     )
     .await?;
     let trigger_elapsed = perf::end_timer(&export_trigger_timer_label(format), trigger_timer);
-    perf::log_timing(
-        "download",
-        &format!(
-            "event=download format={} phase=trigger state=success source=browser_post",
-            format.log_name()
-        ),
-        Some(trigger_elapsed),
+    log_download_timing(
+        format,
+        "trigger",
+        "success",
+        "browser_post",
+        "",
+        trigger_elapsed,
     );
     Ok(())
 }
 
-/// The API's URL for `format`, preferring the gzipped one when it has one.
-///
-/// `None` when the field is present but empty, which is what a backend that has not
-/// finished an export format returns. An empty string is not a usable URL, and
-/// handing one to the browser would produce a download of the current page.
-fn api_export_url(
-    format: ExportFormat,
-    urls: &lotus_explore_core::api::dto::ExportUrlResponse,
-) -> Option<&str> {
-    let url = match format {
-        ExportFormat::Csv => super::gz_or_plain_url(urls.csv_gz_url.as_deref(), &urls.csv_url),
-        ExportFormat::Json => super::gz_or_plain_url(urls.json_gz_url.as_deref(), &urls.json_url),
-        ExportFormat::Rdf => super::gz_or_plain_url(urls.rdf_gz_url.as_deref(), &urls.rdf_url),
-    };
-    (!url.trim().is_empty()).then_some(url)
-}
-
-fn append_filename_query(url: &str, filename: &str) -> String {
-    let sep = if url.contains('?') { '&' } else { '?' };
-    format!(
-        "{url}{sep}filename={}",
-        lotus_model::percent_encode(filename)
-    )
-}
-
-pub(super) fn trigger_download(filename: &str, mime: &str, content_or_url: &str) {
+pub(super) fn trigger_download(
+    filename: &str,
+    mime: &str,
+    content_or_url: &str,
+) -> Result<(), DownloadError> {
     if content_or_url.starts_with("http://") || content_or_url.starts_with("https://") {
-        let _ = crate::upload::download_url(content_or_url, filename);
         let _ = mime;
-        return;
+        if !crate::upload::download_url(content_or_url, filename) {
+            return Err(DownloadError::Browser(
+                "the browser refused to start the download".into(),
+            ));
+        }
+        return Ok(());
     }
 
     log::debug!(
         "download_text_as_blob filename={filename} mime={mime} content_len={}",
         content_or_url.len()
     );
-    if let Err(e) = crate::upload::download_text_as_blob(content_or_url, filename, "", mime) {
+    crate::upload::download_text_as_blob(content_or_url, filename, "", mime).map_err(|e| {
         log::error!("download failed: filename={filename} mime={mime} error={e}");
-    }
+        DownloadError::from(e)
+    })
 }

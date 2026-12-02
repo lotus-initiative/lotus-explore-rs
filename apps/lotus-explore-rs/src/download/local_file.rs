@@ -29,17 +29,21 @@ pub fn download_text(content: &str, filename: &str) -> Result<PathBuf, DownloadE
     download_bytes(content.as_bytes(), filename)
 }
 
+fn resolved_download_dir() -> Result<PathBuf, DownloadError> {
+    download_dir().ok_or_else(|| {
+        DownloadError::Io(
+            "no download directory could be determined; set LOTUS_DOWNLOAD_DIR".to_string(),
+        )
+    })
+}
+
 /// Write raw `bytes` to a file in the user's download directory.
 ///
 /// # Errors
 /// Returns a [`DownloadError`] (`Io`, `InvalidInput`, etc.; `Cancelled` is wasm-only)
 /// if the download directory cannot be determined or the file cannot be written.
 pub fn download_bytes(bytes: &[u8], filename: &str) -> Result<PathBuf, DownloadError> {
-    let dir = download_dir().ok_or_else(|| {
-        DownloadError::Io(
-            "no download directory could be determined; set LOTUS_DOWNLOAD_DIR".to_string(),
-        )
-    })?;
+    let dir = resolved_download_dir()?;
     download_bytes_in(&dir, bytes, filename)
 }
 
@@ -69,6 +73,60 @@ pub fn download_text_in(
     download_bytes_in(dir, content.as_bytes(), filename)
 }
 
+/// Stream `set` via `RowExporter` into a file inside the user's download directory.
+///
+/// # Errors
+/// Returns a [`DownloadError`] if the download directory cannot be determined or
+/// creating/writing/flushing the export file fails.
+pub fn write_rows_export(
+    format: lotus_query::ExportFormat,
+    set: &lotus_model::ColumnarResultSet,
+    filename: &str,
+) -> Result<PathBuf, DownloadError> {
+    let dir = resolved_download_dir()?;
+    write_rows_export_in(&dir, format, set, filename)
+}
+
+/// Stream `set` via `RowExporter` into `dir` under a sanitized unique filename.
+///
+/// # Errors
+/// Returns a [`DownloadError`] if creating, writing, or flushing the export file fails.
+pub fn write_rows_export_in(
+    dir: &Path,
+    format: lotus_query::ExportFormat,
+    set: &lotus_model::ColumnarResultSet,
+    filename: &str,
+) -> Result<PathBuf, DownloadError> {
+    use std::io::{BufWriter, Write};
+
+    let path = resolve_output_path(dir, filename);
+    let file = std::fs::File::create(&path)
+        .map_err(|e| DownloadError::Io(format!("failed to create {}: {e}", path.display())))?;
+    let mut writer = BufWriter::new(file);
+    let mut exporter = lotus_query::RowExporter::new(format, set);
+    while let Some(chunk) = exporter.next_chunk() {
+        if let Err(e) = writer.write_all(chunk.as_bytes()) {
+            let _ = std::fs::remove_file(&path);
+            return Err(DownloadError::Io(format!(
+                "failed to write {}: {e}",
+                path.display()
+            )));
+        }
+    }
+    if let Err(e) = writer.flush() {
+        let _ = std::fs::remove_file(&path);
+        return Err(DownloadError::Io(format!(
+            "failed to flush {}: {e}",
+            path.display()
+        )));
+    }
+    log::info!(
+        "event=download phase=write state=success path={}",
+        path.display()
+    );
+    Ok(path)
+}
+
 /// [`download_bytes`], writing into a directory the caller chose.
 ///
 /// # Errors
@@ -78,15 +136,7 @@ pub fn download_bytes_in(
     bytes: &[u8],
     filename: &str,
 ) -> Result<PathBuf, DownloadError> {
-    // `sanitize_filename` strips path separators, so the name cannot escape `dir`.
-    let name = sanitize_filename(filename);
-    let name = if name.is_empty() {
-        "lotus-export".to_string()
-    } else {
-        name
-    };
-
-    let path = unique_path(dir, &name);
+    let path = resolve_output_path(dir, filename);
     std::fs::write(&path, bytes)
         .map_err(|e| DownloadError::Io(format!("failed to write {}: {e}", path.display())))?;
     log::info!(
@@ -94,6 +144,17 @@ pub fn download_bytes_in(
         path.display()
     );
     Ok(path)
+}
+
+fn resolve_output_path(dir: &Path, filename: &str) -> PathBuf {
+    // `sanitize_filename` strips path separators, so the name cannot escape `dir`.
+    let name = sanitize_filename(filename);
+    let name = if name.is_empty() {
+        "lotus-export".to_string()
+    } else {
+        name
+    };
+    unique_path(dir, &name)
 }
 
 fn decode_base64(input: &str) -> Result<Vec<u8>, DownloadError> {

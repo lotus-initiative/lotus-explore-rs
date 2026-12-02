@@ -31,16 +31,10 @@ pub(super) struct DownloadSignals {
     pub notice: Signal<Option<String>>,
 }
 
-// Only the browser build needs the criteria snapshot: it must rebuild the query from
-// the form the user submitted, while a desktop build already holds the SPARQL string.
-#[cfg_attr(
-    not(target_arch = "wasm32"),
-    allow(unused_variables, clippy::needless_pass_by_value)
-)]
 fn spawn_query_download(
     format: ExportFormat,
     status_message: String,
-    criteria_snapshot: Option<Arc<SearchCriteria>>,
+    #[cfg(target_arch = "wasm32")] criteria_snapshot: Option<Arc<SearchCriteria>>,
     filename: String,
     query: Arc<str>,
     signals: DownloadSignals,
@@ -67,17 +61,12 @@ fn spawn_query_download(
             query.contains("SERVICE"),
             query.len()
         );
-        // The rows on screen, not a re-run of the query. Browser-only: a desktop
-        // build has no route that builds a file in memory.
         #[cfg(target_arch = "wasm32")]
         let browser = {
             let Some(criteria_snapshot) = criteria_snapshot else {
                 log::warn!(
                     "event=download phase=table_query state=error reason=missing_criteria_snapshot"
                 );
-                // The picker was armed above and no export will consume it. Left
-                // armed it would overwrite the handle the reader already chose a
-                // location for, so the file they picked would never appear.
                 crate::download::clear_file_sink();
                 *download_busy.write() = false;
                 *download_status.write() = None;
@@ -87,7 +76,7 @@ fn spawn_query_download(
         };
 
         #[cfg(not(target_arch = "wasm32"))]
-        let browser = BrowserDownload;
+        let browser = BrowserDownload::from_rows(Some(Arc::clone(&rows)));
 
         let outcome = execute_download(format, browser, query, filename).await;
 
@@ -112,7 +101,7 @@ fn spawn_query_download(
 fn dispatch_query_download_spec(
     spec: DownloadQuerySpec,
     locale: crate::i18n::Locale,
-    criteria_snapshot: Option<Arc<SearchCriteria>>,
+    #[cfg(target_arch = "wasm32")] criteria_snapshot: Option<Arc<SearchCriteria>>,
     filename: String,
     query: Arc<str>,
     signals: DownloadSignals,
@@ -121,6 +110,7 @@ fn dispatch_query_download_spec(
     spawn_query_download(
         spec.format,
         t(locale, spec.status_key).to_string(),
+        #[cfg(target_arch = "wasm32")]
         criteria_snapshot,
         filename,
         query,
@@ -247,15 +237,7 @@ fn DownloadQueryButton(
                 move |_| {
                     #[cfg(target_arch = "wasm32")]
                     let criteria_snapshot = Some(Arc::new(criteria.read().clone()));
-                    #[cfg(not(target_arch = "wasm32"))]
-                    let criteria_snapshot = None;
 
-                    // Here and nowhere later: `showSaveFilePicker` is only permitted
-                    // while the click is still a user gesture, and the export runs in a
-                    // task `spawn`ed from this handler, which has lost it by the time it
-                    // asks. Arming now and letting the export collect the handle is
-                    // what writes a full-size file to disk instead of assembling it in
-                    // memory. The suggested name is the one the button displays.
                     #[cfg(target_arch = "wasm32")]
                     {
                         crate::download::arm_file_sink(&filename());
@@ -263,12 +245,11 @@ fn DownloadQueryButton(
                     dispatch_query_download_spec(
                         spec,
                         locale,
+                        #[cfg(target_arch = "wasm32")]
                         criteria_snapshot,
                         filename(),
                         sparql_query.clone(),
                         signals,
-                        // Read once here so the file is written from these rows rather
-                        // than by re-running the query.
                         Arc::clone(&rows.read().0),
                     );
                 }
