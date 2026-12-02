@@ -15,15 +15,6 @@
     unused_crate_dependencies,
     reason = "a binary links its dependencies to run, not to call them"
 )]
-// A binary exists to be run, not to be called, so a panic here is a bug report
-// rather than a way to handle bad input from a caller.
-#![allow(
-    clippy::expect_used,
-    clippy::panic,
-    clippy::print_stdout,
-    clippy::print_stderr,
-    reason = "CLI binary prints status and exits or panics on internal invariant failures"
-)]
 
 use std::process::ExitCode;
 
@@ -52,19 +43,14 @@ impl Options {
 }
 
 /// The files every run produces, in a fixed order.
-fn files() -> [(&'static str, String); 2] {
-    [
+fn files() -> Result<[(&'static str, String); 2], serde_json::Error> {
+    let codemeta_json = serde_json::to_string_pretty(&codemeta(&SOFTWARE))?;
+    Ok([
         // Pretty-printed: a committed metadata file is read and diffed by
         // people, and a single line of it is not.
-        (
-            "codemeta.json",
-            format!(
-                "{}\n",
-                serde_json::to_string_pretty(&codemeta(&SOFTWARE)).unwrap_or_default()
-            ),
-        ),
+        ("codemeta.json", format!("{codemeta_json}\n")),
         ("CITATION.cff", citation_cff(&SOFTWARE)),
-    ]
+    ])
 }
 
 /// Which of `files` are not what is on disk.
@@ -97,7 +83,13 @@ fn write_files(root: &std::path::Path, files: &[(&str, String)]) -> std::io::Res
 
 fn run(options: &Options) -> ExitCode {
     let root = std::path::Path::new(&options.root);
-    let files = files();
+    let files = match files() {
+        Ok(files) => files,
+        Err(err) => {
+            eprintln!("could not serialize metadata: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
 
     if options.check {
         let stale = stale_files(root, &files);

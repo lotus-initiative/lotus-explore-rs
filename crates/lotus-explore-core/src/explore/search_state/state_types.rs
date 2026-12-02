@@ -12,7 +12,7 @@ use std::sync::Arc;
 // The booleans are independent UI flags consumed by separate selectors/
 // components (loading overlay, download toolbar, error strip); packing them
 // into a state-machine enum would couple unrelated rendering concerns.
-#[allow(
+#[expect(
     clippy::struct_excessive_bools,
     reason = "independent UI flags; a state machine would couple unrelated rendering concerns"
 )]

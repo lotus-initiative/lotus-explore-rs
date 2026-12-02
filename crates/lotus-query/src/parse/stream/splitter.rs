@@ -183,28 +183,9 @@ impl CsvSplitter {
     }
 }
 
-/// Whether a byte is a delimiter, indexed by value.
-///
-/// A table rather than four comparisons, so the scan in [`is_delimiter`] is one
-/// branch per byte. A 256-entry table is 256 bytes of the module's data, which is
-/// worth more than the branch it saves on a 291-megabyte payload.
-#[allow(
-    clippy::indexing_slicing,
-    reason = "the four indices are literals inside a 256-entry array; the alternative \
-              is a `const fn`, and `slice::get` is not `const` on this toolchain"
-)]
-static DELIMITERS: [bool; 256] = {
-    let mut table = [false; 256];
-    table[34] = true; // `"`
-    table[44] = true; // `,`
-    table[10] = true; // `\n`
-    table[13] = true; // `\r`
-    table
-};
-
 /// Whether `byte` ends or escapes a field outside any quoted run.
-fn is_delimiter(byte: u8) -> bool {
-    DELIMITERS.get(usize::from(byte)).copied().unwrap_or(false)
+const fn is_delimiter(byte: u8) -> bool {
+    matches!(byte, b'"' | b',' | b'\n' | b'\r')
 }
 
 #[cfg(test)]

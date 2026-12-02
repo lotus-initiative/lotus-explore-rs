@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `testing`, in their own file.
 
+#![allow(clippy::expect_used)]
+
 use super::*;
 
 #[tokio::test]

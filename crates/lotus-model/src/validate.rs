@@ -11,45 +11,71 @@ use super::{MASS_MAX, STRUCTURE_MAX_LEN, TAXON_MAX_LEN, YEAR_MIN};
 use thiserror::Error;
 
 /// A filter that cannot be turned into a query.
-///
-/// The variants carry no doc comments because each `#[error]` message *is* its
-/// documentation; a comment beside it would restate that message in prose.
 #[derive(Debug, Clone, PartialEq, Error)]
-#[allow(
-    missing_docs,
-    reason = "each variant's `#[error]` message is its documentation; a doc comment would restate it"
-)]
 pub enum ValidationError {
+    /// Taxon query exceeds the configured byte limit.
     #[error("taxon is longer than {limit} bytes")]
-    TaxonTooLong { limit: usize },
+    TaxonTooLong {
+        /// Maximum permitted byte length.
+        limit: usize,
+    },
 
+    /// Structure input exceeds the configured byte limit.
     #[error("structure is longer than {limit} bytes")]
-    StructureTooLong { limit: usize },
+    StructureTooLong {
+        /// Maximum permitted byte length.
+        limit: usize,
+    },
 
+    /// A single lowercase character cannot represent a valid SMILES molecule.
     #[error("a one-character lowercase structure is not a molecule")]
     StructureNotAMolecule,
 
+    /// Mass bound falls outside `[0, max]` or is non-finite.
     #[error("mass is outside 0..={max}")]
-    MassOutOfRange { max: f64 },
+    MassOutOfRange {
+        /// Upper mass bound in daltons.
+        max: f64,
+    },
 
+    /// Minimum mass exceeds maximum mass.
     #[error("mass minimum is above the maximum")]
     MassRangeInverted,
 
+    /// Year bound falls outside `[min, max]`.
     #[error("year is outside {min}..={max}")]
-    YearOutOfRange { min: u16, max: u16 },
+    YearOutOfRange {
+        /// Earliest accepted publication year.
+        min: u16,
+        /// Latest accepted publication year.
+        max: u16,
+    },
 
+    /// Minimum year exceeds maximum year.
     #[error("year minimum is above the maximum")]
     YearRangeInverted,
 
+    /// Element atom count exceeds the element's upper limit.
     #[error("{element} count is above {max}, the widest a molecule can plausibly be")]
-    ElementCountTooHigh { element: &'static str, max: u16 },
+    ElementCountTooHigh {
+        /// Element symbol.
+        element: &'static str,
+        /// Maximum permitted atom count.
+        max: u16,
+    },
 
+    /// Element minimum count exceeds its maximum count.
     #[error("{element} minimum count is above the maximum")]
-    ElementRangeInverted { element: &'static str },
+    ElementRangeInverted {
+        /// Element symbol.
+        element: &'static str,
+    },
 
+    /// Tanimoto similarity threshold is non-finite or outside `(0, 1]`.
     #[error("similarity search needs a finite threshold in (0, 1]")]
     SimilarityThresholdInvalid,
 
+    /// Reference filter is neither a Wikidata QID nor a DOI.
     #[error(
         "reference must be a Wikidata QID such as Q112143478 or a DOI such as \
          10.1000/xyz"

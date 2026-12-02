@@ -8,13 +8,6 @@
 //! against a service whose data moves, so a test talking to the real service fails when the
 //! service is busy and asserts the wrong thing when the data changes.
 
-// The panic lints exist to keep shipped code free of panics on external input.
-// A poisoned lock in a test double means a test panicked while holding it, so
-// the test is already failing and the second panic says nothing new.
-#![allow(
-    clippy::expect_used,
-    reason = "test transport double panics on poisoned mutex or exhausted script"
-)]
 // `clippy::unused_async_trait_impl` wants a trait-impl method with no `.await` rewritten to
 // return `impl Future`; `clippy::manual_async_fn` then wants that block turned back into an
 // `async fn`. They cannot both be obeyed, which is what this expectation is about. The
@@ -27,7 +20,11 @@
 
 use std::collections::VecDeque;
 use std::num::NonZeroUsize;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+fn lock_or_recover<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 use bytes::Bytes;
 
@@ -99,12 +96,8 @@ impl Scripted {
 
     /// Replace every reply from `index` on with the same one, so a retry loop
     /// the test did not intend cannot silently consume a later entry.
-    ///
-    /// # Panics
-    /// If a test panicked while holding the script, which means that test has
-    /// already failed and this one only reports the same problem again.
     pub fn then_always_from(&self, index: usize, status: u16, body: &str) {
-        let mut replies = self.replies.lock().expect("not poisoned");
+        let mut replies = lock_or_recover(&self.replies);
         replies.truncate(index);
         replies.extend(std::iter::repeat_n(
             Fake {
@@ -121,9 +114,7 @@ impl Scripted {
     /// expected a fourth call and only scripted three is a failure rather than
     /// a missing match.
     fn reply(&self) -> Fake {
-        self.replies
-            .lock()
-            .expect("not poisoned")
+        lock_or_recover(&self.replies)
             .pop_front()
             .unwrap_or_else(|| Fake {
                 status: 200,
@@ -135,19 +126,9 @@ impl Scripted {
     ///
     /// The body is form-decoded, which is wrong for a JSON body and only affects
     /// what a test can assert on: `%` is not a character JSON uses.
-    ///
-    /// # Panics
-    /// If a test panicked while holding the script, which means that test has
-    /// already failed and this one only reports the same problem again.
     pub fn record(&self, endpoint: &str, body: &str) {
-        self.raw
-            .lock()
-            .expect("not poisoned")
-            .push(body.to_string());
-        self.seen
-            .lock()
-            .expect("not poisoned")
-            .push(format!("{endpoint}|{}", decode(body)));
+        lock_or_recover(&self.raw).push(body.to_string());
+        lock_or_recover(&self.seen).push(format!("{endpoint}|{}", decode(body)));
     }
 
     /// The scripted response to one call, having recorded what was asked.
@@ -155,17 +136,13 @@ impl Scripted {
     /// The one place a status of 0 becomes the error a real transport produces:
     /// a request that never arrived is a connection failure whatever method was
     /// about to send it, and three methods said so in three copies.
-    ///
-    /// # Panics
-    /// If a test panicked while holding the script, which means that test has
-    /// already failed and this one only reports the same problem again.
     fn answer(
         &self,
         target: &str,
         detail: &str,
         headers: &[(&str, String)],
     ) -> Result<ScriptedResponse, FetchError> {
-        self.headers.lock().expect("not poisoned").push(
+        lock_or_recover(&self.headers).push(
             headers
                 .iter()
                 .map(|(name, _)| (*name).to_string())
@@ -189,27 +166,24 @@ impl Scripted {
     /// is the useful view for asserting *what was asked*. This is the view for
     /// asserting what else travelled with it: a `timeout`, an `action`, anything
     /// that is not the question.
-    /// # Panics
     #[must_use]
     pub fn raw_bodies(&self) -> Vec<String> {
-        self.raw.lock().expect("not poisoned").clone()
+        lock_or_recover(&self.raw).clone()
     }
 
     /// Every call as `endpoint|query`, in order.
     ///
     /// Asserting on this is how a test checks that the *right* question was
     /// asked, not only that the right answer was read out of one.
-    /// # Panics
     #[must_use]
     pub fn queries(&self) -> Vec<String> {
-        self.seen.lock().expect("not poisoned").clone()
+        lock_or_recover(&self.seen).clone()
     }
 
     /// How many requests were made, retries included.
-    /// # Panics
     #[must_use]
     pub fn call_count(&self) -> usize {
-        self.seen.lock().expect("not poisoned").len()
+        lock_or_recover(&self.seen).len()
     }
 
     /// The header names each call carried, in order, one `Vec` per call --
@@ -217,14 +191,12 @@ impl Scripted {
     ///
     /// Names only, not values: a test asserts *that* the client identifies
     /// itself, and asserting on a token's value would put a secret in a test.
-    /// # Panics
     #[must_use]
     pub fn header_names(&self) -> Vec<Vec<String>> {
-        self.headers.lock().expect("not poisoned").clone()
+        lock_or_recover(&self.headers).clone()
     }
 
     /// Which service each call went to, in order.
-    /// # Panics
     #[must_use]
     pub fn endpoints(&self) -> Vec<String> {
         self.queries()

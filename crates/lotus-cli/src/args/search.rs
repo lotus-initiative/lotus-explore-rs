@@ -12,7 +12,7 @@ use clap::ValueEnum;
 /// folding four independent switches into a nested struct would mean the flag
 /// names stop being the field names -- which is the property that keeps
 /// `docs_in_sync` worth having.
-#[allow(
+#[expect(
     clippy::struct_excessive_bools,
     reason = "clap derives one field per flag, and the field names are what `docs_in_sync` checks"
 )]

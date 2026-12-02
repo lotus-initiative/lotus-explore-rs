@@ -3,14 +3,11 @@
 //! Measure what each export format actually costs per row, using the real
 //! exporters and a payload shaped like the recorded one.
 
-// A measurement harness, not library code: it casts freely to shape a payload
-// and panics on a parse failure, which is the reporting a measurement needs.
+// A measurement harness: example binary links workspace dev-dependencies and converts sizes to f64.
 #![allow(
     unused_crate_dependencies,
-    clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
-    clippy::expect_used,
-    clippy::panic
+    reason = "example target links unused dev-dependencies and computes B/row ratios as f64"
 )]
 const HEADER: &str = "compound,compoundLabel,compound_inchikey,compound_smiles_conn,compound_smiles_iso,compound_mass,compound_formula,taxon,taxon_name,ref_qid,ref_node,ref_title,ref_doi,ref_year,statement_id\n";
 
@@ -37,7 +34,8 @@ fn payload(rows: usize) -> String {
         csv.push(',');
         csv.push(',');
         if row % 10 == 3 {
-            let _ = write!(csv, "{}", 100.0 + f64::from((row % 400) as u16));
+            let mass_offset = u16::try_from(row % 400).unwrap_or(0);
+            let _ = write!(csv, "{}", 100.0 + f64::from(mass_offset));
         }
         csv.push(',');
         if row % 12 == 4 {
@@ -65,12 +63,14 @@ fn payload(rows: usize) -> String {
     csv
 }
 
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     use lotus_query::{ExportFormat, RowExporter};
     let rows = 200_000;
     let csv = payload(rows);
-    let set = lotus_query::parse_compounds_columnar(csv.as_bytes()).expect("parses");
-    assert_eq!(set.row_count(), rows, "row count survived the build");
+    let set = lotus_query::parse_compounds_columnar(csv.as_bytes())?;
+    if set.row_count() != rows {
+        return Err(format!("expected {rows} parsed rows, got {}", set.row_count()).into());
+    }
 
     println!(
         "=== {rows} rows, source CSV {} bytes ({:.0} B/row) ===",
@@ -92,4 +92,5 @@ fn main() {
             bytes as f64 / rows as f64
         );
     }
+    Ok(())
 }

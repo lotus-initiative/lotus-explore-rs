@@ -6,14 +6,6 @@
 //! without any HTTP stack, which is how the parsing and query-building tests
 //! run with no network available at all.
 
-#![cfg_attr(
-    target_arch = "wasm32",
-    allow(
-        clippy::future_not_send,
-        reason = "browser fetch futures are single-threaded and !Send"
-    )
-)]
-
 mod schedule;
 mod transport;
 #[cfg(target_arch = "wasm32")]

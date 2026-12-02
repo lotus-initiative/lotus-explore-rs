@@ -112,7 +112,7 @@ pub struct SearchCriteria {
 /// two-variant enum per field -- would replace four readable `bool`s with sixteen
 /// named states and no way to say "all of them", which is the value a caller
 /// reaches for most often. [`ALL_ON`](Self::ALL_ON) is that expression.
-#[allow(
+#[expect(
     clippy::struct_excessive_bools,
     reason = "four independent toggles over a 16-state space; a state machine would have no way to say `ALL_ON`"
 )]

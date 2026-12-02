@@ -88,7 +88,7 @@ impl From<crate::api::error::ApiClientError> for RepositoryError {
 // pipeline that drives them holds a UI signal, which is a `RefCell`. Desugaring
 // to `impl Future` would let a caller *ask* for `Send`, and the answer would
 // still be no.
-#[allow(
+#[expect(
     async_fn_in_trait,
     reason = "the pipeline's futures hold a `RefCell`-backed signal and are never `Send`"
 )]
