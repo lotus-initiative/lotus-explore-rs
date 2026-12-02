@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
+//! Taxon and scholarly-article dependency resolution for curation rows.
+
+use super::super::{
+    curation_pending_reference, curation_pending_taxon, fetch_reference_quickstatements,
+};
+use crate::features::curation::repositories::CurationKnowledgeRepository;
+use crate::i18n::Locale;
+use lotus_curation::{
+    CurationError, CurationInputRow, DependencyResolution, escape_quickstatements,
+    normalize_taxon_lookup,
+};
+use std::collections::HashMap;
+
+const REFERENCE_STEP_HEADER: &str = "## -- Step: create missing reference --";
+
+/// Resolve taxon and literature DOI dependencies for a single curation row.
+pub async fn resolve_row_dependencies(
+    locale: Locale,
+    input: &CurationInputRow,
+    normalized_doi: Option<&str>,
+    repository: &dyn CurationKnowledgeRepository,
+    prefetched_taxa: &HashMap<String, String>,
+    prefetched_references: &HashMap<String, String>,
+) -> Result<Option<DependencyResolution>, CurationError> {
+    let Some(taxon_name) = input
+        .taxon
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+    else {
+        return Ok(None);
+    };
+
+    let prefetched_taxon_qid = normalize_taxon_lookup(taxon_name)
+        .and_then(|lookup| prefetched_taxa.get(&lookup))
+        .map(String::as_str);
+    let (taxon_qid_opt, taxon_new_qs) = repository
+        .resolve_or_create_taxon(taxon_name, prefetched_taxon_qid)
+        .await?;
+    let (ref_qid_opt, ref_new_qs) = match normalized_doi {
+        Some(doi) => {
+            let prefetched_ref_qid = prefetched_references.get(doi).map(String::as_str);
+            resolve_or_create_reference(doi, prefetched_ref_qid).await
+        }
+        None => (None, Vec::new()),
+    };
+
+    let mut resolution = DependencyResolution {
+        taxon_qid: taxon_qid_opt,
+        reference_qid: ref_qid_opt,
+        ..DependencyResolution::default()
+    };
+
+    if !taxon_new_qs.is_empty() {
+        resolution.dependency_blocks.push(taxon_new_qs.join("\n"));
+    }
+    if !ref_new_qs.is_empty() {
+        resolution.dependency_blocks.push(ref_new_qs.join("\n"));
+    }
+
+    if resolution.taxon_qid.is_none() {
+        resolution
+            .pending_messages
+            .push(curation_pending_taxon(locale, taxon_name));
+    }
+    if let Some(doi) = normalized_doi.filter(|_| resolution.reference_qid.is_none()) {
+        resolution
+            .pending_messages
+            .push(curation_pending_reference(locale, doi));
+    }
+
+    Ok(Some(resolution))
+}
+
+/// Resolve a reference QID from batch prefetch or emit `CREATE` `QuickStatements` for it.
+pub async fn resolve_or_create_reference(
+    doi: &str,
+    pre_resolved_qid: Option<&str>,
+) -> (Option<String>, Vec<String>) {
+    if let Some(qid) = pre_resolved_qid {
+        return (Some(qid.into()), Vec::new());
+    }
+
+    let mut lines = vec![REFERENCE_STEP_HEADER.to_owned()];
+    if let Some(fetched) = fetch_reference_quickstatements(doi).await {
+        lines.extend(fetched);
+    } else {
+        lines.push("CREATE".to_owned());
+        lines.push("LAST|P31|Q13442814".to_owned());
+        lines.push(format!("LAST|P356|\"{}\"", escape_quickstatements(doi)));
+    }
+    (None, lines)
+}
