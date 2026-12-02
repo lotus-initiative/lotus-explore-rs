@@ -71,5 +71,27 @@ fn a_blank_rank_counts_as_unknown() {
 #[test]
 fn a_known_rank_is_carried_through() {
     let node = node(Some("http://schema.org/Species"));
-    assert_eq!(node["taxonRank"], json!("http://schema.org/Species"));
+    assert_eq!(
+        node["taxonRank"],
+        json!("http://schema.org/Species"),
+        "known rank must be preserved"
+    );
+}
+
+#[test]
+fn invalid_taxon_qid_yields_none_and_lowercase_normalizes() {
+    assert!(
+        taxon_jsonld("not-a-qid", "Gentiana lutea", None)
+            .expect("serialises")
+            .is_none(),
+        "malformed QID must produce None"
+    );
+    let normalized = taxon_jsonld("q16521", "Gentiana lutea", None)
+        .expect("serialises")
+        .expect("normalized taxon node");
+    assert_eq!(
+        normalized["@id"],
+        json!("http://www.wikidata.org/entity/Q16521"),
+        "lowercase taxon QID must normalize to uppercase"
+    );
 }

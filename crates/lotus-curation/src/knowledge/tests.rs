@@ -1027,7 +1027,23 @@ mod networked {
         };
         let existing_res = to_result_row(&revised, &key(), &existing_lookup);
         assert_eq!(existing_res.status, CurationStatus::ExistingNeedsUpdates);
-        assert_eq!(existing_res.quickstatements.len(), 1);
-        assert!(existing_res.quickstatements[0].starts_with("## "));
+        assert_eq!(
+            existing_res.quickstatements.len(),
+            1,
+            "expected single revised line"
+        );
+        assert!(
+            existing_res.quickstatements[0].starts_with("## "),
+            "revised note must be a comment"
+        );
+    }
+
+    #[test]
+    fn inchikey_statement_escapes_quotes_pipes_and_newlines() {
+        let line = crate::qs_inchikey_statement("LAST", "ABC\"|DEF\nGHI");
+        assert!(
+            !line.contains('\n') && line.contains(r#"\" DEF GHI"#),
+            "InChIKey QuickStatement must escape quotes and collapse pipes/newlines: {line}"
+        );
     }
 }

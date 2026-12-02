@@ -168,6 +168,27 @@ fn each_json_kind_is_named_in_its_own_words() {
     assert_eq!(kind_of(&Value::Bool(true)), "a boolean");
     assert_eq!(kind_of(&Value::from(1)), "a number");
     assert_eq!(kind_of(&Value::from("s")), "a string");
-    assert_eq!(kind_of(&Value::from(vec![1])), "an array");
-    assert_eq!(kind_of(&json!({"a": 1})), "an object");
+    assert_eq!(kind_of(&Value::from(vec![1])), "an array", "array kind");
+    assert_eq!(kind_of(&json!({"a": 1})), "an object", "object kind");
+}
+
+#[test]
+fn whitespace_string_and_empty_object_fail_required_property_check() {
+    let doc = json!({
+        "@type": "Dataset",
+        "name": "   ",
+        "description": {},
+        "license": "CC0",
+        "url": "https://example.org",
+        "keywords": ["k"]
+    });
+    let issues = check(&doc, Profile::Dataset);
+    assert!(
+        issues.iter().any(|i| i.property == "name"),
+        "whitespace-only string must violate required property: {issues:?}"
+    );
+    assert!(
+        issues.iter().any(|i| i.property == "description"),
+        "empty object must violate required property: {issues:?}"
+    );
 }

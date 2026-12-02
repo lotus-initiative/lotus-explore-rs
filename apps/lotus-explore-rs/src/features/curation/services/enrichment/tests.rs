@@ -444,3 +444,114 @@ fn compound_only_row_without_taxon_emits_no_p703_placeholder() {
         "compound-only new row must not emit P703|[NEW_TAXON_QID]: {joined}"
     );
 }
+
+struct FailingRepo;
+
+impl CurationKnowledgeRepository for FailingRepo {
+    fn resolve_or_create_taxon(
+        &self,
+        _name: &str,
+        _pre_resolved_qid: Option<&str>,
+    ) -> BoxedFuture<'_, ResolveTaxonResult> {
+        Box::pin(async { Err(CurationError::Http("wdqs timeout".to_owned())) })
+    }
+
+    fn compound_has_taxon_with_ref(
+        &self,
+        _compound: &str,
+        _taxon: &str,
+        _reference: &str,
+    ) -> BoxedFuture<'_, Result<bool, CurationError>> {
+        Box::pin(async { Err(CurationError::Http("wdqs timeout".to_owned())) })
+    }
+
+    fn compound_has_taxon(
+        &self,
+        _compound: &str,
+        _taxon: &str,
+    ) -> BoxedFuture<'_, Result<bool, CurationError>> {
+        Box::pin(async { Err(CurationError::Http("wdqs timeout".to_owned())) })
+    }
+
+    fn resolve_taxon_qids_batch(
+        &self,
+        _names: &[String],
+    ) -> BoxedFuture<'_, Result<Map<String, String>, CurationError>> {
+        Box::pin(async { Ok(Map::new()) })
+    }
+
+    fn resolve_reference_qids_batch(
+        &self,
+        _dois: &[String],
+    ) -> BoxedFuture<'_, Result<Map<String, String>, CurationError>> {
+        Box::pin(async { Ok(Map::new()) })
+    }
+
+    fn fetch_compounds_by_inchikeys(
+        &self,
+        _keys: &[String],
+    ) -> BoxedFuture<'_, Result<HashMap<String, WikidataCompound>, CurationError>> {
+        Box::pin(async { Ok(HashMap::new()) })
+    }
+
+    fn existing_occurrences(
+        &self,
+        _pairs: &[(String, String)],
+    ) -> BoxedFuture<'_, Result<HashSet<(String, String)>, CurationError>> {
+        Box::pin(async { Ok(HashSet::new()) })
+    }
+
+    fn existing_occurrences_with_ref(
+        &self,
+        _triples: &[(String, String, String)],
+    ) -> BoxedFuture<'_, Result<HashSet<(String, String, String)>, CurationError>> {
+        Box::pin(async { Ok(HashSet::new()) })
+    }
+}
+
+#[test]
+fn dependency_and_occurrence_errors_propagate_and_mass_warning_is_preserved() {
+    let mut fixture = Fixture::new();
+    fixture.input.taxon = Some("Gentiana lutea".to_owned());
+    let empty_map = Map::new();
+
+    let dep_err = block_on(resolve_row_dependencies(
+        Locale::En,
+        &fixture.input,
+        None,
+        &FailingRepo,
+        &empty_map,
+        &empty_map,
+    ));
+    assert!(
+        matches!(dep_err, Err(CurationError::Http(_))),
+        "taxon lookup network failure must propagate: {dep_err:?}"
+    );
+
+    let row = fixture.row_with_doi(Some("Q16521"), None, None);
+    let cache = Mutex::new(OccurrenceAskCache::default());
+    let occ_err = block_on(occurrence_statement(
+        &row,
+        &Fixture::bare_item(),
+        &FailingRepo,
+        &cache,
+    ));
+    assert!(
+        matches!(occ_err, Err(CurationError::Http(_))),
+        "occurrence ASK failure must propagate: {occ_err:?}"
+    );
+
+    let created = build_new_compound_row(
+        &fixture.row(None),
+        lotus_curation::MassResolution {
+            exact_mass: None,
+            warning: Some("Mass unavailable - kekulize error".to_owned()),
+        },
+        true,
+    );
+    assert_eq!(
+        created.mass_warning.as_deref(),
+        Some("Mass unavailable - kekulize error"),
+        "mass resolution warning must survive new-compound row construction"
+    );
+}

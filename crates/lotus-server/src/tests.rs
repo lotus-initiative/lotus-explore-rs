@@ -1918,6 +1918,39 @@ async fn request_overload_rejects_with_503_across_search_and_export_routes() {
         )
         .await
         .expect("export file resp");
-    assert_eq!(export_file_resp.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(metrics.overload_rejections.load(Ordering::Relaxed), 3);
+    assert_eq!(
+        export_file_resp.status(),
+        StatusCode::SERVICE_UNAVAILABLE,
+        "expected 503 on overload"
+    );
+    assert_eq!(
+        metrics.overload_rejections.load(Ordering::Relaxed),
+        3,
+        "expected 3 overload rejections"
+    );
+}
+
+#[tokio::test]
+async fn unknown_v1_route_returns_json_not_found_error() {
+    let config = test_config();
+    let app = build_router(config.max_body_bytes, &config, AppState::new(&config));
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/v1/nonexistent")
+                .body(Body::empty())
+                .expect("request"),
+        )
+        .await
+        .expect("response");
+    assert_eq!(
+        response.status(),
+        StatusCode::NOT_FOUND,
+        "unknown API route must return 404"
+    );
+    let body = body_json(response).await;
+    assert!(
+        body["error"].is_string(),
+        "unknown API route must return structured JSON error: {body}"
+    );
 }

@@ -306,5 +306,22 @@ fn the_taxon_and_all_compounds_queries_are_unchanged_by_the_exact_seed() {
     assert!(all.contains("?c p:P703 ?statement_id ."));
     assert!(all.contains("?t wdt:P225 ?taxon_name"));
     let by_taxon = compounds_by_taxon_query("Q156598");
-    assert!(by_taxon.contains("{ VALUES ?root { wd:Q156598 } }"));
+    assert!(
+        by_taxon.contains("{ VALUES ?root { wd:Q156598 } }"),
+        "taxon closure missing"
+    );
+}
+
+#[test]
+fn non_finite_similarity_threshold_clamps_to_finite_cutoff() {
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let query = structure_search_query("CCO", SmilesSearchType::Similarity, bad, None);
+        assert!(
+            !query.contains("NaN")
+                && !query.contains("\"inf")
+                && !query.contains("\"-inf")
+                && query.contains("sachem:cutoff \"1\"^^xsd:double"),
+            "similarity cutoff for {bad} must clamp to default finite cutoff: {query}"
+        );
+    }
 }

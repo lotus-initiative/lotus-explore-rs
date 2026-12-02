@@ -133,3 +133,50 @@ fn base64_png_decoding_and_byte_writes_handle_valid_and_invalid_inputs() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn write_rows_export_matches_row_exporter_bytes_across_all_formats() {
+    use lotus_model::{ColumnarResultSet, CompoundEntry};
+    use lotus_query::{ExportFormat, RowExporter};
+    use std::sync::Arc;
+
+    let dir = scratch("rows-parity");
+    let entries = vec![CompoundEntry {
+        compound_qid: Arc::from("Q42"),
+        name: Arc::from("Quercetin"),
+        inchikey: Some(Arc::from("REFJWTPEDVJJIY-UHFFFAOYSA-N")),
+        smiles: Some(Arc::from("O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc(O)c12")),
+        mass: Some(302.236),
+        formula: Some(Arc::from("C15H10O7")),
+        taxon_qid: Arc::from("Q16521"),
+        taxon_name: Arc::from("Gentiana lutea"),
+        reference_qid: Arc::from("Q999"),
+        reference_node: Arc::from(""),
+        ref_title: Some(Arc::from("Example title")),
+        ref_doi: Some(Arc::from("10.1000/test")),
+        pub_year: Some(2024),
+        statement: Some(Arc::from("Q42-S1")),
+    }];
+
+    for (label, set) in [
+        ("populated", ColumnarResultSet::from_entries(&entries)),
+        ("empty", ColumnarResultSet::default()),
+    ] {
+        for format in [ExportFormat::Csv, ExportFormat::Json, ExportFormat::Rdf] {
+            let mut expected = Vec::new();
+            let mut exporter = RowExporter::new(format, &set);
+            while let Some(chunk) = exporter.next_chunk() {
+                expected.extend_from_slice(chunk.as_bytes());
+            }
+            let filename = format!("{label}.{}", format.extension());
+            let written = super::write_rows_export_in(&dir, format, &set, &filename)
+                .expect("write rows export");
+            let actual = std::fs::read(&written).expect("read exported file");
+            assert_eq!(
+                actual, expected,
+                "native rows export ({label}, {format:?}) must match RowExporter byte-for-byte"
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

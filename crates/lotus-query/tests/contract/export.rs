@@ -684,9 +684,14 @@ fn a_doi_lookup_is_recognised_but_a_qid_lookup_is_not() {
 
 #[test]
 fn a_bare_doi_lookup_is_recognised() {
-    assert!(is_reference_lookup(
-        "SELECT ?ref WHERE { ?compound wdt:P356 ?ref . }"
-    ));
+    assert!(
+        is_reference_lookup("SELECT ?ref WHERE { ?compound wdt:P356 ?ref . }"),
+        "bare SELECT ?ref lookup must be recognised"
+    );
+    assert!(
+        is_reference_lookup("SELECT ?lookup ?ref WHERE { ?compound wdt:P356 ?ref . }"),
+        "grouped SELECT ?lookup ?ref lookup must be recognised"
+    );
 }
 
 #[test]

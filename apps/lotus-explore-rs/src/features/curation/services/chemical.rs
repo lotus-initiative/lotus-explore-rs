@@ -56,6 +56,20 @@ pub(super) async fn convert_smiles(smiles: &str) -> Result<ConvertFormatsRespons
     })
 }
 
+pub(super) fn parse_exact_mass_value(value: &serde_json::Value) -> Result<f64, CurationError> {
+    value.as_f64().filter(|v| v.is_finite()).ok_or_else(|| {
+        CurationError::Parse("rdkit.js exactMass did not return a finite number".to_string())
+    })
+}
+
+pub(super) fn parse_undefined_stereo_value(
+    value: &serde_json::Value,
+) -> Result<bool, CurationError> {
+    value.as_bool().ok_or_else(|| {
+        CurationError::Parse("rdkit.js hasUndefinedStereo did not return a boolean".to_string())
+    })
+}
+
 /// The exact molecular mass, in daltons.
 ///
 /// # Errors
@@ -63,9 +77,7 @@ pub(super) async fn convert_smiles(smiles: &str) -> Result<ConvertFormatsRespons
 /// mass for the structure.
 pub(super) async fn descriptor_mass(smiles: &str) -> Result<f64, CurationError> {
     let value = super::http_client::rdkit_bridge_call("exactMass", smiles).await?;
-    value.as_f64().ok_or_else(|| {
-        CurationError::Parse("rdkit.js exactMass did not return a number".to_string())
-    })
+    parse_exact_mass_value(&value)
 }
 
 /// Whether `RDKit` reports the structure as having undefined stereocentres.
@@ -74,9 +86,7 @@ pub(super) async fn descriptor_mass(smiles: &str) -> Result<f64, CurationError> 
 /// Returns an error if the bridge is unavailable or returns a non-boolean payload.
 pub(super) async fn has_undefined_stereo(smiles: &str) -> Result<bool, CurationError> {
     let value = super::http_client::rdkit_bridge_call("hasUndefinedStereo", smiles).await?;
-    value.as_bool().ok_or_else(|| {
-        CurationError::Parse("rdkit.js hasUndefinedStereo did not return a boolean".to_string())
-    })
+    parse_undefined_stereo_value(&value)
 }
 
 /// The mass to record, falling back to the input structure.

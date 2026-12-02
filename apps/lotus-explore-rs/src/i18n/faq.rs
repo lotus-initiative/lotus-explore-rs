@@ -154,5 +154,7 @@ pub const fn faq_nav_label(_locale: Locale) -> &'static str {
 }
 
 #[cfg(test)]
+use json_ld::json_string;
+#[cfg(test)]
 #[path = "faq/tests.rs"]
 mod tests;

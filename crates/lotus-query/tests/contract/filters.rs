@@ -700,3 +700,23 @@ fn lookup_qids_and_closure_roots_reject_sparql_injection() {
         "seeded compound QIDs must collapse invalid QIDs to wd:Q0:\n{seeded}"
     );
 }
+
+#[test]
+fn non_finite_mass_bounds_do_not_inject_invalid_sparql_numbers() {
+    for (min, max) in [
+        (f64::NAN, 500.0),
+        (100.0, f64::INFINITY),
+        (f64::NEG_INFINITY, 300.0),
+    ] {
+        let mut crit = criteria();
+        crit.mass_min = min;
+        crit.mass_max = max;
+        let query = with_filters(&compounds_by_taxon_query("Q16521"), &crit, NOW);
+        assert!(
+            !query.contains("NaN")
+                && !query.contains("inf")
+                && !query.contains("FILTER(?compound_mass"),
+            "non-finite mass bounds ({min}, {max}) must not emit mass filter: {query}"
+        );
+    }
+}

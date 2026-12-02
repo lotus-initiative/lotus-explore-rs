@@ -544,6 +544,39 @@ fn limit_one_lookup_queries_have_deterministic_ordering() {
             .contains("ORDER BY STRLEN(STR(?compound)) ?compound LIMIT 1"),
         "compound lookup must order by IRI string length before IRI so Q20 precedes Q100"
     );
-    assert!(taxon_by_name_query("Gentiana lutea").contains("ORDER BY ?taxon LIMIT 1"));
-    assert!(reference_by_doi_query("10.1000/xyz123").contains("ORDER BY ?ref LIMIT 1"));
+    assert!(
+        taxon_by_name_query("Gentiana lutea").contains("ORDER BY ?taxon LIMIT 1"),
+        "taxon ordering missing"
+    );
+    assert!(
+        reference_by_doi_query("10.1000/xyz123").contains("ORDER BY ?ref LIMIT 1"),
+        "reference ordering missing"
+    );
+}
+
+#[test]
+fn occurrence_queries_reject_sparql_injection_in_qids() {
+    let hostile = "Q1 } ; DROP ALL #";
+    let occ = has_occurrence_query(hostile, "Q2");
+    assert!(
+        !occ.contains("DROP ALL") && occ.contains("wd:Q0"),
+        "has_occurrence_query must sanitize hostile compound QID: {occ}"
+    );
+    let occ_ref = has_occurrence_with_ref_query("Q1", hostile, "Q3");
+    assert!(
+        !occ_ref.contains("DROP ALL") && occ_ref.contains("wd:Q0"),
+        "has_occurrence_with_ref_query must sanitize hostile taxon QID: {occ_ref}"
+    );
+    let batch = build_occurrence_query(&[(hostile.to_owned(), "Q2".to_owned())]);
+    assert!(
+        !batch.contains("DROP ALL") && batch.contains("VALUES (?compound ?taxon) {  }"),
+        "build_occurrence_query must drop hostile QID tuples: {batch}"
+    );
+    let batch_ref =
+        build_occurrence_with_ref_query(&[("Q1".to_owned(), "Q2".to_owned(), hostile.to_owned())]);
+    assert!(
+        !batch_ref.contains("DROP ALL")
+            && batch_ref.contains("VALUES (?compound ?taxon ?ref) {  }"),
+        "build_occurrence_with_ref_query must drop hostile QID tuples: {batch_ref}"
+    );
 }

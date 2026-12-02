@@ -156,3 +156,18 @@ fn an_absent_taxon_is_shown_as_all_organisms() {
         "a real taxon is shown as itself"
     );
 }
+
+#[test]
+fn empty_or_punctuation_only_taxon_falls_back_to_query_slug() {
+    let rows = rows();
+    let rs = ResultSet {
+        taxon: "!!!",
+        ..set(&rows, "SELECT ?s WHERE {}")
+    };
+    let node = result_set_jsonld(&rs);
+    assert_eq!(
+        node["@id"],
+        json!("https://lotus-initiative.github.io/lotus-explore-rs/#dataset/query/abc"),
+        "punctuation-only taxon label must fall back to query slug"
+    );
+}

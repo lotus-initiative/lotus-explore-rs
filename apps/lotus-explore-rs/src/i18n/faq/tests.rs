@@ -253,6 +253,30 @@ fn the_answers_about_limits_and_privacy_say_what_the_code_does() {
         answer("how-many-rows"),
         "Every row that matches, as long as the query service can send them within its time limit. When it cannot, a message says the result is incomplete. The counts above the table are computed from the rows in the table."
     );
-    assert!(answer("does-anything-leave-my-browser").starts_with("Yes: what you search for."));
-    assert!(answer("what-is-lotus").starts_with("LOTUS is an open collection"));
+    assert!(
+        answer("does-anything-leave-my-browser").starts_with("Yes: what you search for."),
+        "unexpected privacy answer"
+    );
+    assert!(
+        answer("what-is-lotus").starts_with("LOTUS is an open collection"),
+        "unexpected LOTUS intro answer"
+    );
+}
+
+#[test]
+fn json_string_escapes_control_chars_and_html_script_delimiters() {
+    let escaped = super::json_string("line1\nline2\r\t\x07\"\\</script>&");
+    assert_eq!(
+        escaped, "\"line1\\nline2\\r\\t\\u0007\\\"\\\\\\u003c/script\\u003e\\u0026\"",
+        "JSON-LD string escaping must cover newlines, tabs, controls, quotes, and HTML delimiters"
+    );
+    let parsed: Result<serde_json::Value, _> = serde_json::from_str(&escaped);
+    assert_eq!(
+        parsed
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .as_deref(),
+        Some("line1\nline2\r\t\x07\"\\</script>&"),
+        "JSON roundtrip must recover the exact original string"
+    );
 }
