@@ -137,7 +137,7 @@ pub fn blob_path_ceiling(format: ExportFormat) -> usize {
 const CSV_BYTES_PER_ROW: usize = 116;
 
 /// The row ceiling a streaming export reaches, and where the fallback tops out for
-/// CSV. A million CSV rows is 471 MB, which is what makes it the round number: the
+/// CSV. A million CSV rows is 116 MB, which is what makes it the round number: the
 /// budget buys it, and the next format up does not fit in it.
 pub const DOWNLOAD_MAX_ROWS: usize = 1_000_000;
 
@@ -150,23 +150,18 @@ pub fn blob_path_can_carry(rows: usize, format: ExportFormat) -> bool {
     rows <= blob_path_ceiling(format)
 }
 
-/// The in-browser inputs to a download, grouped so the signature is target-uniform.
-///
-/// Both fields only mean something where a result set can be walked in the tab. They
-/// were separate `#[cfg]`-gated parameters, which made the parameter list itself
-/// differ between targets, so a call that compiles natively was not the call the
-/// browser build saw.
-#[cfg(target_arch = "wasm32")]
+/// Target-uniform inputs for executing a result or query download.
 pub struct BrowserDownload {
-    /// The search the rows belong to, for the formats that re-execute it.
+    /// The search criteria, used on wasm32 when re-executing via the API export service.
+    #[cfg(target_arch = "wasm32")]
     pub criteria: Arc<SearchCriteria>,
-    /// The rows already in memory. `None` on the reference-lookup and metadata paths,
-    /// which have no row set of their own and still go out to a service.
+    /// Pre-fetched rows already in memory, exported directly when present.
     pub rows: Option<Arc<lotus_model::ColumnarResultSet>>,
 }
 
-#[cfg(target_arch = "wasm32")]
 impl BrowserDownload {
+    /// Construct browser download inputs with search criteria and optional in-memory rows.
+    #[cfg(target_arch = "wasm32")]
     #[must_use]
     pub const fn new(
         criteria: Arc<SearchCriteria>,
@@ -174,36 +169,30 @@ impl BrowserDownload {
     ) -> Self {
         Self { criteria, rows }
     }
-}
 
-/// A desktop build has neither, and asks for nothing.
-#[cfg(not(target_arch = "wasm32"))]
-#[derive(Clone, Copy, Debug, Default)]
-pub struct BrowserDownload;
+    /// Construct native download inputs from optional in-memory rows.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[must_use]
+    pub const fn from_rows(rows: Option<Arc<lotus_model::ColumnarResultSet>>) -> Self {
+        Self { rows }
+    }
+}
 
 /// Execute a download in the given format.
 ///
-/// Returns a message describing the outcome, for display. On a desktop build that
-/// is the path the file was written to: the window has no download shelf, so a
-/// file appearing in `~/Downloads` with nothing on screen is indistinguishable
-/// from a button that did nothing.
+/// Returns the target filename (on wasm32) or written filesystem path (on native).
+///
+/// # Errors
+/// Returns a [`DownloadError`] if row serialization, network transport, or file writing fails.
 pub async fn execute_download(
     format: ExportFormat,
-    #[cfg_attr(not(target_arch = "wasm32"), allow(unused_variables))] browser: BrowserDownload,
+    browser: BrowserDownload,
     query: Arc<str>,
     filename: String,
 ) -> Result<String, DownloadError> {
     let dl_timer = perf::start_timer(export_timer_label(format));
     log::info!("event=download format={} state=started", format.log_name());
 
-    // Built here, from the rows already in memory, before anything is asked of
-    // anybody else.
-    //
-    // This is the route that produces the filename the reader was shown. Handing the
-    // export to `QLever` or the API means that service names the file as well, and it
-    // does not name it the way the toolbar said it would -- so the name on screen and
-    // the name on disk disagreed, with nothing in between able to reconcile them.
-    // It also means re-running a query the tab had already run to get the same rows.
     #[cfg(target_arch = "wasm32")]
     if let Some(set) = browser.rows {
         return wasm::execute_download_from_rows(format, &set, &filename, dl_timer)
@@ -211,13 +200,16 @@ pub async fn execute_download(
             .map(|()| filename);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(set) = browser.rows {
+        return native::execute_download_from_rows(format, &set, &filename, dl_timer);
+    }
+
     #[cfg(target_arch = "wasm32")]
     {
         let name = filename.clone();
         wasm::execute_download_wasm(format, browser.criteria, query, filename, dl_timer)
             .await
-            // The browser owns the download and shows its own progress UI, so
-            // there is nothing for the app to add.
             .map(|()| name)
     }
 
@@ -230,11 +222,7 @@ pub async fn execute_download(
 /// Hand `content_or_url` to the user.
 ///
 /// # Errors
-/// On a desktop build, where the payload is written to a file: a message if the
-/// file could not be written. The browser build cannot fail -- the browser owns
-/// the download and shows its own UI -- so the signature is uniform and the
-/// browser arm is allowed to be infallible.
-#[cfg_attr(target_arch = "wasm32", allow(clippy::unnecessary_wraps))]
+/// Returns a [`DownloadError`] if the browser refuses the download or native file I/O fails.
 pub fn trigger_download(
     filename: &str,
     mime: &str,
@@ -242,14 +230,35 @@ pub fn trigger_download(
 ) -> Result<(), DownloadError> {
     #[cfg(target_arch = "wasm32")]
     {
-        wasm::trigger_download(filename, mime, content_or_url);
-        Ok(())
+        wasm::trigger_download(filename, mime, content_or_url)
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     {
         native::trigger_download(filename, mime, content_or_url).map(|_| ())
     }
+}
+
+pub fn log_download_timing(
+    format: ExportFormat,
+    phase: &str,
+    state: &str,
+    source: &str,
+    detail: &str,
+    elapsed: std::time::Duration,
+) {
+    let message = if detail.is_empty() {
+        format!(
+            "event=download format={} phase={phase} state={state} source={source}",
+            format.log_name()
+        )
+    } else {
+        format!(
+            "event=download format={} phase={phase} state={state} source={source} {detail}",
+            format.log_name()
+        )
+    };
+    perf::log_timing("download", &message, Some(elapsed));
 }
 
 /// `perf` label for a download in this format.
@@ -275,18 +284,37 @@ pub fn export_trigger_timer_label(format: lotus_query::ExportFormat) -> String {
 }
 
 /// The URL to use for a format: the gzipped one when it is present and non-empty,
-/// otherwise the plain one.
-///
-/// A present-but-empty gz field is treated as absent: handing the browser an empty
-/// string makes it download the current page under the results filename. Extracted
-/// from `crate::download::wasm::api_export_url` so it can be unit-tested outside
-/// the `wasm32`-only module, where a test beside it would never run.
+/// otherwise the plain one. Used by [`api_export_url`].
 #[must_use]
 pub fn gz_or_plain_url<'a>(gz: Option<&'a str>, plain: &'a str) -> &'a str {
     match gz {
         Some(value) if !value.trim().is_empty() => value,
         _ => plain,
     }
+}
+
+/// Select the API export URL for `format`, preferring the compressed asset when non-empty.
+#[must_use]
+pub fn api_export_url(
+    format: ExportFormat,
+    urls: &lotus_explore_core::api::dto::ExportUrlResponse,
+) -> Option<&str> {
+    let url = match format {
+        ExportFormat::Csv => gz_or_plain_url(urls.csv_gz_url.as_deref(), &urls.csv_url),
+        ExportFormat::Json => gz_or_plain_url(urls.json_gz_url.as_deref(), &urls.json_url),
+        ExportFormat::Rdf => gz_or_plain_url(urls.rdf_gz_url.as_deref(), &urls.rdf_url),
+    };
+    (!url.trim().is_empty()).then_some(url)
+}
+
+/// Append a percent-encoded `filename` query parameter to an export download URL.
+#[must_use]
+pub fn append_filename_query(url: &str, filename: &str) -> String {
+    let sep = if url.contains('?') { '&' } else { '?' };
+    format!(
+        "{url}{sep}filename={}",
+        lotus_model::percent_encode(filename)
+    )
 }
 
 /// The response format to ask `WDQS` for when downloading this export.

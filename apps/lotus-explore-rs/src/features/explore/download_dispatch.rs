@@ -17,9 +17,6 @@ use lotus_explore_core::explore::command::SearchCommand;
 use lotus_explore_core::explore::error::{DomainError, ValidationFault};
 use lotus_explore_core::explore::search_state::ExploreState;
 use lotus_model::SearchCriteria;
-// Only the browser arm hands rows to the in-memory export; a desktop write goes
-// back to the endpoint and never reads them.
-#[cfg(target_arch = "wasm32")]
 use std::sync::Arc;
 
 pub fn use_startup_effect<R: AppRepository>(
@@ -186,17 +183,14 @@ pub fn use_download_dispatch_effect(
                     query.contains("SELECT"),
                     query.len(),
                 );
-                #[cfg(target_arch = "wasm32")]
                 let rows = has_fetched_rows.then(|| Arc::clone(&explore.read().result.set));
-                #[cfg(not(target_arch = "wasm32"))]
-                let _ = has_fetched_rows;
                 spawn(async move {
                     telemetry::download_dispatch_started(format.log_name());
                     #[cfg(target_arch = "wasm32")]
                     let browser = BrowserDownload::new(criteria, rows);
 
                     #[cfg(not(target_arch = "wasm32"))]
-                    let browser = BrowserDownload;
+                    let browser = BrowserDownload::from_rows(rows);
 
                     if let Err(err) = execute_download(format, browser, query, filename).await {
                         telemetry::download_dispatch_error(format.log_name(), &err.to_string());

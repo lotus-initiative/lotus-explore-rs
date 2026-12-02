@@ -219,7 +219,6 @@ pub struct SearchResponse {
 }
 
 /// Where an export can be downloaded from.
-#[cfg(target_arch = "wasm32")]
 #[derive(Debug, Clone, Deserialize)]
 pub struct ExportUrlResponse {
     /// The uncompressed CSV.

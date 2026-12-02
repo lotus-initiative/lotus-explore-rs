@@ -2,14 +2,61 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
 use super::DownloadError;
-use crate::download::{export_timer_label, export_trigger_timer_label};
+use crate::download::{export_timer_label, export_trigger_timer_label, log_download_timing};
 use crate::perf;
 use crate::sparql;
 use crate::sparql::wdqs_download_query;
-use lotus_model::WDQS_SCHOLARLY;
+use lotus_model::{ColumnarResultSet, WDQS_SCHOLARLY};
 use lotus_query::ExportFormat;
 use lotus_search::ResponseFormat;
 use std::sync::Arc;
+
+pub(super) fn execute_download_from_rows(
+    format: ExportFormat,
+    set: &ColumnarResultSet,
+    filename: &str,
+    dl_timer: perf::TimerHandle,
+) -> Result<String, DownloadError> {
+    let rows = set.row_count();
+    let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
+    let written = super::local_file::write_rows_export(format, set, filename);
+    let fetch_elapsed = perf::end_timer(export_timer_label(format), dl_timer);
+    let trigger_elapsed = perf::end_timer(&export_trigger_timer_label(format), trigger_timer);
+
+    match written {
+        Ok(path) => {
+            let message = path.display().to_string();
+            log_download_timing(
+                format,
+                "rows",
+                "success",
+                "local_rows",
+                &format!("rows={rows}"),
+                fetch_elapsed,
+            );
+            log_download_timing(
+                format,
+                "trigger",
+                "success",
+                "local_rows",
+                &format!("path={message}"),
+                trigger_elapsed,
+            );
+            Ok(message)
+        }
+        Err(error) => {
+            log_download_timing(
+                format,
+                "rows",
+                "error",
+                "local_rows",
+                &format!("reason={error}"),
+                trigger_elapsed,
+            );
+            Err(error)
+        }
+    }
+}
 
 pub(super) async fn execute_download_with_fallback(
     format: ExportFormat,
@@ -83,35 +130,27 @@ fn finalize_download(
     filename: &str,
 ) -> Result<String, DownloadError> {
     let fetch_elapsed = perf::end_timer(export_timer_label(format), dl_timer);
-    perf::log_timing(
-        "download",
-        &format!(
-            "event=download format={} phase=fetch state=success source={source} body_bytes={}",
-            format.log_name(),
-            body.len()
-        ),
-        Some(fetch_elapsed),
+    log_download_timing(
+        format,
+        "fetch",
+        "success",
+        source,
+        &format!("body_bytes={}", body.len()),
+        fetch_elapsed,
     );
 
     let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
     let written = trigger_download(filename, format.content_type(), body);
     let trigger_elapsed = perf::end_timer(&export_trigger_timer_label(format), trigger_timer);
     match &written {
-        Ok(_) => perf::log_timing(
-            "download",
-            &format!(
-                "event=download format={} phase=trigger state=success source={source}",
-                format.log_name()
-            ),
-            Some(trigger_elapsed),
-        ),
-        Err(e) => perf::log_timing(
-            "download",
-            &format!(
-                "event=download format={} phase=trigger state=error source={source} reason={e}",
-                format.log_name()
-            ),
-            Some(trigger_elapsed),
+        Ok(_) => log_download_timing(format, "trigger", "success", source, "", trigger_elapsed),
+        Err(e) => log_download_timing(
+            format,
+            "trigger",
+            "error",
+            source,
+            &format!("reason={e}"),
+            trigger_elapsed,
         ),
     }
     written
@@ -123,14 +162,13 @@ fn handle_download_error(
     dl_timer: perf::TimerHandle,
 ) -> Result<String, DownloadError> {
     let elapsed = perf::end_timer(export_timer_label(format), dl_timer);
-    perf::log_timing(
-        "download",
-        &format!(
-            "event=download format={} phase=fetch state=error source=direct reason={}",
-            format.log_name(),
-            error
-        ),
-        Some(elapsed),
+    log_download_timing(
+        format,
+        "fetch",
+        "error",
+        "direct",
+        &format!("reason={error}"),
+        elapsed,
     );
     log::warn!(
         "event=download format={} phase=fetch state=error source=direct reason={}",
