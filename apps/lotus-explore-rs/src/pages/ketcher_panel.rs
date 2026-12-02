@@ -24,7 +24,7 @@ enum EditorState {
 }
 
 impl EditorState {
-    fn is_settled(&self) -> bool {
+    const fn is_settled(&self) -> bool {
         !matches!(self, Self::Loading)
     }
 }

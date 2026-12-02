@@ -153,7 +153,7 @@ pub fn rows_so_far_text(locale: Locale, rows: usize) -> String {
 }
 
 /// Maps a `QueryPhase` to the user-facing loading-state label.
-pub fn query_phase_text(locale: Locale, phase: QueryPhase) -> &'static str {
+pub const fn query_phase_text(locale: Locale, phase: QueryPhase) -> &'static str {
     match phase {
         QueryPhase::Idle | QueryPhase::PreparingQuery => t(locale, TextKey::LoadingTitle),
         QueryPhase::ResolvingTaxon => t(locale, TextKey::LoadingResolvingTaxon),

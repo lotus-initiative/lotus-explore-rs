@@ -185,7 +185,7 @@ enum Sink {
 }
 
 impl Sink {
-    fn name(&self) -> &'static str {
+    const fn name(&self) -> &'static str {
         match self {
             Self::File(_) => "file",
             Self::Opfs(_) => "opfs",
@@ -428,7 +428,7 @@ async fn execute_download_wasm_wdqs(
 }
 
 /// Returns the MIME type for downloaded file content.
-fn wdqs_content_type(format: ExportFormat) -> &'static str {
+const fn wdqs_content_type(format: ExportFormat) -> &'static str {
     match format {
         ExportFormat::Csv => "text/csv",
         ExportFormat::Json => "application/sparql-results+json",

@@ -72,7 +72,7 @@ fn format_taxon_warning(locale: Locale, warning: &LookupNotice) -> String {
     }
 }
 
-pub fn error_hint_text(locale: Locale, kind: ErrorKind) -> &'static str {
+pub const fn error_hint_text(locale: Locale, kind: ErrorKind) -> &'static str {
     match kind {
         ErrorKind::Validation => t(locale, TextKey::ErrorHintValidation),
         ErrorKind::Configuration => t(locale, TextKey::ErrorHintConfiguration),
@@ -94,7 +94,7 @@ fn format_transport_fault(locale: Locale, stage: QueryStage, source: &Repository
     err_query_stage_failed(locale, stage_label, &detail)
 }
 
-fn stage_display_label(locale: Locale, stage: QueryStage) -> &'static str {
+const fn stage_display_label(locale: Locale, stage: QueryStage) -> &'static str {
     match stage {
         QueryStage::TaxonSearch => t(locale, TextKey::StageTaxonSearch),
         QueryStage::StructureSearch => t(locale, TextKey::StageStructureSearch),

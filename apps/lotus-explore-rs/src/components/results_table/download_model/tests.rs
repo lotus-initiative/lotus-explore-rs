@@ -5,11 +5,31 @@
 #![allow(clippy::expect_used)]
 
 use super::{
-    DOWNLOAD_QUERY_CSV_SPEC, DOWNLOAD_QUERY_JSON_SPEC, DOWNLOAD_QUERY_RDF_SPEC, SparqlEndpointUI,
-    build_download_toolbar_model, build_download_toolbar_model_with_endpoint,
+    DOWNLOAD_QUERY_CSV_SPEC, DOWNLOAD_QUERY_JSON_SPEC, DOWNLOAD_QUERY_RDF_SPEC,
+    DownloadToolbarInputs, DownloadToolbarModel, SparqlEndpointUI, build_download_toolbar_model,
 };
 use lotus_model::SearchCriteria;
 use lotus_query::ExportFormat;
+
+fn model_for(
+    criteria: &SearchCriteria,
+    sparql_query: Option<&str>,
+    metadata_json: Option<&str>,
+    query_hash: Option<&str>,
+    result_hash: Option<&str>,
+    endpoint: SparqlEndpointUI,
+) -> DownloadToolbarModel {
+    build_download_toolbar_model(&DownloadToolbarInputs {
+        criteria,
+        sparql_query,
+        metadata_json,
+        query_hash,
+        result_hash,
+        year: YEAR,
+        now: NOW,
+        endpoint,
+    })
+}
 
 /// The year the tests pin, so the filename they assert is the whole filename.
 const YEAR: u16 = 2026;
@@ -36,14 +56,13 @@ fn download_specs_keep_expected_formats() {
 #[test]
 fn the_toolbar_filenames_follow_the_formats_own_extension() {
     let criteria = SearchCriteria::up_to_year(YEAR);
-    let model = build_download_toolbar_model(
+    let model = model_for(
         &criteria,
         Some("SELECT * WHERE { ?s ?p ?o }"),
         None,
         None,
         None,
-        YEAR,
-        NOW,
+        SparqlEndpointUI::default(),
     );
 
     for (name, format) in [
@@ -72,14 +91,13 @@ fn the_toolbar_filenames_follow_the_formats_own_extension() {
 fn toolbar_model_uses_hashes_for_metadata_filename_when_both_are_present() {
     let criteria = SearchCriteria::up_to_year(YEAR);
 
-    let model = build_download_toolbar_model(
+    let model = model_for(
         &criteria,
         Some("SELECT * WHERE { ?s ?p ?o }"),
         Some("{\"meta\":true}"),
         Some("query123"),
         Some("result456"),
-        YEAR,
-        NOW,
+        SparqlEndpointUI::default(),
     );
 
     assert!(model.export_available);
@@ -90,14 +108,13 @@ fn toolbar_model_uses_hashes_for_metadata_filename_when_both_are_present() {
 fn toolbar_model_falls_back_to_generated_metadata_filename_without_both_hashes() {
     let criteria = SearchCriteria::up_to_year(YEAR);
 
-    let model = build_download_toolbar_model(
+    let model = model_for(
         &criteria,
         None,
         Some("{}"),
         Some("query123"),
         None,
-        YEAR,
-        NOW,
+        SparqlEndpointUI::default(),
     );
 
     assert!(model.export_available);
@@ -109,7 +126,14 @@ fn toolbar_model_falls_back_to_generated_metadata_filename_without_both_hashes()
 fn toolbar_model_leaves_exports_hidden_when_no_query_or_metadata_exist() {
     let criteria = SearchCriteria::up_to_year(YEAR);
 
-    let model = build_download_toolbar_model(&criteria, None, None, None, None, YEAR, NOW);
+    let model = model_for(
+        &criteria,
+        None,
+        None,
+        None,
+        None,
+        SparqlEndpointUI::default(),
+    );
 
     assert!(!model.export_available);
     assert!(model.ui_url.is_none());
@@ -120,7 +144,14 @@ fn toolbar_model_encodes_query_for_qlever_ui_link() {
     let criteria = SearchCriteria::up_to_year(YEAR);
     let query = "SELECT * WHERE { ?compound wdt:P31 \"natural product\" }";
 
-    let model = build_download_toolbar_model(&criteria, Some(query), None, None, None, YEAR, NOW);
+    let model = model_for(
+        &criteria,
+        Some(query),
+        None,
+        None,
+        None,
+        SparqlEndpointUI::default(),
+    );
 
     let url = model.ui_url.expect("query link should be present");
     let encoded = lotus_model::percent_encode(query);
@@ -133,14 +164,12 @@ fn toolbar_model_encodes_query_for_wdqs_ui_link_when_endpoint_is_wdqs() {
     let criteria = SearchCriteria::up_to_year(YEAR);
     let query = "SELECT * WHERE { ?compound wdt:P31 \"natural product\" }";
 
-    let model = build_download_toolbar_model_with_endpoint(
+    let model = model_for(
         &criteria,
         Some(query),
         None,
         None,
         None,
-        YEAR,
-        NOW,
         SparqlEndpointUI::Wdqs,
     );
 
@@ -154,25 +183,22 @@ fn toolbar_model_encodes_query_for_wdqs_ui_link_when_endpoint_is_wdqs() {
 fn toolbar_model_shows_correct_endpoint_name() {
     let criteria = SearchCriteria::up_to_year(YEAR);
 
-    let qlever_model = build_download_toolbar_model(
+    let qlever_model = model_for(
         &criteria,
         Some("SELECT ?s WHERE { ?s ?p ?o }"),
         None,
         None,
         None,
-        YEAR,
-        NOW,
+        SparqlEndpointUI::default(),
     );
     assert_eq!(qlever_model.sparql_endpoint_ui.to_string(), "QLever SPARQL");
 
-    let wdqs_model = build_download_toolbar_model_with_endpoint(
+    let wdqs_model = model_for(
         &criteria,
         Some("SELECT ?s WHERE { ?s ?p ?o }"),
         None,
         None,
         None,
-        YEAR,
-        NOW,
         SparqlEndpointUI::Wdqs,
     );
     assert_eq!(

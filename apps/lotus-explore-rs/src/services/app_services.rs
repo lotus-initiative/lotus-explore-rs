@@ -36,8 +36,8 @@ impl AppServices {
 /// that is checked -- a test would pass whether or not the type were `Copy`,
 /// because the assertion is decided at compile time.
 const _: () = {
-    fn assert_copy<T: Copy>(_: T, _: T) {}
-    fn check(services: AppServices) {
+    const fn assert_copy<T: Copy>(_: T, _: T) {}
+    const fn check(services: AppServices) {
         assert_copy(services, services);
     }
     let _ = check;

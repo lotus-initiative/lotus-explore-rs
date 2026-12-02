@@ -4,8 +4,8 @@
 
 use super::super::download_model::{
     DOWNLOAD_METADATA_SPEC, DOWNLOAD_QUERY_CSV_SPEC, DOWNLOAD_QUERY_JSON_SPEC,
-    DOWNLOAD_QUERY_RDF_SPEC, DownloadQuerySpec, SparqlEndpointUI,
-    build_download_toolbar_model_with_endpoint,
+    DOWNLOAD_QUERY_RDF_SPEC, DownloadQuerySpec, DownloadToolbarInputs, SparqlEndpointUI,
+    build_download_toolbar_model,
 };
 use crate::components::ui::button::Button;
 use crate::download::{BrowserDownload, execute_download, trigger_download};
@@ -18,12 +18,6 @@ use lotus_model::SearchCriteria;
 use lotus_query::ExportFormat;
 use std::sync::Arc;
 
-// `criteria_snapshot` is used on WASM only (threaded into the download
-// there); unused on native, where the parameter exists for signature parity.
-#[cfg_attr(
-    not(target_arch = "wasm32"),
-    allow(unused_variables, clippy::needless_pass_by_value)
-)]
 /// The three signals the download buttons share: what the download UI is currently
 /// showing. Grouped because passing them separately ran the argument count past the
 /// limit clippy enforces.
@@ -340,16 +334,16 @@ pub fn DownloadActionsGroup() -> Element {
     let toolbar_model = use_memo(move || {
         let snapshot = toolbar_snapshot.read();
         let now = crate::clock::now_iso8601();
-        build_download_toolbar_model_with_endpoint(
-            &criteria.read(),
-            snapshot.sparql_query.as_deref(),
-            snapshot.metadata_json.as_deref(),
-            snapshot.query_hash.as_deref(),
-            snapshot.result_hash.as_deref(),
-            crate::clock::current_year(),
-            &now,
-            snapshot.endpoint.into(),
-        )
+        build_download_toolbar_model(&DownloadToolbarInputs {
+            criteria: &criteria.read(),
+            sparql_query: snapshot.sparql_query.as_deref(),
+            metadata_json: snapshot.metadata_json.as_deref(),
+            query_hash: snapshot.query_hash.as_deref(),
+            result_hash: snapshot.result_hash.as_deref(),
+            year: crate::clock::current_year(),
+            now: &now,
+            endpoint: snapshot.endpoint.into(),
+        })
     });
 
     let download_results_label = t(locale, TextKey::DownloadResults);

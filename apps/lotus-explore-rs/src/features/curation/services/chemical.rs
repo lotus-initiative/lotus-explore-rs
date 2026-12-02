@@ -14,19 +14,14 @@
 
 // Every function here awaits `document::eval`, which is a `WebView` round trip
 // and so produces a future that is not `Send`. Each is called from a component's
-// own single-threaded task, which is the correct shape for it.
-// The search future is not `Send`: `on_phase` is a closure over a Dioxus
-// `Signal`, which is a `RefCell`. See the full explanation in
-// `features/explore/executor.rs`, which is the same cause reached from here.
+// own single-threaded task.
 #![expect(
     clippy::future_not_send,
-    reason = "`on_phase` captures a Dioxus `Signal`, which is a `RefCell` and not `Sync`"
+    reason = "`document::eval` holds a WebView channel handle that is not `Send`"
 )]
 
 use lotus_curation::{CurationError, MassResolution};
 use serde::Deserialize;
-#[cfg(test)]
-use serde_json::Value;
 
 #[derive(Debug, Deserialize)]
 pub(super) struct ConvertFormatsResponse {
@@ -76,10 +71,12 @@ pub(super) async fn descriptor_mass(smiles: &str) -> Result<f64, CurationError> 
 /// Whether `RDKit` reports the structure as having undefined stereocentres.
 ///
 /// # Errors
-/// Returns a message if the bridge is unavailable.
+/// Returns an error if the bridge is unavailable or returns a non-boolean payload.
 pub(super) async fn has_undefined_stereo(smiles: &str) -> Result<bool, CurationError> {
     let value = super::http_client::rdkit_bridge_call("hasUndefinedStereo", smiles).await?;
-    Ok(value.as_bool().unwrap_or(false))
+    value.as_bool().ok_or_else(|| {
+        CurationError::Parse("rdkit.js hasUndefinedStereo did not return a boolean".to_string())
+    })
 }
 
 /// The mass to record, falling back to the input structure.
@@ -104,9 +101,11 @@ pub(super) async fn resolve_exact_mass(
                 };
             }
             descriptor_mass(input_smiles).await.map_or_else(
-                |_| MassResolution {
+                |input_err| MassResolution {
                     exact_mass: None,
-                    warning: Some(format!("Mass unavailable - service limit: {canonical_err}")),
+                    warning: Some(format!(
+                        "Mass unavailable - canonical: {canonical_err}; input: {input_err}"
+                    )),
                 },
                 |value| MassResolution {
                     exact_mass: Some(value),
@@ -117,56 +116,9 @@ pub(super) async fn resolve_exact_mass(
     }
 }
 
-/// Read an exact mass out of a JSON payload, at any depth.
-///
-/// Test-only, kept to pin the reading rules: a mass arrives as a number, a
-/// numeric string, or with thousands separators.
-#[cfg(test)]
-pub fn extract_exact_mass_from_json(value: &Value) -> Option<f64> {
-    if let Some(v) = value
-        .get("exact_molecular_weight")
-        .and_then(parse_exact_mass_scalar)
-    {
-        return Some(v);
-    }
-    if let Some(obj) = value.as_object() {
-        for nested in obj.values() {
-            if let Some(v) = extract_exact_mass_from_json(nested) {
-                return Some(v);
-            }
-        }
-    }
-    if let Some(arr) = value.as_array() {
-        for nested in arr {
-            if let Some(v) = extract_exact_mass_from_json(nested) {
-                return Some(v);
-            }
-        }
-    }
-    None
-}
-
-/// Exact masses are far below 2^53, so the i64 to f64 conversion is exact for
-/// every chemically plausible value.
-#[cfg(test)]
-#[allow(clippy::cast_precision_loss)]
-fn parse_exact_mass_scalar(value: &Value) -> Option<f64> {
-    if let Some(v) = value.as_f64() {
-        return Some(v);
-    }
-    if let Some(v) = value.as_i64() {
-        return Some(v as f64);
-    }
-    if let Some(v) = value.as_u64() {
-        return Some(v as f64);
-    }
-    value
-        .as_str()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .and_then(|s| s.replace(',', "").parse::<f64>().ok())
-}
-
 #[cfg(test)]
 #[path = "chemical/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+pub use tests::extract_exact_mass_from_json;

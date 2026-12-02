@@ -365,7 +365,7 @@ pub enum TextKey {
 /// Resolve a [`TextKey`] for the given [`Locale`].
 /// Delegates to the per-locale submodule functions so each translation table
 /// lives in its own file and can be edited independently.
-pub fn t(locale: Locale, key: TextKey) -> &'static str {
+pub const fn t(locale: Locale, key: TextKey) -> &'static str {
     match locale {
         Locale::En => en::en_t(key),
         Locale::Fr => fr::fr_t(key),

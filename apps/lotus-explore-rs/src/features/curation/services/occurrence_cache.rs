@@ -11,7 +11,14 @@
 use crate::features::curation::repositories::CurationKnowledgeRepository;
 use lotus_curation::CurationError;
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+fn lock_or_recover<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|err: PoisonError<_>| {
+        log::error!("event=curation_cache state=poisoned_mutex");
+        err.into_inner()
+    })
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum AskCacheKey {
@@ -39,16 +46,11 @@ pub struct OccurrenceAskCache {
 }
 
 fn read_cached_ask(cache: &Mutex<OccurrenceAskCache>, key: &AskCacheKey) -> Option<bool> {
-    cache
-        .lock()
-        .ok()
-        .and_then(|guard| guard.values.get(key).copied())
+    lock_or_recover(cache).values.get(key).copied()
 }
 
 fn write_cached_ask(cache: &Mutex<OccurrenceAskCache>, key: AskCacheKey, value: bool) {
-    if let Ok(mut guard) = cache.lock() {
-        guard.values.insert(key, value);
-    }
+    lock_or_recover(cache).values.insert(key, value);
 }
 
 /// Record a batch of `(compound, taxon)` answers, all the same verdict.
@@ -61,16 +63,15 @@ pub fn record_pairs_cached(
     pairs: impl IntoIterator<Item = (String, String)>,
     recorded: bool,
 ) {
-    if let Ok(mut guard) = cache.lock() {
-        for (compound_qid, taxon_qid) in pairs {
-            guard.values.insert(
-                AskCacheKey::Taxon {
-                    compound_qid,
-                    taxon_qid,
-                },
-                recorded,
-            );
-        }
+    let mut guard = lock_or_recover(cache);
+    for (compound_qid, taxon_qid) in pairs {
+        guard.values.insert(
+            AskCacheKey::Taxon {
+                compound_qid,
+                taxon_qid,
+            },
+            recorded,
+        );
     }
 }
 
@@ -80,17 +81,16 @@ pub fn record_triples_cached(
     triples: impl IntoIterator<Item = (String, String, String)>,
     recorded: bool,
 ) {
-    if let Ok(mut guard) = cache.lock() {
-        for (compound_qid, taxon_qid, ref_qid) in triples {
-            guard.values.insert(
-                AskCacheKey::TaxonWithRef {
-                    compound_qid,
-                    taxon_qid,
-                    ref_qid,
-                },
-                recorded,
-            );
-        }
+    let mut guard = lock_or_recover(cache);
+    for (compound_qid, taxon_qid, ref_qid) in triples {
+        guard.values.insert(
+            AskCacheKey::TaxonWithRef {
+                compound_qid,
+                taxon_qid,
+                ref_qid,
+            },
+            recorded,
+        );
     }
 }
 
@@ -101,7 +101,7 @@ pub fn record_triples_cached(
 /// build, which `-D dead-code` correctly refuses.
 #[cfg(test)]
 pub fn cached_answer_count(cache: &Mutex<OccurrenceAskCache>) -> usize {
-    cache.lock().map_or(0, |guard| guard.values.len())
+    lock_or_recover(cache).values.len()
 }
 
 pub async fn compound_has_taxon_cached(

@@ -205,6 +205,13 @@ impl UploadBlobLines {
     clippy::unnecessary_wraps,
     reason = "the wasm branch returns `Err`; the lint fires only where that branch is compiled"
 )]
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    expect(
+        clippy::missing_const_for_fn,
+        reason = "wasm32 arm downcasts web_sys::File to Blob"
+    )
+)]
 pub fn extract_blob_from_file_data(
     files: &[dioxus::html::FileData],
 ) -> Result<Option<ExtractedFile>, UploadError> {

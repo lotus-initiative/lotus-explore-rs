@@ -150,7 +150,7 @@ pub fn theme_icon_href(dark_mode: bool) -> String {
 ///
 /// These are the two values `index.html` already ships, so a reader who never
 /// overrides sees no change at all.
-pub fn theme_chrome_color(dark_mode: bool) -> &'static str {
+pub const fn theme_chrome_color(dark_mode: bool) -> &'static str {
     if dark_mode { "#10141b" } else { "#f6f8fb" }
 }
 
@@ -192,6 +192,13 @@ fn origin_and_pathname() -> Option<(String, String)> {
     Some((loc.origin().ok()?, loc.pathname().ok()?))
 }
 
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    expect(
+        clippy::missing_const_for_fn,
+        reason = "wasm32 arm reads window.location().search()"
+    )
+)]
 pub fn read_url_query_params() -> BTreeMap<String, String> {
     #[cfg(target_arch = "wasm32")]
     {

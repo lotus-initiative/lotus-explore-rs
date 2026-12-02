@@ -57,7 +57,7 @@ impl Labels {
 }
 
 /// The notice shown above the reference when the reader's locale is not English.
-pub fn untranslated_notice(locale: Locale) -> Option<(&'static str, &'static str)> {
+pub const fn untranslated_notice(locale: Locale) -> Option<(&'static str, &'static str)> {
     match locale {
         Locale::En => None,
         Locale::Fr => Some((
@@ -500,13 +500,13 @@ pub const SECTIONS: &[GuideSection] = &[
 impl GuideSection {
     /// The section title in `locale`.
     #[must_use]
-    pub fn title(&self, locale: Locale) -> &'static str {
+    pub const fn title(&self, locale: Locale) -> &'static str {
         self.titles.pick(locale)
     }
 
     /// The collapsed-section summary in `locale`.
     #[must_use]
-    pub fn summary(&self, locale: Locale) -> &'static str {
+    pub const fn summary(&self, locale: Locale) -> &'static str {
         self.summaries.pick(locale)
     }
 }

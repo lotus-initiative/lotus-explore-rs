@@ -18,10 +18,6 @@
     clippy::empty_enums,
     reason = "Dioxus's `Props` derive emits an empty enum for every `#[component]`; clippy 1.100 reports it at each call site"
 )]
-#![allow(
-    clippy::missing_const_for_fn,
-    reason = "fires on the locale-dispatch helpers, which cannot be `const` without cascading into all four locale tables"
-)]
 #![cfg_attr(test, allow(dead_code))]
 //! `lotus-explore-rs` — LOTUS Explorer browser client.
 

@@ -70,46 +70,38 @@ pub fn use_criteria_selector<T: PartialEq + Clone + 'static>(
     use_memo(move || f(&criteria.read()))
 }
 
-/// Snapshot of the explore UI state flags the viewport, table and toolbar all read.
-// Each bool is an independent UI flag read by separate components; collapsing
-// them into a state machine would couple unrelated rendering concerns.
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "independent UI flags; a state machine would couple unrelated rendering concerns"
-)]
+/// Snapshot of the explore UI state read by the viewport and network graph.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ExploreUiState {
-    pub loading: bool,
-    pub has_error: bool,
+    pub phase: crate::ui::content_phase::ContentPhase,
     pub searched_once: bool,
-    pub download_only_mode: bool,
     pub download_dispatching: bool,
     pub has_entries: bool,
-    pub has_query: bool,
-    pub has_resolved_qid: bool,
-    /// The search form has been edited since the last search ran.
-    ///
-    /// Taken from the form rather than read from here, because the form is a
-    /// separate signal and nothing in the explore state knows what the user has
-    /// typed.
-    pub criteria_dirty: bool,
 }
 
 impl ExploreUiState {
-    /// `criteria_dirty` is the form's, not the explore state's -- see the field.
+    /// `criteria_dirty` comes from the form signal rather than `explore`.
     pub fn from_explore(explore: Signal<ExploreState>, criteria_dirty: bool) -> Self {
         let explore_read = explore.read();
         Self {
-            loading: explore_read.lifecycle.loading,
-            has_error: explore_read.lifecycle.error.is_some(),
+            phase: crate::ui::content_phase::ContentPhase::from_explore_state(
+                &explore_read,
+                criteria_dirty,
+            ),
             searched_once: explore_read.lifecycle.searched_once,
-            download_only_mode: explore_read.lifecycle.download_only_mode,
             download_dispatching: explore_read.lifecycle.download_dispatching,
             has_entries: !explore_read.result.set.is_empty(),
-            has_query: explore_read.result.sparql_query.is_some(),
-            has_resolved_qid: explore_read.result.resolved_qid.is_some(),
-            criteria_dirty,
         }
+    }
+
+    #[must_use]
+    pub const fn is_loading(self) -> bool {
+        matches!(self.phase, crate::ui::content_phase::ContentPhase::Loading)
+    }
+
+    #[must_use]
+    pub const fn has_error(self) -> bool {
+        matches!(self.phase, crate::ui::content_phase::ContentPhase::Error)
     }
 }
 
