@@ -297,4 +297,162 @@ fn env_lookup_helpers_resolve_deposition_id_and_source_url() {
     assert!(
         crate::archive_cmd::source_code_url_from(|_| Err(std::env::VarError::NotPresent)).is_err()
     );
+    assert!(
+        crate::archive_cmd::root_deposition_id_from(|_| Err(std::env::VarError::NotUnicode(
+            std::ffi::OsString::from("bad")
+        )))
+        .is_err(),
+        "non-UTF8 ZENODO_ROOT_DEPOSITION_ID must error"
+    );
+    let fallback_specs = archive_upload_paths(
+        std::path::Path::new("/"),
+        std::path::Path::new("/"),
+        std::path::Path::new("/"),
+    );
+    assert!(
+        fallback_specs.is_ok(),
+        "fallback filenames for root paths must be distinct"
+    );
+}
+
+#[tokio::test]
+async fn archive_with_writes_artifacts_handles_dry_run_and_propagates_errors() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let smiles_json = serde_json::json!({
+        "head": { "vars": ["compound", "inchiKey", "smiles", "smilesKind"] },
+        "results": {
+            "bindings": [{
+                "compound": { "value": "http://www.wikidata.org/entity/Q1" },
+                "inchiKey": { "value": "BSYNRYMUTXBXSQ-UHFFFAOYSA-N" },
+                "smiles": { "value": "CC(=O)Oc1ccccc1C(=O)O" },
+                "smilesKind": { "value": "canonical" }
+            }]
+        }
+    })
+    .to_string();
+    let missing_json = serde_json::json!({
+        "head": { "vars": ["compound", "smiles", "smilesKind"] },
+        "results": { "bindings": [] }
+    })
+    .to_string();
+
+    // 1. Local archive without publish succeeds and writes all 3 files.
+    let http = lotus_search::testing::Scripted::new(vec![
+        (200, smiles_json.as_str()),
+        (200, missing_json.as_str()),
+    ]);
+    let code = crate::archive_cmd::archive_with(
+        ArchiveArgs {
+            output: Some(dir.path().to_path_buf()),
+            dry_run: false,
+            publish: false,
+            creator: "The LOTUS Initiative".to_string(),
+            now: Some("2025-02-01T00:00:00Z".to_string()),
+        },
+        &http,
+        || Ok(None),
+        || Ok(String::new()),
+    )
+    .await
+    .expect("archive_with without publish must succeed");
+    assert_eq!(code, std::process::ExitCode::SUCCESS, "expected exit 0");
+    assert!(
+        dir.path()
+            .join("lotus-wikidata-smiles-20250201T000000Z.tar.gz")
+            .exists(),
+        "archive tar.gz must exist on disk"
+    );
+    assert!(
+        dir.path()
+            .join("lotus-wikidata-smiles.manifest.json")
+            .exists(),
+        "manifest JSON must exist on disk"
+    );
+    assert!(
+        dir.path().join("lotus-wikidata-smiles.SHA256SUMS").exists(),
+        "checksums file must exist on disk"
+    );
+}
+
+#[tokio::test]
+async fn archive_with_handles_dry_run_env_and_upstream_errors() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let smiles_json = serde_json::json!({
+        "head": { "vars": ["compound", "inchiKey", "smiles", "smilesKind"] },
+        "results": { "bindings": [] }
+    })
+    .to_string();
+    let missing_json = serde_json::json!({
+        "head": { "vars": ["compound", "smiles", "smilesKind"] },
+        "results": { "bindings": [] }
+    })
+    .to_string();
+
+    // --publish --dry-run succeeds with valid SOURCE_CODE_URL and ZENODO_ROOT_DEPOSITION_ID.
+    let valid_url =
+        format!("https://github.com/lotus-initiative/lotus-explore-rs/commit/{VALID_SHA}");
+    let http_dry = lotus_search::testing::Scripted::new(vec![
+        (200, smiles_json.as_str()),
+        (200, missing_json.as_str()),
+    ]);
+    let code_dry = crate::archive_cmd::archive_with(
+        ArchiveArgs {
+            output: Some(dir.path().to_path_buf()),
+            dry_run: true,
+            publish: true,
+            creator: "The LOTUS Initiative".to_string(),
+            now: Some("2025-02-01T00:00:00Z".to_string()),
+        },
+        &http_dry,
+        || crate::archive_cmd::root_deposition_id_from(|_| Ok("12345".to_string())),
+        || crate::archive_cmd::source_code_url_from(|_| Ok(valid_url.clone())),
+    )
+    .await
+    .expect("dry-run with valid env must succeed");
+    assert_eq!(code_dry, std::process::ExitCode::SUCCESS, "dry-run exit 0");
+
+    // 3. --publish --dry-run fails when SOURCE_CODE_URL is missing.
+    let http_missing_url = lotus_search::testing::Scripted::new(vec![
+        (200, smiles_json.as_str()),
+        (200, missing_json.as_str()),
+    ]);
+    let err_missing_url = crate::archive_cmd::archive_with(
+        ArchiveArgs {
+            output: Some(dir.path().to_path_buf()),
+            dry_run: true,
+            publish: true,
+            creator: "The LOTUS Initiative".to_string(),
+            now: Some("2025-02-01T00:00:00Z".to_string()),
+        },
+        &http_missing_url,
+        || Ok(None),
+        || crate::archive_cmd::source_code_url_from(|_| Err(std::env::VarError::NotPresent)),
+    )
+    .await
+    .expect_err("dry-run without SOURCE_CODE_URL must fail");
+    assert!(
+        err_missing_url.to_string().contains("SOURCE_CODE_URL"),
+        "missing SOURCE_CODE_URL error expected: {err_missing_url}"
+    );
+
+    // 4. Upstream HTTP failure returns Err("archive failed: ...").
+    let http_err = lotus_search::testing::Scripted::new(vec![(500, "internal error")]);
+    let err_upstream = crate::archive_cmd::archive_with(
+        ArchiveArgs {
+            output: Some(dir.path().to_path_buf()),
+            dry_run: false,
+            publish: false,
+            creator: "The LOTUS Initiative".to_string(),
+            now: Some("2025-02-01T00:00:00Z".to_string()),
+        },
+        &http_err,
+        || Ok(None),
+        || Ok(String::new()),
+    )
+    .await
+    .expect_err("HTTP 500 must fail archive_with");
+    assert!(
+        err_upstream.to_string().contains("archive failed"),
+        "expected archive failed prefix: {err_upstream}"
+    );
 }

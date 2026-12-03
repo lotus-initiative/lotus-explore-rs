@@ -158,7 +158,119 @@ fn backoff_strategy_grows_exponentially_capped() {
 
 #[test]
 fn should_clear_state_differs_by_stage() {
-    assert!(should_clear_state_on_error(QueryStage::TaxonSearch));
-    assert!(should_clear_state_on_error(QueryStage::StructureSearch));
-    assert!(!should_clear_state_on_error(QueryStage::ResultsQuery));
+    assert!(
+        should_clear_state_on_error(QueryStage::TaxonSearch),
+        "taxon errors must clear downstream state"
+    );
+    assert!(
+        should_clear_state_on_error(QueryStage::StructureSearch),
+        "structure errors must clear downstream state"
+    );
+    assert!(
+        !should_clear_state_on_error(QueryStage::ResultsQuery),
+        "results query errors must keep previous results"
+    );
+}
+
+#[test]
+fn error_class_as_key_maps_every_variant_to_distinct_stable_key() {
+    let cases = [
+        (ErrorClass::Validation, "validation"),
+        (ErrorClass::Configuration, "configuration"),
+        (ErrorClass::Network, "network"),
+        (ErrorClass::Server, "server"),
+        (ErrorClass::CacheConflict, "cache_conflict"),
+        (ErrorClass::RateLimit, "rate_limit"),
+        (ErrorClass::QueryTooExpensive, "query_too_expensive"),
+        (ErrorClass::BadRequest, "bad_request"),
+        (ErrorClass::QuerySyntax, "query_syntax"),
+        (ErrorClass::Parse, "parse"),
+        (ErrorClass::Truncated, "truncated"),
+    ];
+    let mut keys = std::collections::BTreeSet::new();
+    for (variant, expected) in cases {
+        assert_eq!(
+            variant.as_key(),
+            expected,
+            "ErrorClass::{variant:?} key mismatch"
+        );
+        assert!(
+            keys.insert(variant.as_key()),
+            "duplicate key {}",
+            variant.as_key()
+        );
+    }
+}
+
+#[test]
+fn classify_error_recovery_handles_parse_query_too_expensive_and_bad_request() {
+    use crate::explore::error::ParseFault;
+    let parse_err = DomainError::Parse(ParseFault::ResultsCsv {
+        details: "unexpected CSV header".into(),
+    });
+    let parse_decision = classify_error_recovery(&parse_err, 0);
+    assert!(
+        !parse_decision.should_retry,
+        "domain parse errors must not retry"
+    );
+    assert_eq!(
+        parse_decision.error_class,
+        ErrorClass::Parse,
+        "domain parse error must classify as Parse"
+    );
+    assert_eq!(
+        parse_decision.backoff_ms, None,
+        "non-retryable error must have no backoff"
+    );
+
+    let expensive_err = DomainError::Transport {
+        stage: QueryStage::ResultsQuery,
+        source: RepositoryError::Http {
+            status: 429,
+            body: "Operation timed out. Last operation: Sort".into(),
+        },
+    };
+    let expensive_decision = classify_error_recovery(&expensive_err, 0);
+    assert!(
+        !expensive_decision.should_retry,
+        "query too expensive must not retry"
+    );
+    assert_eq!(
+        expensive_decision.error_class,
+        ErrorClass::QueryTooExpensive,
+        "429 budget cancellation must classify as QueryTooExpensive"
+    );
+
+    let bad_req_err = DomainError::Transport {
+        stage: QueryStage::ResultsQuery,
+        source: RepositoryError::Http {
+            status: 400,
+            body: "missing parameter".into(),
+        },
+    };
+    let bad_req_decision = classify_error_recovery(&bad_req_err, 0);
+    assert!(
+        !bad_req_decision.should_retry,
+        "HTTP 400 non-syntax error must not retry"
+    );
+    assert_eq!(
+        bad_req_decision.error_class,
+        ErrorClass::BadRequest,
+        "HTTP 400 non-syntax error must classify as BadRequest"
+    );
+
+    let transport_parse_err = DomainError::Transport {
+        stage: QueryStage::ResultsQuery,
+        source: RepositoryError::parse("unexpected EOF at byte 42"),
+    };
+    let transport_parse_decision = classify_error_recovery(&transport_parse_err, 0);
+    assert!(
+        !transport_parse_decision.should_retry,
+        "transport parse error must not retry"
+    );
+    assert_eq!(
+        transport_parse_decision.error_class,
+        ErrorClass::Parse,
+        "transport parse error must classify as Parse"
+    );
 }

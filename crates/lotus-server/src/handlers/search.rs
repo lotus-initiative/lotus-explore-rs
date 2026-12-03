@@ -33,6 +33,21 @@ async fn cached_search_response(
     state: &AppState,
     prepared: &PreparedSearchRequest,
 ) -> Result<SearchResponse, ApiError> {
+    cached_search_response_with(state, prepared, |query, limit, include_counts| async move {
+        build_search_response(&query, limit, include_counts, None, None).await
+    })
+    .await
+}
+
+async fn cached_search_response_with<F, Fut>(
+    state: &AppState,
+    prepared: &PreparedSearchRequest,
+    fetch_fn: F,
+) -> Result<SearchResponse, ApiError>
+where
+    F: FnOnce(String, usize, bool) -> Fut,
+    Fut: std::future::Future<Output = Result<SearchResponse, ApiError>>,
+{
     let cache_key = build_search_cache_key(
         &prepared.execution_query,
         prepared.limit,
@@ -87,7 +102,7 @@ async fn cached_search_response(
                 };
             timeout(
                 request_timeout,
-                build_search_response(&execution_query, limit, include_counts, None, None),
+                fetch_fn(execution_query, limit, include_counts),
             )
             .await
             .map_err(|_| {
@@ -167,3 +182,7 @@ pub async fn search(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "search/tests.rs"]
+mod tests;

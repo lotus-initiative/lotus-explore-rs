@@ -50,9 +50,32 @@ pub async fn build_search_response(
     resolved_taxon_qid: Option<String>,
     warning: Option<String>,
 ) -> Result<SearchResponse, ApiError> {
+    build_search_response_with(
+        execution_query,
+        limit,
+        include_counts,
+        resolved_taxon_qid,
+        warning,
+        |sparql| async move { execute_qlever_csv_bytes(&sparql).await },
+    )
+    .await
+}
+
+async fn build_search_response_with<F, Fut>(
+    execution_query: &str,
+    limit: usize,
+    include_counts: bool,
+    resolved_taxon_qid: Option<String>,
+    warning: Option<String>,
+    fetch_csv: F,
+) -> Result<SearchResponse, ApiError>
+where
+    F: Fn(String) -> Fut + Send + Sync,
+    Fut: std::future::Future<Output = Result<Vec<u8>, FetchError>> + Send,
+{
     let display_query = lotus_query::limit_query(execution_query, limit.saturating_add(1));
     let rows_future = async {
-        let rows_bytes = execute_qlever_csv_bytes(&display_query)
+        let rows_bytes = fetch_csv(display_query)
             .await
             .map_err(|e| ApiError::from_fetch("display query failed", e))?;
         lotus_query::parse_compounds_csv_capped(&rows_bytes, limit)
@@ -63,7 +86,7 @@ pub async fn build_search_response(
         let count_query = lotus_query::counts_query(execution_query);
 
         let stats_future = async {
-            let count_bytes = execute_qlever_csv_bytes(&count_query)
+            let count_bytes = fetch_csv(count_query)
                 .await
                 .map_err(|e| ApiError::from_fetch("count query failed", e))?;
             lotus_query::parse_counts_csv(&count_bytes)
@@ -88,3 +111,7 @@ pub async fn build_search_response(
         rows: rows.into_iter().map(RowDto::from).collect(),
     })
 }
+
+#[cfg(test)]
+#[path = "services/tests.rs"]
+mod tests;
