@@ -29,11 +29,7 @@ pub fn is_wdqs_fallback_used() -> bool {
 /// Strips any trailing LIMIT clause so the stored query is suitable for
 /// downloads (which should not be capped at the interactive display limit).
 pub fn get_wdqs_transformed_query() -> Option<String> {
-    WDQS_TRANSFORMED_QUERY.with(|b| {
-        b.borrow()
-            .as_deref()
-            .map(lotus_query::strip_limit_clause)
-    })
+    WDQS_TRANSFORMED_QUERY.with(|b| b.borrow().as_deref().map(lotus_query::strip_limit_clause))
 }
 
 /// Reset the WDQS fallback flag at the start of a new operation.
