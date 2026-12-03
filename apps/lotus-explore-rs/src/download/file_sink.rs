@@ -318,7 +318,7 @@ impl OpfsSink {
         let url = web_sys::Url::create_object_url_with_blob(&blob)
             .map_err(|error| describe_js_error("preparing the download", &error))?;
 
-        if !crate::upload::download_url(&url, filename) {
+        if !super::browser_trigger::download_url(&url, filename) {
             let _ = remove_entry(&exports, &self.name).await;
             return Err(DownloadError::Browser(
                 "the browser refused to start the download".into(),

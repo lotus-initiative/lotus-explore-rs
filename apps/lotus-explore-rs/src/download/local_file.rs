@@ -12,8 +12,8 @@
 
 use std::path::{Path, PathBuf};
 
-use super::super::upload::sanitize_filename;
 use super::DownloadError;
+use super::browser_trigger::sanitize_filename;
 
 /// Write `content` to a file in the user's download directory.
 ///

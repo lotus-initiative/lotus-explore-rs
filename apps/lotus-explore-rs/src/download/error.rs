@@ -47,10 +47,3 @@ impl DownloadError {
         )
     }
 }
-
-#[cfg(target_arch = "wasm32")]
-impl From<crate::upload::UploadError> for DownloadError {
-    fn from(err: crate::upload::UploadError) -> Self {
-        Self::Browser(err.to_string())
-    }
-}

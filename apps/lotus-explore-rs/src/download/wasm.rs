@@ -43,7 +43,7 @@ pub(super) async fn execute_download_from_rows(
     filename: &str,
     dl_timer: perf::TimerHandle,
 ) -> Result<(), DownloadError> {
-    let safe = crate::upload::sanitize_filename(filename);
+    let safe = super::browser_trigger::sanitize_filename(filename);
     let rows = set.row_count();
     log::info!(
         "event=download format={} phase=rows state=started rows={rows} source=local_rows",
@@ -222,9 +222,9 @@ impl Sink {
                 file.close().await?;
                 file.hand_to_browser(filename, mime).await
             }
-            Self::Blob(chunks) => Ok(crate::upload::download_byte_chunks_as_blob(
+            Self::Blob(chunks) => super::browser_trigger::download_byte_chunks_as_blob(
                 &chunks, filename, "", mime,
-            )?),
+            ),
         }
     }
 }
@@ -268,7 +268,7 @@ pub(super) async fn execute_download_wasm(
             log_download_timing(format, "fetch", "success", "api_url", "", fetch_elapsed);
 
             let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
-            if !crate::upload::download_url(&url, &filename) {
+            if !super::browser_trigger::download_url(&url, &filename) {
                 return Err(DownloadError::Browser(
                     "the browser refused to start the download".into(),
                 ));
@@ -399,9 +399,11 @@ async fn execute_download_wasm_wdqs(
     let mime = format.content_type();
 
     let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
-    if let Err(e) = crate::upload::download_byte_chunks_as_blob(&chunks, &filename, "", mime) {
+    if let Err(e) =
+        super::browser_trigger::download_byte_chunks_as_blob(&chunks, &filename, "", mime)
+    {
         log::error!("download failed: filename={filename} mime={mime} error={e}");
-        return Err(e.into());
+        return Err(e);
     }
     let trigger_elapsed = perf::end_timer(&export_trigger_timer_label(format), trigger_timer);
     log_download_timing(format, "trigger", "success", "wdqs", "", trigger_elapsed);
@@ -428,7 +430,7 @@ async fn execute_download_wasm_browser_post(
     );
 
     let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
-    crate::upload::submit_download_form(
+    super::browser_trigger::submit_download_form(
         QLEVER_WIKIDATA,
         &[
             ("query", &prepared_query),
@@ -456,7 +458,7 @@ pub(super) fn trigger_download(
 ) -> Result<(), DownloadError> {
     if content_or_url.starts_with("http://") || content_or_url.starts_with("https://") {
         let _ = mime;
-        if !crate::upload::download_url(content_or_url, filename) {
+        if !super::browser_trigger::download_url(content_or_url, filename) {
             return Err(DownloadError::Browser(
                 "the browser refused to start the download".into(),
             ));
@@ -468,8 +470,9 @@ pub(super) fn trigger_download(
         "download_text_as_blob filename={filename} mime={mime} content_len={}",
         content_or_url.len()
     );
-    crate::upload::download_text_as_blob(content_or_url, filename, "", mime).map_err(|e| {
-        log::error!("download failed: filename={filename} mime={mime} error={e}");
-        DownloadError::from(e)
-    })
+    super::browser_trigger::download_text_as_blob(content_or_url, filename, "", mime).inspect_err(
+        |e| {
+            log::error!("download failed: filename={filename} mime={mime} error={e}");
+        },
+    )
 }
