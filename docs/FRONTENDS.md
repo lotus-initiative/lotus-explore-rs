@@ -2,9 +2,9 @@
 
 LOTUS ships one core and three ways to reach it. They are not three
 implementations of the search: `lotus-model`, `lotus-query`, `lotus-search`,
-`lotus-curation` and `lotus-jsonld` hold all of the logic, and each front end is
-a thin shell over them. This document is about what differs between them, and
-why.
+`lotus-explore-core`, `lotus-export`, `lotus-curation`, and `lotus-jsonld` hold
+all of the logic, and each front end is a thin shell over them. This document is
+about what differs between them, and why.
 
 | Front end | Crate                                  | Built by                                      | Talks to                 |
 | --------- | -------------------------------------- | --------------------------------------------- | ------------------------ |
@@ -35,7 +35,7 @@ own. The endpoints are overridable with `LOTUS_QLEVER_ENDPOINT`,
 That fetches the assets and starts the dev server, with the rustc flags that
 make it usable: the dev bundle is dominated by debug info rather than code.
 Running `dx serve` by hand does not, and the difference is 63.6 MiB of payload
-against 6.4 MiB. `docs/PERFORMANCE.md` has the measurements.
+against 6.4 MiB. `apps/lotus-explore-rs/docs/PERFORMANCE.md` has the measurements.
 
 The commands underneath, if you want to run them directly:
 
@@ -102,6 +102,6 @@ box while the browser answered "what exists".
 
 Each side's own tests passed throughout, because a duplicated dispatch has two
 sets of tests and neither can see the other. All copies now call the shared
-crate, and `server/tests.rs` asserts that the API and the library build the same
+crate, and `crates/lotus-server/src/tests.rs` asserts that the API and the library build the same
 query for the same request. **If you find yourself writing a query builder, a
 taxon parser or a QID test inside a front end, that is the bug.**

@@ -49,6 +49,7 @@ the output the way the deploy does, see
 │                              table filter/sort, graph projection)       │
 │   crates/lotus-export       (CLI bulk export pipelines: frozen CSV,     │
 │                              PubChem trees, Wikidata archive)           │
+│   crates/lotus-curation     (TSV reader, Wikidata lookup, QuickStatements) │
 │   crates/lotus-search       (SPARQL execution, QLever→WDQS fallback,    │
 │                              split-stream fold + dictionary enrichment) │
 └───────────────────────────────┬─────────────────────────────────────────┘
@@ -57,7 +58,6 @@ the output the way the deploy does, see
 │ Pure domain & query crates (`wasm32`-checked, zero I/O, no clock)       │
 │   crates/lotus-query    (SPARQL query builders, rewriters, CSV/RDF I/O) │
 │   crates/lotus-model    (SearchCriteria, ColumnarResultSet, validators) │
-│   crates/lotus-curation (TSV reader, Wikidata lookup, QuickStatements)  │
 │   crates/lotus-jsonld   (Bioschemas JSON-LD, CodeMeta, CITATION.cff)    │
 └─────────────────────────────────────────────────────────────────────────┘
 ```

@@ -31,12 +31,14 @@ application is split across two crates:
 
 ```text
 src/
-  app/                  Application bootstrap, shell, and routes
+  app/                  Application bootstrap, shell, and routes (`routes.rs`, `routes/{query,views}.rs`)
   pages/                Top-level views, including Ketcher structure editor (`draw_page.rs`, `ketcher_panel.rs`) and `/network` (`network_page.rs`)
   components/           Rendering-only Dioxus UI components
-    results_graph/      WebGL2 network graph workspace, JS bridge, and entity inspector
-    results_table/      Virtualized results table, column headers, and 2D SVG/canvas depictions
+    data_curation_page/ Curation page and section views (`sections/{add_row,queue_rows,quickstatements,tsv_import}.rs`)
+    results_graph/      WebGL2 network graph workspace, JS bridge, and entity inspector (`inspector/{selected_node,top_hubs}.rs`)
+    results_table/      Virtualized results table, column headers, download actions, and 2D depictions
     ...
+  download/             Download delivery (`wasm.rs`, `native.rs`, `local_file.rs`, `file_sink.rs`, `browser_trigger.rs`, OPFS streaming)
   features/
     explore/            Search orchestration, streaming pipeline, downloads, and error recovery
       orchestrator/     SearchTaskController (`controller.rs`), `start_search` (`runtime.rs`), and dispatch
@@ -50,10 +52,10 @@ src/
         resolve_reference.rs Reference Wikidata QID and DOI resolution
         api_pipeline.rs    Optional REST API fast-path execution
       download_dispatch.rs Formats and dispatches CSV/JSON/RDF/SPARQL downloads
-      download_effects/    Browser blob download and native file write effects
     curation/           Interactive curation table, batch Wikidata prefetch, and QuickStatements preview
+  i18n/                 Translations (`en`, `fr`, `de`, `it`), `faq_guide/sections.rs`, and `curation/` copy
   hooks/                Dioxus reactive hooks (debounced inputs, theme, viewport)
-  services/             Cross-feature browser/host services (clipboard, storage, error formatting)
+  services/             Cross-feature browser/host services (clipboard, storage, error formatting, search telemetry)
   state/                Dioxus signal wrappers around application state
   repositories/         Data access layer (`AppRepository` + `HybridRepository` streaming SPARQL CSV / JSON responses and native tempfile spool)
   clock.rs              The one place in the app that reads a wall clock
