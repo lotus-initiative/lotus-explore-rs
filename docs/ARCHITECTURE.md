@@ -36,7 +36,7 @@ One canonical term per concept across crates, CLI flags, UI, and tests:
 | Crate | Layer | One-line responsibility | Workspace dependencies |
 | --- | --- | --- | --- |
 | [`lotus-model`](../crates/lotus-model/README.md) | Pure Domain | Core LOTUS vocabulary, identifier normalization, search criteria, columnar store, and filters | *(none)* |
-| [`lotus-query`](../crates/lotus-query/README.md) | Pure Domain | Pure SPARQL query builders, query rewriters, streaming CSV/JSON fold, and row exporters | `lotus-model` |
+| [`lotus-query`](../crates/lotus-query/README.md) | Pure Domain | Pure SPARQL query builders, query rewriters and inspection (`strip_limit_clause`, `needs_split_occurrences`), streaming CSV/JSON fold, and row exporters | `lotus-model` |
 | [`lotus-jsonld`](../crates/lotus-jsonld/README.md) | Pure Domain | Bioschemas JSON-LD, CodeMeta (`codemeta.json`), and `CITATION.cff` generation | `lotus-model` |
 | [`lotus-search`](../crates/lotus-search/README.md) | Application | Transport-abstracted SPARQL execution, retry/fallback, and input resolution | `lotus-model`, `lotus-query` |
 | [`lotus-curation`](../crates/lotus-curation/README.md) | Application | Curation TSV/CSV ingestion (`parse_tabular`), Wikidata reconciliation queries, and QuickStatements V1 bundling | `lotus-model`, `lotus-search` |
@@ -127,7 +127,7 @@ Every base query embeds `COMPOUND_PROPERTIES` and `REFERENCE_METADATA` near the 
 
 ### Stage 3: Query rewrites and the two execution paths
 
-`lotus-query` provides four pure string rewriters on top of any base query:
+`lotus-query` provides pure query rewriters and inspection helpers (`crates/lotus-query/src/query/inspect.rs`: `needs_split_occurrences`, `is_unnarrowed_query`, `strip_limit_clause`) on top of any base query:
 1. **`occurrences_query(&base)`** — rewrites header to 4 columns (`compound`, `taxon`, `taxon_name`, `ref_qid`) and strips display metadata constants.
 2. **`dictionary_queries(compound_qids, reference_qids)`** — builds `entity_dictionary_query`, `compound_dictionary_query`, and `reference_dictionary_query`.
 3. **`counts_query(&base)`** — strips display metadata and wraps in `COUNT(*)` / `COUNT(DISTINCT ...)`.
