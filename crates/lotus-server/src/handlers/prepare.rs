@@ -200,3 +200,7 @@ pub(super) async fn acquire_upstream_permit(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "prepare/tests.rs"]
+mod tests;

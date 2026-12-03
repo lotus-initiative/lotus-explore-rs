@@ -12,7 +12,7 @@ use axum::{
 };
 use flate2::{Compression, write::GzEncoder};
 use lotus_query::{CsvColumnarReader, ExportFormat, RowExporter};
-use lotus_search::Http as _;
+use lotus_search::HttpResponse as _;
 use tokio::time::timeout;
 
 use super::super::prepare::{
@@ -49,6 +49,47 @@ pub async fn export_file(
     Path((cache_key, format_raw)): Path<(String, String)>,
     Query(params): Query<ExportFileQuery>,
 ) -> Result<Response, ApiError> {
+    export_file_with(
+        state,
+        cache_key,
+        format_raw,
+        params,
+        lotus_search::reqwest_client::ReqwestClient::new,
+        |permit, upstream_permit, response, tx, format, compress, chunk_timeout| {
+            tokio::spawn(async move {
+                let _held = (permit, upstream_permit);
+                pump_export(response, tx, format, compress, chunk_timeout).await;
+            });
+        },
+    )
+    .await
+}
+
+#[expect(
+    clippy::significant_drop_tightening,
+    reason = "permits are transferred into the spawned stream pump after upstream headers arrive"
+)]
+async fn export_file_with<H, F, S>(
+    state: AppState,
+    cache_key: String,
+    format_raw: String,
+    params: ExportFileQuery,
+    open_http: F,
+    spawn_pump: S,
+) -> Result<Response, ApiError>
+where
+    H: lotus_search::Http,
+    F: FnOnce() -> Result<H, lotus_search::FetchError>,
+    S: FnOnce(
+        tokio::sync::OwnedSemaphorePermit,
+        tokio::sync::OwnedSemaphorePermit,
+        H::Response,
+        tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+        ExportFormat,
+        bool,
+        std::time::Duration,
+    ),
+{
     let permit = Arc::clone(&state.request_permits)
         .try_acquire_owned()
         .map_err(|_| reject_overloaded(&state, "export_file"))?;
@@ -72,7 +113,7 @@ pub async fn export_file(
         lotus_model::percent_encode(&cached.query),
         ExportFormat::Csv.qlever_action(),
     );
-    let http = lotus_search::reqwest_client::ReqwestClient::new()
+    let http = open_http()
         .map_err(|e| ApiError::upstream(format!("could not open the export client: {e}")))?;
     let response = timeout(
         state.request_timeout,
@@ -92,7 +133,7 @@ pub async fn export_file(
         ApiError::timed_out("export fetch timed out")
     })?
     .map_err(|e| ApiError::from_fetch("export fetch failed", e))?;
-    let status = response.status().as_u16();
+    let status = response.status();
     check_upstream_status(status)?;
 
     let requested_filename = sanitized_attachment(params.filename.as_deref());
@@ -107,10 +148,15 @@ pub async fn export_file(
 
     let (tx, rx) = tokio::sync::mpsc::channel::<Result<Bytes, std::io::Error>>(8);
     let chunk_timeout = state.request_timeout;
-    tokio::spawn(async move {
-        let _held = (permit, upstream_permit);
-        pump_export(response, tx, format, compress, chunk_timeout).await;
-    });
+    spawn_pump(
+        permit,
+        upstream_permit,
+        response,
+        tx,
+        format,
+        compress,
+        chunk_timeout,
+    );
 
     let stream = futures::stream::unfold(rx, |mut rx| async move {
         rx.recv().await.map(|item| (item, rx))

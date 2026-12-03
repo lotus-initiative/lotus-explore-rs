@@ -24,7 +24,30 @@ pub async fn search(args: SearchArgs) -> anyhow::Result<ExitCode> {
         .with_limit(args.limit.unwrap_or(usize::MAX));
 
     if args.explain {
-        return explain_search(&args.taxon, &criteria, &request);
+        return explain_search_to(&args.taxon, &criteria, &request, io::stdout());
+    }
+
+    let http = lotus_search::reqwest_client::ReqwestClient::new()?;
+    search_with(args, &http, io::stdout()).await
+}
+
+pub async fn search_with(
+    args: SearchArgs,
+    http: &impl lotus_search::Http,
+    mut out: impl Write,
+) -> anyhow::Result<ExitCode> {
+    if !(0.0..=1.0).contains(&args.threshold) {
+        anyhow::bail!("--threshold {} is outside 0..=1", args.threshold);
+    }
+    let clock_year = current_year();
+    let criteria = criteria_from_args(&args, clock_year);
+    lotus_model::validate_criteria(&criteria, clock_year)?;
+
+    let request = lotus_search::SearchRequest::new(criteria.clone(), clock_year)
+        .with_limit(args.limit.unwrap_or(usize::MAX));
+
+    if args.explain {
+        return explain_search_to(&args.taxon, &criteria, &request, out);
     }
 
     if matches!(args.log, LogLevel::Info | LogLevel::Debug) {
@@ -34,8 +57,7 @@ pub async fn search(args: SearchArgs) -> anyhow::Result<ExitCode> {
         );
     }
 
-    let http = lotus_search::reqwest_client::ReqwestClient::new()?;
-    let result = lotus_search::search(&http, &request).await?;
+    let result = lotus_search::search(http, &request).await?;
 
     if args.log == LogLevel::Debug {
         eprintln!("lotus: [debug] SPARQL:\n{}", result.query);
@@ -64,16 +86,16 @@ pub async fn search(args: SearchArgs) -> anyhow::Result<ExitCode> {
         );
     }
 
-    let stdout = io::stdout().lock();
-    write_rows(stdout, &result, args.format, args.explain)?;
+    write_rows(&mut out, &result, args.format, args.explain)?;
     let _ = io::stderr().flush();
     Ok(ExitCode::SUCCESS)
 }
 
-fn explain_search(
+fn explain_search_to(
     raw_taxon: &str,
     criteria: &lotus_model::SearchCriteria,
     request: &lotus_search::SearchRequest,
+    mut out: impl Write,
 ) -> anyhow::Result<ExitCode> {
     // `--explain` exists to print the query without waiting for an endpoint, so
     // it must not touch the network even to resolve a taxon. That is why the
@@ -131,7 +153,7 @@ fn explain_search(
 
     let query =
         lotus_search::build_execution_query_with(request, resolved.as_deref(), &resolved_inputs);
-    println!("{query}");
+    writeln!(out, "{query}")?;
     Ok(ExitCode::SUCCESS)
 }
 
@@ -153,3 +175,7 @@ fn resolve_explain_taxon(raw_taxon: &str) -> anyhow::Result<Option<String>> {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "search_cmd/tests.rs"]
+mod tests;

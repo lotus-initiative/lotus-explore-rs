@@ -74,15 +74,33 @@ pub fn zenodo_metadata(
 /// publishing requires `--publish` and `ZENODO_TOKEN`, and `--dry-run`
 /// validates the plan without contacting Zenodo.
 pub async fn archive(args: ArchiveArgs) -> anyhow::Result<ExitCode> {
+    let now = args.now.clone().unwrap_or_else(now_iso_utc);
+    let _ = parse_iso_utc(&now)?;
+
+    let http = lotus_search::reqwest_client::ReqwestClient::new()?;
+    Box::pin(archive_with(
+        args,
+        &http,
+        root_deposition_id,
+        source_code_url_env,
+    ))
+    .await
+}
+
+pub async fn archive_with(
+    args: ArchiveArgs,
+    http: &impl lotus_search::Http,
+    read_root_id: impl FnOnce() -> anyhow::Result<Option<zenodo::DepositionId>>,
+    read_source_url: impl FnOnce() -> anyhow::Result<String>,
+) -> anyhow::Result<ExitCode> {
     let now = args.now.unwrap_or_else(now_iso_utc);
     let fetched_at = parse_iso_utc(&now)?;
 
-    let http = lotus_search::reqwest_client::ReqwestClient::new()?;
     let endpoint = lotus_search::Endpoint::new(lotus_search::Service::Qlever);
 
     let filename = archive_filename(fetched_at);
     let (artifacts, summary) = Box::pin(lotus_export::archive::run_archive(
-        &http,
+        http,
         &lotus_export::archive::ArchiveOptions {
             endpoint,
             fetched_at: &now,
@@ -105,12 +123,11 @@ pub async fn archive(args: ArchiveArgs) -> anyhow::Result<ExitCode> {
     );
 
     if args.publish {
-        let root_id = root_deposition_id()?;
+        let root_id = read_root_id()?;
         let title = format!("LOTUS Wikidata SMILES — {}", fetched_at.format_date());
         if args.dry_run {
             // Validate the metadata + upload plan without contacting Zenodo.
-            let _metadata =
-                zenodo_metadata(&title, &args.creator, fetched_at, &source_code_url_env()?);
+            let _metadata = zenodo_metadata(&title, &args.creator, fetched_at, &read_source_url()?);
             eprintln!(
                 "{}",
                 dry_run_zenodo(&archive_path, &manifest_path, &checksums_path, root_id)?
