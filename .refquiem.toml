@@ -3,9 +3,12 @@
 # `<!-- refquiem: allow(name) -->` (unused markers fail the gate).
 
 # Schema.org `"contentUrl"` in `dataset_jsonld` is unrelated to the deleted
-# `metadata::DataDownload` serde rename (see `docs/DEBT.md`). Configured here
-# instead of an inline marker so `--base` branch runs do not reject it as unused.
-allow = ["contentUrl"]
+# `metadata::DataDownload` serde rename (see `docs/DEBT.md`). `"organism"` and
+# `"organism_name"` in `docs/cli.md` / `lotus-curation/src/input.rs` are curation
+# TSV/CSV column headers, unrelated to the lifetime-parameterized private
+# `pubchem_tree::compact::{organism, Organism::organism_name}`. Configured here
+# instead of inline markers so `--base` branch runs do not reject them as unused.
+allow = ["contentUrl", "organism", "organism_name"]
 scan-commented-code = true
 
 [changed]
