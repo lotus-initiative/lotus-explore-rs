@@ -29,35 +29,11 @@ pub fn is_wdqs_fallback_used() -> bool {
 /// Strips any trailing LIMIT clause so the stored query is suitable for
 /// downloads (which should not be capped at the interactive display limit).
 pub fn get_wdqs_transformed_query() -> Option<String> {
-    WDQS_TRANSFORMED_QUERY.with(|b| b.borrow().as_ref().map(|q| strip_limit_clause(q)))
-}
-
-/// Remove a trailing `LIMIT nnn` (case-insensitive) clause from a query string.
-fn strip_limit_clause(query: &str) -> String {
-    // Strip a trailing `LIMIT nnn` clause so downloads aren't capped at
-    // a client-side row limit (there is no longer one on the interactive path).
-    let trimmed = query.trim_end();
-    let lower = trimmed.to_ascii_lowercase();
-    // Find the last occurrence of "limit" preceded by whitespace or start of string
-    let mut best_pos = None;
-    for (i, _) in lower.match_indices("limit") {
-        let preceded_ok = i == 0 || trimmed[..i].chars().last().is_some_and(char::is_whitespace);
-        if !preceded_ok {
-            continue;
-        }
-        let after = trimmed[i + 5..].trim_start();
-        let num = after.split_whitespace().next().unwrap_or("");
-        if !num.is_empty()
-            && num.chars().all(|c| c.is_ascii_digit())
-            && after[num.len()..].trim().is_empty()
-        {
-            best_pos = Some(i);
-        }
-    }
-    best_pos.map_or_else(
-        || query.to_string(),
-        |pos| trimmed[..pos].trim_end().to_string(),
-    )
+    WDQS_TRANSFORMED_QUERY.with(|b| {
+        b.borrow()
+            .as_deref()
+            .map(lotus_query::strip_limit_clause)
+    })
 }
 
 /// Reset the WDQS fallback flag at the start of a new operation.
@@ -173,121 +149,17 @@ impl super::AppRepository for HybridRepository {
     }
 }
 
-/// High-level taxonomic clades whose unnarrowed subtrees in LOTUS are large
-/// enough that streaming all 15 denormalized columns in a single response is
-/// orders of magnitude slower on `QLever` than normalized occurrence +
-/// dictionary streams.
-const BROAD_TAXON_QIDS: &[&str] = &[
-    "Q2382443",  // Biota
-    "Q19088",    // Eukaryota
-    "Q756",      // Plantae
-    "Q11905549", // Viridiplantae
-    "Q133527",   // Streptophyta
-    "Q133524",   // Streptophytina
-    "Q192154",   // Embryophyta
-    "Q131221",   // Tracheophytes
-    "Q1492103",  // Euphyllophyta
-    "Q25814",    // Spermatophyta
-    "Q25314",    // Magnoliopsida
-    "Q169458",   // Angiosperms
-    "Q148604",   // Mesangiospermae
-    "Q1363010",  // Pentapetalae
-    "Q165468",   // eudicots
-    "Q165479",   // core eudicots
-    "Q165458",   // asterids
-    "Q1363022",  // campanulids
-    "Q1363017",  // lamiids
-    "Q165463",   // rosids
-    "Q2697791",  // fabids
-    "Q2697795",  // malvids
-    "Q134267",   // Liliopsida / monocots
-    "Q25309",    // Magnoliids
-    "Q132089",   // Pinophyta / Acrogymnospermae
-    "Q28499",    // Asterales
-    "Q25400",    // Asteraceae
-    "Q21754",    // Gentianales
-    "Q155900",   // Apocynaceae
-    "Q156569",   // Rubiaceae
-    "Q21878",    // Fabales
-    "Q44448",    // Fabaceae
-    "Q21887",    // Lamiales
-    "Q53476",    // Lamiaceae
-    "Q26336",    // Sapindales
-    "Q146039",   // Rutaceae
-    "Q158438",   // Meliaceae
-    "Q27525",    // Malpighiales
-    "Q156584",   // Euphorbiaceae
-    "Q21111",    // Apiales
-    "Q145809",   // Apiaceae
-    "Q21809",    // Solanales
-    "Q134172",   // Solanaceae
-    "Q28505",    // Poales
-    "Q43238",    // Poaceae
-    "Q27207",    // Ranunculales
-    "Q21861",    // Myrtales
-    "Q21897",    // Ericales
-    "Q21856",    // Caryophyllales
-    "Q26229",    // Asparagales
-    "Q21882",    // Rosales
-    "Q27323",    // Brassicales
-    "Q764",      // Fungi
-    "Q174645",   // Ascomycota
-    "Q174663",   // Basidiomycota
-    "Q729",      // Animalia
-    "Q10915",    // Chordata
-    "Q1360",     // Arthropoda
-    "Q5184",     // Porifera
-    "Q25441",    // Cnidaria
-    "Q10876",    // Bacteria
-    "Q131144",   // Actinomycetota
-    "Q93315",    // Cyanobacteria
-];
-
-fn contains_taxon_qid(query: &str, qid: &str) -> bool {
-    let token = format!("wd:{qid}");
-    query.match_indices(&token).any(|(pos, _)| {
-        query
-            .as_bytes()
-            .get(pos + token.len())
-            .is_none_or(|b| !b.is_ascii_alphanumeric())
-    })
-}
-
-fn is_unnarrowed_query(query: &str) -> bool {
-    !(query.contains("SERVICE idsm:wikidata")
-        || query.contains("VALUES ?c {")
-        || query.contains("VALUES ?r {")
-        || query.contains("FILTER(BOUND(?compound_formula))")
-        || query.contains("FILTER(?compound_mass")
-        || query.contains("FILTER(BOUND(?ref_date)"))
-}
-
-/// True when `query` is an unconstrained whole-graph scan or an unnarrowed
-/// broad-clade query that should use normalized occurrence + dictionary streams
-/// rather than a single 15-column query.
-fn needs_split_occurrences(query: &str) -> bool {
-    if !is_unnarrowed_query(query) {
-        return false;
-    }
-    if !query.contains("wdt:P171*") {
-        return true;
-    }
-    BROAD_TAXON_QIDS
-        .iter()
-        .any(|qid| contains_taxon_qid(query, qid))
-}
-
 fn should_use_split_occurrences(query: &str) -> bool {
     // Only the browser keeps a seed set, and only whole-graph queries should
     // reuse it here so narrow taxon searches keep per-statement GUIDs even after
     // a broad search in the same session.
     #[cfg(target_arch = "wasm32")]
     let seeded_broad = !query.contains("wdt:P171*")
-        && is_unnarrowed_query(query)
+        && lotus_query::is_unnarrowed_query(query)
         && crate::cache::has_broad_seed_set();
     #[cfg(not(target_arch = "wasm32"))]
     let seeded_broad = false;
-    needs_split_occurrences(query) || seeded_broad
+    lotus_query::needs_split_occurrences(query) || seeded_broad
 }
 
 /// Backoff delays (in milliseconds) for in-place retries when `qlever.dev`'s

@@ -12,6 +12,7 @@ mod builders_body;
 mod compound_names;
 mod dictionary;
 mod filters;
+mod inspect;
 mod lookups_compound;
 mod lookups_taxon;
 mod nomenclature;
@@ -33,6 +34,9 @@ pub use dictionary::{
     entity_dictionary_query, occurrences_query, reference_dictionary_query,
 };
 pub use filters::{limit_query, with_filters};
+pub use inspect::{
+    contains_taxon_qid, is_unnarrowed_query, needs_split_occurrences, strip_limit_clause,
+};
 pub use lookups_compound::{
     compound_alias_query, compound_by_qid_query, compound_inchikey_query, compound_label_query,
     reference_by_doi_query, reference_by_qid_query, structure_compound_lookup_query,
