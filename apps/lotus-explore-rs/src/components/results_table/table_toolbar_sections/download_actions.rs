@@ -347,11 +347,11 @@ pub fn DownloadActionsGroup() -> Element {
     let toolbar = toolbar_model.read();
     let export_available = toolbar.export_available;
     let query_filenames = (export_available && sparql_query_value.is_some()).then(|| {
-        (
-            toolbar.csv_filename.clone(),
-            toolbar.json_filename.clone(),
-            toolbar.rdf_filename.clone(),
-        )
+        [
+            (DOWNLOAD_QUERY_CSV_SPEC, toolbar.csv_filename.clone()),
+            (DOWNLOAD_QUERY_JSON_SPEC, toolbar.json_filename.clone()),
+            (DOWNLOAD_QUERY_RDF_SPEC, toolbar.rdf_filename.clone()),
+        ]
     });
     let ui_url_for_click = toolbar.ui_url.clone();
     let endpoint_name = toolbar.sparql_endpoint_ui.to_string();
@@ -368,9 +368,12 @@ pub fn DownloadActionsGroup() -> Element {
     drop(snapshot);
     drop(toolbar);
 
+    let is_busy = *signals.busy.read();
+    let rows_signal = ReadSignal::from(rows);
+
     rsx! {
         nav { class: "flex w-full min-w-0 flex-wrap items-center justify-center gap-3 py-1 mb-3", aria_label: "{download_results_label}",
-            if *signals.busy.read() {
+            if is_busy {
                 DownloadStatusSpinner {
                     download_status: signals.status,
                     locale,
@@ -381,43 +384,21 @@ pub fn DownloadActionsGroup() -> Element {
             if export_available {
                 ul {
                     class: "flex min-w-0 flex-wrap items-center justify-center gap-3",
-                    if let (Some(query), Some((csv_filename, json_filename, rdf_filename))) =
+                    if let (Some(query), Some(specs)) =
                         (sparql_query_value.as_ref(), query_filenames)
                     {
-                        li {
-                            DownloadQueryButton {
-                                spec: DOWNLOAD_QUERY_CSV_SPEC,
-                                sparql_query: query.clone(),
-                                locale,
-                                disabled: *signals.busy.read(),
-                                signals,
-                                criteria,
-                                rows: ReadSignal::from(rows),
-                                filename: csv_filename,
-                            }
-                        }
-                        li {
-                            DownloadQueryButton {
-                                spec: DOWNLOAD_QUERY_JSON_SPEC,
-                                sparql_query: query.clone(),
-                                locale,
-                                disabled: *signals.busy.read(),
-                                signals,
-                                criteria,
-                                rows: ReadSignal::from(rows),
-                                filename: json_filename,
-                            }
-                        }
-                        li {
-                            DownloadQueryButton {
-                                spec: DOWNLOAD_QUERY_RDF_SPEC,
-                                sparql_query: query.clone(),
-                                locale,
-                                disabled: *signals.busy.read(),
-                                signals,
-                                criteria,
-                                rows: ReadSignal::from(rows),
-                                filename: rdf_filename,
+                        for (spec , filename) in specs {
+                            li {
+                                DownloadQueryButton {
+                                    spec,
+                                    sparql_query: query.clone(),
+                                    locale,
+                                    disabled: is_busy,
+                                    signals,
+                                    criteria,
+                                    rows: rows_signal,
+                                    filename,
+                                }
                             }
                         }
                     }
@@ -427,7 +408,7 @@ pub fn DownloadActionsGroup() -> Element {
                                 metadata_json: body.clone(),
                                 toolbar_model: ReadSignal::from(toolbar_model),
                                 locale,
-                                disabled: *signals.busy.read(),
+                                disabled: is_busy,
                                 download_notice: signals.notice,
                             }
                         }
