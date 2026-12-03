@@ -102,7 +102,6 @@ pub fn ErrorNotice() -> Element {
     let dark_mode = use_app_state_context().state.read().dark_mode;
     let explore = use_results_context().explore;
     let interactions = use_explore_interactions();
-    let retry_interactions = interactions.clone();
     let domain_error = use_lifecycle_selector(explore, |lifecycle| lifecycle.error.clone());
     let is_loading = use_lifecycle_selector(explore, |lifecycle| lifecycle.loading);
     let domain_error = domain_error.read();
@@ -125,7 +124,7 @@ pub fn ErrorNotice() -> Element {
                     r#type: "button",
                     label: t(locale, TextKey::Retry).to_string(),
                     class: "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl border border-border bg-surface text-text font-semibold shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] gap-1.5 px-3.5 py-2 text-ui active:scale-[0.98]",
-                    onclick: move |_| retry_interactions.retry(),
+                    onclick: move |_| interactions.retry(),
                 }
             }
             button {

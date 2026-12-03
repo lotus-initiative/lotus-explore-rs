@@ -11,19 +11,19 @@ use super::*;
 #[test]
 fn cli_port_flag_overrides_default() {
     let cli = Cli::try_parse_from(["lotus-server", "--port", "1234"]).unwrap();
-    assert_eq!(cli.get("PORT"), Some("1234".to_string()));
+    assert_eq!(cli.get("PORT"), Some("1234"), "PORT flag must override default");
 }
 
 #[test]
 fn cli_port_default_when_no_flag() {
     let cli = Cli::try_parse_from(["lotus-server"]).unwrap();
-    assert_eq!(cli.get("PORT"), Some("8787".to_string()));
+    assert_eq!(cli.get("PORT"), Some("8787"), "PORT must default to 8787");
 }
 
 #[test]
 fn cli_host_flag_overrides_default() {
     let cli = Cli::try_parse_from(["lotus-server", "--host", "0.0.0.0"]).unwrap();
-    assert_eq!(cli.get("HOST"), Some("0.0.0.0".to_string()));
+    assert_eq!(cli.get("HOST"), Some("0.0.0.0"), "HOST flag must override default");
 }
 
 /// One shape, three rejections: non-numeric, negative, and past `u16::MAX`.
@@ -43,13 +43,13 @@ fn from_provider_rejects_a_port_it_cannot_parse() {
 #[test]
 fn flag_port_through_full_flow() {
     let cli = Cli::try_parse_from(["lotus-server", "--port", "1234"]).unwrap();
-    let cfg = AppConfig::from_provider(|name| cli.get(name)).expect("flag port 1234 should parse");
-    assert_eq!(cfg.port, 1234);
+    let cfg = AppConfig::from_lookup(|name| cli.get(name)).expect("flag port 1234 should parse");
+    assert_eq!(cfg.port, 1234, "parsed port must match --port flag");
 }
 
 #[test]
 fn default_port_through_full_flow() {
     let cli = Cli::try_parse_from(["lotus-server"]).unwrap();
-    let cfg = AppConfig::from_provider(|name| cli.get(name)).expect("default port should parse");
-    assert_eq!(cfg.port, 8787);
+    let cfg = AppConfig::from_lookup(|name| cli.get(name)).expect("default port should parse");
+    assert_eq!(cfg.port, 8787, "parsed default port must be 8787");
 }

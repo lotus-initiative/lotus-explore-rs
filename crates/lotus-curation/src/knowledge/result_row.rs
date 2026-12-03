@@ -15,6 +15,9 @@ pub fn to_result_row(
     lookup: &WikidataLookup,
 ) -> CurationResultRow {
     let key = converted.structure_key();
+    let key_known = key.is_known();
+    let revised = is_revised_row(row);
+    let compound = lookup.compound.as_ref();
     let statements = statements_for(row, converted, lookup);
 
     let taxon_named = row
@@ -26,13 +29,13 @@ pub fn to_result_row(
     let ref_pending = is_reference_pending(row, lookup);
     let deps_pending = taxon_pending || ref_pending;
 
-    let status = if !key.is_known() {
+    let status = if !key_known {
         CurationStatus::Error
-    } else if is_revised_row(row) {
+    } else if revised {
         CurationStatus::ExistingNeedsUpdates
     } else if deps_pending {
         CurationStatus::PendingDependencies
-    } else if lookup.compound.is_some() {
+    } else if compound.is_some() {
         if statements.is_empty() {
             CurationStatus::ExistingComplete
         } else {
@@ -42,10 +45,10 @@ pub fn to_result_row(
         CurationStatus::NewCompound
     };
 
-    let note = build_note(row, lookup, key.is_known(), ref_pending);
+    let note = build_note(row, lookup, key_known, revised, ref_pending);
 
     let mut dependency_blocks = Vec::new();
-    if !is_revised_row(row) {
+    if !revised {
         if taxon_pending {
             dependency_blocks.extend(taxon_dependency_statements(row));
         }
@@ -56,31 +59,25 @@ pub fn to_result_row(
 
     CurationResultRow {
         input: row.clone(),
-        canonical_smiles: converted.canonical_smiles.clone().or_else(|| {
-            lookup
-                .compound
-                .as_ref()
-                .and_then(|c| c.canonical_smiles.clone())
-        }),
-        isomeric_smiles: converted.isomeric_smiles.clone().or_else(|| {
-            lookup
-                .compound
-                .as_ref()
-                .and_then(|c| c.isomeric_smiles.clone())
-        }),
+        canonical_smiles: converted
+            .canonical_smiles
+            .clone()
+            .or_else(|| compound.and_then(|c| c.canonical_smiles.clone())),
+        isomeric_smiles: converted
+            .isomeric_smiles
+            .clone()
+            .or_else(|| compound.and_then(|c| c.isomeric_smiles.clone())),
         inchikey: key.inchikey,
         inchi: converted
             .inchi
             .clone()
-            .or_else(|| lookup.compound.as_ref().and_then(|c| c.inchi.clone())),
-        formula: lookup
-            .compound
-            .as_ref()
+            .or_else(|| compound.and_then(|c| c.inchi.clone())),
+        formula: compound
             .and_then(|c| c.formula.clone())
             .or_else(|| converted.formula()),
-        exact_mass: lookup.compound.as_ref().and_then(|c| c.mass),
+        exact_mass: compound.and_then(|c| c.mass),
         mass_warning: None,
-        wikidata_qid: lookup.compound.as_ref().map(|c| c.qid.clone()),
+        wikidata_qid: compound.map(|c| c.qid.clone()),
         status,
         note,
         dependency_blocks,
@@ -92,10 +89,11 @@ fn build_note(
     row: &CurationInputRow,
     lookup: &WikidataLookup,
     key_known: bool,
+    revised: bool,
     ref_pending: bool,
 ) -> String {
     let mut note = String::new();
-    if is_revised_row(row) {
+    if revised {
         note.push_str(REVISED_ROW_NOTE);
         note.push(' ');
     }
@@ -133,5 +131,6 @@ fn build_note(
     if ref_pending {
         note.push_str("Wikidata has no reference with that DOI. ");
     }
-    note.trim().to_string()
+    note.truncate(note.trim_end().len());
+    note
 }

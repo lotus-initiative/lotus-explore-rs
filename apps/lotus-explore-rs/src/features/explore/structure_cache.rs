@@ -8,6 +8,7 @@
 //! is cached too, so a name that matched nothing is refused identically twice
 //! rather than looked up again and quietly answered.
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -98,18 +99,18 @@ thread_local! {
 /// Fold case for compound identifiers (`names_a_compound`: names, QIDs,
 /// `InChIKey`s) while preserving exact SMILES case (`c1ccccc1` vs `C1CCCCC1`)
 /// and molfile leading blank header lines.
-fn cache_key(input: &str) -> String {
+fn cache_key(input: &str) -> Cow<'_, str> {
     if lotus_model::classify_structure(input).is_molfile() {
-        return input.to_string();
+        return Cow::Borrowed(input);
     }
     let trimmed = input.trim();
     if trimmed.is_empty() {
-        return String::new();
+        return Cow::Borrowed("");
     }
     if lotus_model::names_a_compound(trimmed) {
-        trimmed.to_lowercase()
+        Cow::Owned(trimmed.to_lowercase())
     } else {
-        trimmed.to_string()
+        Cow::Borrowed(trimmed)
     }
 }
 
@@ -119,7 +120,13 @@ pub fn lookup(input: &str) -> Cached {
     if key.is_empty() {
         return Cached::Unknown;
     }
-    CACHE.with(|cache| cache.borrow().get(&key).cloned().unwrap_or(Cached::Unknown))
+    CACHE.with(|cache| {
+        cache
+            .borrow()
+            .get(key.as_ref())
+            .cloned()
+            .unwrap_or(Cached::Unknown)
+    })
 }
 
 /// Record a resolution, or the absence of one.
@@ -130,7 +137,7 @@ pub fn store(input: &str, resolution: Option<CachedCompound>) {
     }
     let entry = resolution.map_or(Cached::Unresolved, |c| Cached::Resolved(Box::new(c)));
     CACHE.with(|cache| {
-        cache.borrow_mut().insert(key, entry);
+        cache.borrow_mut().insert(key.into_owned(), entry);
     });
 }
 

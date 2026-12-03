@@ -18,6 +18,9 @@ use lotus_model::SearchCriteria;
 use lotus_query::ExportFormat;
 use std::sync::Arc;
 
+const DOWNLOAD_ACTION_BUTTON_CLASS: &str = "inline-flex shrink-0 items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl border border-border bg-surface text-text font-semibold shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] px-4 py-2 text-ui active:scale-[0.98]";
+const DOWNLOAD_STATUS_PILL_CLASS: &str = "inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-ui font-semibold text-muted shadow-xs";
+
 /// The three signals the download buttons share: what the download UI is currently
 /// showing. Grouped because passing them separately ran the argument count past the
 /// limit clippy enforces.
@@ -159,14 +162,15 @@ fn dispatch_metadata_download_blob(
 /// that from a click that did nothing.
 #[component]
 fn DownloadNotice(notice: ReadSignal<Option<String>>) -> Element {
-    let Some(text) = notice.read().clone() else {
+    let notice = notice.read();
+    let Some(text) = notice.as_deref() else {
         return rsx! {};
     };
     rsx! {
         span {
             role: "status",
             aria_live: "polite",
-            class: "inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-ui font-semibold text-muted shadow-xs",
+            class: DOWNLOAD_STATUS_PILL_CLASS,
             "{text}"
         }
     }
@@ -178,7 +182,7 @@ fn DownloadStatusSpinner(
     download_status: ReadSignal<Option<String>>,
     locale: crate::i18n::Locale,
 ) -> Element {
-    let status_msg = download_status.read().clone();
+    let status_msg = download_status.read();
     let text = status_msg
         .as_deref()
         .unwrap_or_else(|| t(locale, TextKey::PreparingDownload));
@@ -187,7 +191,7 @@ fn DownloadStatusSpinner(
         span {
             role: "status",
             aria_live: "polite",
-            class: "inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-ui font-semibold text-muted shadow-xs",
+            class: DOWNLOAD_STATUS_PILL_CLASS,
             span { class: "spinner-sm", "aria-hidden": "true" }
             {text}
         }
@@ -221,13 +225,12 @@ fn DownloadQueryButton(
         Button {
             r#type: "button",
             disabled,
-            class: "inline-flex shrink-0 items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl border border-border bg-surface text-text font-semibold shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] px-4 py-2 text-ui active:scale-[0.98]",
+            class: DOWNLOAD_ACTION_BUTTON_CLASS,
             title: Some(title.to_string()),
             // WCAG 2.5.3: the accessible name must contain the visible label.
             // The tooltip carries the longer description instead.
             label: Some(label.to_string()),
             onclick: {
-                let filename = move || filename.clone();
                 // Read inside the handler: the `onclick: { .. }` block is evaluated
                 // while the template is built, so hoisting the snapshot out of the
                 // closure deep-copied a `SearchCriteria` (three `String`s) on every
@@ -235,19 +238,20 @@ fn DownloadQueryButton(
                 // involved. Click time is also the fresher value: the criteria of the
                 // results on screen now.
                 move |_| {
+                    let target_filename = filename.clone();
                     #[cfg(target_arch = "wasm32")]
                     let criteria_snapshot = Some(Arc::new(criteria.read().clone()));
 
                     #[cfg(target_arch = "wasm32")]
                     {
-                        crate::download::arm_file_sink(&filename());
+                        crate::download::arm_file_sink(&target_filename);
                     }
                     dispatch_query_download_spec(
                         spec,
                         locale,
                         #[cfg(target_arch = "wasm32")]
                         criteria_snapshot,
-                        filename(),
+                        target_filename,
                         sparql_query.clone(),
                         signals,
                         Arc::clone(&rows.read().0),
@@ -276,7 +280,7 @@ fn DownloadMetadataButton(
         Button {
             r#type: "button",
             disabled,
-            class: "inline-flex shrink-0 items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl border border-border bg-surface text-text font-semibold shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] px-4 py-2 text-ui active:scale-[0.98]",
+            class: DOWNLOAD_ACTION_BUTTON_CLASS,
             title: Some(title.to_string()),
             // As in `DownloadQueryButton`: visible label is the accessible name.
             label: Some(label.to_string()),
@@ -342,6 +346,13 @@ pub fn DownloadActionsGroup() -> Element {
     let metadata_json_value = snapshot.metadata_json.clone();
     let toolbar = toolbar_model.read();
     let export_available = toolbar.export_available;
+    let query_filenames = (export_available && sparql_query_value.is_some()).then(|| {
+        (
+            toolbar.csv_filename.clone(),
+            toolbar.json_filename.clone(),
+            toolbar.rdf_filename.clone(),
+        )
+    });
     let ui_url_for_click = toolbar.ui_url.clone();
     let endpoint_name = toolbar.sparql_endpoint_ui.to_string();
     let (open_in_label, open_in_title) = match toolbar.sparql_endpoint_ui {
@@ -370,7 +381,9 @@ pub fn DownloadActionsGroup() -> Element {
             if export_available {
                 ul {
                     class: "flex min-w-0 flex-wrap items-center justify-center gap-3",
-                    if let Some(query) = sparql_query_value.as_ref() {
+                    if let (Some(query), Some((csv_filename, json_filename, rdf_filename))) =
+                        (sparql_query_value.as_ref(), query_filenames)
+                    {
                         li {
                             DownloadQueryButton {
                                 spec: DOWNLOAD_QUERY_CSV_SPEC,
@@ -380,7 +393,7 @@ pub fn DownloadActionsGroup() -> Element {
                                 signals,
                                 criteria,
                                 rows: ReadSignal::from(rows),
-                                filename: toolbar_model.read().csv_filename.clone(),
+                                filename: csv_filename,
                             }
                         }
                         li {
@@ -392,7 +405,7 @@ pub fn DownloadActionsGroup() -> Element {
                                 signals,
                                 criteria,
                                 rows: ReadSignal::from(rows),
-                                filename: toolbar_model.read().json_filename.clone(),
+                                filename: json_filename,
                             }
                         }
                         li {
@@ -404,7 +417,7 @@ pub fn DownloadActionsGroup() -> Element {
                                 signals,
                                 criteria,
                                 rows: ReadSignal::from(rows),
-                                filename: toolbar_model.read().rdf_filename.clone(),
+                                filename: rdf_filename,
                             }
                         }
                     }
@@ -423,7 +436,7 @@ pub fn DownloadActionsGroup() -> Element {
                         li {
                             Button {
                                 r#type: "button",
-                                class: "inline-flex shrink-0 items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl border border-border bg-surface text-text font-semibold shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] px-4 py-2 text-ui active:scale-[0.98]",
+                                class: DOWNLOAD_ACTION_BUTTON_CLASS,
                                 title: Some(format!("{open_in_title} ({endpoint_name})")),
                                 label: Some(open_in_label.to_string()),
                                 onclick: move |_| {

@@ -56,29 +56,20 @@ pub(super) fn TableFilterRow() -> Element {
                 span { class: "sr-only", "{t(locale, TextKey::Structure)}" }
             }
             for spec in SORTABLE_COLUMNS.iter() {
-                {
-                    // A handle per callback: these are `FnMut` and cannot share
-                    // one. Every column still writes the same state, so there is
-                    // one set of filters, not one per column.
-                    let text_cell = interactions.clone();
-                    let bound_cell = interactions.clone();
-                    rsx! {
-                        ColumnFilterCell {
-                            column: spec.col,
-                            locale,
-                            filters: current.clone(),
-                            on_text: move |(column, value): (SortColumn, String)| {
-                                let mut next = filters.peek().clone();
-                                next.set_text(column, value);
-                                text_cell.set_filters(next);
-                            },
-                            on_bound: move |(column, bound, value): (SortColumn, Bound, Option<f64>)| {
-                                let mut next = filters.peek().clone();
-                                next.set_bound(column, bound, value);
-                                bound_cell.set_filters(next);
-                            },
-                        }
-                    }
+                ColumnFilterCell {
+                    column: spec.col,
+                    locale,
+                    filters: current.clone(),
+                    on_text: move |(column, value): (SortColumn, String)| {
+                        let mut next = filters.peek().clone();
+                        next.set_text(column, value);
+                        interactions.set_filters(next);
+                    },
+                    on_bound: move |(column, bound, value): (SortColumn, Bound, Option<f64>)| {
+                        let mut next = filters.peek().clone();
+                        next.set_bound(column, bound, value);
+                        interactions.set_filters(next);
+                    },
                 }
             }
         }

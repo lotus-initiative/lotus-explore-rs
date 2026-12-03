@@ -30,7 +30,7 @@ pub(super) fn resolve_selected_index(
 pub(super) fn run_search_criteria(
     new_criteria: lotus_model::SearchCriteria,
     push_history: bool,
-    interactions: &ExploreInteractions,
+    interactions: ExploreInteractions,
     mut runner: SearchRunnerSignals,
 ) {
     if push_history {

@@ -44,11 +44,6 @@ pub fn SearchPanel() -> Element {
     let is_dirty = form_ctx.is_dirty();
     let year_max = crate::clock::current_year();
     let has_filters = form_ctx.has_filters(year_max);
-    let form_search = interactions;
-    let button_search = form_search.clone();
-    // `Copy`, so this is the same context rather than a second handle to it, and
-    // the closure below needs its own because `interactions` moves into `search`.
-    let reset_filters = form_ctx;
 
     rsx! {
         form {
@@ -76,7 +71,7 @@ pub fn SearchPanel() -> Element {
             "data-mcp-schema": "{SEARCH_SCHEMA}",
             onsubmit: move |evt: Event<FormData>| {
                 evt.prevent_default();
-                form_search.search();
+                interactions.search();
             },
             div {
                 id: SEARCH_PANEL_BODY_ID,
@@ -94,14 +89,14 @@ pub fn SearchPanel() -> Element {
                 SearchButton {
                     loading,
                     is_dirty,
-                    on_click: move |()| button_search.search(),
+                    on_click: move |()| interactions.search(),
                 }
                 ResetFiltersButton {
                     // Disabled, not hidden, when nothing is set: a control that appears
                     // and disappears moves the buttons under the pointer, and its absence
                     // says nothing about whether the form is filtered.
                     disabled: !has_filters,
-                    on_click: move |()| reset_filters.reset(year_max),
+                    on_click: move |()| form_ctx.reset(year_max),
                 }
             }
         }
