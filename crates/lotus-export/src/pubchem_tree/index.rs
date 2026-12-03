@@ -9,8 +9,13 @@ use super::nodes::{CompoundNode, Descriptors, Qid, Reference};
 pub(super) use crate::pipeline::{Row, cell, qid};
 
 /// An empty cell means "no value": the documents leave the key out.
+pub(super) fn non_empty_str(value: &str) -> Option<&str> {
+    (!value.is_empty()).then_some(value)
+}
+
+/// Owned variant of [`non_empty_str`] for index maps.
 pub(super) fn non_empty(value: &str) -> Option<String> {
-    (!value.is_empty()).then(|| value.to_string())
+    non_empty_str(value).map(str::to_owned)
 }
 
 /// One compound's properties. The last row of a table wins, except that a

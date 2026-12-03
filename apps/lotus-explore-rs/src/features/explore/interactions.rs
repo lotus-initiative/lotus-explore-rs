@@ -14,17 +14,17 @@ use lotus_explore_core::filters::ColumnFilters;
 use lotus_explore_core::sort::SortColumn;
 use lotus_model::SearchCriteria;
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 pub struct ExploreInteractions {
     criteria: Signal<SearchCriteria>,
     form: FormCriteriaContext,
     explore: Signal<ExploreState>,
-    task_controller: SearchTaskController,
+    task_controller: CopyValue<SearchTaskController>,
     repo: HybridRepository,
 }
 
 impl ExploreInteractions {
-    pub const fn new(
+    pub fn new(
         criteria: Signal<SearchCriteria>,
         form: FormCriteriaContext,
         explore: Signal<ExploreState>,
@@ -35,7 +35,7 @@ impl ExploreInteractions {
             criteria,
             form,
             explore,
-            task_controller,
+            task_controller: CopyValue::new(task_controller),
             repo,
         }
     }
@@ -76,7 +76,7 @@ impl ExploreInteractions {
             self.criteria,
             command,
             self.explore,
-            self.task_controller.clone(),
+            self.task_controller.read().clone(),
             self.repo,
         );
     }

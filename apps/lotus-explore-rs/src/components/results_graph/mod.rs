@@ -177,12 +177,6 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
         last_selected_key,
         scope,
     };
-    let run_interactions = interactions.clone();
-    let back_interactions = interactions.clone();
-    let clear_filters_interactions = interactions.clone();
-    let empty_clear_interactions = interactions.clone();
-    let pivot_interactions = interactions.clone();
-    let filter_table_interactions = interactions;
 
     rsx! {
         section {
@@ -202,7 +196,7 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
             if !searched_ever && !is_loading && !ui_snap.has_entries {
                 NetworkEmptyStarter {
                     on_run: move |criteria| {
-                        run_search_criteria(criteria, false, &run_interactions, runner);
+                        run_search_criteria(criteria, false, interactions, runner);
                     },
                 }
             } else if is_loading && !show_canvas {
@@ -221,10 +215,10 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
                     on_back: move |()| {
                         let popped = pivot_history.write().pop();
                         if let Some(prev) = popped {
-                            run_search_criteria(prev, false, &back_interactions, runner);
+                            run_search_criteria(prev, false, interactions, runner);
                         }
                     },
-                    on_clear_filters: move |()| clear_filters_interactions.clear_filters(),
+                    on_clear_filters: move |()| interactions.clear_filters(),
                     on_projection_change: move |next| apply_projection_change(next, projection, scope),
                     on_mode_change: move |next_3d| is_3d.set(next_3d),
                     on_focus_node: move |key| focus_ego_scope(key, last_selected_key, scope),
@@ -283,13 +277,13 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
                             },
                             on_back_to_overview: move |()| scope.set(GraphScope::default()),
                             on_filter_table: move |new_filters: ColumnFilters| {
-                                filter_table_interactions.set_filters(new_filters);
+                                interactions.set_filters(new_filters);
                                 Route::navigate_to_view("search");
                             },
                             on_pivot: move |(kind, qid): (NodeKind, String)| {
                                 let next =
                                     pivot_criteria_for_node(kind, &qid, crate::clock::current_year());
-                                run_search_criteria(next, true, &pivot_interactions, runner);
+                                run_search_criteria(next, true, interactions, runner);
                             },
                         }
                     }
@@ -299,7 +293,7 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
                         locale,
                         has_active_filters: filters.read().is_active(),
                         on_back_to_overview: move |()| scope.set(GraphScope::default()),
-                        on_clear_filters: move |()| empty_clear_interactions.clear_filters(),
+                        on_clear_filters: move |()| interactions.clear_filters(),
                     }
                 }
             }
