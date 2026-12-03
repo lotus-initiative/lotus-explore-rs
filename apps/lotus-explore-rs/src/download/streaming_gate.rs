@@ -43,9 +43,14 @@ fn a_streamed_export_is_handed_over_as_its_parts() {
 
 #[test]
 fn wasm_download_does_not_swallow_download_url_failures() {
-    let swallowed = concat!("let _ = crate::upload::", "download_url(");
     assert!(
-        !WASM_DOWNLOAD.contains(swallowed),
+        WASM_DOWNLOAD.contains("browser_trigger::download_url("),
+        "wasm download triggers must call browser_trigger::download_url"
+    );
+    assert!(
+        !WASM_DOWNLOAD
+            .lines()
+            .any(|line| line.contains("download_url(") && line.trim_start().starts_with("let _ =")),
         "wasm download triggers must propagate download_url failures instead of discarding bool return"
     );
 }

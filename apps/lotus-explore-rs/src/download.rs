@@ -11,6 +11,7 @@ use crate::perf;
 #[cfg(target_arch = "wasm32")]
 use lotus_model::SearchCriteria;
 
+mod browser_trigger;
 mod error;
 #[cfg(not(target_arch = "wasm32"))]
 mod local_file;
