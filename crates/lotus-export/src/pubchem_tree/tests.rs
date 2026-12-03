@@ -1056,3 +1056,77 @@ async fn empty_npclassifier_renders_valid_json_documents() {
         json!({"children": {}})
     );
 }
+
+#[test]
+fn chemical_sibling_homonyms_disambiguate_by_qid() {
+    let data = PubChemData {
+        compound_taxon: vec![
+            row_map(&[
+                ("compound", "Q51"),
+                ("compound_inchikey", "IK51"),
+                ("taxon", "Q101"),
+            ]),
+            row_map(&[
+                ("compound", "Q52"),
+                ("compound_inchikey", "IK52"),
+                ("taxon", "Q101"),
+            ]),
+        ],
+        compound_label: vec![
+            row_map(&[("compound", "Q50"), ("compound_label", "Parent")]),
+            row_map(&[("compound", "Q51"), ("compound_label", "Homonym")]),
+            row_map(&[("compound", "Q52"), ("compound_label", "Homonym")]),
+        ],
+        compound_parent: vec![
+            row_map(&[("compound", "Q51"), ("compound_parent", "Q50")]),
+            row_map(&[("compound", "Q52"), ("compound_parent", "Q50")]),
+        ],
+        ..Default::default()
+    };
+    let idx = Index::new(&data);
+    let compact_chem = written(&compact::chemical(&trees::chemical_tree(&data, &idx)));
+    let siblings = &compact_chem["children"]["Parent"]["children"];
+    assert_eq!(
+        siblings["Homonym"]["QID"], "Q51",
+        "first sibling homonym should keep bare name: {compact_chem}"
+    );
+    assert_eq!(
+        siblings["Homonym (Q52)"]["QID"], "Q52",
+        "colliding sibling chemical node should disambiguate with Q52: {compact_chem}"
+    );
+}
+
+#[test]
+fn biological_tree_ignores_half_empty_compound_taxon_rows() {
+    let data = PubChemData {
+        compound_taxon: vec![
+            row_map(&[
+                ("compound", "Q1"),
+                ("compound_inchikey", "IK1"),
+                ("taxon", "Q101"),
+            ]),
+            row_map(&[
+                ("compound", ""),
+                ("compound_inchikey", "IK_EMPTY"),
+                ("taxon", "Q999"),
+            ]),
+            row_map(&[
+                ("compound", "Q1"),
+                ("compound_inchikey", "IK1"),
+                ("taxon", ""),
+            ]),
+        ],
+        ..Default::default()
+    };
+    let idx = Index::new(&data);
+    let bio = trees::biological_tree(&data, &idx);
+    assert_eq!(
+        bio.len(),
+        1,
+        "half-empty compound_taxon rows must not create extra root taxa: {bio:?}"
+    );
+    assert_eq!(
+        bio[0].identifiers.qid, "Q101",
+        "only the valid taxon Q101 must remain: {bio:?}"
+    );
+}
