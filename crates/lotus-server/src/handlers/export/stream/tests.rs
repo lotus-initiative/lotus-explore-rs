@@ -197,4 +197,49 @@ async fn push_chunk_and_stream_helpers_handle_closed_channels_and_status() {
         Some("rsum; evil.csv"),
         "non-ASCII bytes and control chars must be stripped from attachment filenames"
     );
+    assert_eq!(
+        sanitized_attachment(Some("é..lotus.csv.é")).as_deref(),
+        Some("lotus.csv"),
+        "dots exposed after stripping non-ASCII edges must be trimmed"
+    );
+    assert_eq!(
+        sanitized_attachment(Some("é lotus.csv é")).as_deref(),
+        Some("lotus.csv"),
+        "spaces exposed after stripping non-ASCII edges must be trimmed"
+    );
+}
+
+#[test]
+fn log_pump_warn_emits_warning_log_record() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    struct WarnSpy;
+    static WARNED: AtomicBool = AtomicBool::new(false);
+
+    impl log::Log for WarnSpy {
+        fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
+            metadata.level() <= log::Level::Warn
+        }
+
+        fn log(&self, record: &log::Record<'_>) {
+            if record.level() == log::Level::Warn
+                && record.args().to_string().contains("state=parse_failed")
+            {
+                WARNED.store(true, Ordering::SeqCst);
+            }
+        }
+
+        fn flush(&self) {}
+    }
+
+    static SPY: WarnSpy = WarnSpy;
+    if log::set_logger(&SPY).is_ok() {
+        log::set_max_level(log::LevelFilter::Warn);
+    }
+    WARNED.store(false, Ordering::SeqCst);
+    log_pump_warn(ExportFormat::Csv, "parse_failed", &"bad row");
+    assert!(
+        WARNED.load(Ordering::SeqCst),
+        "log_pump_warn must emit a Warn log record containing the failure state"
+    );
 }

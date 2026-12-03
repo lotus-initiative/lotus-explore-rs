@@ -345,6 +345,8 @@ fn a_yaml_scalar_is_quoted_for_each_thing_that_needs_it() {
         "a: b", // a colon would start a mapping
         "a #b", // a hash would start a comment
         "a\nb", // a newline would end the scalar
+        "a\rb", // a carriage return would break the scalar
+        "a\tb", // a tab must be quoted and escaped
         " a",   // leading space is significant in YAML
         "a ",   // and so is trailing
         "",     // an empty scalar has to be spelled out

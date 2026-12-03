@@ -206,3 +206,17 @@ fn a_bare_qid_is_recognised_and_nothing_else_is() {
     assert!(!is_qid("Q-16521"), "nor a QID with a sign");
     assert!(!is_qid("Gentiana lutea"), "nor a name");
 }
+
+#[test]
+fn escape_double_quoted_escapes_special_chars_and_preserves_plain_text() {
+    assert_eq!(
+        escape_double_quoted("plain ASCII 123"),
+        "plain ASCII 123",
+        "plain ASCII without specials must be unchanged"
+    );
+    assert_eq!(
+        escape_double_quoted("a\\b\"c\nd\re\tf"),
+        r#"a\\b\"c\nd\re\tf"#,
+        "backslash, quote, newline, CR, and tab must be escaped"
+    );
+}
