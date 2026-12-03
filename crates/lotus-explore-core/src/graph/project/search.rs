@@ -45,7 +45,8 @@ pub fn search_all_nodes(
         ));
     }
 
-    candidates.sort_by_key(|(starts, m)| (Reverse(*starts), Reverse(m.occurrence_count), m.key));
+    candidates
+        .sort_unstable_by_key(|(starts, m)| (Reverse(*starts), Reverse(m.occurrence_count), m.key));
     candidates.truncate(limit);
     candidates.into_iter().map(|(_, m)| m).collect()
 }

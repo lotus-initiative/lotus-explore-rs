@@ -143,7 +143,7 @@ pub(super) fn collect_retained_edges(
             })
         })
         .collect();
-    edges.sort_by_key(|edge| (edge.source, edge.target));
+    edges.sort_unstable_by_key(|edge| (edge.source, edge.target));
     edges
 }
 

@@ -201,7 +201,7 @@ impl GraphModel {
                 out.push((edge.source as usize, edge.weight));
             }
         }
-        out.sort_by_key(|&(neighbor_idx, weight)| {
+        out.sort_unstable_by_key(|&(neighbor_idx, weight)| {
             let (deg, key) = self
                 .nodes
                 .get(neighbor_idx)

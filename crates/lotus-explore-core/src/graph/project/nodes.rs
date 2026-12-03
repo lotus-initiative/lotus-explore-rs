@@ -71,7 +71,7 @@ pub(super) fn select_scope_keys(
     match scope {
         GraphScope::Overview { max_nodes } => {
             let mut ranked: Vec<NodeKey> = degree_map.keys().copied().collect();
-            ranked.sort_by_key(|&key| sort_key(key));
+            ranked.sort_unstable_by_key(|&key| sort_key(key));
             let capped = ranked.len() > max_nodes;
             ranked.truncate(max_nodes);
             (ranked, capped)
@@ -92,7 +92,7 @@ pub(super) fn select_scope_keys(
                     }
                 })
                 .collect();
-            neighbors.sort_by_key(|&(other, weight)| {
+            neighbors.sort_unstable_by_key(|&(other, weight)| {
                 let (deg, occ, key) = sort_key(other);
                 (Reverse(weight), deg, occ, key)
             });
@@ -153,7 +153,7 @@ pub(super) fn build_nodes(
 
 pub(super) fn compute_top_hubs(nodes: &[GraphNode]) -> Vec<usize> {
     let mut ranked: Vec<usize> = (0..nodes.len()).collect();
-    ranked.sort_by_key(|&idx| {
+    ranked.sort_unstable_by_key(|&idx| {
         nodes.get(idx).map_or(
             (
                 Reverse(0u32),

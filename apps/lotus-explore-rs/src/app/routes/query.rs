@@ -110,16 +110,14 @@ pub(super) fn without_empty_url_delimiters(href: &str) -> Option<String> {
 }
 
 fn parse_decoded_query(query: &str) -> BTreeMap<String, String> {
-    split_decoded_query(query)
-        .into_iter()
-        .filter_map(|pair| {
-            let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-            if key.is_empty() {
-                return None;
-            }
-            Some((key.to_string(), value.to_string()))
-        })
-        .collect()
+    let mut map = BTreeMap::new();
+    for pair in split_decoded_query(query) {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if !key.is_empty() {
+            map.insert(key.to_string(), value.to_string());
+        }
+    }
+    map
 }
 
 fn split_decoded_query(query: &str) -> Vec<&str> {
