@@ -222,9 +222,9 @@ impl Sink {
                 file.close().await?;
                 file.hand_to_browser(filename, mime).await
             }
-            Self::Blob(chunks) => super::browser_trigger::download_byte_chunks_as_blob(
-                &chunks, filename, "", mime,
-            ),
+            Self::Blob(chunks) => {
+                super::browser_trigger::download_byte_chunks_as_blob(&chunks, filename, "", mime)
+            }
         }
     }
 }

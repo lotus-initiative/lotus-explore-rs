@@ -2,9 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Unit tests for pure SPARQL inspection and limit-stripping helpers.
 
-use super::{
-    contains_taxon_qid, is_unnarrowed_query, needs_split_occurrences, strip_limit_clause,
-};
+use super::{contains_taxon_qid, is_unnarrowed_query, needs_split_occurrences, strip_limit_clause};
 use crate::{
     all_compounds_including_untaxonomised_query, all_compounds_query, compounds_by_taxon_query,
     with_filters,
@@ -110,7 +108,10 @@ fn is_unnarrowed_query_detects_each_narrowing_clause() {
         "plain occurrence query must be unnarrowed"
     );
     for (label, clause) in [
-        ("idsm", "SERVICE idsm:wikidata { ?c idsm:substructure \"C\" }"),
+        (
+            "idsm",
+            "SERVICE idsm:wikidata { ?c idsm:substructure \"C\" }",
+        ),
         ("compound_values", "VALUES ?c { wd:Q1 }"),
         ("reference_values", "VALUES ?r { wd:Q2 }"),
         ("formula", "FILTER(BOUND(?compound_formula))"),

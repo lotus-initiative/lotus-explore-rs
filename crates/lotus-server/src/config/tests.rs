@@ -11,7 +11,11 @@ use super::*;
 #[test]
 fn cli_port_flag_overrides_default() {
     let cli = Cli::try_parse_from(["lotus-server", "--port", "1234"]).unwrap();
-    assert_eq!(cli.get("PORT"), Some("1234"), "PORT flag must override default");
+    assert_eq!(
+        cli.get("PORT"),
+        Some("1234"),
+        "PORT flag must override default"
+    );
 }
 
 #[test]
@@ -23,7 +27,11 @@ fn cli_port_default_when_no_flag() {
 #[test]
 fn cli_host_flag_overrides_default() {
     let cli = Cli::try_parse_from(["lotus-server", "--host", "0.0.0.0"]).unwrap();
-    assert_eq!(cli.get("HOST"), Some("0.0.0.0"), "HOST flag must override default");
+    assert_eq!(
+        cli.get("HOST"),
+        Some("0.0.0.0"),
+        "HOST flag must override default"
+    );
 }
 
 /// One shape, three rejections: non-numeric, negative, and past `u16::MAX`.
@@ -77,7 +85,10 @@ fn cli_flags_populate_every_config_field() {
     ])
     .unwrap();
     let cfg = AppConfig::from_lookup(|name| cli.get(name)).expect("all CLI flags must parse");
-    assert_eq!(cfg.default_limit, 123, "DEFAULT_LIMIT flag must take effect");
+    assert_eq!(
+        cfg.default_limit, 123,
+        "DEFAULT_LIMIT flag must take effect"
+    );
     assert_eq!(
         cfg.request_timeout,
         Duration::from_secs(12),
@@ -210,7 +221,10 @@ async fn build_cors_layer_enforces_open_and_allowlisted_origins() {
         .await
         .unwrap();
     assert!(
-        denied.headers().get("access-control-allow-origin").is_none(),
+        denied
+            .headers()
+            .get("access-control-allow-origin")
+            .is_none(),
         "non-allowlisted origin must not receive Allow-Origin header"
     );
 }
