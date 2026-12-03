@@ -58,15 +58,14 @@ pub(super) fn biological_tree(data: &PubChemData, index: &Index) -> Vec<TaxonNod
         visited: HashSet::new(),
     };
     let mut nodes: Vec<TaxonNode> = roots.into_iter().filter_map(|r| builder.node(r)).collect();
-    // Deterministic cycle breaking: pick lowest unvisited QID in any remaining
-    // cyclic component so cyclic P171 edges do not drop entire subtrees.
-    while let Some(next) = relevant
-        .iter()
-        .copied()
-        .filter(|t| !builder.visited.contains(t))
-        .min()
-    {
-        if let Some(node) = builder.node(next) {
+    // Deterministic cycle breaking: walk unvisited QIDs in ascending order
+    // so cyclic P171 edges do not drop entire subtrees.
+    let mut remaining: Vec<&str> = relevant.iter().copied().collect();
+    remaining.sort_unstable();
+    for next in remaining {
+        if !builder.visited.contains(next)
+            && let Some(node) = builder.node(next)
+        {
             nodes.push(node);
         }
     }

@@ -399,3 +399,30 @@ fn escape_quickstatements_removes_unescaped_quotes_pipes_and_controls() {
         );
     }
 }
+
+#[test]
+fn non_new_or_already_linked_rows_with_create_are_never_merged() {
+    let mut error_a = new_compound("A", "KEY", &["CREATE", "LAST|P703|Q1"]);
+    error_a.status = CurationStatus::Error;
+    let mut error_b = new_compound("B", "KEY", &["CREATE", "LAST|P703|Q2"]);
+    error_b.status = CurationStatus::Error;
+    let mut non_new = vec![error_a, error_b];
+    let expected_non_new = non_new.clone();
+    merge_new_compound_creates(&mut non_new);
+    assert_eq!(
+        non_new, expected_non_new,
+        "rows whose status is not NewCompound or PendingDependencies must never merge even with None QID"
+    );
+
+    let mut qid_a = new_compound("C", "KEY2", &["CREATE", "LAST|P703|Q1"]);
+    qid_a.wikidata_qid = Some("Q111".to_owned());
+    let mut qid_b = new_compound("D", "KEY2", &["CREATE", "LAST|P703|Q2"]);
+    qid_b.wikidata_qid = Some("Q222".to_owned());
+    let mut with_qid = vec![qid_a, qid_b];
+    let expected_with_qid = with_qid.clone();
+    merge_new_compound_creates(&mut with_qid);
+    assert_eq!(
+        with_qid, expected_with_qid,
+        "rows that already have a Wikidata QID must never merge even with NewCompound status"
+    );
+}

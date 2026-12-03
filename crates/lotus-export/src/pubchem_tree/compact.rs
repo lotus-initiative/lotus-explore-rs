@@ -23,10 +23,27 @@ pub(super) struct Branch<'a, C> {
     children: Option<BTreeMap<Cow<'a, str>, C>>,
 }
 
+/// Compact branch nodes provide a QID to disambiguate colliding sibling names.
+trait CompactNode: TreeNode {
+    fn disambiguator(&self) -> &str;
+}
+
+impl CompactNode for TaxonNode {
+    fn disambiguator(&self) -> &str {
+        &self.identifiers.qid
+    }
+}
+
+impl CompactNode for ChemicalNode {
+    fn disambiguator(&self) -> &str {
+        &self.compound.identifiers.qid
+    }
+}
+
 impl<'a, C> Branch<'a, C> {
     /// A branch over `nodes`, which has no `children` key when there are none.
     /// Sibling name collisions are disambiguated rather than overwriting an earlier sibling.
-    fn new<N: TreeNode + 'a>(
+    fn new<N: CompactNode + 'a>(
         qid: Option<&'a str>,
         nodes: &'a [N],
         convert: impl Fn(&'a N) -> C,
@@ -36,8 +53,7 @@ impl<'a, C> Branch<'a, C> {
             for node in nodes {
                 let name = node.name();
                 let key = if map.contains_key(name) {
-                    node.disambiguator()
-                        .filter(|d| !d.is_empty())
+                    non_empty_str(node.disambiguator())
                         .map_or(Cow::Borrowed(name), |d| Cow::Owned(format!("{name} ({d})")))
                 } else {
                     Cow::Borrowed(name)
