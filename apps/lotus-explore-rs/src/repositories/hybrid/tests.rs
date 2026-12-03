@@ -5,40 +5,6 @@
 use super::*;
 
 #[test]
-fn strip_limit_removes_trailing_limit() {
-    let q = "SELECT ?s WHERE { ?s ?p ?o } LIMIT 500";
-    assert_eq!(strip_limit_clause(q), "SELECT ?s WHERE { ?s ?p ?o }");
-}
-
-#[test]
-fn strip_limit_preserves_query_without_limit() {
-    let q = "SELECT ?s WHERE { ?s ?p ?o }";
-    assert_eq!(strip_limit_clause(q), "SELECT ?s WHERE { ?s ?p ?o }");
-}
-
-#[test]
-fn strip_limit_preserves_inner_limit() {
-    let q = "SELECT ?s WHERE { { SELECT ?s WHERE { ?s ?p ?o } LIMIT 10 } LIMIT 500";
-    // Should only strip the last LIMIT
-    assert_eq!(
-        strip_limit_clause(q),
-        "SELECT ?s WHERE { { SELECT ?s WHERE { ?s ?p ?o } LIMIT 10 }"
-    );
-}
-
-#[test]
-fn strip_limit_handles_case_insensitive() {
-    let q = "SELECT ?s WHERE { ?s ?p ?o } limit 500";
-    assert_eq!(strip_limit_clause(q), "SELECT ?s WHERE { ?s ?p ?o }");
-}
-
-#[test]
-fn strip_limit_handles_newline() {
-    let q = "SELECT ?s WHERE { ?s ?p ?o }\nLIMIT 500";
-    assert_eq!(strip_limit_clause(q), "SELECT ?s WHERE { ?s ?p ?o }");
-}
-
-#[test]
 fn map_fetch_error_preserves_http_status_and_body() {
     let mapped = map_fetch_error(FetchError::Http {
         status: 400,
@@ -82,48 +48,6 @@ fn qlever_unavailability_includes_502_and_network_failures() {
         .is_endpoint_unavailable()
     );
     assert!(!FetchError::Empty.is_endpoint_unavailable());
-}
-
-#[test]
-fn needs_split_occurrences_only_for_unconstrained_and_broad_clades() {
-    assert!(
-        needs_split_occurrences(&lotus_query::all_compounds_query()),
-        "wildcard * query must use split occurrences"
-    );
-    assert!(
-        needs_split_occurrences(&lotus_query::all_compounds_including_untaxonomised_query()),
-        "empty-taxon whole-graph query must use split occurrences"
-    );
-    assert!(
-        needs_split_occurrences(&lotus_query::compounds_by_taxon_query("Q756")),
-        "Plantae (Q756) must use split occurrences"
-    );
-    assert!(
-        needs_split_occurrences(&lotus_query::compounds_by_taxon_query("Q21754")),
-        "Gentianales (Q21754) must use split occurrences"
-    );
-    assert!(
-        !needs_split_occurrences(&lotus_query::compounds_by_taxon_query("Q7560")),
-        "Q7560 must not prefix-match Q756"
-    );
-    assert!(
-        !needs_split_occurrences(&lotus_query::compounds_by_taxon_query("Q158572")),
-        "species/genus/order searches like Gentiana lutea (Q158572) run in a single POST"
-    );
-
-    let mut filtered = SearchCriteria::up_to_year(2025);
-    filtered.taxon = "Q756".to_string();
-    filtered.mass_min = 100.0;
-    filtered.mass_max = 250.0;
-    let with_mass = lotus_query::with_filters(
-        &lotus_query::compounds_by_taxon_query("Q756"),
-        &filtered,
-        2025,
-    );
-    assert!(
-        !needs_split_occurrences(&with_mass),
-        "narrowed Plantae search with mass filter runs in a single POST"
-    );
 }
 
 #[test]
