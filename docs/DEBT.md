@@ -18,7 +18,7 @@ Every unavoidable lint suppression, duplicate-dependency skip, echoes/coverage r
 
 ## Ratchet Floors (`mk.local`)
 
-- `COVERAGE_FAIL_UNDER_LINES="58"`
+- `COVERAGE_FAIL_UNDER_LINES="72"`
 - `ECHOES_MAX_APPROXIMATE=0`
 - `ECHOES_MAX_REUSE=0`
 - `Cargo.toml` lint `allow` count: `1`
