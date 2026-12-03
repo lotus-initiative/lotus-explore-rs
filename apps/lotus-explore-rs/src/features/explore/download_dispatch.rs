@@ -95,11 +95,20 @@ pub fn use_startup_effect<R: AppRepository>(
     });
 }
 
-pub fn use_download_dispatch_effect(
+pub fn use_download_dispatch_effect(app_state: Signal<AppState>, explore: Signal<ExploreState>) {
+    use_download_dispatch_effect_with(app_state, explore, execute_download);
+}
+
+fn use_download_dispatch_effect_with<F, Fut>(
     mut app_state: Signal<AppState>,
     explore: Signal<ExploreState>,
-) {
+    run_download: F,
+) where
+    F: Fn(lotus_query::ExportFormat, BrowserDownload, Arc<str>, String) -> Fut + Clone + 'static,
+    Fut: std::future::Future<Output = Result<String, crate::download::DownloadError>> + 'static,
+{
     use_effect(move || {
+        let run_download = run_download.clone();
         let pending = {
             let state = app_state.read();
             state.download.pending_format
@@ -192,7 +201,7 @@ pub fn use_download_dispatch_effect(
                     #[cfg(not(target_arch = "wasm32"))]
                     let browser = BrowserDownload::from_rows(rows);
 
-                    if let Err(err) = execute_download(format, browser, query, filename).await {
+                    if let Err(err) = run_download(format, browser, query, filename).await {
                         telemetry::download_dispatch_error(format.log_name(), &err.to_string());
                     }
                     dispatch_explore_action(explore, ExploreAction::DownloadDispatchFinished);
@@ -201,3 +210,7 @@ pub fn use_download_dispatch_effect(
         }
     });
 }
+
+#[cfg(test)]
+#[path = "download_dispatch/tests.rs"]
+mod tests;

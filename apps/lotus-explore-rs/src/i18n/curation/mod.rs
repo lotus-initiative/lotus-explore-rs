@@ -152,3 +152,7 @@ dispatch!(msg_curation_failed, detail: &str -> String);
 dispatch!(msg_tsv_import_complete, added: usize, skipped: usize -> String);
 dispatch!(msg_examples_loaded, added: usize, skipped: usize -> String);
 dispatch!(curation_status_label, status_key: &str -> &'static str);
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod tests;
