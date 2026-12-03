@@ -231,3 +231,68 @@ fn base_query_for_criteria_and_normalize_digits_expr_match_exact_outputs() {
         "compound_inchikey_query must trim and uppercase InChIKeys"
     );
 }
+
+#[test]
+fn plan_base_query_handles_exact_wildcard_reference_and_fallback_modes() {
+    let base = lotus_model::SearchCriteria::up_to_year(2026);
+    let compounds = vec!["Q1".to_string()];
+    let nom = Nomenclature::from(&base);
+
+    assert_eq!(
+        plan_base_query(&base, "", &compounds, None),
+        exact_compounds_query(&compounds, None),
+        "exact search with empty taxon/reference must not constrain occurrence taxon"
+    );
+
+    let named_taxon = lotus_model::SearchCriteria {
+        taxon: "Rosa".into(),
+        ..base.clone()
+    };
+    assert_eq!(
+        plan_base_query(&named_taxon, "", &compounds, None),
+        exact_compounds_query(&compounds, None),
+        "non-wildcard taxon name without resolved QID must not inject '*' occurrence constraint"
+    );
+    assert_eq!(
+        plan_base_query(&named_taxon, "", &compounds, Some("Q158572")),
+        exact_compounds_query(&compounds, Some(("Q158572", &nom))),
+        "exact search with resolved taxon QID must pass that QID and nomenclature"
+    );
+
+    let wildcard = lotus_model::SearchCriteria {
+        taxon: "*".into(),
+        ..base.clone()
+    };
+    assert_eq!(
+        plan_base_query(&wildcard, "", &compounds, None),
+        exact_compounds_query(&compounds, Some(("*", &nom))),
+        "wildcard taxon must pass '*' to exact_compounds_query"
+    );
+
+    let with_ref = lotus_model::SearchCriteria {
+        reference: "Q28496894".into(),
+        ..base.clone()
+    };
+    assert_eq!(
+        plan_base_query(&with_ref, "", &compounds, None),
+        exact_compounds_query(&compounds, Some(("*", &nom))),
+        "reference filter without taxon QID must pass '*' to exact_compounds_query"
+    );
+
+    assert_eq!(
+        plan_base_query(&base, "", &[], None),
+        base_query_for_criteria(&base, "", None),
+        "exact search with no resolved compounds must fall back to base_query_for_criteria"
+    );
+
+    let sub = lotus_model::SearchCriteria {
+        structure: "CCO".into(),
+        structure_search: lotus_model::SmilesSearchType::Substructure,
+        ..base
+    };
+    assert_eq!(
+        plan_base_query(&sub, "CCO", &compounds, Some("Q158572")),
+        base_query_for_criteria(&sub, "CCO", Some("Q158572")),
+        "non-exact structure search must ignore exact_compounds and use base_query_for_criteria"
+    );
+}

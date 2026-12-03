@@ -370,3 +370,26 @@ fn deduplication_within_one_kind_keeps_the_smallest_smiles_then_id() {
         vec![canonical("Q2", "CCO")]
     );
 }
+
+#[tokio::test]
+async fn run_archive_rejects_lowercase_or_non_numeric_compound_qids() {
+    for bad_qid in ["q123", "Qabc"] {
+        let http = Scripted::new(vec![
+            json_reply(200, &smiles_page(&[(bad_qid, "IK1", "CCO", "canonical")])),
+            json_reply(200, &smiles_without_inchikey_page(&[])),
+        ]);
+        let err = run_archive(
+            &http,
+            &ArchiveOptions {
+                endpoint: endpoint(),
+                fetched_at: "2026-03-04T05:06:07Z",
+                archive_filename: "a.tar.gz",
+            },
+        )
+        .await;
+        assert!(
+            matches!(err, Err(ArchiveError::Io(_))),
+            "compound URI ending in '{bad_qid}' must fail with ArchiveError::Io, got {err:?}"
+        );
+    }
+}

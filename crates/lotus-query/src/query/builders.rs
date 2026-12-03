@@ -146,8 +146,7 @@ pub fn base_query_for_criteria(
         );
     }
     match taxon_qid {
-        Some(qid) if qid != "*" => compounds_by_taxon_query_with(qid, &nomenclature),
-        Some(_) => all_compounds_query(),
+        Some(qid) => compounds_by_taxon_query_with(qid, &nomenclature),
         // Nothing given is not `*`: without a taxon or reference filter, keep
         // untaxonomised compounds; `*` or a reference asks for reported occurrences.
         None if criteria.taxon.trim() == "*" || !criteria.reference.trim().is_empty() => {
