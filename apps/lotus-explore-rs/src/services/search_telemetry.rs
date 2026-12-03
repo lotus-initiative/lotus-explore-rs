@@ -232,3 +232,7 @@ pub fn taxon_cache_hit(elapsed: Duration, taxon_input: &str, qid: &str) {
 pub fn taxon_sparql_done(elapsed: Duration) {
     log_timing_evt("search", "resolving_taxon", "sparql_done", elapsed, None);
 }
+
+#[cfg(test)]
+#[path = "search_telemetry/tests.rs"]
+mod tests;

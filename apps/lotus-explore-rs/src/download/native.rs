@@ -17,9 +17,29 @@ pub(super) fn execute_download_from_rows(
     filename: &str,
     dl_timer: perf::TimerHandle,
 ) -> Result<String, DownloadError> {
+    execute_download_from_rows_with(
+        format,
+        set,
+        filename,
+        dl_timer,
+        super::local_file::write_rows_export,
+    )
+}
+
+fn execute_download_from_rows_with(
+    format: ExportFormat,
+    set: &ColumnarResultSet,
+    filename: &str,
+    dl_timer: perf::TimerHandle,
+    write_rows: impl FnOnce(
+        ExportFormat,
+        &ColumnarResultSet,
+        &str,
+    ) -> Result<std::path::PathBuf, DownloadError>,
+) -> Result<String, DownloadError> {
     let rows = set.row_count();
     let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
-    let written = super::local_file::write_rows_export(format, set, filename);
+    let written = write_rows(format, set, filename);
     let fetch_elapsed = perf::end_timer(export_timer_label(format), dl_timer);
     let trigger_elapsed = perf::end_timer(&export_trigger_timer_label(format), trigger_timer);
 
@@ -64,11 +84,47 @@ pub(super) async fn execute_download_with_fallback(
     filename: String,
     dl_timer: perf::TimerHandle,
 ) -> Result<String, DownloadError> {
+    execute_download_with_fallback_using(
+        format,
+        query,
+        filename,
+        dl_timer,
+        |fmt, sparql, wdqs| async move {
+            match wdqs {
+                None => execute_download_direct(fmt, &sparql).await,
+                Some((endpoint, response_format)) => {
+                    crate::sparql::execute_sparql_format_at(&sparql, endpoint, response_format)
+                        .await
+                        .map_err(|e| DownloadError::Network(e.to_string()))
+                }
+            }
+        },
+        trigger_download,
+    )
+    .await
+}
+
+async fn execute_download_with_fallback_using<FFetch, FutFetch, FTrig>(
+    format: ExportFormat,
+    query: Arc<str>,
+    filename: String,
+    dl_timer: perf::TimerHandle,
+    mut fetch_fn: FFetch,
+    trigger_fn: FTrig,
+) -> Result<String, DownloadError>
+where
+    FFetch: FnMut(ExportFormat, String, Option<(&'static str, ResponseFormat)>) -> FutFetch,
+    FutFetch: std::future::Future<Output = Result<String, DownloadError>>,
+    FTrig: FnOnce(&str, &str, &str) -> Result<String, DownloadError>,
+{
     // First try QLever, fallback to WDQS on 502
-    let result = execute_download_direct(format, query.as_ref()).await;
+    let prepared_direct = format.prepared_query(query.as_ref());
+    let result = fetch_fn(format, prepared_direct, None).await;
 
     match result {
-        Ok(body) => finalize_download(format, "direct", &body, dl_timer, &filename),
+        Ok(body) => {
+            finalize_download_with(format, "direct", &body, dl_timer, &filename, trigger_fn)
+        }
         Err(e) => {
             if e.is_gateway_error() {
                 log::warn!(
@@ -76,7 +132,21 @@ pub(super) async fn execute_download_with_fallback(
                     format.log_name()
                 );
                 // Retry with WDQS using scholarly subgraph query
-                execute_download_wdqs(format, query, filename, dl_timer).await
+                let (endpoint, wdqs_query) = wdqs_download_query(&query);
+                if endpoint == WDQS_SCHOLARLY {
+                    log::warn!(
+                        "event=download format={} phase=fetch state=wdqs_scholarly_endpoint",
+                        format.log_name()
+                    );
+                }
+                let prepared_wdqs = format.prepared_query(&wdqs_query);
+                let body = fetch_fn(
+                    format,
+                    prepared_wdqs,
+                    Some((endpoint, super::wdqs_response_format(format))),
+                )
+                .await?;
+                finalize_download_with(format, "wdqs", &body, dl_timer, &filename, trigger_fn)
             } else {
                 handle_download_error(format, e, dl_timer)
             }
@@ -84,50 +154,15 @@ pub(super) async fn execute_download_with_fallback(
     }
 }
 
-/// Execute a download against a WDQS endpoint with the given query and endpoint.
-async fn execute_download_wdqs_endpoint(
-    format: ExportFormat,
-    query: &str,
-    endpoint: &str,
-    filename: &str,
-    dl_timer: perf::TimerHandle,
-) -> Result<String, DownloadError> {
-    let prepared = format.prepared_query(query);
-    execute_sparql_with_format_download(
-        format,
-        &prepared,
-        endpoint,
-        super::wdqs_response_format(format),
-        filename,
-        dl_timer,
-    )
-    .await
-}
-
-async fn execute_download_wdqs(
-    format: ExportFormat,
-    query: Arc<str>,
-    filename: String,
-    dl_timer: perf::TimerHandle,
-) -> Result<String, DownloadError> {
-    let (endpoint, wdqs_query) = wdqs_download_query(&query);
-    if endpoint == WDQS_SCHOLARLY {
-        log::warn!(
-            "event=download format={} phase=fetch state=wdqs_scholarly_endpoint",
-            format.log_name()
-        );
-    }
-    execute_download_wdqs_endpoint(format, &wdqs_query, endpoint, &filename, dl_timer).await
-}
-
 /// Logs fetch timing, triggers the browser download, and logs trigger timing.
 /// Shared between the `QLever` and WDQS download paths.
-fn finalize_download(
+fn finalize_download_with(
     format: ExportFormat,
     source: &str,
     body: &str,
     dl_timer: perf::TimerHandle,
     filename: &str,
+    trigger_fn: impl FnOnce(&str, &str, &str) -> Result<String, DownloadError>,
 ) -> Result<String, DownloadError> {
     let fetch_elapsed = perf::end_timer(export_timer_label(format), dl_timer);
     log_download_timing(
@@ -140,7 +175,7 @@ fn finalize_download(
     );
 
     let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
-    let written = trigger_download(filename, format.content_type(), body);
+    let written = trigger_fn(filename, format.content_type(), body);
     let trigger_elapsed = perf::end_timer(&export_trigger_timer_label(format), trigger_timer);
     match &written {
         Ok(_) => log_download_timing(format, "trigger", "success", source, "", trigger_elapsed),
@@ -180,39 +215,21 @@ fn handle_download_error(
 
 async fn execute_download_direct(
     format: ExportFormat,
-    query: &str,
+    prepared_query: &str,
 ) -> Result<String, DownloadError> {
-    let prepared_query = format.prepared_query(query);
     match format {
-        ExportFormat::Csv => sparql::execute_query(&prepared_query)
+        ExportFormat::Csv => sparql::execute_query(prepared_query)
             .await
             .map_err(|e| DownloadError::Network(e.to_string())),
         ExportFormat::Json => {
-            sparql::execute_sparql_format(&prepared_query, ResponseFormat::SparqlJson)
+            sparql::execute_sparql_format(prepared_query, ResponseFormat::SparqlJson)
                 .await
                 .map_err(|e| DownloadError::Network(e.to_string()))
         }
-        ExportFormat::Rdf => sparql::execute_sparql_format(&prepared_query, ResponseFormat::Turtle)
+        ExportFormat::Rdf => sparql::execute_sparql_format(prepared_query, ResponseFormat::Turtle)
             .await
             .map_err(|e| DownloadError::Network(e.to_string())),
     }
-}
-
-async fn execute_sparql_with_format_download(
-    format: ExportFormat,
-    query: &str,
-    endpoint: &str,
-    response_format: ResponseFormat,
-    filename: &str,
-    dl_timer: perf::TimerHandle,
-) -> Result<String, DownloadError> {
-    use crate::sparql::execute_sparql_format_at as shared_execute;
-
-    let body = shared_execute(query, endpoint, response_format)
-        .await
-        .map_err(|e| DownloadError::Network(e.to_string()))?;
-
-    finalize_download(format, "wdqs", &body, dl_timer, filename)
 }
 
 /// Returns a message naming the file that was written, for display to the user.
@@ -221,11 +238,20 @@ pub(super) fn trigger_download(
     mime: &str,
     content: &str,
 ) -> Result<String, DownloadError> {
+    trigger_download_with(filename, mime, content, super::local_file::download_text)
+}
+
+fn trigger_download_with(
+    filename: &str,
+    mime: &str,
+    content: &str,
+    write_text: impl FnOnce(&str, &str) -> Result<std::path::PathBuf, DownloadError>,
+) -> Result<String, DownloadError> {
     let _ = mime;
     // The result used to be dropped here, which turned a failed export into a
     // silent no-op: the user clicked download, nothing appeared, and no error
     // was ever logged.
-    match super::local_file::download_text(content, filename) {
+    match write_text(content, filename) {
         Ok(path) => {
             let message = path.display().to_string();
             log::info!("event=download phase=trigger state=success path={message}");
@@ -237,3 +263,7 @@ pub(super) fn trigger_download(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "native/tests.rs"]
+mod tests;
