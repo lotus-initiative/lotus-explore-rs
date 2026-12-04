@@ -850,3 +850,17 @@ fn non_finite_mass_is_omitted_and_full_statement_iri_is_not_double_prefixed() {
         "non-finite mass must be omitted from JSON bindings: {json}"
     );
 }
+
+#[test]
+fn turtle_export_formats_year_zero_without_negative_sign() {
+    let row = CompoundEntry {
+        pub_year: Some(0),
+        reference_qid: arc("Q777"),
+        ..empty_row()
+    };
+    let rdf = render(ExportFormat::Rdf, &set_of(&[row]));
+    assert!(
+        rdf.contains("\"0000\"^^xsd:gYear") && !rdf.contains("\"-0000\"^^xsd:gYear"),
+        "year zero must format without a minus sign: {rdf}"
+    );
+}

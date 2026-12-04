@@ -12,7 +12,7 @@
 // fails on a bad fixture is reporting a failure, not panicking on input.
 #![allow(clippy::expect_used, clippy::panic)]
 
-use super::{probe, read_status_head, request, target_from};
+use super::{format_host_header, probe, read_status_head, request, target_from};
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::thread;
@@ -65,18 +65,19 @@ fn serve_once(listener: TcpListener, response: &'static str) -> thread::JoinHand
         // Read the request before answering, so the client is never writing into
         // a socket the server has already closed.
         let mut reader = BufReader::new(&stream);
-        let mut line = String::new();
-        reader.read_line(&mut line).expect("the request line");
+        let mut req = String::new();
+        reader.read_line(&mut req).expect("the request line");
         // Drain the headers; the request has one blank line ending them.
         loop {
             let mut header = String::new();
             if reader.read_line(&mut header).is_err() || header.trim().is_empty() {
                 break;
             }
+            req.push_str(&header);
         }
         stream.write_all(response.as_bytes()).expect("a write");
         stream.flush().expect("a flush");
-        line
+        req
     })
 }
 
@@ -324,4 +325,36 @@ fn read_status_head_propagates_non_interrupted_errors() {
         std::io::ErrorKind::TimedOut,
         "timeout error should be returned directly"
     );
+}
+
+#[test]
+fn request_sends_formatted_host_header_and_rejects_invalid_inputs() {
+    let (listener, host, port) = bind();
+    let server = serve_once(listener, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+    assert_eq!(request(&host, port, "/health").expect("200"), 200);
+    let raw_req = server.join().expect("the server thread");
+    assert!(
+        raw_req.contains("Host: 127.0.0.1\r\n"),
+        "expected Host header in request, got: {raw_req:?}"
+    );
+
+    assert_eq!(format_host_header("127.0.0.1"), "127.0.0.1");
+    assert_eq!(format_host_header("::1"), "[::1]");
+    assert_eq!(format_host_header("[::1]"), "[::1]");
+
+    for (bad_host, bad_path) in [
+        ("127.0.0.1\r\n", "/health"),
+        ("127.0.0.1 extra", "/health"),
+        ("127.0.0.1", "/health\n"),
+        ("127.0.0.1", "/health check"),
+        ("127.0.0.1", "health"),
+    ] {
+        let err = request(bad_host, 80, bad_path)
+            .expect_err("invalid host or path must fail before connecting");
+        assert_eq!(
+            err.kind(),
+            std::io::ErrorKind::InvalidInput,
+            "host={bad_host:?} path={bad_path:?}"
+        );
+    }
 }

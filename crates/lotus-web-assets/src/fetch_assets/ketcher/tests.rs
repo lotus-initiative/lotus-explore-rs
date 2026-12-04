@@ -446,3 +446,35 @@ fn a_successful_install_replaces_the_old_editor() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn extract_with_limit_allows_exact_limit_and_rejects_one_byte_over() {
+    let dir_under = temp_dir("ketcher-limit-under");
+    let mut under = ZipArchive::new(Cursor::new(zip_of(&[("a.js", "12345")]))).expect("zip");
+    assert_eq!(
+        extract_with_limit(&mut under, &dir_under, 10)
+            .expect("under limit")
+            .extracted,
+        1
+    );
+    let _ = fs::remove_dir_all(&dir_under);
+
+    let dir_exact = temp_dir("ketcher-limit-exact");
+    let mut exact = ZipArchive::new(Cursor::new(zip_of(&[("a.js", "0123456789")]))).expect("zip");
+    assert_eq!(
+        extract_with_limit(&mut exact, &dir_exact, 10)
+            .expect("exact limit")
+            .extracted,
+        1
+    );
+    let _ = fs::remove_dir_all(&dir_exact);
+
+    let dir_over = temp_dir("ketcher-limit-over");
+    let mut over = ZipArchive::new(Cursor::new(zip_of(&[("a.js", "01234567890")]))).expect("zip");
+    let message = err(extract_with_limit(&mut over, &dir_over, 10));
+    assert!(
+        message.contains("extraction limit"),
+        "expected limit error, got: {message}"
+    );
+    let _ = fs::remove_dir_all(&dir_over);
+}

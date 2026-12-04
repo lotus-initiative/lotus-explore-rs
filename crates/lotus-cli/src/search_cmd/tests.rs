@@ -204,3 +204,46 @@ async fn search_with_executes_formats_truncation_notes_logging_and_errors() {
         "upstream search failure must yield descriptive error"
     );
 }
+
+#[tokio::test]
+async fn search_with_err_emits_debug_sparql_only_at_debug_level() {
+    let http_debug = Scripted::new(vec![(200, DISPLAY_CSV), (200, COUNTS_CSV)]);
+    let mut out_debug = Vec::new();
+    let mut err_debug = Vec::new();
+    let code = search_with_err(
+        parse_search_args(&["--taxon", "*", "--log", "debug"]),
+        &http_debug,
+        &mut out_debug,
+        &mut err_debug,
+    )
+    .await
+    .expect("debug search_with_err must succeed");
+    assert_eq!(code, ExitCode::SUCCESS);
+    let stderr_debug = String::from_utf8(err_debug).expect("utf8 stderr");
+    assert!(
+        stderr_debug.contains("[debug] SPARQL:"),
+        "debug log must include SPARQL: {stderr_debug}"
+    );
+
+    let http_info = Scripted::new(vec![(200, DISPLAY_CSV), (200, COUNTS_CSV)]);
+    let mut out_info = Vec::new();
+    let mut err_info = Vec::new();
+    let code = search_with_err(
+        parse_search_args(&["--taxon", "*", "--log", "info"]),
+        &http_info,
+        &mut out_info,
+        &mut err_info,
+    )
+    .await
+    .expect("info search_with_err must succeed");
+    assert_eq!(code, ExitCode::SUCCESS);
+    let stderr_info = String::from_utf8(err_info).expect("utf8 stderr");
+    assert!(
+        stderr_info.contains("[info] returned"),
+        "info log must include returned count: {stderr_info}"
+    );
+    assert!(
+        !stderr_info.contains("[debug] SPARQL:"),
+        "info log must not include debug SPARQL: {stderr_info}"
+    );
+}

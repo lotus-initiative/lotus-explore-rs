@@ -34,7 +34,17 @@ pub async fn search(args: SearchArgs) -> anyhow::Result<ExitCode> {
 pub async fn search_with(
     args: SearchArgs,
     http: &impl lotus_search::Http,
-    mut out: impl Write,
+    out: impl Write + Send,
+) -> anyhow::Result<ExitCode> {
+    let mut stderr = io::stderr();
+    search_with_err(args, http, out, &mut stderr).await
+}
+
+pub async fn search_with_err(
+    args: SearchArgs,
+    http: &impl lotus_search::Http,
+    mut out: impl Write + Send,
+    err: &mut (impl Write + Send),
 ) -> anyhow::Result<ExitCode> {
     if !(0.0..=1.0).contains(&args.threshold) {
         anyhow::bail!("--threshold {} is outside 0..=1", args.threshold);
@@ -51,7 +61,8 @@ pub async fn search_with(
     }
 
     if matches!(args.log, LogLevel::Info | LogLevel::Debug) {
-        eprintln!(
+        let _ = writeln!(
+            err,
             "lotus: [info] executing search (year_max={}, limit={:?})",
             criteria.year_max, args.limit
         );
@@ -60,10 +71,11 @@ pub async fn search_with(
     let result = lotus_search::search(http, &request).await?;
 
     if args.log == LogLevel::Debug {
-        eprintln!("lotus: [debug] SPARQL:\n{}", result.query);
+        let _ = writeln!(err, "lotus: [debug] SPARQL:\n{}", result.query);
     }
     if matches!(args.log, LogLevel::Info | LogLevel::Debug) {
-        eprintln!(
+        let _ = writeln!(
+            err,
             "lotus: [info] returned {} row(s) (truncated={})",
             result.rows.len(),
             result.truncated
@@ -72,14 +84,15 @@ pub async fn search_with(
 
     if let Some(taxon) = &result.taxon {
         for note in &taxon.notes {
-            eprintln!("lotus: {note}");
+            let _ = writeln!(err, "lotus: {note}");
         }
     }
 
     // The search asks the endpoint for one row past the limit, so `truncated` is
     // exact: it is true only when there were more rows than were kept.
     if result.truncated {
-        eprintln!(
+        let _ = writeln!(
+            err,
             "lotus: showing {} rows, which is the limit you set; there are more. \
              Raise --limit, or drop it for all of them.",
             result.rows.len()
@@ -87,7 +100,7 @@ pub async fn search_with(
     }
 
     write_rows(&mut out, &result, args.format, args.explain)?;
-    let _ = io::stderr().flush();
+    let _ = err.flush();
     Ok(ExitCode::SUCCESS)
 }
 

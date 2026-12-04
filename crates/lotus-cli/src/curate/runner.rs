@@ -172,40 +172,7 @@ pub(super) async fn curate_findings(
         rows.extend(findings.iter().map(not_checked_row));
     } else {
         let http = lotus_search::reqwest_client::ReqwestClient::new()?;
-
-        let smiles = convertible_smiles(findings);
-        let converted = lotus_curation::convert_structures(&http, &smiles).await?;
-        if converted.len() != smiles.len() {
-            anyhow::bail!(
-                "structure conversion returned {} result(s) for {} SMILES",
-                converted.len(),
-                smiles.len()
-            );
-        }
-
-        let mut by_smiles: std::collections::HashMap<&str, &lotus_curation::ConvertedStructure> =
-            std::collections::HashMap::new();
-        for (smiles, structure) in smiles.iter().zip(&converted) {
-            by_smiles.insert(smiles, structure);
-        }
-
-        for finding in findings {
-            let key = finding.smiles.trim();
-            match by_smiles.get(key) {
-                Some(structure) => rows.push(curate_row(&http, finding, structure).await),
-                // No entry means the file had no structure to convert, which
-                // `parse_tabular` should have caught; a row that gets here has no
-                // structure at all and is reported rather than skipped.
-                None => rows.push(
-                    curate_row(
-                        &http,
-                        finding,
-                        &lotus_curation::ConvertedStructure::default(),
-                    )
-                    .await,
-                ),
-            }
-        }
+        rows = curate_findings_online(&http, findings).await?;
     }
 
     lotus_curation::merge_new_compound_creates(&mut rows);
@@ -216,6 +183,50 @@ pub(super) async fn curate_findings(
         statements,
         citation: lotus_jsonld::LOTUS_PAPER_URL,
     })
+}
+
+pub(super) async fn curate_findings_online(
+    http: &impl lotus_search::Http,
+    findings: &[CurationInputRow],
+) -> anyhow::Result<Vec<lotus_curation::CurationResultRow>> {
+    let mut rows = Vec::with_capacity(findings.len());
+    let smiles = convertible_smiles(findings);
+    let converted = lotus_curation::convert_structures(http, &smiles).await?;
+    if converted.len() != smiles.len() {
+        anyhow::bail!(
+            "structure conversion returned {} result(s) for {} SMILES",
+            converted.len(),
+            smiles.len()
+        );
+    }
+
+    let mut by_smiles: std::collections::HashMap<&str, &lotus_curation::ConvertedStructure> =
+        std::collections::HashMap::new();
+    for (smiles, structure) in smiles.iter().zip(&converted) {
+        by_smiles.insert(smiles, structure);
+    }
+
+    for finding in findings {
+        let key = finding.smiles.trim();
+        match by_smiles.get(key) {
+            Some(structure) => rows.push(curate_row(http, finding, structure).await),
+            // No entry means the file had no structure to convert, which
+            // `parse_tabular` should have caught; a row that gets here has no
+            // structure at all and is reported rather than skipped.
+            None => {
+                rows.push(
+                    curate_row(
+                        http,
+                        finding,
+                        &lotus_curation::ConvertedStructure::default(),
+                    )
+                    .await,
+                );
+            }
+        }
+    }
+
+    Ok(rows)
 }
 
 /// Collect deduplicated statements across `rows`, emitting all dependency blocks

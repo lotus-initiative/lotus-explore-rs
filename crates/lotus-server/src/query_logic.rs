@@ -17,7 +17,6 @@ pub fn apply_request(req: &SearchRequest) -> Result<SearchCriteria, ApiError> {
         ..SearchCriteria::up_to_year(crate::clock::current_year())
     };
 
-    check_reference(&c.reference)?;
     apply_taxon_nomenclature(&mut c.taxon_names, req);
     apply_structure_and_ranges(&mut c, req)?;
     apply_formula_fields(&mut c, req)?;
@@ -125,19 +124,6 @@ fn validated(criteria: SearchCriteria) -> Result<SearchCriteria, ApiError> {
     lotus_model::validate_criteria(&criteria, crate::clock::current_year())
         .map_err(|e| ApiError::bad_request(e.to_string()))?;
     Ok(criteria)
-}
-
-fn check_reference(reference: &str) -> Result<(), ApiError> {
-    let trimmed = reference.trim();
-    if trimmed.is_empty()
-        || lotus_model::looks_like_reference_qid(trimmed)
-        || lotus_model::looks_like_doi(trimmed)
-    {
-        return Ok(());
-    }
-    Err(ApiError::bad_request(
-        "reference must be a Wikidata QID (such as Q23118) or a DOI (such as 10.7554/eLife.70780)",
-    ))
 }
 
 #[cfg(test)]

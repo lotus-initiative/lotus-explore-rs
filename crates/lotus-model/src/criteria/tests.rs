@@ -352,3 +352,14 @@ fn reference_only_criteria_counts_as_searchable_and_effective_filter() {
         "a reference filter narrows results beyond taxon and must count as an effective filter"
     );
 }
+
+#[test]
+fn non_finite_mass_bound_on_either_side_counts_as_mass_filter() {
+    let mut nan_min = criteria();
+    nan_min.mass_min = f64::NAN;
+    assert!(nan_min.has_mass_filter());
+
+    let mut inf_max = criteria();
+    inf_max.mass_max = f64::INFINITY;
+    assert!(inf_max.has_mass_filter());
+}

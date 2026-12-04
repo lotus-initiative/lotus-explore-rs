@@ -17,7 +17,8 @@
 )]
 
 use super::{
-    DEFAULT_WEB_PUBLIC_DIR, asset_prefix, find_wasm_module, insert_after_anchor, module_script_name,
+    DEFAULT_WEB_PUBLIC_DIR, asset_prefix, find_wasm_module, insert_after_anchor,
+    module_script_name, run,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -290,4 +291,51 @@ fn missing_glue_is_an_error_not_an_empty_module() {
         matches!(err, Err(ref e) if e.to_string().contains("cannot read the JS glue")),
         "got {err:?}"
     );
+}
+
+#[test]
+fn run_injects_wasm_preload_once_and_rejects_broken_bundles() {
+    let dir = TempDir::new("run-ok");
+    dir.asset(
+        "lotus-explore-rs-dxh1e.js",
+        "export default \"lotus-explore-rs-d1g2h3i4.wasm\";",
+    );
+    dir.asset("lotus-explore-rs-d1g2h3i4.wasm", "\0asm");
+    let html = format!("<html><head>\n{GLUE}</head></html>\n");
+    fs::write(dir.path().join("index.html"), &html).expect("write index");
+
+    run(dir.path()).expect("initial injection succeeds");
+    let once = fs::read_to_string(dir.path().join("index.html")).expect("read injected");
+    assert!(
+        once.contains("as=\"fetch\""),
+        "preload link missing: {once}"
+    );
+    assert!(
+        once.contains("/./assets/lotus-explore-rs-d1g2h3i4.wasm"),
+        "module href missing: {once}"
+    );
+
+    run(dir.path()).expect("idempotent second run succeeds");
+    let twice = fs::read_to_string(dir.path().join("index.html")).expect("read twice");
+    assert_eq!(twice, once);
+
+    let missing_dir = TempDir::new("missing-index");
+    assert!(run(missing_dir.path()).is_err());
+
+    let no_script = TempDir::new("no-script");
+    fs::write(
+        no_script.path().join("index.html"),
+        "<link rel=\"preload\" as=\"script\" href=\"/./assets/a.js\">",
+    )
+    .expect("write no-script index");
+    assert!(run(no_script.path()).is_err());
+
+    let no_preload = bundle_naming("export default \"lotus-explore-rs-d1g2h3i4.wasm\";");
+    no_preload.asset("lotus-explore-rs-d1g2h3i4.wasm", "\0asm");
+    fs::write(
+        no_preload.path().join("index.html"),
+        "<script type=\"module\" src=\"/./assets/index-abc123.js\"></script>\n",
+    )
+    .expect("write no-preload index");
+    assert!(run(no_preload.path()).is_err());
 }

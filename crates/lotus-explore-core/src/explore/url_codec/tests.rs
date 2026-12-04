@@ -756,3 +756,41 @@ fn criteria_query_params_round_trip_deterministically() {
         );
     }
 }
+
+#[test]
+fn parse_criteria_ignores_negative_and_non_finite_mass_bounds() {
+    let defaults = SearchCriteria::up_to_year(2026);
+    for (min, max) in [("-5", "-1"), ("inf", "inf")] {
+        let mut params = QueryParams::new();
+        params.insert("mass_filter".into(), "true".into());
+        params.insert("mass_min".into(), min.into());
+        params.insert("mass_max".into(), max.into());
+
+        let parsed = parse_criteria_from_params(&params, 2026);
+        assert_eq!(parsed.mass_min, defaults.mass_min, "min={min}");
+        assert_eq!(parsed.mass_max, defaults.mass_max, "max={max}");
+    }
+}
+
+#[test]
+fn similarity_threshold_formatting_handles_exact_and_fractional_percentages() {
+    let encode_threshold = |threshold: f64| {
+        let criteria = SearchCriteria {
+            structure: "CCO".into(),
+            structure_search: SmilesSearchType::Similarity,
+            structure_threshold: threshold,
+            ..SearchCriteria::up_to_year(2026)
+        };
+        criteria_query_params(&criteria, 2026)
+            .get("similarity_threshold")
+            .cloned()
+    };
+
+    assert_eq!(encode_threshold(0.7).as_deref(), Some("0.70"));
+    assert_eq!(encode_threshold(0.755).as_deref(), Some("0.755"));
+    let boundary = 1e-9_f64 / 100.0;
+    assert_eq!(
+        encode_threshold(boundary).as_deref(),
+        Some(format!("{boundary}").as_str())
+    );
+}

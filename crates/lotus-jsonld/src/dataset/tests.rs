@@ -171,3 +171,19 @@ fn empty_or_punctuation_only_taxon_falls_back_to_query_slug() {
         "punctuation-only taxon label must fall back to query slug"
     );
 }
+
+#[test]
+fn dataset_and_result_set_include_edam_topics_in_about() {
+    let expected = json!([
+        { "@type": "DefinedTerm", "@id": edam::TOPIC_SMALL_MOLECULES, "name": "Small molecules" },
+        { "@type": "DefinedTerm", "@id": edam::TOPIC_CHEMINFORMATICS, "name": "Cheminformatics" },
+        { "@type": "DefinedTerm", "@id": edam::TOPIC_METABOLOMICS, "name": "Metabolomics" },
+        { "@type": "DefinedTerm", "@id": edam::TOPIC_TAXONOMY, "name": "Taxonomy" },
+    ]);
+    assert_eq!(dataset_jsonld()["about"], expected);
+    let rows = rows();
+    assert_eq!(
+        result_set_jsonld(&set(&rows, "SELECT ?s WHERE {}"))["about"],
+        expected
+    );
+}

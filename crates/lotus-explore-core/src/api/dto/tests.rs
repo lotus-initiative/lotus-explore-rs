@@ -176,3 +176,44 @@ fn api_enums_convert_every_variant_into_domain_types() {
         ElementState::Excluded
     );
 }
+
+#[test]
+fn row_dto_converts_all_fields_into_compound_entry() {
+    let dto = RowDto {
+        compound_qid: "Q1".to_string(),
+        name: "Quercetin".to_string(),
+        inchikey: Some("REFJWTPEDVJJIY-UHFFFAOYSA-N".to_string()),
+        smiles: Some("O=C1C(O)=C(c2ccc(O)c(O)c2)Oc2cc(O)cc(O)c12".to_string()),
+        mass: Some(302.24),
+        formula: Some("C15H10O7".to_string()),
+        taxon_qid: "Q42".to_string(),
+        taxon_name: "Gentiana lutea".to_string(),
+        reference_qid: "Q99".to_string(),
+        ref_title: Some("A study".to_string()),
+        ref_doi: Some("10.1000/test".to_string()),
+        pub_year: Some(2024),
+        statement: Some("http://www.wikidata.org/entity/statement/S123".to_string()),
+    };
+
+    let entry = CompoundEntry::from(dto);
+    assert_eq!(entry.compound_qid.as_ref(), "Q1");
+    assert_eq!(entry.name.as_ref(), "Quercetin");
+    assert_eq!(
+        entry.inchikey.as_deref(),
+        Some("REFJWTPEDVJJIY-UHFFFAOYSA-N")
+    );
+    assert_eq!(
+        entry.smiles.as_deref(),
+        Some("O=C1C(O)=C(c2ccc(O)c(O)c2)Oc2cc(O)cc(O)c12")
+    );
+    assert_eq!(entry.mass, Some(302.24));
+    assert_eq!(entry.formula.as_deref(), Some("C15H10O7"));
+    assert_eq!(entry.taxon_qid.as_ref(), "Q42");
+    assert_eq!(entry.taxon_name.as_ref(), "Gentiana lutea");
+    assert_eq!(entry.reference_qid.as_ref(), "Q99");
+    assert_eq!(entry.reference_node.as_ref(), "");
+    assert_eq!(entry.ref_title.as_deref(), Some("A study"));
+    assert_eq!(entry.ref_doi.as_deref(), Some("10.1000/test"));
+    assert_eq!(entry.pub_year, Some(2024));
+    assert_eq!(entry.statement.as_deref(), Some("S123"));
+}

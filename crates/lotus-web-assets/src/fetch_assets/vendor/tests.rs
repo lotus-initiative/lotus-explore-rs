@@ -292,3 +292,10 @@ fn a_failed_asset_leaves_no_version_recorded() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn vendor_target_from_env_uses_expected_defaults() {
+    let target = VendorTarget::from_env();
+    assert_eq!(target.rdkit_metadata_url, RDKIT_LATEST_METADATA);
+    assert_eq!(target.github_base_url, GITHUB_BASE_URL);
+}
