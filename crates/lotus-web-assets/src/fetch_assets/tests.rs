@@ -22,22 +22,21 @@ fn a_failure_names_the_fetch_that_failed() {
         .timeout(std::time::Duration::from_millis(300))
         .build()
         .unwrap_or_else(|e| panic!("cannot build a client: {e}"));
-    let target = ketcher::KetcherTarget {
+    let vendor_target = vendor::VendorTarget {
+        root: dir.join("vendor"),
+        state_path: state,
+        rdkit_metadata_url: server.url("/rdkit.json"),
+        github_base_url: server.url("/github"),
+    };
+    let ketcher_target = ketcher::KetcherTarget {
         dir: dir.join("ketcher"),
         requested: "1.0.0".to_owned(),
         url: Some("http://127.0.0.1:1/none.zip".to_owned()),
     };
 
-    let message = run_with_vendor(
-        &client,
-        &dir.join("vendor"),
-        &state,
-        &server.url("/rdkit.json"),
-        &server.url("/github"),
-        &target,
-    )
-    .expect_err("mock upstream returns 503")
-    .to_string();
+    let message = run(&client, &vendor_target, &ketcher_target)
+        .expect_err("mock upstream returns 503")
+        .to_string();
     let _ = std::fs::remove_dir_all(&dir);
 
     assert!(

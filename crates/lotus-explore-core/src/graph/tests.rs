@@ -1072,3 +1072,25 @@ fn search_all_nodes_ranks_prefix_and_formula_matches_ahead_of_substrings() {
         Some(NodeKey::new(NodeKind::Compound, 11))
     );
 }
+
+#[test]
+fn compound_node_materializes_non_empty_label_and_falls_back_on_blank() {
+    let set = ColumnarResultSet::from_entries(&[
+        make_row("Q1", "Quercetin", "Q10", "Gentiana lutea", "Q100", None),
+        make_row("Q2", "   ", "Q10", "Gentiana lutea", "Q100", None),
+    ]);
+    let rows = all_rows(&set);
+    let model = build_graph(
+        &set,
+        &rows,
+        GraphProjection::CompoundTaxon,
+        GraphScope::Overview { max_nodes: 10 },
+    );
+
+    let label_for = |qid_num: u32| -> Option<&str> {
+        let idx = model.index_of(NodeKey::new(NodeKind::Compound, qid_num))?;
+        model.nodes.get(idx).map(|n| n.label.as_str())
+    };
+    assert_eq!(label_for(1), Some("Quercetin"));
+    assert_eq!(label_for(2), Some("Q2"));
+}

@@ -29,6 +29,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dir: PathBuf = args
         .next()
         .map_or_else(|| PathBuf::from(DEFAULT_WEB_PUBLIC_DIR), PathBuf::from);
+    run(&dir)
+}
+
+fn run(dir: &Path) -> Result<(), Box<dyn Error>> {
     let index = dir.join("index.html");
     let html = fs::read_to_string(&index)?;
 
@@ -43,7 +47,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             index.display()
         )
     })?;
-    let module = find_wasm_module(&dir, &glue).map_err(std::io::Error::other)?;
+    let module = find_wasm_module(dir, &glue).map_err(std::io::Error::other)?;
 
     // Reuse the prefix dx already wrote (it carries the --base-path) instead of
     // reconstructing it, so this stays correct for both `/` and `/<repo>`.

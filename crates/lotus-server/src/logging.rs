@@ -3,9 +3,20 @@
 //! Minimal stderr logger for the native HTTP API server, replacing
 //! `tracing-subscriber`.
 
-use std::io::Write as _;
-
 struct StderrLogger;
+
+fn format_record(out: &mut impl std::io::Write, enabled: bool, record: &log::Record<'_>) {
+    if !enabled {
+        return;
+    }
+    let _ = writeln!(
+        out,
+        "[{} {}] {}",
+        record.level(),
+        record.target(),
+        record.args()
+    );
+}
 
 impl log::Log for StderrLogger {
     fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
@@ -13,17 +24,8 @@ impl log::Log for StderrLogger {
     }
 
     fn log(&self, record: &log::Record<'_>) {
-        if !self.enabled(record.metadata()) {
-            return;
-        }
         let mut stderr = std::io::stderr().lock();
-        let _ = writeln!(
-            stderr,
-            "[{} {}] {}",
-            record.level(),
-            record.target(),
-            record.args()
-        );
+        format_record(&mut stderr, self.enabled(record.metadata()), record);
     }
 
     fn flush(&self) {}

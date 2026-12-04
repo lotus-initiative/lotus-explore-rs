@@ -36,6 +36,14 @@ use std::time::Duration;
 /// an unrelated reason.
 const TIMEOUT: Duration = Duration::from_secs(3);
 
+fn format_host_header(host: &str) -> String {
+    if host.contains(':') && !host.starts_with('[') {
+        format!("[{host}]")
+    } else {
+        host.to_owned()
+    }
+}
+
 /// `GET <path> HTTP/1.0` against `host:port`.
 ///
 /// HTTP/1.0 rather than 1.1 so the server closes the connection when it is
@@ -57,11 +65,7 @@ pub fn request(host: &str, port: u16, path: &str) -> std::io::Result<u16> {
             "invalid host or request path",
         ));
     }
-    let host_header = if host.contains(':') && !host.starts_with('[') {
-        format!("[{host}]")
-    } else {
-        host.to_owned()
-    };
+    let host_header = format_host_header(host);
     let addr = (host, port)
         .to_socket_addrs()?
         .next()

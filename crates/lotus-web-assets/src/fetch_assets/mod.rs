@@ -46,34 +46,24 @@ impl std::fmt::Display for FetchAssetsError {
 impl std::error::Error for FetchAssetsError {}
 
 /// Fetch everything the web client needs, stopping at the first failure.
-fn run(client: &Client, target: &ketcher::KetcherTarget) -> Result<(), FetchAssetsError> {
-    vendor::fetch_curation_assets(client).map_err(|e| FetchAssetsError::Vendor(e.to_string()))?;
-    ketcher::fetch_ketcher(client, target).map_err(|e| FetchAssetsError::Ketcher(e.to_string()))
-}
-
-#[cfg(test)]
-fn run_with_vendor(
+fn run(
     client: &Client,
-    vendor_root: &std::path::Path,
-    vendor_state: &std::path::Path,
-    rdkit_metadata_url: &str,
-    github_base_url: &str,
-    target: &ketcher::KetcherTarget,
+    vendor_target: &vendor::VendorTarget,
+    ketcher_target: &ketcher::KetcherTarget,
 ) -> Result<(), FetchAssetsError> {
-    vendor::fetch_curation_assets_from(
-        client,
-        vendor_root,
-        vendor_state,
-        rdkit_metadata_url,
-        github_base_url,
-    )
-    .map_err(|e| FetchAssetsError::Vendor(e.to_string()))?;
-    ketcher::fetch_ketcher(client, target).map_err(|e| FetchAssetsError::Ketcher(e.to_string()))
+    vendor::fetch_curation_assets(client, vendor_target)
+        .map_err(|e| FetchAssetsError::Vendor(e.to_string()))?;
+    ketcher::fetch_ketcher(client, ketcher_target)
+        .map_err(|e| FetchAssetsError::Ketcher(e.to_string()))
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = Client::builder().build()?;
-    run(&client, &ketcher::KetcherTarget::from_env())?;
+    run(
+        &client,
+        &vendor::VendorTarget::from_env(),
+        &ketcher::KetcherTarget::from_env(),
+    )?;
     Ok(())
 }
 

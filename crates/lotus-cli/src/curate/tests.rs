@@ -460,3 +460,72 @@ async fn curate_run_writes_output_file_atomically_in_nested_dir() {
     let written = std::fs::read_to_string(&output).expect("output file readable");
     assert!(written.contains("Quercetin\tCCO"));
 }
+
+#[tokio::test]
+async fn curate_run_with_err_respects_log_and_quiet_combinations() {
+    let dir = tempfile::TempDir::new().expect("tempdir");
+    let input = dir.path().join("findings.tsv");
+    std::fs::write(&input, "name\tsmiles\ttaxon\tdoi\nQuercetin\tCCO\t\t\n")
+        .expect("fixture writable");
+
+    for (log, quiet, expect_info, expect_debug) in [
+        (super::LogLevel::Info, false, true, false),
+        (super::LogLevel::Info, true, false, false),
+        (super::LogLevel::Debug, false, true, true),
+        (super::LogLevel::Debug, true, false, false),
+        (super::LogLevel::Error, false, false, false),
+    ] {
+        let output = dir.path().join(format!("out-{log:?}-{quiet}.txt"));
+        let args = CurateArgs {
+            input: Some(input.display().to_string()),
+            offline: true,
+            quiet,
+            format: super::ReportFormat::Tsv,
+            output: Some(output),
+            log,
+        };
+        let mut err = Vec::new();
+        let code = super::run_with_err(&args, &mut err)
+            .await
+            .expect("curate run_with_err succeeds");
+        assert_eq!(
+            format!("{code:?}"),
+            format!("{:?}", std::process::ExitCode::SUCCESS)
+        );
+        let stderr = String::from_utf8(err).expect("utf8 stderr");
+        assert_eq!(
+            stderr.contains("[info] curating"),
+            expect_info,
+            "log={log:?} quiet={quiet} stderr={stderr:?}"
+        );
+        assert_eq!(
+            stderr.contains("[debug] generated"),
+            expect_debug,
+            "log={log:?} quiet={quiet} stderr={stderr:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn curate_findings_online_converts_and_looks_up_rows() {
+    let http = lotus_search::testing::Scripted::new(vec![
+        (
+            200,
+            r#"{"results":[{"success":true,"output":"LFQSCWFLJHTTHZ-UHFFFAOYSA-N"}]}"#,
+        ),
+        (200, r#"{"results":[{"success":true,"output":"CCO"}]}"#),
+        (
+            200,
+            r#"{"results":[{"success":true,"output":"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3"}]}"#,
+        ),
+        (200, r#"{"results":{"bindings":[]}}"#),
+    ]);
+    let rows = super::curate_findings_online(&http, &[finding("CCO")])
+        .await
+        .expect("online curation succeeds");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        rows[0].inchikey.as_deref(),
+        Some("LFQSCWFLJHTTHZ-UHFFFAOYSA-N")
+    );
+}

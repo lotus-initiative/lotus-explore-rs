@@ -21,7 +21,10 @@ use report::write_report;
 use runner::{curate_findings, should_warn_about_unchecked, unchecked_count};
 
 #[cfg(test)]
-use runner::{collect_report_statements, convertible_smiles, curate_row, not_checked_row};
+use runner::{
+    collect_report_statements, convertible_smiles, curate_findings_online, curate_row,
+    not_checked_row,
+};
 
 /// What `curate` does with a set of rows.
 #[derive(Debug, clap::Args)]
@@ -99,6 +102,14 @@ pub struct CuratedReport {
 }
 
 pub async fn run(args: &CurateArgs) -> anyhow::Result<ExitCode> {
+    let mut stderr = io::stderr();
+    run_with_err(args, &mut stderr).await
+}
+
+pub async fn run_with_err(
+    args: &CurateArgs,
+    err: &mut (impl Write + Send),
+) -> anyhow::Result<ExitCode> {
     let input = match args.input.as_deref() {
         None | Some("-") => {
             let mut buffer = String::new();
@@ -111,7 +122,7 @@ pub async fn run(args: &CurateArgs) -> anyhow::Result<ExitCode> {
 
     let findings = lotus_curation::parse_tabular(&input)?;
     if findings.is_empty() {
-        eprintln!("lotus: no usable rows in the input");
+        let _ = writeln!(err, "lotus: no usable rows in the input");
         return Ok(ExitCode::FAILURE);
     }
 
@@ -125,18 +136,20 @@ pub async fn run(args: &CurateArgs) -> anyhow::Result<ExitCode> {
         .collect();
     let duplicates = total - unique.len();
     if duplicates > 0 {
-        eprintln!("lotus: {duplicates} duplicate row(s) ignored");
+        let _ = writeln!(err, "lotus: {duplicates} duplicate row(s) ignored");
     }
 
     if !args.quiet {
-        eprintln!(
+        let _ = writeln!(
+            err,
             "lotus: nothing has been submitted. These are statements for a \
              person to read and submit."
         );
     }
 
     if matches!(args.log, LogLevel::Info | LogLevel::Debug) && !args.quiet {
-        eprintln!(
+        let _ = writeln!(
+            err,
             "lotus: [info] curating {} unique row(s) (offline={})",
             unique.len(),
             args.offline
@@ -146,7 +159,8 @@ pub async fn run(args: &CurateArgs) -> anyhow::Result<ExitCode> {
     let report = curate_findings(&unique, args.offline).await?;
 
     if args.log == LogLevel::Debug && !args.quiet {
-        eprintln!(
+        let _ = writeln!(
+            err,
             "lotus: [debug] generated {} statement block(s)",
             report.statements.len()
         );
@@ -157,7 +171,7 @@ pub async fn run(args: &CurateArgs) -> anyhow::Result<ExitCode> {
     // this is every row.
     let unchecked = unchecked_count(&report);
     if should_warn_about_unchecked(unchecked, args.quiet) {
-        eprintln!("lotus: {unchecked} row(s) were not looked up");
+        let _ = writeln!(err, "lotus: {unchecked} row(s) were not looked up");
     }
 
     if let Some(path) = &args.output {

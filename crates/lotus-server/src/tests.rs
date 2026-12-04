@@ -23,12 +23,12 @@ use crate::{
     dto::{ExportUrlResponse, SearchRequest},
     export_urls,
     query_logic::{
-        apply_request, build_execution_query, build_execution_query_with,
-        resolve_search_inputs_with, resolve_taxon_with,
+        apply_request, build_execution_query, build_execution_query_with, resolve_search_inputs,
+        resolve_search_inputs_with, resolve_taxon_qid_cached, resolve_taxon_with,
     },
     state::{
         AppState, CachedExportResponse, export_inflight_cell, prune_cache, search_inflight_cell,
-        search_inflight_remove, taxon_cache_put,
+        search_inflight_guard, search_inflight_remove, taxon_cache_get, taxon_cache_put,
     },
 };
 use lotus_query::{self, ExportFormat};
@@ -1112,7 +1112,7 @@ fn a_wildcard_taxon_still_requires_an_occurrence() {
 /// A reference carrying SPARQL syntax or garbage text must be refused at the boundary.
 ///
 /// The builder gates on a QID's shape so nothing can inject into a `wd:` IRI,
-/// and `check_reference` ensures the API tells the caller its reference was
+/// and `validate_criteria` ensures the API tells the caller its reference was
 /// neither a QID nor a DOI rather than searching without the constraint.
 #[test]
 fn a_reference_carrying_sparql_syntax_is_refused() {
@@ -1953,4 +1953,157 @@ async fn unknown_v1_route_returns_json_not_found_error() {
         body["error"].is_string(),
         "unknown API route must return structured JSON error: {body}"
     );
+}
+
+#[test]
+fn apply_request_enables_formula_for_each_halogen_state_individually() {
+    use lotus_explore_core::api::dto::ApiElementState;
+
+    let base: SearchRequest = serde_json::from_str(r#"{"taxon":"*"}"#).expect("base req");
+    assert!(!apply_request(&base).expect("valid").formula_enabled);
+
+    for (f, cl, br, i) in [
+        (Some(ApiElementState::Required), None, None, None),
+        (None, Some(ApiElementState::Required), None, None),
+        (None, None, Some(ApiElementState::Required), None),
+        (None, None, None, Some(ApiElementState::Required)),
+    ] {
+        let mut req: SearchRequest = serde_json::from_str(r#"{"taxon":"*"}"#).expect("req");
+        req.f_state = f;
+        req.cl_state = cl;
+        req.br_state = br;
+        req.i_state = i;
+        let criteria = apply_request(&req).expect("valid halogen request");
+        assert!(criteria.formula_enabled);
+    }
+}
+
+#[tokio::test]
+async fn resolve_taxon_qid_cached_caches_non_empty_keys_only() {
+    let state = AppState::new(&test_config());
+
+    let wildcard = resolve_taxon_qid_cached(&state, "*".to_string())
+        .await
+        .expect("wildcard resolves offline");
+    assert_eq!(wildcard, (Some("*".to_string()), None));
+    assert_eq!(
+        taxon_cache_get(&state, "*"),
+        Some((Some("*".to_string()), None))
+    );
+
+    let blank = resolve_taxon_qid_cached(&state, "   ".to_string())
+        .await
+        .expect("blank resolves offline");
+    assert_eq!(blank, (None, None));
+    assert_eq!(taxon_cache_get(&state, ""), None);
+}
+
+#[tokio::test]
+async fn resolve_taxon_with_and_inputs_map_non_not_found_parse_errors_to_bad_gateway() {
+    #[derive(Clone)]
+    struct NonUtf8Http;
+
+    struct NonUtf8Response;
+
+    impl lotus_search::HttpResponse for NonUtf8Response {
+        fn status(&self) -> u16 {
+            200
+        }
+
+        fn bytes(
+            self,
+        ) -> impl std::future::Future<
+            Output = Result<lotus_search::ResponseBody, lotus_search::FetchError>,
+        > {
+            std::future::ready(Ok(lotus_search::ResponseBody::from_static(b"\xff\xfe")))
+        }
+
+        fn text(
+            self,
+        ) -> impl std::future::Future<Output = Result<String, lotus_search::FetchError>> {
+            std::future::ready(Err(lotus_search::FetchError::Parse("non-utf8".into())))
+        }
+    }
+
+    impl lotus_search::Http for NonUtf8Http {
+        type Response = NonUtf8Response;
+
+        fn post(
+            &self,
+            _endpoint: &str,
+            _accept: &str,
+            _body: String,
+        ) -> impl std::future::Future<Output = Result<Self::Response, lotus_search::FetchError>>
+        {
+            std::future::ready(Ok(NonUtf8Response))
+        }
+
+        fn get(
+            &self,
+            _url: &str,
+            _accept: &str,
+        ) -> impl std::future::Future<Output = Result<Self::Response, lotus_search::FetchError>>
+        {
+            std::future::ready(Ok(NonUtf8Response))
+        }
+    }
+
+    let http = NonUtf8Http;
+    let taxon_err = resolve_taxon_with(&http, "Gentiana lutea")
+        .await
+        .expect_err("non-UTF-8 taxon response must fail");
+    assert_eq!(taxon_err.status, StatusCode::BAD_GATEWAY);
+
+    let doi_criteria = lotus_model::SearchCriteria {
+        taxon: "*".into(),
+        reference: "10.1234/test".into(),
+        ..lotus_model::SearchCriteria::up_to_year(crate::clock::current_year())
+    };
+    let ref_err = resolve_search_inputs_with(&http, &doi_criteria)
+        .await
+        .expect_err("non-UTF-8 reference response must fail");
+    assert_eq!(ref_err.status, StatusCode::BAD_GATEWAY);
+
+    let qid_criteria = lotus_model::SearchCriteria {
+        taxon: "*".into(),
+        reference: "Q23118".into(),
+        ..lotus_model::SearchCriteria::up_to_year(crate::clock::current_year())
+    };
+    let resolved = resolve_search_inputs(&qid_criteria)
+        .await
+        .expect("QID reference resolves without HTTP");
+    assert_eq!(resolved.reference_qid.as_deref(), Some("Q23118"));
+}
+
+#[test]
+fn inflight_guard_finish_and_drop_respect_active_followers_and_stale_cells() {
+    use std::sync::Arc;
+
+    let state = AppState::new(&test_config());
+
+    // 1. `finish()` removes the entry even while a follower still holds a guard.
+    let g1 = search_inflight_guard(&state, "k1").expect("leader");
+    let g2 = search_inflight_guard(&state, "k1").expect("follower");
+    assert!(g1.is_leader());
+    assert!(!g2.is_leader());
+    g1.finish();
+
+    let g3 = search_inflight_guard(&state, "k1").expect("new leader after finish");
+    assert!(g3.is_leader());
+    assert!(!Arc::ptr_eq(g3.cell(), g2.cell()));
+    // Dropping stale follower `g2` must not remove `g3`'s newer cell.
+    drop(g2);
+    let g4 = search_inflight_guard(&state, "k1").expect("follower of g3");
+    assert!(!g4.is_leader());
+    assert!(Arc::ptr_eq(g4.cell(), g3.cell()));
+    drop(g4);
+    g3.finish();
+
+    // 2. Dropping a leader without `finish()` keeps the cell while another guard holds it.
+    let d1 = search_inflight_guard(&state, "k2").expect("leader d1");
+    let d2 = search_inflight_guard(&state, "k2").expect("follower d2");
+    drop(d1);
+    let d3 = search_inflight_guard(&state, "k2").expect("coalesced d3");
+    assert!(!d3.is_leader());
+    assert!(Arc::ptr_eq(d3.cell(), d2.cell()));
 }

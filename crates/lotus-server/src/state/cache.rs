@@ -231,3 +231,7 @@ fn prune_cache_at<V, F>(
         cache.remove(&oldest_key);
     }
 }
+
+#[cfg(test)]
+#[path = "cache/tests.rs"]
+mod tests;

@@ -218,46 +218,57 @@ fn write_state(path: &Path, state: &BTreeMap<String, String>) -> io::Result<()> 
     fs::write(path, render_state(state))
 }
 
+/// Where to put the vendored curation assets and resolve their versions from.
+#[derive(Clone, Debug)]
+pub struct VendorTarget {
+    /// Root directory under which `rdkit/` and `scholia/` are placed.
+    pub root: PathBuf,
+    /// State file recording the cached versions.
+    pub state_path: PathBuf,
+    /// Metadata endpoint for resolving `@rdkit/rdkit@latest`.
+    pub rdkit_metadata_url: String,
+    /// Base URL for resolving GitHub refs.
+    pub github_base_url: String,
+}
+
+impl VendorTarget {
+    /// Read the settings this binary is documented to honour.
+    #[must_use]
+    pub fn from_env() -> Self {
+        Self {
+            root: PathBuf::from(setting("CURATION_ASSET_DIR", DEFAULT_CURATION_DIR)),
+            state_path: PathBuf::from(setting("CURATION_ASSET_STATE", DEFAULT_CURATION_STATE)),
+            rdkit_metadata_url: RDKIT_LATEST_METADATA.to_owned(),
+            github_base_url: GITHUB_BASE_URL.to_owned(),
+        }
+    }
+}
+
 /// Fetch `RDKit` and Citation.js unless they are already cached at the current
 /// version.
 ///
 /// # Errors
 /// Returns the first version-resolution, transport or filesystem failure.
-pub fn fetch_curation_assets(client: &Client) -> Result<(), Box<dyn std::error::Error>> {
-    let root = PathBuf::from(setting("CURATION_ASSET_DIR", DEFAULT_CURATION_DIR));
-    let state_path = PathBuf::from(setting("CURATION_ASSET_STATE", DEFAULT_CURATION_STATE));
-    fetch_curation_assets_from(
-        client,
-        &root,
-        &state_path,
-        RDKIT_LATEST_METADATA,
-        GITHUB_BASE_URL,
-    )
-}
-
-pub(crate) fn fetch_curation_assets_from(
+pub fn fetch_curation_assets(
     client: &Client,
-    root: &Path,
-    state_path: &Path,
-    rdkit_metadata_url: &str,
-    github_base_url: &str,
+    target: &VendorTarget,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let rdkit_version = resolve_metadata_version(
         client,
-        rdkit_metadata_url,
+        &target.rdkit_metadata_url,
         &setting("RDKIT_VERSION", "latest"),
     )?;
     let citation_commit = resolve_github_ref(
         client,
-        github_base_url,
+        &target.github_base_url,
         SCHOLIA_REPO,
         &setting("CITATION_JS_REF", "main"),
     )?;
-    let mut state =
-        fs::read_to_string(state_path).map_or_else(|_| BTreeMap::new(), |raw| parse_state(&raw));
+    let mut state = fs::read_to_string(&target.state_path)
+        .map_or_else(|_| BTreeMap::new(), |raw| parse_state(&raw));
 
     for asset in assets(rdkit_version, citation_commit) {
-        asset.refresh(client, root, &mut state, state_path)?;
+        asset.refresh(client, &target.root, &mut state, &target.state_path)?;
     }
     Ok(())
 }

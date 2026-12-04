@@ -110,3 +110,28 @@ fn gateway_timeout_and_capitalized_429_timeout_are_not_retried_as_rate_limit() {
         assert!(!kind.is_retryable(), "{err:?}");
     }
 }
+
+#[test]
+fn http_429_without_timeout_or_slow_down_classifies_as_rate_limit() {
+    let kind = classify_transport_error(&RepositoryError::Http {
+        status: 429,
+        body: "please retry later".to_string(),
+    });
+    assert_eq!(kind, TransportFailureKind::RateLimit);
+}
+
+#[test]
+fn parse_error_timeout_and_rate_limit_branches_are_distinct() {
+    assert_eq!(
+        classify_transport_error(&RepositoryError::parse("query timeout while streaming")),
+        TransportFailureKind::QueryTooExpensive
+    );
+    assert_eq!(
+        classify_transport_error(&RepositoryError::parse("query queue is full")),
+        TransportFailureKind::RateLimit
+    );
+    assert_eq!(
+        classify_transport_error(&RepositoryError::parse("rate limit timeout exceeded")),
+        TransportFailureKind::RateLimit
+    );
+}

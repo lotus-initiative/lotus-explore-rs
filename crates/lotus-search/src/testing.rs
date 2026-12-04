@@ -317,29 +317,25 @@ impl crate::BodyChunks for ScriptedChunks {
 /// A hand-rolled decoder, because the alternative is a URL-decoding dependency
 /// in the test tree to save six lines here.
 ///
-/// Written as "take one decoded byte off the front" rather than as an index
-/// stepped by hand, because a step written wrong -- backwards, or by nothing --
-/// does not fail, it loops forever, and a test double that hangs takes the test
-/// using it down as a timeout rather than a failure.
+/// Inlined rather than calling a helper returning `(u8, &[u8])`: a helper can
+/// be mutated to return a non-shrinking slice, and a `while let` over it would
+/// loop forever and exhaust memory instead of failing.
 fn decode(body: &str) -> String {
     let mut rest = body.strip_prefix("query=").unwrap_or(body).as_bytes();
     let mut out = Vec::with_capacity(rest.len());
-    while let Some((byte, tail)) = split_decoded(rest) {
-        out.push(byte);
-        rest = tail;
+    while let Some((&first, tail)) = rest.split_first() {
+        if first == b'%'
+            && let [hi, lo, after @ ..] = tail
+            && let Some(byte) = hex_byte(*hi, *lo)
+        {
+            out.push(byte);
+            rest = after;
+        } else {
+            out.push(if first == b'+' { b' ' } else { first });
+            rest = tail;
+        }
     }
     String::from_utf8_lossy(&out).into_owned()
-}
-
-/// The first decoded byte of `encoded`, and what follows it.
-fn split_decoded(encoded: &[u8]) -> Option<(u8, &[u8])> {
-    if let [b'%', hi, lo, tail @ ..] = encoded
-        && let Some(byte) = hex_byte(*hi, *lo)
-    {
-        return Some((byte, tail));
-    }
-    let (&first, tail) = encoded.split_first()?;
-    Some((if first == b'+' { b' ' } else { first }, tail))
 }
 
 /// The byte two hex digits spell, or `None` if either is not one.

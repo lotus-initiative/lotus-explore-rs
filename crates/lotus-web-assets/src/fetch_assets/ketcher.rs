@@ -67,7 +67,8 @@ fn is_unused_entry(name: &str) -> bool {
 /// This is the zip-slip guard. `fetch-assets` runs with the developer's
 /// privileges, so a `..` segment in a downloaded release would otherwise write
 /// anywhere on the machine.
-const MAX_EXTRACTED_BYTES: u64 = 256 * 1024 * 1024;
+// 256 MiB
+const MAX_EXTRACTED_BYTES: u64 = 268_435_456;
 
 fn is_unsafe_entry_path(relative: &str) -> bool {
     let has_drive_prefix = relative.len() >= 2
@@ -176,6 +177,14 @@ fn extract(
     archive: &mut ZipArchive<Cursor<Vec<u8>>>,
     dest: &Path,
 ) -> Result<Tally, Box<dyn std::error::Error>> {
+    extract_with_limit(archive, dest, MAX_EXTRACTED_BYTES)
+}
+
+fn extract_with_limit(
+    archive: &mut ZipArchive<Cursor<Vec<u8>>>,
+    dest: &Path,
+    max_bytes: u64,
+) -> Result<Tally, Box<dyn std::error::Error>> {
     // `ZipFile::name()` now surfaces name-decoding errors as a `Result`, so every
     // read of an entry's name is `?`-ed. Collecting names first keeps the
     // common-prefix pass separate from the write pass (zip 8 did the same two
@@ -213,16 +222,14 @@ fn extract(
             continue;
         };
         fs::create_dir_all(parent)?;
-        let remaining = MAX_EXTRACTED_BYTES.saturating_sub(total_written);
+        let remaining = max_bytes.saturating_sub(total_written);
         let mut limited = io::Read::take(&mut file, remaining.saturating_add(1));
         let mut out = BufWriter::new(fs::File::create(&out_path)?);
         let written = io::copy(&mut limited, &mut out)?;
         out.flush()?;
         total_written = total_written.saturating_add(written);
-        if total_written > MAX_EXTRACTED_BYTES {
-            return Err(
-                format!("archive exceeds {MAX_EXTRACTED_BYTES} byte extraction limit").into(),
-            );
+        if total_written > max_bytes {
+            return Err(format!("archive exceeds {max_bytes} byte extraction limit").into());
         }
         tally.record_extracted();
     }
