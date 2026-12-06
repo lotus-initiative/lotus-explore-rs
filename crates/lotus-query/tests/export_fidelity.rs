@@ -52,7 +52,8 @@ fn full_row() -> CompoundEntry {
 }
 
 /// A second row for the same compound, so interning and the "first write wins"
-/// rule in [`SparseStrings`] are exercised rather than trivially satisfied.
+/// rule in [`SparseStrings`] (whose interning index is frozen on build) are
+/// exercised rather than trivially satisfied.
 fn second_occurrence() -> CompoundEntry {
     CompoundEntry {
         compound_qid: arc("Q3613679"),
