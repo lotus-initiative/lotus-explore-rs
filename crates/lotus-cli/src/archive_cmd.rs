@@ -13,13 +13,16 @@ use crate::zenodo;
 ///
 /// Returns the canonical string or a clap-style error ready for `anyhow`.
 pub fn validate_source_code_url(url: &str) -> anyhow::Result<String> {
+    if url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        anyhow::bail!("SOURCE_CODE_URL must not contain whitespace or control characters");
+    }
     let Some(rest) = url.strip_prefix("https://") else {
         anyhow::bail!("SOURCE_CODE_URL must be an https URL");
     };
     let authority = rest.split('/').next().unwrap_or("");
     let host = authority.split(':').next().unwrap_or("");
-    if authority.is_empty() || host.is_empty() || authority.chars().any(char::is_whitespace) {
-        anyhow::bail!("SOURCE_CODE_URL must include a non-empty host");
+    if authority.is_empty() || host.is_empty() || authority.contains('@') {
+        anyhow::bail!("SOURCE_CODE_URL must include a non-empty host without userinfo");
     }
     let Some((_, revision)) = url.rsplit_once("/commit/") else {
         anyhow::bail!("SOURCE_CODE_URL must have a /commit/<sha> suffix");
@@ -198,7 +201,11 @@ pub fn root_deposition_id_from(
 
 /// Parse a raw string as a Zenodo root deposition ID.
 pub fn parse_deposition_id(value: &str) -> anyhow::Result<Option<zenodo::DepositionId>> {
-    let id: u64 = value
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let id: u64 = trimmed
         .parse()
         .map_err(|_| anyhow::anyhow!("ZENODO_ROOT_DEPOSITION_ID is not a valid deposition ID"))?;
     if id == 0 {

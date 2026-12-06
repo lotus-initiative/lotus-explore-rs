@@ -73,8 +73,8 @@ impl ZenodoClient {
         if !base_url.starts_with("http://") && !base_url.starts_with("https://") {
             bail!("Zenodo base URL must start with http:// or https://");
         }
-        let token = token.into();
-        if token.trim().is_empty() {
+        let token = token.into().trim().to_string();
+        if token.is_empty() {
             bail!("Zenodo API token must not be empty");
         }
         let http = reqwest::Client::builder()
@@ -145,6 +145,25 @@ impl ZenodoClient {
 
 const fn is_transient_status(code: u16) -> bool {
     matches!(code, 429 | 500..=599)
+}
+
+pub(super) fn ensure_same_origin(base_url: &str, target_url: &str) -> anyhow::Result<()> {
+    let base = reqwest::Url::parse(base_url)
+        .with_context(|| format!("invalid Zenodo base URL: {base_url}"))?;
+    let target = reqwest::Url::parse(target_url)
+        .with_context(|| format!("invalid Zenodo response URL: {target_url}"))?;
+    if !target.username().is_empty() || target.password().is_some() {
+        bail!("Zenodo response URL {target_url:?} must not include userinfo");
+    }
+    if base.scheme() != target.scheme()
+        || base.host_str() != target.host_str()
+        || base.port_or_known_default() != target.port_or_known_default()
+    {
+        bail!(
+            "Zenodo response URL {target_url:?} origin does not match configured base URL {base_url:?}"
+        );
+    }
+    Ok(())
 }
 
 pub(super) fn read_non_empty_env(

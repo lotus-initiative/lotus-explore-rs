@@ -543,3 +543,62 @@ async fn send_with_retries_retries_dropped_socket_and_errors_when_unreachable() 
         .expect_err("unreachable endpoint must fail");
     assert!(format!("{err:#}").contains("failed"), "{err:#}");
 }
+
+#[tokio::test]
+async fn trimmed_token_is_sent_and_cross_origin_bucket_is_refused() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let upload_path = dir.path().join("archive.tar.gz");
+    std::fs::write(&upload_path, b"payload").expect("write upload");
+
+    let (base, recorded) = spawn_mock_server(move |req, _| {
+        if req.method == "POST" && req.path == "/api/deposit/depositions" {
+            return (
+                201,
+                r#"{"id":10,"submitted":false,"files":[],"links":{"bucket":"http://evil.invalid/api/files/10"}}"#.to_string(),
+            );
+        }
+        if req.method == "PUT" && req.path == "/api/deposit/depositions/10" {
+            return (
+                200,
+                r#"{"id":10,"submitted":false,"files":[],"links":{"bucket":"http://evil.invalid/api/files/10"}}"#.to_string(),
+            );
+        }
+        (404, "unexpected".to_string())
+    })
+    .await;
+
+    let client = ZenodoClient::with_base_url(base, "  trimmed-tok \n")
+        .expect("client")
+        .with_fast_timings();
+    let meta = DepositMetadata {
+        title: "LOTUS Archive".to_string(),
+        upload_type: "dataset",
+        publication_date: "2026-01-15".to_string(),
+        description_html: "<p>Desc</p>".to_string(),
+        creators: vec![Creator {
+            name: "LOTUS".to_string(),
+        }],
+        access_right: "open",
+        license: "cc-by-4.0",
+        keywords: vec!["LOTUS".to_string()],
+        related_identifiers: vec![],
+        communities: vec![],
+    };
+    let uploads =
+        prepare_uploads([("archive.tar.gz".to_string(), upload_path.as_path())]).expect("uploads");
+
+    let err = client
+        .publish_dataset(None, &meta, &uploads)
+        .await
+        .expect_err("cross-origin bucket URL must be rejected");
+    let msg = format!("{err:#}");
+    assert!(
+        msg.contains("origin") || msg.contains("host"),
+        "expected origin mismatch error before any request to evil host, got: {msg}"
+    );
+    let sent = recorded.lock().expect("lock");
+    assert_eq!(
+        sent.first().and_then(|r| r.auth.as_deref()),
+        Some("Bearer trimmed-tok")
+    );
+}

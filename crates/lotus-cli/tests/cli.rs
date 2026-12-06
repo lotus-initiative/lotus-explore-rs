@@ -282,7 +282,7 @@ fn a_similarity_cutoff_outside_the_unit_interval_is_rejected() {
         ])
         .assert()
         .code(1)
-        .stderr_contains("0..=1");
+        .stderr_contains("(0, 1]");
 }
 
 #[test]

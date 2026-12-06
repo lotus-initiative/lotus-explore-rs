@@ -480,3 +480,28 @@ async fn archive_with_handles_dry_run_env_and_upstream_errors() {
         "expected archive failed prefix: {err_upstream}"
     );
 }
+
+#[test]
+fn validate_source_code_url_rejects_userinfo_and_control_whitespace() {
+    assert!(
+        validate_source_code_url(&format!(
+            "https://user:pw@github.com/org/repo/commit/{VALID_SHA}"
+        ))
+        .is_err()
+    );
+    assert!(
+        validate_source_code_url(&format!("https://github.com/org/repo\n/commit/{VALID_SHA}"))
+            .is_err()
+    );
+}
+
+#[test]
+fn parse_deposition_id_trims_and_treats_blank_as_none() {
+    assert_eq!(parse_deposition_id("   ").expect("blank is none"), None);
+    assert_eq!(
+        parse_deposition_id(" 42 ")
+            .expect("trimmed numeric")
+            .map(|id| id.0),
+        Some(42)
+    );
+}

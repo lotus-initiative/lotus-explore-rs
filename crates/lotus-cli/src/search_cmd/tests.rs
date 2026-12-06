@@ -38,7 +38,7 @@ const COUNTS_CSV: &str = "n_compounds,n_taxa,n_references,n_entries,n_entries_un
 async fn search_with_rejects_invalid_threshold_and_invalid_year_range() {
     let http = Scripted::new(vec![]);
 
-    for bad in [-0.1, 1.1, f64::NAN] {
+    for bad in [-0.1, 0.0, 1.1, f64::NAN] {
         let mut args = parse_search_args(&["--taxon", "*"]);
         args.threshold = bad;
         let mut out = Vec::new();
@@ -245,5 +245,26 @@ async fn search_with_err_emits_debug_sparql_only_at_debug_level() {
     assert!(
         !stderr_info.contains("[debug] SPARQL:"),
         "info log must not include debug SPARQL: {stderr_info}"
+    );
+}
+
+#[tokio::test]
+async fn search_with_err_captures_explain_pre_resolution_notice() {
+    let http = Scripted::new(vec![]);
+    let mut out = Vec::new();
+    let mut err = Vec::new();
+    let code = search_with_err(
+        parse_search_args(&["--structure", "aspirin", "--explain"]),
+        &http,
+        &mut out,
+        &mut err,
+    )
+    .await
+    .expect("explain must succeed offline");
+    assert_eq!(code, ExitCode::SUCCESS);
+    let notice = String::from_utf8(err).expect("utf8 err");
+    assert!(
+        notice.contains("before the structure is resolved"),
+        "expected pre-resolution explain warning on err writer, got: {notice}"
     );
 }
