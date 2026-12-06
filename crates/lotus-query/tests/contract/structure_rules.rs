@@ -49,7 +49,16 @@ fn every_shape() -> Vec<(String, String)> {
         ),
         (
             "taxon + structure".into(),
-            structure_search_query("c1ccccc1", SmilesSearchType::Similarity, 0.4, None),
+            structure_search_query(
+                "c1ccccc1",
+                SmilesSearchType::Similarity,
+                0.4,
+                Some("Q21754"),
+            ),
+        ),
+        (
+            "wildcard taxon + structure".into(),
+            structure_search_query("c1ccccc1", SmilesSearchType::Similarity, 0.4, Some("*")),
         ),
         (
             "structure only".into(),

@@ -5,7 +5,6 @@
 //! transport instead of the network.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
 
 use lotus_search::testing::Scripted;
 use lotus_search::{Endpoint, Service};
@@ -80,10 +79,9 @@ fn options() -> PipelineOptions<'static> {
     }
 }
 
-/// A temp dir whose path outlives the call, for writing the returned CSV
-/// strings to disk (keeps `tempfile` exercised and tests real file I/O).
-fn out_dir() -> PathBuf {
-    tempfile::TempDir::new().expect("temp dir").keep()
+/// A temp dir owned by the test, removed when dropped.
+fn out_dir() -> tempfile::TempDir {
+    tempfile::TempDir::new().expect("temp dir")
 }
 
 #[tokio::test]
@@ -129,7 +127,7 @@ Q3000,The title,10.1/a,999,PMC1,2026-01-01,http://www.wikidata.org/entity/Q50,Jo
 
     // Writing the returned strings to disk works end to end.
     let dir = out_dir();
-    let frozen_path = dir.join("frozen.csv");
+    let frozen_path = dir.path().join("frozen.csv");
     std::fs::write(&frozen_path, &frozen_csv).expect("write frozen.csv");
     assert!(frozen_path.exists());
 }

@@ -10,18 +10,11 @@
 // A test reporting a bad capture is reporting, not panicking on library input.
 #![allow(clippy::expect_used)]
 
-/// A response that ended with the notice, and one that did not.
-const CAPTURED: &[(&str, &str, bool)] = &[];
-
 #[test]
+#[ignore = "requires LOTUS_TRUNCATION_CAPTURES directory of captured endpoint responses"]
 fn captured_responses_are_read_from_the_environment() {
-    // The bodies are 194-326 MB each and are not checked in. Point this at a
-    // directory of captures to re-verify; with none set, there is nothing to do
-    // and that is not a failure.
-    let Ok(dir) = std::env::var("LOTUS_TRUNCATION_CAPTURES") else {
-        assert!(CAPTURED.is_empty(), "no captures configured");
-        return;
-    };
+    let dir = std::env::var("LOTUS_TRUNCATION_CAPTURES")
+        .expect("LOTUS_TRUNCATION_CAPTURES must be set when running ignored capture check");
     for entry in std::fs::read_dir(dir).expect("capture directory is readable") {
         let path = entry.expect("readable entry").path();
         let bytes = std::fs::read(&path).expect("readable capture");

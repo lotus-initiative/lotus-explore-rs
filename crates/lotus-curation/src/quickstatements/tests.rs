@@ -348,12 +348,11 @@ fn quickstatements_statements_preserve_smiles_and_escape_delimiters() {
 
 #[test]
 fn qs_mass_statement_includes_smiles_reference() {
-    // Mass statement should include S887 reference "inferred from SMILES" (Q113907573)
     let stmt = qs_mass_statement("LAST", 495.20268);
-    assert!(stmt.contains("P2067"));
-    assert!(stmt.contains("U483261"));
-    assert!(stmt.contains("S887"));
-    assert!(stmt.contains("Q113907573"));
+    assert_eq!(
+        stmt, "LAST|P2067|+495.202680U483261|S887|Q113907573",
+        "mass statement must format 6 decimals with Da unit and S887 reference"
+    );
 }
 
 #[test]

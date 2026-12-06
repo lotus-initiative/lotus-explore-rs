@@ -561,12 +561,17 @@ fn the_preamble_is_written_exactly_once_and_before_the_data() {
                 out.starts_with(&header),
                 "{format:?}: and it comes before the data:\n{out}"
             );
+        } else if format == ExportFormat::Json {
+            assert_eq!(
+                out.matches("\"head\"").count(),
+                1,
+                "{format:?}: the preamble is written exactly once:\n{out}"
+            );
         } else {
-            // Both other formats open with a single top-level element; running
-            // the preamble twice would produce two documents concatenated.
-            assert!(
-                !out.contains("head\n\nhead") && out.matches("\"head\"").count() <= 2,
-                "{format:?}: the preamble is not repeated:\n{out}"
+            assert_eq!(
+                out.matches("@prefix wd:").count(),
+                1,
+                "{format:?}: the Turtle preamble is written exactly once:\n{out}"
             );
         }
     }

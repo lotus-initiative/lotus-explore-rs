@@ -159,20 +159,11 @@ fn the_count_query_agrees_with_a_local_count_on_the_whole_set() {
 }
 
 #[test]
-fn counting_local_rows_cannot_reproduce_the_raw_entry_count() {
-    // A caller that only has deduplicated rows cannot recover `n_entries`: the
-    // dedup happened during parsing. The counts query or the capped reader is
-    // the only route to the true total.
+fn counting_local_rows_matches_raw_entry_count_and_tracks_unique_count() {
     let rows = parse_compounds_csv(&fixture("compounds.csv"), 100).expect("valid CSV");
-    // The same arithmetic, spelled out: a caller holding deduplicated rows cannot
-    // recover the raw count. `from_entries` said this and
-    // was only used here, so it is written down rather than called.
     let local = DatasetStats::from_entries(&rows);
     let reported = parse_counts_csv(&fixture("counts.csv")).expect("valid CSV");
 
-    // Counting local rows now reproduces the endpoint's raw count, because the rows
-    // are no longer deduplicated on the way in -- which is what this test used to
-    // say was impossible. The distinct count still separates them.
     assert_eq!(local.n_entries, 4, "the raw count");
     assert_eq!(reported.n_entries, 4, "the endpoint's count");
     assert_eq!(local.n_compounds, reported.n_compounds);

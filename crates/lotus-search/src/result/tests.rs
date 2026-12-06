@@ -86,17 +86,17 @@ fn a_note_explains_itself() {
 
     let ambiguous = TaxonNote::Ambiguous {
         candidates: vec![
-            "Gentiana lutea (Q16521)".to_string(),
-            "Gentiana (Q21754)".to_string(),
+            "Gentiana lutea (Q16531)".to_string(),
+            "Gentiana (Q31754)".to_string(),
         ],
     }
     .to_string();
     assert!(
-        ambiguous.contains('2'),
+        ambiguous.contains("(2)"),
         "an ambiguity has to say how many matched: {ambiguous}"
     );
     assert!(
-        ambiguous.contains("Gentiana lutea (Q16521)"),
+        ambiguous.contains("Gentiana lutea (Q16531)"),
         "and name them: {ambiguous}"
     );
 }

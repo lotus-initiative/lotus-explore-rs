@@ -9,17 +9,6 @@ fn classify_sparql_exception(json: &Value) -> SparqlErrorClass {
     classify_sparql_error_text(json.get("exception").and_then(|e| e.as_str()).unwrap_or(""))
 }
 
-fn is_retryable(class: SparqlErrorClass) -> bool {
-    matches!(
-        class,
-        SparqlErrorClass::CacheConflict | SparqlErrorClass::RateLimit | SparqlErrorClass::Unknown
-    )
-}
-
-fn should_backoff(class: SparqlErrorClass) -> bool {
-    matches!(class, SparqlErrorClass::RateLimit)
-}
-
 #[test]
 fn classify_sparql_exception_maps_known_error_shapes() {
     assert_eq!(
@@ -52,17 +41,6 @@ fn classify_sparql_error_text_detects_qlever_parser_messages() {
         ),
         SparqlErrorClass::QuerySyntax
     );
-}
-
-#[test]
-fn retryability_helpers_match_classification_contract() {
-    assert!(is_retryable(SparqlErrorClass::CacheConflict));
-    assert!(is_retryable(SparqlErrorClass::RateLimit));
-    assert!(is_retryable(SparqlErrorClass::Unknown));
-    assert!(!is_retryable(SparqlErrorClass::QuerySyntax));
-    assert!(!is_retryable(SparqlErrorClass::NoResults));
-    assert!(should_backoff(SparqlErrorClass::RateLimit));
-    assert!(!should_backoff(SparqlErrorClass::CacheConflict));
 }
 
 /// Each message carries exactly one of the phrases a class is recognised by,
