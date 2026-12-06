@@ -44,7 +44,7 @@ use args::{Cli, Command};
 #[cfg(test)]
 use archive_cmd::{
     archive, archive_filename, archive_upload_paths, dry_run_zenodo, parse_deposition_id,
-    publish_to_zenodo, validate_source_code_url, write_archive_files, zenodo_metadata,
+    validate_source_code_url, write_archive_files, zenodo_metadata,
 };
 #[cfg(test)]
 use args::{ArchiveArgs, Range, SearchArgs};
