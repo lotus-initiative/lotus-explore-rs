@@ -63,7 +63,7 @@ fn the_root_comes_from_the_prefixed_argument() {
         "an empty root must fail"
     );
     assert!(
-        Options::parse(&args(&["--chekc"])).is_err(),
+        Options::parse(&args(&["--bogus"])).is_err(),
         "an unknown flag must fail"
     );
 }

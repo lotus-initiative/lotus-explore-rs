@@ -155,7 +155,7 @@ fn unknown_flag_exits_nonzero_and_writes_no_files() {
     let root = TempRoot::new("unknown-flag");
     let output = Command::new(BIN)
         .arg(format!("--root={}", root.path().display()))
-        .arg("--chekc")
+        .arg("--bogus")
         .output()
         .expect("emit-metadata runs");
     assert!(

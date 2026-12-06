@@ -8,7 +8,7 @@ Taxon searches expand a seed QID across enabled nomenclatural relations (`P1420`
 
 ## Decision
 
-Keep the two-step single-query subquery form (`SELECT DISTINCT ?root` expansion followed by `?t (wdt:P171*) ?root`) as the sole implementation, and remove the unused `compounds_by_taxon_query_with_resolved_closure` and `export_query` builders.
+Keep the two-step single-query subquery form (`SELECT DISTINCT ?root` expansion followed by `?t (wdt:P171*) ?root`) as the sole implementation, and omit speculative pre-resolved-closure and separate export-query builder variants.
 
 ## Consequences
 
@@ -18,4 +18,4 @@ Keep the two-step single-query subquery form (`SELECT DISTINCT ?root` expansion 
 ## Alternatives Rejected
 
 - **Interleaved single property path:** Rejected for incorrect semantics and verified loss of 79 compounds on `Q21754`.
-- **Inlined `VALUES` closure at query-build time:** Rejected for introducing a network dependency, cache-key coupling to closure state at time T, and dead speculative API surface (`compounds_by_taxon_query_with_resolved_closure`).
+- **Inlined `VALUES` closure at query-build time:** Rejected for introducing a network dependency, cache-key coupling to closure state at time T, and dead speculative API surface.

@@ -373,7 +373,8 @@ override the other subcommands use.
 
 By default, `lotus archive` writes the three files and exits without contacting
 Zenodo. Real publishing requires `--publish` **and** the `ZENODO_TOKEN`
-environment variable; CI never sets either.
+environment variable; `archive.yml` only enables both when manually dispatched
+with `publish=true` and `secrets.ZENODO_TOKEN`.
 
 `--publish --dry-run` validates the Zenodo metadata and upload plan — checking
 that `SOURCE_CODE_URL` is an `https` URL with a `/commit/<40-hex-SHA>` suffix,

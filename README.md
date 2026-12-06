@@ -1,7 +1,6 @@
 # lotus-explore-rs
 
 [![CI](https://github.com/lotus-initiative/lotus-explore-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/lotus-initiative/lotus-explore-rs/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/lotus-initiative/lotus-explore-rs/graph/badge.svg)](https://codecov.io/gh/lotus-initiative/lotus-explore-rs)
 
 A linked open data explorer for the [LOTUS](https://doi.org/10.7554/eLife.70780) compound-taxon-reference
 knowledge graph from Wikidata, queried over SPARQL.
@@ -105,22 +104,19 @@ tools and `dx`. Node.js is not needed: Dioxus builds the Tailwind itself.
 ./mk mutants  # mutation testing: a passing test run cannot tell you this
 ```
 
-`./mk ci` is every check CI runs, in order, and needs no network access.
-`./mk --list-all-steps` is the list of tasks and is the authoritative one: a copy
-of it in this file would be a copy that goes stale.
+`./mk ci` runs the blocking local CI checks in order (while `ci.yml` splits `ci-core`, sharded `mutants-diff`, and `docker` builds). Every check runs offline against fixtures except `audit`, which fetches the RustSec advisory DB.
+`./mk --list-all-steps` lists the active tasks so documentation cannot drift from the runner.
 
-`./mk` is a script at the repository root and the only command to learn. It runs
-`cargo make --no-workspace`, and the flag is the point: without it cargo-make
-re-runs each task once per crate, so `./mk ci` is 71s and a bare `cargo make ci`
-is 578s — the same checks, eight times over. The comment in `mk` has the detail.
+`./mk` dispatches gate commands through `.mk/*.sh` and delegates repository-local tasks to `cargo make --no-workspace` (`Makefile.toml`), running each workspace-wide check once rather than once per member across the 11 workspace crates.
 
-[`CONTRIBUTING.md`](CONTRIBUTING.md) has where a change belongs, the test
-conventions, and how to refresh the fixtures.
+[`CONTRIBUTING.md`](CONTRIBUTING.md) explains where changes belong, the test conventions, and how fixtures are structured.
 
 ## Documentation
 
 - [`docs/cli.md`](docs/cli.md) — the `lotus` command, every flag, checked against `--help` by a test (`examples/curation_example.tsv` holds a sample curation sheet)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — the crates and their boundaries
+- [`docs/QUERY_MATRIX.md`](docs/QUERY_MATRIX.md) — the twelve filter combinations and six query shapes
+- [`docs/SPARQL-VARIANTS.md`](docs/SPARQL-VARIANTS.md) — live endpoint timing and payload trade-offs
 - [`docs/TAXON-SEARCH.md`](docs/TAXON-SEARCH.md) — how a taxon name becomes a QID, and the four nomenclatural relationships
 - [`docs/STRUCTURE-SEARCH.md`](docs/STRUCTURE-SEARCH.md) — how a name, an InChIKey or a QID becomes a compound identity
 - [`docs/FRONTENDS.md`](docs/FRONTENDS.md) — web, CLI and HTTP API: how each is built

@@ -83,12 +83,7 @@ tombi format crates/lotus-cli/Cargo.toml  # replace with the reported path
 `./mk fix` applies Rust and TOML formatting, spelling fixes and Clippy fixes
 across the workspace; review its changes before committing.
 
-`./mk ci` is exactly what the CI workflow runs — the workflow calls this
-one command, so a check that is green locally and red in a pipeline cannot happen
-by drift. It covers formatting (rustfmt and tombi), compilation, clippy with
-warnings denied, tests, docs, stale references (`./mk refquiem`), SPDX headers,
-citation metadata, the wasm builds, and the supply-chain checks. It needs no
-network access.
+`./mk ci` covers all local blocking gates in sequence, while `.github/workflows/ci.yml` splits `ci-core` (`./mk ci-core`), sharded diff mutation testing (`./mk mutants-plan` + `./mk mutants-diff`), and container build/verification (`./mk docker-build` + `./mk docker-verify`). It covers formatting (rustfmt and tombi), compilation, clippy with warnings denied, tests, docs, stale references (`./mk refquiem`), SPDX headers, citation metadata, wasm checks/build, and supply-chain checks (only `audit` fetches the RustSec advisory DB).
 
 `./mk --list-all-steps` is the list of tasks. It is the authoritative one;
 the summary above is not, because a copied list is a list that goes stale.
@@ -136,7 +131,7 @@ reset connection failed a build that had nothing wrong with the commit.
 It is now retried at two levels, and the reason is worth knowing before you
 change either one. `fetch-assets` retries each request three times with a
 doubling wait, so a blip inside a request is invisible. The Dockerfile then
-retries the whole run and clear the partial tree first, for the
+retries the whole run and clears the partial tree first, for the
 failure that retry cannot see: a run cut off part way through leaves a
 half-populated `public/assets/`, and `dx build` succeeds against that — which
 publishes a site with no structure editor rather than failing.
@@ -154,14 +149,17 @@ follow them.
 | A curation row, a statement, the TSV reader                                | [`crates/lotus-curation/`](crates/lotus-curation/)         |
 | JSON-LD, CodeMeta, CITATION                                                | [`crates/lotus-jsonld/`](crates/lotus-jsonld/)             |
 | Framework-free state reducers, URL parameters, client-side filter/sort     | [`crates/lotus-explore-core/`](crates/lotus-explore-core/) |
+| CLI bulk export pipelines (frozen CSV, PubChem trees, SMILES archive)      | [`crates/lotus-export/`](crates/lotus-export/)             |
+| Native Axum OpenAPI HTTP server and static SPA host                        | [`crates/lotus-server/`](crates/lotus-server/)             |
+| Build-time frontend asset fetcher and preloader                            | [`crates/lotus-web-assets/`](crates/lotus-web-assets/)     |
 | A CLI flag, an output format, an exit code                                 | [`crates/lotus-cli/`](crates/lotus-cli/)                   |
 | How many rows this machine renders, the clock, cache keys, Dioxus UI       | [`apps/lotus-explore-rs/`](apps/lotus-explore-rs/)         |
 
 The rule behind the table is **a crate that can be pure is pure**: no HTTP, no
-clock, no async runtime in the four pure library crates (`lotus-model`,
-`lotus-query`, `lotus-curation`, `lotus-jsonld`), checked in CI by building
-them for `wasm32` in their own right. If you want a clock in one of them, the
-year is meant to be an argument. The reasoning is in
+clock, no async runtime in the three pure domain crates (`lotus-model`,
+`lotus-query`, `lotus-jsonld`), plus wasm-compatible core checks for `lotus-curation`,
+verified in CI by building them for `wasm32` in isolation. If you need a clock in a pure crate, the
+year is passed as an argument. The reasoning is in
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ### Symptom → Exact file & function
@@ -176,7 +174,7 @@ stage of the pipeline:
 | How the 4-column `(?compound ?taxon ?taxon_name ?r)` fast query and `COUNT(DISTINCT ...)` query strip heavy optional joins | [`crates/lotus-query/src/query/dictionary.rs`](crates/lotus-query/src/query/dictionary.rs) and [`rewrite.rs`](crates/lotus-query/src/query/rewrite.rs) | `occurrences_query`, `counts_query`, `limit_query`, `construct_from_select`, `wdqs_fallback` |
 | How per-entity metadata (labels, SMILES, taxonomy, DOIs) is fetched in batches for the split-stream pipeline | [`crates/lotus-query/src/query/dictionary.rs`](crates/lotus-query/src/query/dictionary.rs) | `dictionary_queries`, `entity_dictionary_query`, `compound_dictionary_query`, `reference_dictionary_query` |
 | How a compound name, InChIKey, QID, taxon name, or DOI is resolved before the main query | [`crates/lotus-query/src/query/lookups_compound.rs`](crates/lotus-query/src/query/lookups_compound.rs), [`lookups_taxon.rs`](crates/lotus-query/src/query/lookups_taxon.rs), and [`crates/lotus-search/src/search/`](crates/lotus-search/src/search/) | `compound_inchikey_query`, `compound_label_query`, `taxon_lookup_query`, `resolve_taxon`, `resolve_structure`, `resolve_reference` |
-| How taxon synonyms and nomenclature work across GBIF/OTT/NCBI/iNaturalist/WFO | [`crates/lotus-query/src/query/nomenclature.rs`](crates/lotus-query/src/query/nomenclature.rs) and [`builders_body.rs`](crates/lotus-query/src/query/builders_body.rs) | `Nomenclature`, `taxon_ancestry_pattern_with_roots`, `taxon_compounds_query_body` |
+| How taxon synonyms and nomenclature work across GBIF/OTT/NCBI/iNaturalist/WFO | [`crates/lotus-query/src/query/nomenclature.rs`](crates/lotus-query/src/query/nomenclature.rs) and [`builders_body.rs`](crates/lotus-query/src/query/builders_body.rs) | `Nomenclature`, `taxon_compounds_query_body` |
 | How CSV, SPARQL JSON, and RDF/Turtle downloads and bulk exports are formatted | [`crates/lotus-query/src/export_rows/`](crates/lotus-query/src/export_rows/) and [`crates/lotus-query/src/bulk_export/`](crates/lotus-query/src/bulk_export/) | `RowExporter`, `ExportFormat` |
 | How URL query parameters (`?taxon=...&structure=...`) are parsed and built | [`crates/lotus-explore-core/src/explore/url_codec/criteria/`](crates/lotus-explore-core/src/explore/url_codec/criteria/) | `CriteriaQueryDto` |
 | How the web app's state machine transitions during search, streaming, filtering, and sorting | [`crates/lotus-explore-core/src/explore/search_state/`](crates/lotus-explore-core/src/explore/search_state/) | `ExploreState`, `ExploreAction`, `reduce_mut` |
@@ -184,7 +182,7 @@ stage of the pipeline:
 | How clicking "Search" in the web UI orchestrates resolution, streaming, and progressive counts | [`apps/lotus-explore-rs/src/features/explore/`](apps/lotus-explore-rs/src/features/explore/) | `SearchTaskController` ([`orchestrator/controller.rs`](apps/lotus-explore-rs/src/features/explore/orchestrator/controller.rs)), `start_search` ([`orchestrator/runtime.rs`](apps/lotus-explore-rs/src/features/explore/orchestrator/runtime.rs)), `do_search` ([`executor.rs`](apps/lotus-explore-rs/src/features/explore/executor.rs)) over `AppRepository`, `build_execution_plan` ([`service/results_pipeline/plan.rs`](apps/lotus-explore-rs/src/features/explore/service/results_pipeline/plan.rs)), `fetch_results` ([`service/fetch_results/`](apps/lotus-explore-rs/src/features/explore/service/fetch_results/)) |
 | How the virtualized results table renders | [`apps/lotus-explore-rs/src/components/results_table.rs`](apps/lotus-explore-rs/src/components/results_table.rs) and [`apps/lotus-explore-rs/src/components/results_table/`](apps/lotus-explore-rs/src/components/results_table/) | [`virtualized_table.rs`](apps/lotus-explore-rs/src/components/results_table/virtualized_table.rs), [`row_cells.rs`](apps/lotus-explore-rs/src/components/results_table/row_cells.rs) |
 
-## Two things that will bite you
+## Three things that will bite you
 
 **`SearchCriteria` has no `Default`.** "No filters" is not a value, it is a
 value _plus a year_, so the constructor is `SearchCriteria::up_to_year(year)`.
@@ -234,5 +232,5 @@ Match the file you are in. The conventions this repository holds to:
 - Comments explain **why**, and especially why the obvious thing is wrong. If a
   line needs a comment saying what it does, the line wants renaming instead.
 - Prefer returning a value to mutating one, and an iterator to an index.
-- A public item gets a doc comment; `#![warn(missing_docs)]` is on the library
-  crates.
+- Every public item gets a doc comment; `[workspace.lints.rust]` sets
+  `missing_docs = "deny"`.

@@ -105,9 +105,9 @@ Two things follow that are worth a human's attention rather than a change here:
   genuinely different limits, which is defensible but should be known.
 - An empty taxon therefore really does ask the endpoint for the entire
   projection — measured elsewhere in this repo at 2,990,730 rows and ~873 MB of
-  CSV. Nothing caps it below that on the web path. The reader _is_ told, in the
-  FAQ entry `empty-taxon-box`. What remains open is whether to cap it, or make an
-  empty box mean the narrower question; both are product calls.
+  CSV (`2026-10` full-graph snapshot). The FAQ entry `empty-taxon-box` documents this cost;
+  whether to cap empty searches or alter their semantics is tracked in
+  [`QUESTIONS.md`](../QUESTIONS.md#oq-1-unconstrained-web-search-policy).
 
 ## What this table does not cover
 
@@ -124,7 +124,7 @@ Two things follow that are worth a human's attention rather than a change here:
 
 ## The distinct shapes
 
-The twelve cells are not twelve queries. They collapse into **six base shapes**
+The twelve cells are not twelve queries. They collapse into **seven base shapes**
 plus **orthogonal filter layers**, and the layers compose with any shape.
 
 | Base shape                    | taxon closure                        | occurrence   | structure service |
@@ -155,13 +155,12 @@ statement that the query returns every row it should.** The structural tests pin
 which `OPTIONAL` a pattern sits in and which subquery it lands in; they cannot
 tell you a compound was dropped.
 
-That gap is real and it is still open. Settling it needs each shape compared
-against an independently written query by **set** of distinct compound QIDs --
-not by count, and not by inspection -- and the endpoint makes that awkward: it
-rate-limits, and a hand-written control is only worth anything once it is
-verified to be equivalent, which is circular if you verify it with the same
-endpoint. **A local QLever** removes both problems and is the way to do this
-audit properly.
+Live set-equivalence verification of each query shape against an independently
+written SPARQL query requires comparing distinct compound QID sets (not row
+counts) against a local QLever instance, because the public endpoint enforces
+a 30 s query timeout (`429`) on broad scans and verifying a control query on the
+same shared service introduces circularity. Offline tests assert the structural
+query invariants only.
 
 ### A false alarm worth keeping, and the mistake behind it
 

@@ -148,10 +148,11 @@ fn a_resolved_reference_replaces_the_doi_the_user_typed() {
     //
     // A dropped constraint is not a good outcome either, which is why every
     // surface that can resolves or refuses instead of relying on the drop: the
-    // API's `validate_criteria` and `resolve_search_inputs` return a 400 on
-    // malformed or unmatched inputs, and `--explain` bails. This builder only
-    // builds queries and cannot report, so all it can guarantee is that no
-    // reference becomes query syntax. `lotus-query`'s contract tests pin that.
+    // API's `validate_criteria` and `resolve_search_inputs(&state, criteria)` map
+    // malformed or unmatched inputs to HTTP 400 (`ApiError::bad_request`), and
+    // `--explain` bails. This builder only builds queries and cannot report, so all
+    // it can guarantee is that no reference becomes query syntax. `lotus-query`'s
+    // contract tests pin that.
     let unresolved_doi = ResolvedInputs {
         compounds: Vec::new(),
         smiles: None,

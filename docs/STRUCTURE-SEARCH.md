@@ -60,8 +60,8 @@ test. `C[C@H](O)CO` returns the (R), the (S) and the unspecified compound, and t
 carnosol SMILES returns stereoisomers of carnosol alongside it. The interface
 says so on the mode's label, and the similarity cutoff names its measure
 (Tanimoto) and the service (IDSM). Matching a structure on its `InChIKey` instead
-needs an `InChIKey` computed from the input, which the search path does not have
-today; that is room to improve.
+needs an `InChIKey` computed from the input; structure-to-identity lookup
+uses IDSM fingerprint similarity at threshold `1.0`.
 
 ## The four lookups
 

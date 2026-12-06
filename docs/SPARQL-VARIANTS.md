@@ -36,21 +36,18 @@ lotus: the results query failed: the query exceeded the endpoint's time limit
 (30s): 429 Too Many Requests
 ```
 
-QLever rate-limits this query, and a rate-limited run can come back `200` with no
-rows rather than as an error. So the earlier figures were captured under different
-endpoint load and recorded as if they measured the query. **Distinct compounds is
-the only stable number here — 11,087, on every run that completed.** The row counts
-are a property of the endpoint's mood.
+QLever answers HTTP `429` when a query exceeds its 30 s execution/transfer
+budget (`Operation timed out`; see [`QLEVER-POLITENESS.md`](QLEVER-POLITENESS.md)),
+and a truncated response can also return HTTP `200` with zero rows. So earlier
+row counts captured under differing endpoint load did not measure the query
+itself. **Distinct compounds is the stable invariant here — 11,087 on every
+completed run (`2026-10-04`).**
 
 **The interleaved form loses 79 distinct compounds.** It is disqualified, and
-this is the number that decides it. A 19% speed advantage on a form that answers
-a different question is not an optimisation.
-
-This corroborates the argument already in `nomenclature_path`, which cites "11009
-compounds against 11088 for the subquery form" on this same taxon. Today's figures
-are 11,008 and 11,087 — each within one of the recorded pair, so the comment was
-accurate and has drifted only with the graph. **Recommend fixing the comment's
-figures**, or dropping them and keeping the argument, which stands without them.
+this count difference decides it: a 19% speed advantage on a form that answers a
+narrower question is not an optimisation. An earlier snapshot on `Q21754`
+recorded `11,009` vs `11,088` compounds, confirming the same 79-compound gap as
+the graph evolved.
 
 ### Step 2 — a third form that is both complete and faster
 
@@ -119,49 +116,34 @@ search after a deploy misses cache, which is expected.
 
 ## What was not measured, and why
 
-**The whole-graph cells were not measured at all.** `taxon=absent` and `taxon="*"`
-have no taxon filter, so they ask for the entire projection. One attempt at
-`taxon="*"` returned **572 MB of JSON** and exhausted the client parser before it
-finished; the untaxonomised query is larger still.
-
-That is not a reason to shrug. It is the answer to the question this file was
-opened to settle, and it is an uncomfortable one:
+**The whole-graph cells were not timed to completion in this pass.** `taxon=absent`
+and `taxon="*"` omit any taxon constraint and request the full projection (an
+attempted `taxon="*"` JSON run returned 572 MB before hitting client limits; a
+full-graph 15-column CSV export is measured at 2,990,730 rows / ~873 MB in
+`docs/QUERY_MATRIX.md` and benchmarked in `crates/lotus-query/tests/bench.rs`).
 
 - On the web path the query carries **no `LIMIT` and no cap** — see
   `docs/QUERY_MATRIX.md`, where the deliberate removal of the old 500-row ceiling
-  is recorded. A blank taxon box therefore asks for the whole graph, every time.
-- The cost is not hypothetical: the app's own documentation measures a
-  2,990,730-row, ~873 MB export as the widest search, and
-  `crates/lotus-query/tests/bench.rs` measures 5.5 s to parse it from CSV.
-- On the _library_ path there is a cap (`DEFAULT_ROW_LIMIT`, 500) that puts a
-  `LIMIT` in the query. The two front ends differ here, and only the library one
-  is bounded.
+  is recorded. A blank taxon box asks for the whole graph unless constrained;
+  whether to cap it or alter empty-box semantics is tracked in
+  [`QUESTIONS.md`](../QUESTIONS.md#oq-1-unconstrained-web-search-policy).
+- On the _library_ path `DEFAULT_ROW_LIMIT` (500) adds a `LIMIT` in the query.
 
-**Recommended, in order of how much it would help a reader:** (1) tell the reader
-before they wait, (2) put a real cap on the web path for this one case, or (3)
-make the empty box mean the narrower question so it is bounded by construction.
-All three are product decisions and none is a query-builder change, which is why
-they are open rather than fixed here.
-
-Also not measured: the trimmed form (dropping the `rdfs:label` `OPTIONAL`s and
-their `FILTER(LANG(…))`), and `counts_query` against the full select. Both are
-cheap to measure on a _bounded_ taxon and would be the next thing to run; neither
-was attempted because the rate limiting below had already used the budget.
+Trims dropping `rdfs:label`/`FILTER(LANG(…))` and `counts_query` vs full `SELECT`
+are candidates for bounded-taxon profiling and were left unrun once `429` query
+timeouts occurred on QLever.
 
 ## Limits, and hitting them
 
-`QLever` is a free academic service and this was treated as one:
+`QLever` is a free academic service and queries were bounded accordingly:
 
-- Bounded taxa only, never the whole-graph cells.
-- Two repeats, six seconds apart, using the server's own reported
-  `query-time-ms` rather than many client-side timings.
-- Stopped on the first rate limit rather than retrying through it.
+- Bounded taxa only, never repeated whole-graph cells.
+- Two repeats, six seconds apart, reading `query-time-ms` from metadata.
+- Stopped after receiving `429` query timeouts rather than retrying through them.
 
-**Two `429 Too Many Requests` responses were received** and one 572 MB response.
-The work stopped after the single comparison above, with a five-minute back-off
-between attempts, because the endpoint was signalling that it was the wrong thing
-to keep doing. The remaining variant measurements need either a scheduled slot, a
-local QLever, or recorded fixtures — not a tighter loop.
+Two `429 Too Many Requests` timeout responses and one 572 MB JSON transfer
+occurred during capture. Remaining variant benchmarks require either a local
+QLever instance or recorded fixtures.
 
 ## Reproducing
 
@@ -187,99 +169,37 @@ replaced by:
 joins less is not an optimisation, and a timing on its own cannot tell the
 difference.
 
-## Projection: `?ref`, dropped and put back
+## Projection: why `?ref_node` (`?ref`), `?statement_id`, and `?ref_year` are projected as compact identities
 
-**This section is a reversal. It is kept because the reasoning was sound and the
-conclusion was still wrong, which is the more useful thing to record.**
+Dropping the reference node variable from the outer `SELECT` cut 13.1% of raw CSV
+size and 16.4% of gzipped wire size on `Q21754` (`400 MB` unnarrowed reference
+snapshot over `723,990` occurrences), but broke `RowExporter`'s Turtle output: without
+the reference node, statements lose provenance subject identity and collapse distinct
+reference records into duplicate compound triples. Casting `?ref` to an integer also
+fails silently because `?ref` is a 40-hex reference hash URI rather than a `Q<digits>` item.
 
-`?ref` was dropped from the outer `SELECT` on the grounds that nothing read it: no
-parser column resolved it and no export format emitted it. It was the largest
-single column in an unnarrowed result -- 54.3 MB of a 400 MB payload, 13.6% --
-computed by QLever, serialised, and sent on all 723,990 rows.
-
-Measured on `Q21754`, both against the live endpoint with `Accept-Encoding: gzip`:
-
-| Form              | rows   | raw        | wire      | wall   |
-| ----------------- | ------ | ---------- | --------- | ------ |
-| projecting `?ref` | 32,160 | 18,385,046 | 4,215,824 | 4.95 s |
-| not projecting it | 32,160 | 15,973,042 | 3,522,695 | 3.31 s |
-
-13.1% off the decompressed payload, 16.4% off the wire, 33% off wall clock, and
-the row count unchanged. Every number held up.
-
-And it was still wrong, for two reasons neither of which a timing can show.
-
-**The set-based exporter needs it.** The argument above was that dropping the
-projection is free for the Turtle export, because `construct_from_select` replaces
-everything from the first `SELECT` to the first `WHERE` with a hardcoded
-`CONSTRUCT` template -- so the projection is discarded and `?ref` stays bound by
-the innermost `?ref pr:P248 ?r` regardless. That is true, and it is true only of
-the _endpoint_ path. There is a second Turtle exporter, `RowExporter`, which
-builds triples from the parsed `ColumnarResultSet` rather than from a CONSTRUCT.
-That one had no `?ref` at all, so it emitted
-
-    wd:Q103815959 prov:wasDerivedFrom wd:Q35589126 .
-
-with the **compound** as the subject -- the statement is what was derived from the
-reference -- and no reference node in the graph at all. So a compound reported
-through two references produced two identical triples and the occurrences were
-indistinguishable. Two exporters, two code paths, one of which the measurement
-never exercised.
-
-**It cannot be cast to an integer.** `?ref` is a reference _node_:
-
-    http://www.wikidata.org/reference/9642f33c41767b8a0f7cb06de523c17dda0b921d
-
-not a `Q<digits>`. Projecting it through the `STRAFTER`/`xsd:integer` treatment
-every QID column gets is a type error on every row, and QLever reports that as an
-unbound cell rather than a failed query -- so the column would look present and be
-empty throughout. `?ref_qid` is a different identifier and is unaffected: it is the
-publication the node points at via `pr:P248`.
-
-`?ref` is projected again, stored per row, and shown to nobody -- the user-facing
-column list is a separate constant.
-
-**And then projected as an identity rather than a URI** (`7aadcb1`). Sent whole and
-stripped on arrival, the reference namespace was 35 wasted characters a row and the
-statement namespace 39 more. Both now go over the wire as the part that identifies
-them:
+Instead, the outer `SELECT` strips repeated URI prefixes on the server:
 
     (STRAFTER(STR(?ref), "reference/")       AS ?ref_node)
     (STRAFTER(STR(?statement), "statement/") AS ?statement_id)
     (SUBSTR(STR(?ref_date), 1, 4)            AS ?ref_year)
 
-They need new names because QLever refuses an `AS` clause whose target already
-appears in the body -- and `?ref_date` _is_ in the body whenever the year filter is
-on. `RowExporter` puts the namespaces back when it writes Turtle, which is where the
-URI is actually wanted.
+They use distinct projected names because QLever rejects `AS` targets whose name
+already binds inside the `WHERE` body (`?ref_date` is bound when the year filter
+is enabled). `RowExporter` restores full namespaces when serialising Turtle.
 
-Measured on `Q21754`, cumulatively:
+Measured on `Q21754` (`32,160` rows, `Accept-Encoding: gzip`, `2026-10-04`):
 
-| step                           | raw        | wire      |
+| Projection form                | raw        | wire      |
 | ------------------------------ | ---------- | --------- |
-| both URIs, whole               | 18,385,046 | 4,217,812 |
-| identities instead of URIs     | 15,973,054 | 4,089,281 |
-| year instead of `xsd:dateTime` | 15,143,494 | 4,007,601 |
+| full URIs + `xsd:dateTime`     | 18,385,046 | 4,217,812 |
+| compact `?ref_node`/`?statement_id` | 15,973,054 | 4,089,281 |
+| compact identities + `?ref_year` | 15,143,494 | 4,007,601 |
 
-**17.6% off the raw payload and 5.0% off the wire.** The gap between those two
-numbers is the whole point of quoting both: gzip already compresses a namespace
-repeated on every row to almost nothing, so what this buys is decompression and
-parse, not bandwidth. The first change was 13.1% of raw and **3.0% of wire**; a
-figure quoted without its compressed counterpart would have been misleading.
-
-Three gates hold the projection in place: `ref_node` is in `SELECT_COLUMNS`, the
-namespaces are asserted absent from the query, and the Turtle round-trip is checked
-to still emit full URIs for `p:P703` and `prov:wasDerivedFrom`.
-
-The year step also merges rows that `SELECT DISTINCT` had kept apart because they
-differed only in the discarded part of a date. That is not a silent content change:
-the store already dropped those rows, and the CLI returns the same distinct
-compounds either way -- 11,087, which is the stable number.
-
-The transferable lesson is narrow and worth stating: **a payload measurement can
-tell you a column is unread by the code you measured, and cannot tell you whether
-every consumer was measured.** Two of the three real defects in this file were
-invisible to row counts and to timings.
+Three test gates lock this projection: `ref_node` in `SELECT_COLUMNS`, full Wikidata
+URI namespaces absent from `SELECT`, and Turtle round-trip fidelity for `p:P703` and
+`prov:wasDerivedFrom`. Projecting 4-digit `?ref_year` preserves distinct compound
+counts (`11,087` on `Q21754`) while merging occurrences differing only by day/month.
 
 ### Coalescing the two SMILES columns: measured, and rejected
 
@@ -325,44 +245,16 @@ The Turtle would have been fine, incidentally: the `CONSTRUCT` template names bo
 variables and both are bound by the `WHERE`, so the two rewritten queries were
 equivalent. It was the CSV that could not afford it.
 
-## The sort cliff is smaller than recorded, and ranking does not help
+## Sort performance: direct value comparison vs pre-ranking
 
-`6b33253` measured `sort by name` at ~9.9 ns/row to a million rows and then 52x
-worse at two million, and attributed it to the working set leaving cache. The fix
-that follows from that story is to stop resolving values during the sort: rank
-each row's dictionary value once, then compare `u32`s.
+Pre-ranking string dictionary values into `u32` ordinals via `BTreeSet` is slower than
+comparing dictionary strings directly during `sort_unstable_by`: assigning ranks still
+performs `O(distinct log distinct)` string comparisons, turning a single comparison pass into
+two passes. Keying ranks by dictionary slot instead of resolved string value is also
+invalid because two distinct slots with absent values compare unequally by slot ID and
+break tie-breaking. Direct by-value sorting in `ColumnarResultSet` stays authoritative;
+release sort scaling measurements are run with:
 
-Implemented and measured on this machine, release build, seven samples, medians,
-using this file's own payload generator so the data is the recorded data:
-
-| rows      | by value | by rank  |            |
-| --------- | -------- | -------- | ---------- |
-| 500,000   | 5.0 ms   | 222.3 ms | 44x slower |
-| 1,000,000 | 10.2 ms  | 463.1 ms | 45x slower |
-| 2,000,000 | 50.1 ms  | 962.3 ms | 19x slower |
-
-The orders were identical, so the ranking was correct. It is also worthless, for a
-reason worth writing down: **ranking has to compare the values too.** Grouping
-them into a `BTreeSet` to assign ranks is `O(distinct log distinct)` _string_
-comparisons, and filling the rank lookup is the same again. The sort it was meant
-to accelerate then does `O(n log n)` integer comparisons instead of `O(n log n)`
-string comparisons -- so the string work is paid twice rather than once. The
-premise that ranking removes the comparisons is false; it only changes
-which loop pays for them.
-
-The one shape where it would pay is grouping by _dictionary slot_ rather than by
-value, which makes the grouping integer-keyed. That was written first, and it is
-wrong: absence is a property of the resolved value, not of the slot. A row can
-name a taxon slot that holds no name, and it compares equal to a row with no taxon
-at all; keyed by slot the two get different ranks, the tie-break that orders equal
-values never runs, and the table silently reorders.
-
-**The more useful finding is the first row of the table.** By-value sorting is
-10.0 ns/row at 500,000, 10.2 at a million, and 25.1 at two million -- a 2.5x step,
-not 52x. The cliff as recorded does not reproduce on quiet hardware; the original
-numbers were taken at load average 25-42 and re-measured at 3.7, which is still
-busy. Whatever is at two million rows, it is worth a few tens of milliseconds
-rather than a second, and a fix aimed at a 52x cliff is not aimed at this.
-
-Both attempts were reverted. The measurement harness is not kept, because a
-benchmark of a removed optimisation is a benchmark nobody runs.
+```bash
+cargo test -p lotus-query --release --locked -- --ignored --nocapture bench_sort_scaling
+```

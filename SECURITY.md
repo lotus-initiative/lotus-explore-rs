@@ -19,7 +19,7 @@ Security fixes target the current `main` branch.
 In scope:
 - SPARQL query construction and escaping (`lotus-query`)
 - Input parsing and URL decoding (`lotus-model`, `lotus-explore-core`)
-- Native HTTP API server handlers and SSR/static file serving (`apps/lotus-explore-rs`)
+- Native HTTP API server handlers and static file serving (`crates/lotus-server`)
 - QuickStatements and Wikidata API handling (`lotus-curation`)
 
 Out of scope:
