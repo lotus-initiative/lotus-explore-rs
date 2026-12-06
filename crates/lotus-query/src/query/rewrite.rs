@@ -1,20 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! Query rewriters (`CONSTRUCT` export, WDQS fallback) and SPARQL literal escapers.
+//! `CONSTRUCT` export rewriter, WDQS fallback federation, and SPARQL literal escapers.
 
-use lotus_model::classify_structure;
+use lotus_model::{WDQS_SCHOLARLY, classify_structure};
 
 use super::prefixes::{REFERENCE_METADATA, SUBSCRIPTS};
-
-/// Prepare a `SELECT` for export in `format`.
-#[must_use]
-pub fn export_query(select: &str, as_rdf: bool) -> String {
-    if as_rdf {
-        construct_from_select(select)
-    } else {
-        select.to_string()
-    }
-}
 
 /// Rewrite a `SELECT` as a `CONSTRUCT` that emits the provenance graph.
 #[must_use]
@@ -83,42 +73,53 @@ pub enum FallbackService {
 /// that the bibliographic properties are still fetched.
 #[must_use]
 pub fn wdqs_fallback(query: &str) -> (FallbackService, String) {
-    const SCHOLARLY_REF: &str = "
-  BIND(COALESCE(?r, wd:Q0) AS ?_ref_source)
-  SERVICE <https://query-scholarly-next.wikidata.org/sparql> {
-    OPTIONAL { ?_ref_source wdt:P1476 ?ref_title. }
-    OPTIONAL { ?_ref_source wdt:P356 ?ref_doi. }
-    OPTIONAL { ?_ref_source wdt:P577 ?ref_date. }
-  }
-";
-    const DICT_REF_TWO: &str = "\
-  OPTIONAL { ?r wdt:P1476 ?ref_title . }
-  OPTIONAL { ?r wdt:P356 ?ref_doi . }
-  OPTIONAL { ?r wdt:P577 ?ref_date . }";
-    const SCHOLARLY_DICT_REF_TWO: &str = "\
-  SERVICE <https://query-scholarly-next.wikidata.org/sparql> {
-    OPTIONAL { ?r wdt:P1476 ?ref_title . }
-    OPTIONAL { ?r wdt:P356 ?ref_doi . }
-    OPTIONAL { ?r wdt:P577 ?ref_date . }
-  }";
-    const DICT_REF_FOUR: &str = "\
-    OPTIONAL { ?r wdt:P1476 ?ref_title . }
-    OPTIONAL { ?r wdt:P356 ?ref_doi . }
-    OPTIONAL { ?r wdt:P577 ?ref_date . }";
-    const SCHOLARLY_DICT_REF_FOUR: &str = "\
-    SERVICE <https://query-scholarly-next.wikidata.org/sparql> {
-      OPTIONAL { ?r wdt:P1476 ?ref_title . }
-      OPTIONAL { ?r wdt:P356 ?ref_doi . }
-      OPTIONAL { ?r wdt:P577 ?ref_date . }
-    }";
-
     if is_reference_lookup(query) || is_values_reference_dictionary(query) {
         (FallbackService::Scholarly, query.to_string())
     } else {
+        const DICT_REF_TWO: &str = "\
+  OPTIONAL { ?r wdt:P1476 ?ref_title . }
+  OPTIONAL { ?r wdt:P356 ?ref_doi . }
+  OPTIONAL { ?r wdt:P577 ?ref_date . }";
+        const DICT_REF_FOUR: &str = "\
+    OPTIONAL { ?r wdt:P1476 ?ref_title . }
+    OPTIONAL { ?r wdt:P356 ?ref_doi . }
+    OPTIONAL { ?r wdt:P577 ?ref_date . }";
+        const YEAR_REBIND_TRIPLE: &str = "?_year_ref wdt:P577 ?ref_date .";
+
+        let scholarly_ref = format!(
+            "
+  BIND(COALESCE(?r, wd:Q0) AS ?_ref_source)
+  SERVICE <{WDQS_SCHOLARLY}> {{
+    OPTIONAL {{ ?_ref_source wdt:P1476 ?ref_title. }}
+    OPTIONAL {{ ?_ref_source wdt:P356 ?ref_doi. }}
+    OPTIONAL {{ ?_ref_source wdt:P577 ?ref_date. }}
+  }}
+"
+        );
+        let scholarly_dict_ref_two = format!(
+            "\
+  SERVICE <{WDQS_SCHOLARLY}> {{
+    OPTIONAL {{ ?r wdt:P1476 ?ref_title . }}
+    OPTIONAL {{ ?r wdt:P356 ?ref_doi . }}
+    OPTIONAL {{ ?r wdt:P577 ?ref_date . }}
+  }}"
+        );
+        let scholarly_dict_ref_four = format!(
+            "\
+    SERVICE <{WDQS_SCHOLARLY}> {{
+      OPTIONAL {{ ?r wdt:P1476 ?ref_title . }}
+      OPTIONAL {{ ?r wdt:P356 ?ref_doi . }}
+      OPTIONAL {{ ?r wdt:P577 ?ref_date . }}
+    }}"
+        );
+        let scholarly_year_rebind =
+            format!("SERVICE <{WDQS_SCHOLARLY}> {{\n  {YEAR_REBIND_TRIPLE}\n}}");
+
         let rewritten = query
-            .replace(REFERENCE_METADATA, SCHOLARLY_REF)
-            .replace(DICT_REF_FOUR, SCHOLARLY_DICT_REF_FOUR)
-            .replace(DICT_REF_TWO, SCHOLARLY_DICT_REF_TWO);
+            .replace(REFERENCE_METADATA, &scholarly_ref)
+            .replace(DICT_REF_FOUR, &scholarly_dict_ref_four)
+            .replace(DICT_REF_TWO, &scholarly_dict_ref_two)
+            .replace(YEAR_REBIND_TRIPLE, &scholarly_year_rebind);
         (FallbackService::Main, rewritten)
     }
 }

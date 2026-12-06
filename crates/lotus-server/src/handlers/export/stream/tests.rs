@@ -198,8 +198,8 @@ async fn push_chunk_and_stream_helpers_handle_closed_channels_and_status() {
     );
     assert_eq!(
         sanitized_attachment(Some("résumé; evil\n.csv")).as_deref(),
-        Some("rsum; evil.csv"),
-        "non-ASCII bytes and control chars must be stripped from attachment filenames"
+        Some("rsum_ evil.csv"),
+        "non-ASCII bytes, control chars, and `;` must be stripped/replaced from attachment filenames"
     );
     assert_eq!(
         sanitized_attachment(Some("é..lotus.csv.é")).as_deref(),

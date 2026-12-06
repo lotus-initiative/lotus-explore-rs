@@ -59,6 +59,11 @@ fn a_reference_node_arrives_as_the_bare_hash() {
         !node.contains("http"),
         "a scheme survived into the identifier: {node:?}"
     );
+
+    let https_node = reference_node_of(&payload(&format!(
+        "https://www.wikidata.org/reference/{HASH}"
+    )));
+    assert_eq!(https_node, HASH, "https reference URI base must also strip");
 }
 
 #[test]

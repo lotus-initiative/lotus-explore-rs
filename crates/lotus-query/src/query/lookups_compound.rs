@@ -102,6 +102,7 @@ pub fn reference_by_qid_query(qid: &str) -> String {
         "{PREFIXES}
 SELECT ?ref WHERE {{
   VALUES ?ref {{ wd:{} }}
+  FILTER EXISTS {{ ?ref ?_p ?_o }}
 }}",
         sanitize_qid_or_sentinel(qid)
     )
@@ -127,6 +128,7 @@ pub fn compound_by_qid_query(qid: &str) -> String {
 SELECT (xsd:integer(STRAFTER(STR(?compound), \"Q\")) AS ?compound_qid) ?compound_label ?canonical_smiles ?matched_by
 WHERE {{
   VALUES ?compound {{ wd:{qid} }}
+  FILTER EXISTS {{ ?compound ?_p ?_o }}
 {COMPOUND_LOOKUP_PROPERTIES}
   BIND(\"qid\" AS ?matched_by)
 }}"

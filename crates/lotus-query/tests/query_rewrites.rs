@@ -256,3 +256,20 @@ fn construct_from_select_preserves_trailing_limit_clause() {
         "LIMIT 25 must remain outside and after the closing WHERE brace:\n{constructed}"
     );
 }
+
+#[test]
+fn wdqs_fallback_federates_year_rebind_in_counts_and_occurrences_queries() {
+    let base = compounds_by_taxon_query("Q16521");
+    let filtered = with_filters(&base, &lotus_model::SearchCriteria::up_to_year(2020), 2026);
+    for derived in [counts_query(&filtered), occurrences_query(&filtered)] {
+        let (_service, rewritten) = wdqs_fallback(&derived);
+        let expected_service = format!(
+            "SERVICE <{}> {{\n  ?_year_ref wdt:P577 ?ref_date .\n}}",
+            lotus_model::WDQS_SCHOLARLY
+        );
+        assert!(
+            rewritten.contains(&expected_service),
+            "year rebind triple must be federated in WDQS fallback:\n{rewritten}"
+        );
+    }
+}

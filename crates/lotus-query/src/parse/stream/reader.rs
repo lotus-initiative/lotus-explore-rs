@@ -57,16 +57,25 @@ impl CsvColumnarReader {
         let builder = &mut self.builder;
         let extra_entities = &mut self.extra_entities;
         let enrich_only = self.enrich_only;
+        let mut parse_err = None;
         self.splitter.feed_with(chunk, |record| {
-            Self::absorb_record(
+            if parse_err.is_some() {
+                return;
+            }
+            if let Err(err) = Self::absorb_record(
                 columns,
                 header,
                 builder,
                 extra_entities,
                 enrich_only,
                 record,
-            );
+            ) {
+                parse_err = Some(err);
+            }
         });
+        if let Some(err) = parse_err {
+            return Err(err);
+        }
         Ok(self.builder.row_count())
     }
 
@@ -91,7 +100,12 @@ impl CsvColumnarReader {
         extra_entities: &mut ColumnarBuilder,
         enrich_only: bool,
         record: &[Vec<u8>],
-    ) {
+    ) -> Result<(), ParseError> {
+        for field in record {
+            if std::str::from_utf8(field).is_err() {
+                return Err(ParseError::new("invalid UTF-8 in CSV payload"));
+            }
+        }
         if let Some(cols) = columns.as_ref() {
             let row = raw_row(record, cols);
             if enrich_only {
@@ -104,18 +118,16 @@ impl CsvColumnarReader {
         } else {
             // Strip BOM before trimming so whitespace after a BOM does not leave
             // the BOM attached to the first column name.
-            let names: Vec<String> = record
-                .iter()
-                .map(|field| {
-                    String::from_utf8_lossy(field)
-                        .trim_start_matches('\u{feff}')
-                        .trim()
-                        .to_owned()
-                })
-                .collect();
+            let mut names = Vec::with_capacity(record.len());
+            for field in record {
+                let text = std::str::from_utf8(field)
+                    .map_err(|_| ParseError::new("invalid UTF-8 in CSV header"))?;
+                names.push(text.trim_start_matches('\u{feff}').trim().to_owned());
+            }
             *columns = Some(Columns::from_names(&names));
             *header = Some(names);
         }
+        Ok(())
     }
 
     /// Refuse a payload whose header names no column this reader knows.
@@ -218,16 +230,26 @@ impl CsvColumnarReader {
         let builder = &mut self.builder;
         let extra_entities = &mut self.extra_entities;
         let enrich_only = self.enrich_only;
-        if self.splitter.end_of_input_with(|record| {
-            Self::absorb_record(
+        let mut parse_err = None;
+        let truncated = self.splitter.end_of_input_with(|record| {
+            if parse_err.is_some() {
+                return;
+            }
+            if let Err(err) = Self::absorb_record(
                 columns,
                 header,
                 builder,
                 extra_entities,
                 enrich_only,
                 record,
-            );
-        }) {
+            ) {
+                parse_err = Some(err);
+            }
+        });
+        if let Some(err) = parse_err {
+            return Err(err);
+        }
+        if truncated {
             return Err(ParseError::new(INCOMPLETE_BODY));
         }
         self.check_header()

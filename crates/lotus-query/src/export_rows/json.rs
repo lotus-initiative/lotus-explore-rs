@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! SPARQL Results JSON formatting for [`RowExporter`](super::RowExporter).
+//!
+//! Emits every non-empty field as `{"type":"literal","value":"..."}` matching
+//! the projected [`ColumnarResultSet`](lotus_model::ColumnarResultSet) subset
+//! (see `docs/decisions/0003-sparql-projection-fidelity.md`).
 
 use std::borrow::Cow;
 use std::fmt::Write as _;

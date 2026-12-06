@@ -46,7 +46,7 @@ fn payload(rows: usize) -> String {
             let _ = write!(csv, "Taxon-name-{row:06}-of-the-group");
         }
         let _ = write!(csv, ",http://www.wikidata.org/entity/Q{reference},");
-        let _ = write!(csv, ",http://www.wikidata.org/entity/Q{reference},");
+        let _ = write!(csv, "{:040x},", row.wrapping_mul(2_654_435_761) as u64);
         if row % 11 != 4 {
             let _ = write!(csv, "A paper about the compound, part {row:06}");
         }

@@ -96,6 +96,14 @@ fn contains_taxon_qid_checks_token_boundaries() {
         "Q7560 must not match Q756"
     );
     assert!(
+        !contains_taxon_qid("mywd:Q756", "Q756"),
+        "prefixed namespace must not match wd:Q756"
+    );
+    assert!(
+        !contains_taxon_qid("wd:Q756_foo", "Q756"),
+        "identifier suffix must not match wd:Q756"
+    );
+    assert!(
         !contains_taxon_qid("wd:Q756", ""),
         "empty QID must never match"
     );

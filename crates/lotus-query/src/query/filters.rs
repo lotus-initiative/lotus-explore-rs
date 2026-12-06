@@ -54,7 +54,7 @@ pub fn with_filters(base: &str, criteria: &SearchCriteria, year_max: u16) -> Str
 
     if criteria.has_mass_filter() && criteria.mass_min.is_finite() && criteria.mass_max.is_finite()
     {
-        let _ = write!(
+        let _ = writeln!(
             filters,
             "FILTER(?compound_mass >= {:.6} && ?compound_mass <= {:.6})",
             criteria.mass_min, criteria.mass_max
@@ -79,7 +79,7 @@ pub fn with_filters(base: &str, criteria: &SearchCriteria, year_max: u16) -> Str
     // Returning nothing for a compound with no reference is the right answer; enumerating
     // Wikidata to find that out is not.
     if criteria.has_year_filter(year_max) {
-        let _ = write!(
+        let _ = writeln!(
             filters,
             "FILTER(BOUND(?ref_date) && YEAR(?ref_date) >= {} && YEAR(?ref_date) <= {})",
             criteria.year_min, criteria.year_max
@@ -169,7 +169,7 @@ fn formula_filter(criteria: &SearchCriteria, required: &mut String, out: &mut St
     let _ = writeln!(out, "BIND(STR(?compound_formula) AS ?_formula_raw)");
     let _ = writeln!(
         out,
-        r#"BIND(REPLACE(?_formula_raw, " ", "") AS ?_formula_nospace)"#
+        r#"BIND(REPLACE(?_formula_raw, "\\s+", "") AS ?_formula_nospace)"#
     );
     let _ = writeln!(
         out,

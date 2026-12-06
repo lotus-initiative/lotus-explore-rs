@@ -88,6 +88,7 @@ pub(super) fn text_field(record: &csv::StringRecord, at: Option<usize>) -> Strin
 pub(super) fn normalize_reference_node(value: &str) -> Option<&str> {
     non_empty(value).map(|v| {
         v.strip_prefix(lotus_model::WIKIDATA_REFERENCE_BASE)
+            .or_else(|| v.strip_prefix("https://www.wikidata.org/reference/"))
             .unwrap_or(v)
     })
 }

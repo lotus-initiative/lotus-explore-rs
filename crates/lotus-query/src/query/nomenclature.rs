@@ -5,7 +5,7 @@
 use lotus_model::SearchCriteria;
 use lotus_model::taxon_nomenclature::{self, Relation};
 
-use super::filters::{sanitize_qid, sanitize_qid_or_sentinel};
+use super::filters::sanitize_qid_or_sentinel;
 
 /// Which of the four nomenclatural relationships a taxon search follows.
 ///
@@ -148,7 +148,7 @@ impl From<&lotus_model::TaxonNomenclature> for Nomenclature {
 /// properties of the enabled relationships in [`lotus_model::taxon_nomenclature`].
 ///
 /// Read in **both** directions and unioned with the seed itself in
-/// [`taxon_ancestry_pattern_with_roots`].
+/// [`taxon_ancestry_pattern`].
 ///
 /// The bidirectional read is load-bearing: a curator enters whichever end they are looking
 /// at, and both are in active use -- `Rosmarinus officinalis` carries `P12764` toward
@@ -167,15 +167,14 @@ impl From<&lotus_model::TaxonNomenclature> for Nomenclature {
 /// in a single group fails at scale:
 ///
 /// 1. Interleaving `(P171*|SYN*)` anchored at `wd:Q` re-walks the nomenclatural closure at
-///    every node of the tree and misses compounds (`11,009` vs `11,088` on `Gentianales`).
+///    every node of the tree and misses compounds reachable only via sibling ancestry paths.
 /// 2. Chaining `?desc (path)? ?t` after `?desc (wdt:P171*) ?root` forces `QLever` to evaluate
 ///    the 16-predicate path across up to 1.4M descendants (`Plantae`), timing out at 30s.
 ///
-/// Instead, [`taxon_ancestry_pattern_with_roots`] isolates two sibling subqueries joined on
+/// Instead, [`taxon_ancestry_pattern`] isolates two sibling subqueries joined on
 /// `?desc`: one descends `?desc (wdt:P171*) ?root` from the expanded seed, and the other
-/// expands `?t (path)? ?desc` starting strictly from the ~38.6k distinct taxa `?t` that ever
-/// appear in `?_s ps:P703 ?t` across all of Wikidata (`56,806` pairs total, `O(1)` independent
-/// of clade size and cached across queries by `QLever`).
+/// expands `?t (path)? ?desc` starting strictly from the distinct taxa `?t` that appear in
+/// `?_s ps:P703 ?t` (see `docs/decisions/0002-nomenclature-subquery.md`).
 fn nomenclature_path(nomenclature: Nomenclature) -> Option<String> {
     let props = nomenclature.properties();
     if props.is_empty() {
@@ -198,52 +197,19 @@ fn nomenclature_path(nomenclature: Nomenclature) -> Option<String> {
 }
 
 /// The taxon filter for the innermost subquery: a descendant of any taxon in the
-/// nomenclatural closure of `qid`.
+/// nomenclatural closure of `qid` (see `docs/decisions/0002-nomenclature-subquery.md`).
 ///
 /// With every relationship off this is the unchanged `P171*` path, so a search that does not
 /// want them costs exactly what it used to.
 pub(super) fn taxon_ancestry_pattern(qid: &str, nomenclature: Nomenclature) -> String {
-    taxon_ancestry_pattern_with_roots(qid, nomenclature, &[])
-}
-
-/// The taxon filter, optionally from a closure resolved before the query was built.
-///
-/// `roots` is the seed's nomenclatural closure -- the taxa the seed can be called,
-/// which [`nomenclature_path`] would otherwise compute in a subquery. Passing them trades
-/// that subquery for a `VALUES` list, about half the cost on the widest search this app can
-/// produce (`docs/SPARQL-VARIANTS.md`). The faster *interleaved* alternative is not used
-/// because it answers a different question, losing ~79 of 11,087 distinct compounds.
-///
-/// **Empty means "not resolved", and that is load-bearing.** An empty `VALUES` matches
-/// nothing, so a caller who resolved the closure and got nothing back would silently get an
-/// empty result instead of the full subtree. Falling back to the subquery makes the failure
-/// mode "slower" rather than "wrong".
-pub(super) fn taxon_ancestry_pattern_with_roots(
-    qid: &str,
-    nomenclature: Nomenclature,
-    roots: &[String],
-) -> String {
     let sanitized_qid = sanitize_qid_or_sentinel(qid);
     let Some(path) = nomenclature_path(nomenclature) else {
         return format!("?t (wdt:P171*) wd:{sanitized_qid} .");
     };
 
-    // Resolved, and resolved to something.
-    let root_expansion = if roots.is_empty() {
-        format!(
-            "{{\n                SELECT DISTINCT ?root\n                WHERE {{\n                  {{ VALUES ?root {{ wd:{sanitized_qid} }} }}\n                  UNION\n                  {{ wd:{sanitized_qid} {path} ?root . }}\n                }}\n              }}"
-        )
-    } else {
-        let mut values: Vec<String> = roots
-            .iter()
-            .filter_map(|root| sanitize_qid(root))
-            .map(|root| format!("wd:{root}"))
-            .collect();
-        if values.is_empty() {
-            values.push("wd:Q0".to_string());
-        }
-        format!("VALUES ?root {{ {} }}", values.join(" "))
-    };
+    let root_expansion = format!(
+        "{{\n                SELECT DISTINCT ?root\n                WHERE {{\n                  {{ VALUES ?root {{ wd:{sanitized_qid} }} }}\n                  UNION\n                  {{ wd:{sanitized_qid} {path} ?root . }}\n                }}\n              }}"
+    );
 
     format!(
         "{{\n            SELECT ?desc\n            WHERE {{\n              {root_expansion}\n              ?desc (wdt:P171*) ?root .\n            }}\n          }}\n          {{\n            SELECT ?desc ?t\n            WHERE {{\n              {{\n                SELECT DISTINCT ?t\n                WHERE {{\n                  ?_s ps:P703 ?t .\n                }}\n              }}\n              ?t {path}? ?desc .\n            }}\n          }}"

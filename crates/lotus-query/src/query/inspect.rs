@@ -118,15 +118,21 @@ pub fn contains_taxon_qid(query: &str, qid: &str) -> bool {
         return false;
     }
     query.match_indices("wd:").any(|(pos, _)| {
-        query
-            .get(pos + 3..)
-            .and_then(|rest| rest.strip_prefix(qid))
-            .is_some_and(|after| {
-                after
-                    .as_bytes()
-                    .first()
-                    .is_none_or(|b| !b.is_ascii_alphanumeric())
-            })
+        let valid_before = pos == 0
+            || query
+                .as_bytes()
+                .get(pos - 1)
+                .is_some_and(|b| !b.is_ascii_alphanumeric() && *b != b'_');
+        valid_before
+            && query
+                .get(pos + 3..)
+                .and_then(|rest| rest.strip_prefix(qid))
+                .is_some_and(|after| {
+                    after
+                        .as_bytes()
+                        .first()
+                        .is_none_or(|b| !b.is_ascii_alphanumeric() && *b != b'_')
+                })
     })
 }
 

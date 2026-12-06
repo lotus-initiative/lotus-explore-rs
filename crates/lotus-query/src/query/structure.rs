@@ -37,7 +37,12 @@ pub fn structure_search_query(
     )
 }
 
-fn idsm_service_clause(structure: &str, search: SmilesSearchType, threshold: f64) -> String {
+fn idsm_service_clause(
+    structure: &str,
+    search: SmilesSearchType,
+    threshold: f64,
+    score_var: &str,
+) -> String {
     let literal = escape_structure_literal(structure);
     let is_multiline = literal.starts_with("'''");
 
@@ -62,7 +67,7 @@ fn idsm_service_clause(structure: &str, search: SmilesSearchType, threshold: f64
         ),
         SmilesSearchType::Substructure if is_multiline => format!(
             "SERVICE idsm:wikidata {{
-    [ sachem:compound ?c; sachem:score ?_sachem_score ]
+    [ sachem:compound ?c; sachem:score {score_var} ]
       sachem:scoredSubstructureSearch [
         sachem:query {literal};
         sachem:searchMode sachem:substructureSearch;
@@ -78,7 +83,7 @@ fn idsm_service_clause(structure: &str, search: SmilesSearchType, threshold: f64
   }}"
         ),
         SmilesSearchType::Similarity => {
-            let safe_threshold = if threshold.is_finite() {
+            let safe_threshold = if lotus_model::is_valid_structure_threshold(threshold) {
                 threshold
             } else {
                 lotus_model::DEFAULT_STRUCTURE_THRESHOLD
@@ -113,7 +118,8 @@ pub fn structure_search_query_with(
     taxon_qid: Option<&str>,
     nomenclature: &Nomenclature,
 ) -> String {
-    let service = idsm_service_clause(structure, search, threshold);
+    let service = idsm_service_clause(structure, search, threshold, "?_sachem_score");
+    let occ_service = idsm_service_clause(structure, search, threshold, "?_sachem_score_occ");
 
     // With a taxon (or `"*"`, meaning any taxon with a recorded occurrence),
     // the service runs in its own subquery so that `QLever` can pre-filter
@@ -138,7 +144,7 @@ pub fn structure_search_query_with(
 
   OPTIONAL {{
     ?c p:P703 ?statement_id .
-    {service}
+    {occ_service}
     ?statement_id ps:P703 ?t ;
                   wikibase:rank ?_stmt_rank ;
                   prov:wasDerivedFrom ?ref_node .

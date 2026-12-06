@@ -93,8 +93,12 @@ fn sanitize_keeps_ordinary_names_unchanged() {
 }
 
 #[test]
-fn sanitize_drops_control_characters() {
+fn sanitize_drops_control_bidi_and_shell_unsafe_characters() {
     assert_eq!(sanitize_download_filename("a\u{0}b\rc.csv"), "abc.csv");
+    assert_eq!(
+        sanitize_download_filename("report\u{202E}fdp.exe;rm*?<name>|`'.csv"),
+        "reportfdp.exe_rm___name__`_.csv"
+    );
 }
 
 #[test]

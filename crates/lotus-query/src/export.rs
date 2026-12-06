@@ -126,11 +126,16 @@ impl ExportFormat {
 pub fn sanitize_download_filename(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for c in input.trim().chars() {
-        if c.is_control() {
+        if c.is_control()
+            || matches!(
+                c,
+                '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}'
+            )
+        {
             continue;
         }
         match c {
-            '/' | '\\' | '"' | '\'' => out.push('_'),
+            '/' | '\\' | '"' | '\'' | ';' | '*' | '?' | '<' | '>' | '|' => out.push('_'),
             _ => out.push(c),
         }
     }
