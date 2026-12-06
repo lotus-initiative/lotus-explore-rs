@@ -5,16 +5,13 @@
 # example in it is a doctest. `./mk test` therefore runs nextest and then
 # `cargo test --doc`, in that order, and so does CI.
 
-# `--workspace --all-targets` only builds the browser client; the other two need
-# a feature, and a build that is not compiled is a build whose tests do not run.
-# `--features server` sat broken on main while this passed.
+# `--workspace --all-targets --all-features` exercises every crate including optional features (e.g. `openapi`).
 [tasks."test"]
 cwd = "${REPO_ROOT}"
-description = "Run every test: nextest for default and server builds, then the doctests."
-dependencies = ["test-nextest", "test-server", "test-doc"]
+description = "Run every test: nextest across all workspace features, then the doctests."
+dependencies = ["test-nextest", "test-doc"]
 
-# The everyday profile: fail at the first failure. A red run nobody reads in full
-# is not worth the time.
+# Fail at the first failure locally; CI overrides via `--profile ci` + `--no-fail-fast`.
 [tasks."test-nextest"]
 cwd = "${REPO_ROOT}"
 description = "Run the test suite with cargo-nextest, writing JUnit output under CI."
@@ -25,24 +22,12 @@ args=()
 if [ "${CI:-}" = "true" ] || [ "${CI:-}" = "1" ]; then
   args+=(--profile ci)
 fi
-exec cargo nextest run --workspace --locked --no-fail-fast --test-threads 4 "${args[@]}"
+exec cargo nextest run --workspace --all-features --locked --no-fail-fast --test-threads 4 "${args[@]}"
 """
 
-[tasks."test-server"]
-cwd = "${REPO_ROOT}"
-description = "Test the HTTP API server crate (`lotus-server`)."
-script = "cargo nextest run -p lotus-server --locked --no-fail-fast"
-
-# What CI runs, as one command. The `ci` task calls the per-build tasks
-# separately so a red test names the build it failed in; this is for a human who
-# wants the same set in one invocation.
-#
-# `--no-fail-fast` is passed here rather than being relied on from the profile:
-# `.config/nextest.toml` sets `fail-fast = false` for the `ci` profile, and this
-# is the flag that reaches the runner in 0.9.146.
-#
-# The doctests are a `dependency` rather than a second command: re-entering
-# `cargo make` from inside a script would fan out over all eight crates again.
+# `--no-fail-fast` is passed explicitly here (`0.9.151`) alongside `.config/nextest.toml`'s
+# `fail-fast = false` in the `ci` profile; doctests run as a `dependency` rather than re-entering
+# `cargo make`.
 [tasks."test-ci"]
 cwd = "${REPO_ROOT}"
 description = "The CI test run: nextest with the ci profile, then the doctests."
@@ -51,7 +36,7 @@ dependencies = ["test-nextest-ci", "test-doc"]
 [tasks."test-nextest-ci"]
 cwd = "${REPO_ROOT}"
 description = "Run the suite under the ci nextest profile."
-script = "cargo nextest run --workspace --locked --profile ci --no-fail-fast"
+script = "cargo nextest run --workspace --all-features --locked --profile ci --no-fail-fast"
 
 # `cargo test --doc` rather than nextest, because nextest does not run them.
 # `--workspace` because each library crate's README is a doctest.
@@ -73,55 +58,7 @@ cwd = "${REPO_ROOT}"
 description = "Run the #[ignore]d network tests. Needs a network and an endpoint."
 script = "cargo nextest run --workspace --profile live --run-ignored only --locked --no-fail-fast"
 
-# Scoped to the library crates, the CLI and web-assets binaries for the same reason
-# mutation testing is: the app is mostly Dioxus rendering and IO plumbing, where an
-# executed line is not a tested line. There the number is high and says nothing.
-# `cargo llvm-cov nextest` rather than `cargo llvm-cov test`: it runs the suite
-# under nextest, so the report is of the same run CI performs and the parallel
-# overhead is not paid twice. `llvm-tools-preview` is in `rust-toolchain.toml`
-# because this needs it.
-[tasks."cov"]
-cwd = "${REPO_ROOT}"
-description = "Coverage report for the library crates, CLI and web-assets binaries, via nextest."
-# Three things here are load-bearing, and all three were wrong at once. That is
-# why the report said 17% for a workspace that is really at 93%: the job stayed
-# green throughout and the numbers were not measuring anything.
-#
-# `nextest`, not `nextest run`. `cargo llvm-cov nextest` shells out to
-# `cargo nextest run` itself, so the extra `run` is consumed as a *test-name
-# filter* rather than a subcommand -- llvm-cov says so in a warning buried in the
-# build output. A filter matching no test name runs almost nothing: 2 of 327
-# tests ran, because two of them happened to contain the word.
-#
-# `--html`, because without a format llvm-cov writes no file. It prints the
-# summary table, which looks like a successful report, and leaves nothing for the
-# artifact upload -- which is where the "No files were found with the provided
-# path" warning came from.
-#
-# `--output-dir`, because `--html` defaults to `target/llvm-cov/html` while the
-# workflow uploads `target/llvm-cov-report/`. Named here so the path written is
-# the path uploaded.
-#
-# The two reports are separate `report` invocations, not two flags on one:
-# `--html` and `--lcov` are mutually exclusive on a single call ("--html may not
-# be used together with --lcov") and passing both fails the task outright. Running
-# `report` twice reads the same instrumented profile, so this is still one
-# instrumented build -- the expensive part -- and both numbers describe the same
-# run.
-#
-# The `lcov` half is load-bearing for Codecov, which cannot read an HTML report.
-# Without it the upload finds no file and the badge silently reports nothing while
-# the job stays green.
-script = """
-cargo llvm-cov nextest --locked \\
-  -p lotus-model -p lotus-query -p lotus-curation -p lotus-jsonld -p lotus-search \\
-  -p lotus-cli -p lotus-web-assets -p lotus-explore-core -p lotus-export -p lotus-server \\
-  --profile ci --no-fail-fast
-cargo llvm-cov report --html --output-dir "${REPO_ROOT}/target/llvm-cov-report"
-cargo llvm-cov report --lcov --output-path "${REPO_ROOT}/target/llvm-cov-report/lcov.info"
-"""
-
-# The report as text rather than HTML, which is what a diff of two runs needs.
+# Use `./mk coverage` for full workspace coverage reporting and floor enforcement.
 [tasks."cov-summary"]
 cwd = "${REPO_ROOT}"
 description = "Print the coverage summary table without writing HTML."

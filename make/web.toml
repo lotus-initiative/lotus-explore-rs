@@ -34,27 +34,13 @@ for attempt in 1 2 3; do
 done
 test -f public/assets/ketcher/index.html
 test -f public/assets/vendor/rdkit/RDKit_minimal.wasm
+test -f public/assets/vendor/rdkit/RDKit_minimal.js
+test -f public/assets/vendor/citation-js/citation.js
 """
 
-# The dev server's payload is dominated by debug info, not by code. Measured on
-# this workspace, dev wasm, same source, with the rustc flags below applied in
-# turn to the default:
-#
-#   (nothing)          63.6 MiB   build 42s
-#   opt-level 1        60.1 MiB   build 14s
-#   debuginfo 0        37.5 MiB   build 12s
-#   debuginfo 0 + strip debuginfo   6.4 MiB   build  6s
-#
-# Optimising barely moves it; emitting the debug sections is the whole cost, and
-# writing them is also most of the build time. Stripping them is a 10x smaller
-# payload and a 7x faster dev build, for the loss of line numbers in panic
-# backtraces. Neither flag changes codegen, so hot reload is unaffected. The
-# flags are written out longhand rather than as an opt-level because the whole
-# finding is that the opt-level is not the lever.
-#
-# Never measure Lighthouse against this: it is a dev server serving an unhashed
-# bundle and the Dioxus JS interpreter, not the shipped artefact. See
-# `apps/lotus-explore-rs/docs/PERFORMANCE.md`.
+# Strip debug info in dev builds so `dx serve` emits a ~6.4 MiB wasm payload
+# instead of ~63.6 MiB of debug sections; see `apps/lotus-explore-rs/docs/PERFORMANCE.md`.
+# Do not measure Lighthouse against dev builds.
 [tasks."web-dev"]
 cwd = "${REPO_ROOT}"
 description = "Run the Dioxus dev server for the web app."
@@ -90,14 +76,10 @@ BROWSERSLIST='chrome >= 100, firefox >= 100, safari >= 15' \\
   --debug-symbols=false --rustc-args=-Copt-level=z
 """
 
-# The optimisation level is declared in three places, and `dx` passes
-# `--rustc-args=-Copt-level=` last, so the task runner silently wins over the
-# `[profile.release]` it is supposed to match. That drift shipped once: the one
-# build said `s` while the profile said `z`, and every release bundle was 185300
-# raw / 38433 brotli bytes larger than intended, with nothing in CI noticing.
+# Checked across Cargo.toml, Dioxus.toml, make/web.toml, and Dockerfile.
 [tasks."opt-levels"]
 cwd = "${REPO_ROOT}"
-description = "Assert the three declarations of the release opt-level agree."
+description = "Assert the four declarations of the release opt-level agree."
 script = """
 #!/usr/bin/env bash
 set -euo pipefail

@@ -1,24 +1,6 @@
 #!/usr/bin/env bash
-# One number per transfer encoding, so a profile experiment is comparable with
-# the one before it instead of eyeballed. `raw` is what the linker emitted,
-# `br` is the sibling dx pre-compresses, `gzip -9` is the fallback for hosts
-# without brotli. Only the bundle we actually ship is measured: no source maps.
-#
-# This script does not modify the build. An earlier version pruned "superseded"
-# assets with `grep -qF "$base" index.html || rm -f`, on the theory that anything
-# the document does not name is dead weight. That was wrong twice over:
-#
-#   - `dx` names the module in the *glue JS*, not in `index.html`, so a bare
-#     `dx build` produced an `index.html` that mentioned no asset at all and the
-#     prune deleted the module. `./mk web-bytes` was destroying the largest
-#     artefact on the page on every run.
-#   - it then measured what was left and printed a total anyway: 111 KiB, for an
-#     application whose module alone is ~1.6 MiB. Off by an order of magnitude,
-#     and formatted exactly like a real measurement.
-#
-# So nothing is deleted here. A measurement tool that mutates its input can only
-# ever report on itself. Where the old script deleted, this one refuses, and says
-# what it would have deleted.
+# Report raw, brotli, and gzip-9 transfer sizes for the built web bundle
+# without mutating the output tree (multiple wasm outputs fail loudly).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 out="target/dx/lotus-explore-rs/release/web/public"
@@ -32,9 +14,10 @@ fi
 # suppressed on both: on the platform where a form is the wrong flag it prints a
 # usage error, and it was that fallback usage error -- not anything about the
 # measurement -- that surfaced as `stat: illegal option -- c`.
-size()  { stat -f '%z' "$1" 2>/dev/null || stat -c '%s' "$1" 2>/dev/null; }
-mtime() { stat -f '%m' "$1" 2>/dev/null || stat -c '%Y' "$1" 2>/dev/null; }
-kb()    { echo $(( $1 / 1024 )); }
+size()      { stat -f '%z' "$1" 2>/dev/null || stat -c '%s' "$1" 2>/dev/null; }
+mtime()     { stat -f '%m' "$1" 2>/dev/null || stat -c '%Y' "$1" 2>/dev/null; }
+fmt_epoch() { date -r "$1" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date -d "@$1" '+%Y-%m-%d %H:%M:%S'; }
+kb()        { echo $(( $1 / 1024 )); }
 
 shopt -s nullglob
 
@@ -55,8 +38,8 @@ as a fifteenth of its size -- and looks authoritative while doing it.
 
 The usual cause is build.rs's clean_dx_output(), which deletes
 target/dx/<app>/<profile>/web/public on *any* wasm compile of the app, so a
-`./mk ci` between the build and the measurement removes it. See the "measurement
-trap" section of docs/PERFORMANCE.md.
+`./mk ci` between the build and the measurement removes it. See the
+`apps/lotus-explore-rs/docs/PERFORMANCE.md` notes on bundle builds.
 
   ./mk web-build && ./mk web-bytes
 EOF
@@ -85,8 +68,8 @@ bundle_epoch=$(mtime "$out/index.html")
 head_epoch=$(git log -1 --format=%ct)
 if [ -n "${bundle_epoch:-}" ] && [ -n "${head_epoch:-}" ] && [ "$bundle_epoch" -lt "$head_epoch" ]; then
   printf 'warning: bundle built %s, HEAD committed %s\n' \
-    "$(date -r "$bundle_epoch" '+%Y-%m-%d %H:%M:%S')" \
-    "$(date -r "$head_epoch" '+%Y-%m-%d %H:%M:%S')" >&2
+    "$(fmt_epoch "$bundle_epoch")" \
+    "$(fmt_epoch "$head_epoch")" >&2
   printf 'warning: these are not the bytes HEAD would ship\n\n' >&2
 fi
 

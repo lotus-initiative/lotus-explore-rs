@@ -3,9 +3,20 @@ apps/lotus-explore-rs/tests/gate_consistency.rs  @adafede
 prek.toml              @adafede
 Makefile.toml          @adafede
 make/*.toml            @adafede
-make/scripts/*.sh      @adafede
-.github/workflows/ci.yml  @adafede
-.github/workflows/deploy.yml  @adafede
+make/scripts/*         @adafede
+mk                     @adafede
+mk.local               @adafede
+mk.versions            @adafede
+.mk/                   @adafede
+.github/actions/       @adafede
+.github/workflows/     @adafede
+.cargo/                @adafede
+Dockerfile             @adafede
+compose.yaml           @adafede
+docker/                @adafede
+renovate.json          @adafede
+.refquiem.toml         @adafede
+.echoes.toml           @adafede
 
 # Cargo workspace.
 Cargo.toml             @adafede

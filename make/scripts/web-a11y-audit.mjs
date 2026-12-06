@@ -149,9 +149,17 @@ const TRANSPARENT_GIF = Buffer.from(
 
 function startStaticAndMockServer(distDir) {
   const indexHtmlPath = path.join(distDir, "index.html");
+  const resolvedDist = path.resolve(distDir);
   const server = http.createServer((req, res) => {
     const parsed = new URL(req.url || "/", "http://127.0.0.1");
-    const pathname = decodeURIComponent(parsed.pathname);
+    let pathname;
+    try {
+      pathname = decodeURIComponent(parsed.pathname);
+    } catch {
+      res.writeHead(400);
+      res.end("Bad request");
+      return;
+    }
 
     if (req.method === "POST" && pathname === "/v1/search") {
       let body = "";
@@ -185,8 +193,8 @@ function startStaticAndMockServer(distDir) {
     }
 
     const rel = pathname.replace(/^\/+/, "");
-    let filePath = path.resolve(distDir, rel);
-    if (!filePath.startsWith(path.resolve(distDir))) {
+    let filePath = path.resolve(resolvedDist, rel);
+    if (filePath !== resolvedDist && !filePath.startsWith(resolvedDist + path.sep)) {
       res.writeHead(403);
       res.end("Forbidden");
       return;

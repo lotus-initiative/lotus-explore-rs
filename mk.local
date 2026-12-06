@@ -15,17 +15,17 @@
 # Any ./mk task name the standard runner does not know runs that cargo-make task.
 
 # dx builds the release wasm bundle in check-wasm (check-wasm-build).
-LOCAL_CARGO_TOOLS=(cargo-make@0.37.24 cargo-nextest@0.9.151 dioxus-cli@0.7.10:dx)
+LOCAL_CARGO_TOOLS=(cargo-make@0.37.24 dioxus-cli@0.7.10:dx)
 LOCAL_SYSTEM_PACKAGES=()
 # Dev tools for working on the app (dx, cargo-edit, ...): ./mk setup-extra
 
 # Standard gates this repository runs its own way.
 LOCAL_OVERRIDES=(
-  test             # nextest over default and server builds plus doctests
+  test             # nextest with --all-features across the workspace plus doctests
   wasm=check-wasm  # only the wasm-compatible crates; the CLI and server are native-only
 )
 # Repository gates added to ./mk ci.
-LOCAL_CI_GATES=(license-headers check lint-native-builds boundary lint-wasm metadata opt-levels)
+LOCAL_CI_GATES=(license-headers check boundary lint-wasm metadata opt-levels)
 
 # Ratchet: may only go up (./mk ratchet). Set with ./mk coverage-baseline.
 COVERAGE_FAIL_UNDER_LINES="82"

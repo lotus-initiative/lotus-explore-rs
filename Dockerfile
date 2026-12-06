@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 #
-# Two artefacts from one Dockerfile, because they are two ways of running the same
-# code and they should not be able to drift:
+# Four build targets from one Dockerfile, sharing the workspace sources so the
+# HTTP API server, web client, and CLI stay in step:
 #
 #   target `runtime`  the `server` build: the HTTP API and the static web client in
 #                     one image, which is what `compose.yaml` and the reverse-proxy
@@ -16,12 +16,9 @@
 #                     --target export --output _final_site`. That contract predates
 #                     the stages above and is load bearing; do not rename it.
 #
-# Build args, all optional:
+# Build arg, optional:
 #   DX_BASE_PATH   the web bundle's base path. "/" for Docker and for a subdomain,
 #                  "/<repo>" for a GitHub Pages project site.
-#   CARGO_PROFILE  `debug` or `release`. The default is `release`, and there is no
-#                  reason to build a debug image except to iterate on the
-#                  Dockerfile itself.
 #
 # Every cargo invocation passes `--locked`: a silent dependency upgrade inside an
 # image build produces an image that cannot be reproduced from its source.
@@ -141,11 +138,9 @@ RUN musl=$(cat /tmp/musl-target) \
 # 2.36. The same tag is also what lets the two stages share a target directory.
 FROM rust:${RUST_VERSION}-slim-trixie AS wasm-builder
 
-ARG CARGO_CHEF_VERSION
 # "/" for Docker and for a subdomain, "/<repo>" for a GitHub Pages project site.
 ARG DX_BASE_PATH="/"
-# The Dioxus version the crate depends on. Passed in rather than duplicated
-# here, so the one value in Cargo.toml is the one that builds the bundle.
+# Pinned to match dioxus/dioxus-ssr (=0.7.10) in Cargo.toml and dx in mk.local.
 ARG DX_VERSION=0.7.10
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
@@ -174,8 +169,7 @@ RUN arch=$(dpkg --print-architecture) && \
     dx --version
 
 WORKDIR /build
-# Only the web bundle's dependency graph is cooked, and it is cooked for the wasm
-# target. The native graph was already cooked by the `chef` stage.
+# Reuse the native dependency cache cooked by `chef` (wasm crates compile here).
 COPY --from=chef /build/target /build/target
 COPY . .
 
@@ -254,7 +248,6 @@ COPY --from=wasm-builder /build/target/dx/lotus-explore-rs/release/web/public/in
 # second time and from the other direction.
 FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
 
-ARG RUST_VERSION
 ARG VCS_REF=unknown
 
 LABEL org.opencontainers.image.title="lotus-explore-rs" \
@@ -306,7 +299,8 @@ LABEL org.opencontainers.image.title="lotus-explore-rs-web" \
       org.opencontainers.image.description="The LOTUS explorer web client, without the API" \
       org.opencontainers.image.source="https://github.com/lotus-initiative/lotus-explore-rs" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.revision="${VCS_REF}"
+      org.opencontainers.image.revision="${VCS_REF}" \
+      org.opencontainers.image.version="0.1.0"
 
 COPY --from=wasm-builder /build/target/dx/lotus-explore-rs/release/web/public /usr/share/nginx/html
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
@@ -327,13 +321,14 @@ LABEL org.opencontainers.image.title="lotus" \
       org.opencontainers.image.description="Search LOTUS from a terminal, and export the result" \
       org.opencontainers.image.source="https://github.com/lotus-initiative/lotus-explore-rs" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.revision="${VCS_REF}"
+      org.opencontainers.image.revision="${VCS_REF}" \
+      org.opencontainers.image.version="0.1.0"
 
 COPY --from=builder /out/lotus /usr/local/bin/lotus
 
 USER nonroot:nonroot
 
-# No ENTRYPOINT: the CLI takes subcommands and flags, and an entrypoint would have
-# to be a shell script to forward them. The image is run as
+# Exec-form ENTRYPOINT forwards subcommands and flags directly to `lotus`, e.g.
 # `docker run --rm lotus search --taxon "Gentiana lutea"`.
-CMD ["lotus", "--help"]
+ENTRYPOINT ["/usr/local/bin/lotus"]
+CMD ["--help"]

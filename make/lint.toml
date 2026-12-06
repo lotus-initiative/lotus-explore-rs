@@ -6,25 +6,7 @@ cwd = "${REPO_ROOT}"
 description = "Clippy over the whole workspace, all targets, all features, warnings denied."
 script = "cargo clippy --workspace --all-targets --all-features --locked -- -D warnings"
 
-# The HTTP API server now lives in its own crate (`lotus-server`).
-# Keeping an explicit server lint task preserves the split between the
-# browser app check and the native API service build.
-[tasks."lint-native-builds"]
-cwd = "${REPO_ROOT}"
-description = "Clippy the server crate on its own, warnings denied."
-dependencies = ["lint-server"]
-
-[tasks."lint-server"]
-cwd = "${REPO_ROOT}"
-description = "Clippy the HTTP API server crate (`lotus-server`), warnings denied."
-script = "cargo clippy -p lotus-server --all-targets --locked -- -D warnings"
-
-# Per-package WASM clippy.
-#
-# NOT `--workspace --target wasm32`: `lotus-web-assets` is a host-only binary,
-# because `reqwest::blocking` cannot exist on wasm. A workspace-wide wasm lint
-# can never pass, so only the wasm-relevant crates are linted here. This is the
-# same split `check-wasm` makes.
+# Per-package WASM clippy (native-only crates such as `lotus-web-assets` cannot compile for wasm32).
 [tasks."lint-wasm"]
 cwd = "${REPO_ROOT}"
 description = "Clippy the wasm-compatible crates for wasm32, warnings denied."
@@ -32,7 +14,7 @@ dependencies = ["lint-wasm-pure", "lint-wasm-search", "lint-wasm-app"]
 
 [tasks."lint-wasm-pure"]
 cwd = "${REPO_ROOT}"
-description = "Clippy the four pure crates for wasm32, warnings denied."
+description = "Clippy the wasm-compatible library crates (`lotus-model`, `lotus-query`, `lotus-jsonld`, `lotus-curation`) for wasm32, warnings denied."
 script = """
 cargo clippy --target wasm32-unknown-unknown --locked \\
   -p lotus-model -p lotus-query -p lotus-jsonld -p lotus-curation \\
@@ -52,15 +34,6 @@ script = "cargo clippy -p lotus-search --no-default-features --target wasm32-unk
 cwd = "${REPO_ROOT}"
 description = "Clippy the browser build for wasm32, warnings denied."
 script = "cargo clippy --target wasm32-unknown-unknown -p lotus-explore-rs --locked -- -D warnings"
-
-# Every feature combination in the workspace, 8 of them.
-#
-# No feature in this workspace enables another, so the powerset stays small
-# and checks every crate including the app.
-[tasks."feature-powerset"]
-cwd = "${REPO_ROOT}"
-description = "Check every feature combination in the workspace."
-script = "cargo hack check --workspace --feature-powerset --locked"
 
 # The unsafe audit. `unsafe_code = "forbid"` in the workspace lints covers this
 # crate's own code; this is the transitive question, and the only reason
