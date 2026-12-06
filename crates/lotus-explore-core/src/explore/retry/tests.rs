@@ -75,3 +75,10 @@ fn plan_retry_respects_zero_max_retries_even_on_rate_limit() {
     assert_eq!(plan.error_class, ErrorClass::RateLimit);
     assert_eq!(plan.eligibility, RetryEligibility::MaxRetriesExceeded);
 }
+
+#[test]
+fn plan_retry_reports_permanent_even_when_attempt_reaches_max_retries() {
+    let error = DomainError::Validation(ValidationFault::TaxonTooLong);
+    let plan = plan_retry(&error, 3, 3);
+    assert_eq!(plan.eligibility, RetryEligibility::Permanent);
+}

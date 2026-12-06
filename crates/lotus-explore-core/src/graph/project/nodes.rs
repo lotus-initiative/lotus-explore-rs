@@ -186,7 +186,7 @@ pub(super) fn materialize_node_text(
                 .filter(|name| !name.trim().is_empty())
                 .map_or_else(|| qid_text.clone(), str::to_owned);
             let formula = set.formula(sample_row).filter(|f| !f.trim().is_empty());
-            let mass = set.mass(sample_row);
+            let mass = set.mass(sample_row).filter(|m| m.is_finite());
             let secondary = format_compound_secondary(formula, mass);
             (qid_text, label, secondary)
         }

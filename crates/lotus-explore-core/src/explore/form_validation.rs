@@ -32,7 +32,7 @@ pub fn validate_dispatch_criteria(
                 input: criteria.reference.trim().chars().take(100).collect(),
             }
         }
-        ValidationError::StructureNotAMolecule => ValidationFault::EmptyInput,
+        ValidationError::StructureNotAMolecule => ValidationFault::StructureNotAMolecule,
         ValidationError::MassOutOfRange { .. } => ValidationFault::MassOutOfRange,
         ValidationError::MassRangeInverted => ValidationFault::MassRangeInvalid,
         ValidationError::YearOutOfRange { .. } => ValidationFault::YearOutOfRange,

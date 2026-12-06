@@ -71,7 +71,7 @@ fn classify_http_error(status: u16, body: &str) -> TransportFailureKind {
         };
     }
 
-    if (status == 504 || (status >= 500 && mentions_timeout(body))) && !says_slow_down(body) {
+    if status >= 500 && mentions_timeout(body) && !says_slow_down(body) {
         return TransportFailureKind::QueryTooExpensive;
     }
 

@@ -90,7 +90,7 @@ where
             }
         }
 
-        let pipeline_outcome = match results_pipeline::execute(
+        let outcome = match results_pipeline::execute(
             request,
             &smiles,
             &self.repo,
@@ -111,10 +111,8 @@ where
         if strategy.is_download_only() {
             let total_elapsed = perf::end_timer("LOTUS:search_total", search_timer);
             telemetry::direct_download_ready(total_elapsed);
-            return Ok(SearchOutcome::from_results_pipeline(pipeline_outcome));
+            return Ok(outcome);
         }
-
-        let outcome = SearchOutcome::from_results_pipeline(pipeline_outcome);
 
         let total_elapsed = perf::end_timer("LOTUS:search_total", search_timer);
         telemetry::search_complete(

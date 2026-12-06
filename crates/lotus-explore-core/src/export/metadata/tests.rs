@@ -306,3 +306,29 @@ fn exact_qid_lookup_omits_sachem_and_records_reference_and_nomenclature() {
         json!(false)
     );
 }
+
+#[test]
+fn included_in_data_catalog_matches_lotus_jsonld_catalog_without_context() {
+    let criteria = SearchCriteria {
+        taxon: "Gentiana".into(),
+        ..SearchCriteria::up_to_year(YEAR)
+    };
+    let doc = document(&criteria, Some("Q42"));
+    let embedded = at(&doc, "/includedInDataCatalog");
+    let mut expected = lotus_jsonld::data_catalog_jsonld();
+    if let Some(obj) = expected.as_object_mut() {
+        obj.remove("@context");
+    }
+    assert_eq!(embedded, expected);
+    let mut with_ctx = embedded;
+    if let Some(obj) = with_ctx.as_object_mut() {
+        obj.insert("@context".into(), lotus_jsonld::jsonld_context());
+    }
+    let issues = lotus_jsonld::check(&with_ctx, lotus_jsonld::Profile::DataCatalog);
+    assert!(
+        !issues
+            .iter()
+            .any(|i| i.severity == lotus_jsonld::Severity::Violation),
+        "embedded DataCatalog must satisfy Profile::DataCatalog: {issues:?}"
+    );
+}

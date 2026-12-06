@@ -6,7 +6,7 @@
     reason = "generic R: LotusRepository trait futures and on_phase callback are not Send/Sync across .await"
 )]
 
-use super::ResultsPipelineOutcome;
+use super::SearchOutcome;
 use crate::features::explore::service::{
     fetch_results::FetchResult,
     resolve_reference,
@@ -34,21 +34,18 @@ impl ResultsExecutionPlan {
         &self.execution_query
     }
 
-    pub(super) fn into_download_only_outcome(self) -> ResultsPipelineOutcome {
+    pub(super) fn into_download_only_outcome(self) -> SearchOutcome {
         self.into_outcome(FetchResult::empty())
     }
 
-    pub(super) fn into_interactive_outcome(
-        self,
-        fetch_result: FetchResult,
-    ) -> ResultsPipelineOutcome {
+    pub(super) fn into_interactive_outcome(self, fetch_result: FetchResult) -> SearchOutcome {
         self.into_outcome(fetch_result)
     }
 
     /// The endpoint, warnings and display query are a function of the fallback state
     /// alone, so the two outcomes differ only in what was fetched: a download-only
     /// search fetched nothing, which is `FetchResult::empty`.
-    fn into_outcome(self, fetch_result: FetchResult) -> ResultsPipelineOutcome {
+    fn into_outcome(self, fetch_result: FetchResult) -> SearchOutcome {
         let endpoint = if is_wdqs_fallback_used() {
             SparqlEndpoint::Wdqs
         } else {
@@ -65,7 +62,7 @@ impl ResultsExecutionPlan {
         let query = crate::repositories::hybrid::get_wdqs_transformed_query()
             .unwrap_or_else(|| self.execution_query.clone());
 
-        ResultsPipelineOutcome {
+        SearchOutcome {
             set: fetch_result.set,
             qid: self.taxon_resolution.qid,
             warnings,

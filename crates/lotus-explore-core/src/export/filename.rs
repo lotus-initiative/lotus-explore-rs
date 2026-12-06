@@ -49,11 +49,17 @@ fn safe_taxon_slug(taxon: &str) -> String {
         match c {
             ' ' | '/' | '\\' | ':' => out.push('_'),
             '*' => out.push_str("star"),
-            '?' | '"' | '<' | '>' | '|' => {}
+            '?' | '"' | '<' | '>' | '|' | ';' => {}
+            c if c.is_control() => {}
             _ => out.push(c),
         }
     }
-    out
+    let trimmed = out.trim_matches(|c: char| c == '.' || c.is_whitespace());
+    if trimmed.is_empty() {
+        "any_taxon".to_string()
+    } else {
+        trimmed.to_string()
+    }
 }
 
 /// The name an export of this search is written under.

@@ -49,7 +49,7 @@ fn maps_taxon_and_structure_faults() {
     };
     assert_eq!(
         validate_dispatch_criteria(&single_lowercase, YEAR),
-        Err(ValidationFault::EmptyInput)
+        Err(ValidationFault::StructureNotAMolecule)
     );
 }
 

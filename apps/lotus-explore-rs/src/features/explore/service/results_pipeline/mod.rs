@@ -13,7 +13,7 @@ mod plan;
 
 use crate::repositories::AppRepository;
 use lotus_explore_core::explore::error::{DomainError, QueryPhase};
-use lotus_explore_core::explore::outcome::ResultsPipelineOutcome;
+use lotus_explore_core::explore::outcome::SearchOutcome;
 use lotus_explore_core::explore::request::SearchRequest;
 use lotus_explore_core::explore::search_metrics::SearchMetrics;
 
@@ -25,7 +25,7 @@ pub async fn execute<R: AppRepository>(
     on_phase: impl Fn(QueryPhase),
     on_progress: impl Fn(usize),
     direct_download_mode: bool,
-) -> Result<ResultsPipelineOutcome, DomainError> {
+) -> Result<SearchOutcome, DomainError> {
     let plan =
         plan::build_execution_plan(request, normalized_smiles, repo, metrics, &on_phase).await?;
 

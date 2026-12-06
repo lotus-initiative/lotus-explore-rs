@@ -1094,3 +1094,32 @@ fn compound_node_materializes_non_empty_label_and_falls_back_on_blank() {
     assert_eq!(label_for(1), Some("Quercetin"));
     assert_eq!(label_for(2), Some("Q2"));
 }
+
+#[test]
+fn compound_secondary_omits_non_finite_mass() {
+    let set = ColumnarResultSet::from_entries(&[
+        CompoundEntry {
+            mass: Some(f64::NAN),
+            ..make_row("Q1", "NanCompound", "Q10", "Gentiana lutea", "Q100", None)
+        },
+        CompoundEntry {
+            mass: Some(f64::INFINITY),
+            formula: None,
+            ..make_row("Q2", "InfCompound", "Q10", "Gentiana lutea", "Q100", None)
+        },
+    ]);
+    let rows = all_rows(&set);
+    let model = build_graph(
+        &set,
+        &rows,
+        GraphProjection::CompoundTaxon,
+        GraphScope::Overview { max_nodes: 10 },
+    );
+
+    let sec = |qid_num: u32| -> Option<String> {
+        let idx = model.index_of(NodeKey::new(NodeKind::Compound, qid_num))?;
+        model.nodes.get(idx).and_then(|n| n.secondary.clone())
+    };
+    assert_eq!(sec(1).as_deref(), Some("C15H10O7"));
+    assert_eq!(sec(2), None);
+}

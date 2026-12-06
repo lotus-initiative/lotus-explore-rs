@@ -68,4 +68,8 @@ fn safe_taxon_slug_spells_out_a_star_and_drops_reserved_characters() {
     assert_eq!(safe_taxon_slug("a b/c\\d:e"), "a_b_c_d_e");
     assert_eq!(safe_taxon_slug("  "), "any_taxon");
     assert_eq!(safe_taxon_slug(" * "), "all_taxa");
+    assert_eq!(safe_taxon_slug("???"), "any_taxon");
+    assert_eq!(safe_taxon_slug("..."), "any_taxon");
+    assert_eq!(safe_taxon_slug("a;b"), "ab");
+    assert_eq!(safe_taxon_slug("\x07Gentiana\x1f."), "Gentiana");
 }

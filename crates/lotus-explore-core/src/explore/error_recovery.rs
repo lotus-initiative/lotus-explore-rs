@@ -188,7 +188,7 @@ fn classify_transport_error_recovery(repo_error: &RepositoryError, attempt: u32)
 fn backoff_delay_ms(attempt: u32) -> u64 {
     const BASE_MS: u64 = 100;
     const MAX_MS: u64 = 10_000;
-    let exponent = (attempt + 1).min(7); // 100 * 2^7 = 12_800, rounded down to cap
+    let exponent = attempt.saturating_add(1).min(7); // 100 * 2^7 = 12_800, rounded down to cap
     (BASE_MS << exponent).min(MAX_MS)
 }
 

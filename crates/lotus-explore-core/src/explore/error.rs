@@ -180,6 +180,9 @@ pub enum ValidationFault {
     /// The structure field exceeds the maximum accepted length.
     #[error("structure input is too long")]
     StructureTooLong,
+    /// The structure input could not be interpreted as a molecule.
+    #[error("structure input is not a valid molecule")]
+    StructureNotAMolecule,
     /// A mass value lies outside the accepted range.
     #[error("mass is out of range")]
     MassOutOfRange,

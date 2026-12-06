@@ -76,6 +76,7 @@ dispatch!(err_invalid_search_input);
 dispatch!(err_api_not_configured);
 dispatch!(err_taxon_too_long);
 dispatch!(err_structure_too_long);
+dispatch!(err_structure_not_a_molecule);
 dispatch!(err_mass_out_of_range);
 dispatch!(err_mass_range_invalid);
 dispatch!(err_year_out_of_range);

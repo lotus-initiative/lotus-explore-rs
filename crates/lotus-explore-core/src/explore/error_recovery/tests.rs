@@ -274,3 +274,8 @@ fn classify_error_recovery_handles_parse_query_too_expensive_and_bad_request() {
         "transport parse error must classify as Parse"
     );
 }
+
+#[test]
+fn backoff_delay_ms_saturates_for_u32_max() {
+    assert_eq!(backoff_delay_ms(u32::MAX), 10_000);
+}

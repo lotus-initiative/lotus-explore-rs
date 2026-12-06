@@ -135,3 +135,15 @@ fn parse_error_timeout_and_rate_limit_branches_are_distinct() {
         TransportFailureKind::RateLimit
     );
 }
+
+#[test]
+fn bare_504_without_timeout_body_is_retryable_server_error() {
+    for body in ["", "upstream reset"] {
+        let kind = classify_transport_error(&RepositoryError::Http {
+            status: 504,
+            body: body.into(),
+        });
+        assert_eq!(kind, TransportFailureKind::Server, "body={body:?}");
+        assert!(kind.is_retryable(), "body={body:?}");
+    }
+}
