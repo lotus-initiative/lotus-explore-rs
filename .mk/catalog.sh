@@ -80,8 +80,8 @@ gate_hint() {
         lints-inherit) echo "add '[lints] workspace = true' to every member Cargo.toml" ;;
         commits) echo "use Conventional Commits format: feat|fix|docs|chore|refactor|test: <description>" ;;
         ratchet) echo "ratchets in mk.local and Cargo.toml may only tighten relative to base branch" ;;
-        echoes) echo "deduplicate code, or run './mk echoes-baseline' on initial adoption (see docs/GATES.md)" ;;
-        refquiem) echo "update stale doc/comment references, or add '// refquiem: allow(name)' with docs/DEBT.md entry" ;;
+        echoes) echo "deduplicate code, or run './mk echoes-baseline' on initial adoption (see .echoes.toml)" ;;
+        refquiem) echo "update stale doc/comment references, or add '// refquiem: allow(name)' with a reason at the site" ;;
         mutants | mutants-diff) echo "add a test that kills the surviving mutant, or document an exclusion in .cargo/mutants.toml" ;;
         coverage) echo "add tests to restore line coverage, or run './mk coverage-baseline' when raising the floor" ;;
         msrv) echo "avoid APIs newer than rust-version in Cargo.toml, or bump rust-version intentionally" ;;
