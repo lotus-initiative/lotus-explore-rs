@@ -51,6 +51,9 @@ pub enum ConfigError {
         /// Parse error description.
         detail: String,
     },
+    /// `PUBLIC_DIR` could not be decoded as UTF-8.
+    #[error("PUBLIC_DIR contains invalid UTF-8")]
+    InvalidPublicDir,
 }
 
 /// Validated runtime configuration for the HTTP API server.
@@ -124,6 +127,7 @@ impl AppConfig {
     /// Build configuration from the process command line and environment.
     pub fn from_env() -> Result<Self, ConfigError> {
         let cli = Cli::parse();
+        validate_public_dir_os(cli.public_dir.as_deref().map(std::path::Path::as_os_str))?;
         Self::from_lookup(|name| cli.get(name))
     }
 
@@ -193,7 +197,10 @@ impl AppConfig {
             return Err(ConfigError::MissingProductionCors);
         }
 
-        let public_dir = get("PUBLIC_DIR").map(|path| std::path::PathBuf::from(path.as_ref()));
+        let public_dir = get("PUBLIC_DIR")
+            .map(|path| path.as_ref().trim().to_string())
+            .filter(|path| !path.is_empty())
+            .map(std::path::PathBuf::from);
 
         Ok(Self {
             host,
@@ -222,6 +229,15 @@ impl AppConfig {
                 detail: e.to_string(),
             })
     }
+}
+
+fn validate_public_dir_os(raw: Option<&std::ffi::OsStr>) -> Result<Option<&str>, ConfigError> {
+    raw.map_or(Ok(None), |os| {
+        os.to_str().ok_or(ConfigError::InvalidPublicDir).map(|s| {
+            let trimmed = s.trim();
+            (!trimmed.is_empty()).then_some(trimmed)
+        })
+    })
 }
 
 fn parse_u16_env(

@@ -16,6 +16,7 @@ use axum::{
 use crate::{dto::HealthResponse, errors::ApiError, state::AppState};
 
 pub use self::export::{__path_export_file, __path_export_urls, export_file, export_urls};
+pub use self::prepare::acquire_upstream_permit;
 #[cfg(test)]
 pub use self::prepare::apply_resolved_taxon;
 pub use self::search::{__path_search, search};

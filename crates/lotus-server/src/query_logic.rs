@@ -66,24 +66,7 @@ fn apply_structure_and_ranges(c: &mut SearchCriteria, req: &SearchRequest) -> Re
     Ok(())
 }
 
-fn has_formula_input(req: &SearchRequest) -> bool {
-    req.formula_exact
-        .as_deref()
-        .is_some_and(|v| !v.trim().is_empty())
-        || [
-            req.c_min, req.c_max, req.h_min, req.h_max, req.n_min, req.n_max, req.o_min, req.o_max,
-            req.p_min, req.p_max, req.s_min, req.s_max,
-        ]
-        .into_iter()
-        .any(|v| v.is_some())
-        || req.f_state.is_some()
-        || req.cl_state.is_some()
-        || req.br_state.is_some()
-        || req.i_state.is_some()
-}
-
 fn apply_formula_fields(c: &mut SearchCriteria, req: &SearchRequest) -> Result<(), ApiError> {
-    c.formula_enabled = has_formula_input(req);
     if let Some(v) = req.formula_exact.as_deref() {
         c.formula_exact = v.trim().to_string();
     }
@@ -116,6 +99,7 @@ fn apply_formula_fields(c: &mut SearchCriteria, req: &SearchRequest) -> Result<(
     apply_opt!(req.cl_state.map(Into::into) => c.cl_state);
     apply_opt!(req.br_state.map(Into::into) => c.br_state);
     apply_opt!(req.i_state.map(Into::into)  => c.i_state);
+    c.formula_enabled = c.has_formula_criteria();
 
     Ok(())
 }
@@ -160,9 +144,7 @@ pub async fn resolve_taxon_qid_cached(
         return Ok(cached);
     }
 
-    let http = lotus_search::reqwest_client::ReqwestClient::new()
-        .map_err(|e| ApiError::upstream(format!("HTTP client init failed: {e}")))?;
-    let resolved = resolve_taxon_with(&http, &taxon_input).await?;
+    let resolved = resolve_taxon_with(&state.http, &taxon_input).await?;
     if !key.is_empty() {
         taxon_cache_put(state, key, resolved.clone());
     }
@@ -198,11 +180,10 @@ pub async fn resolve_taxon_with<H: lotus_search::Http>(
 }
 
 pub async fn resolve_search_inputs(
+    state: &AppState,
     criteria: &SearchCriteria,
 ) -> Result<lotus_search::ResolvedInputs, ApiError> {
-    let http = lotus_search::reqwest_client::ReqwestClient::new()
-        .map_err(|e| ApiError::upstream(format!("HTTP client init failed: {e}")))?;
-    resolve_search_inputs_with(&http, criteria).await
+    resolve_search_inputs_with(&state.http, criteria).await
 }
 
 pub async fn resolve_search_inputs_with<H: lotus_search::Http>(

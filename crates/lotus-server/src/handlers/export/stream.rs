@@ -24,6 +24,8 @@ use crate::{
     state::{AppState, export_cache_get},
 };
 
+const MAX_BUFFERED_EXPORT_BYTES: usize = 64 * 1024 * 1024;
+
 /// Stream a cached query export in CSV, JSON, or RDF/Turtle (`GET /v1/export-file/{cache_key}/{format}`).
 ///
 /// # Errors
@@ -50,11 +52,11 @@ pub async fn export_file(
     Query(params): Query<ExportFileQuery>,
 ) -> Result<Response, ApiError> {
     export_file_with(
-        state,
+        state.clone(),
         cache_key,
         format_raw,
         params,
-        lotus_search::reqwest_client::ReqwestClient::new,
+        move || Ok(state.http),
         |permit, upstream_permit, response, tx, format, compress, chunk_timeout| {
             tokio::spawn(async move {
                 let _held = (permit, upstream_permit);
@@ -105,8 +107,7 @@ where
         state.upstream_queue_wait,
         &state.metrics,
     )
-    .await
-    .map_err(ApiError::from)?;
+    .await?;
     let endpoint = lotus_search::Endpoint::new(lotus_search::Service::Qlever);
     let form_body = format!(
         "query={}&action={}",
@@ -176,7 +177,7 @@ where
         )
         .header(header::CACHE_CONTROL, "private, max-age=600")
         .body(axum::body::Body::from_stream(stream))
-        .map_err(|e| ApiError::upstream(format!("response build failed: {e}")))
+        .map_err(ApiError::from)
 }
 
 enum PushStatus {
@@ -250,7 +251,7 @@ async fn finish_pump(
 
 /// Pump one export from the upstream response to the client.
 async fn pump_export<H>(
-    mut response: H,
+    response: H,
     tx: tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
     format: ExportFormat,
     compress: bool,
@@ -258,8 +259,30 @@ async fn pump_export<H>(
 ) where
     H: lotus_search::HttpResponse + Send + 'static,
 {
+    pump_export_with_limit(
+        response,
+        tx,
+        format,
+        compress,
+        chunk_timeout,
+        MAX_BUFFERED_EXPORT_BYTES,
+    )
+    .await;
+}
+
+async fn pump_export_with_limit<H>(
+    mut response: H,
+    tx: tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+    format: ExportFormat,
+    compress: bool,
+    chunk_timeout: std::time::Duration,
+    max_buffered_bytes: usize,
+) where
+    H: lotus_search::HttpResponse + Send + 'static,
+{
     let mut encoder = compress.then(|| GzEncoder::new(Vec::new(), Compression::default()));
     let mut reader = (format != ExportFormat::Csv).then(CsvColumnarReader::new);
+    let mut buffered_bytes = 0usize;
     let mut failed = false;
     let mut aborted = false;
 
@@ -273,6 +296,18 @@ async fn pump_export<H>(
             chunk = timeout(chunk_timeout, response.chunk()) => match chunk {
                 Ok(Ok(Some(chunk))) => match reader.as_mut() {
                     Some(reader) => {
+                        let Some(next_total) = buffered_bytes.checked_add(chunk.len())
+                            .filter(|&total| total <= max_buffered_bytes)
+                        else {
+                            log_pump_warn(
+                                format,
+                                "buffered_export_limit_exceeded",
+                                &format!("raw export exceeded {max_buffered_bytes} bytes"),
+                            );
+                            failed = true;
+                            break;
+                        };
+                        buffered_bytes = next_total;
                         if let Err(e) = reader.feed(&chunk) {
                             log_pump_warn(format, "parse_failed", &e);
                             failed = true;

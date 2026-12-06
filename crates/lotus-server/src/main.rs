@@ -91,7 +91,9 @@ async fn api_not_found() -> (StatusCode, Json<ErrorResponse>) {
 }
 
 async fn openapi_json() -> Json<utoipa::openapi::OpenApi> {
-    Json(ApiDoc::openapi())
+    static OPENAPI_DOC: std::sync::LazyLock<utoipa::openapi::OpenApi> =
+        std::sync::LazyLock::new(ApiDoc::openapi);
+    Json(OPENAPI_DOC.clone())
 }
 
 fn build_router(max_body_bytes: usize, config: &AppConfig, state: AppState) -> Router {
@@ -104,9 +106,7 @@ fn build_router(max_body_bytes: usize, config: &AppConfig, state: AppState) -> R
         .route("/v1/export-file/{cache_key}/{format}", get(export_file))
         .route("/v1/{*path}", any(api_not_found))
         .with_state(state)
-        .layer(DefaultBodyLimit::max(max_body_bytes))
-        .layer(middleware::from_fn(log_request))
-        .layer(PropagateRequestIdLayer::new(X_REQUEST_ID));
+        .layer(DefaultBodyLimit::max(max_body_bytes));
 
     if let Some(public_dir) = &config.public_dir {
         let route_index = |route: &str| {
@@ -132,6 +132,8 @@ fn build_router(max_body_bytes: usize, config: &AppConfig, state: AppState) -> R
     }
 
     router
+        .layer(middleware::from_fn(log_request))
+        .layer(PropagateRequestIdLayer::new(X_REQUEST_ID))
         .layer(SetRequestIdLayer::new(X_REQUEST_ID, MakeRequestUuid))
         .layer(
             CompressionLayer::new().compress_when(
@@ -145,17 +147,23 @@ fn build_router(max_body_bytes: usize, config: &AppConfig, state: AppState) -> R
 async fn log_request(req: axum::http::Request<Body>, next: Next) -> Response {
     let method = req.method().clone();
     let path = req.uri().path().to_owned();
+    let request_id = req
+        .headers()
+        .get(X_REQUEST_ID)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("-")
+        .to_owned();
     let started = std::time::Instant::now();
     let response = next.run(req).await;
     let status = response.status().as_u16();
     let elapsed_ms = started.elapsed().as_millis();
     if response.status().is_server_error() {
         log::warn!(
-            "event=http method={method} path={path} status={status} elapsed_ms={elapsed_ms}"
+            "event=http method={method} path={path} status={status} elapsed_ms={elapsed_ms} request_id={request_id}"
         );
     } else {
         log::info!(
-            "event=http method={method} path={path} status={status} elapsed_ms={elapsed_ms}"
+            "event=http method={method} path={path} status={status} elapsed_ms={elapsed_ms} request_id={request_id}"
         );
     }
     response
@@ -178,7 +186,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     logging::init();
 
     let config = config::AppConfig::from_env()?;
-    let state = state::AppState::new(&config);
+    let state = state::AppState::try_new(&config)?;
     let app = build_router(config.max_body_bytes, &config, state);
 
     let addr = config.bind_addr()?;

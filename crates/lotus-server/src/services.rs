@@ -3,23 +3,34 @@
 //! Upstream SPARQL execution and capped/counted response assembly.
 
 use lotus_model::DatasetStats;
-use lotus_search::{Endpoint, FetchError, ResponseFormat, Service, execute};
+use lotus_search::{Endpoint, ResponseFormat, Service, execute};
 
 use crate::{
     dto::{SearchResponse, SearchStats},
     errors::ApiError,
+    handlers::acquire_upstream_permit,
+    state::AppState,
 };
 use lotus_explore_core::api::dto::RowDto;
 
-async fn execute_qlever_csv_bytes(sparql: &str) -> Result<Vec<u8>, FetchError> {
-    let http = lotus_search::reqwest_client::ReqwestClient::new()?;
+async fn execute_qlever_csv_bytes_with_permit(
+    state: &AppState,
+    sparql: &str,
+) -> Result<Vec<u8>, ApiError> {
+    let _permit = acquire_upstream_permit(
+        &state.upstream_permits,
+        state.upstream_queue_wait,
+        &state.metrics,
+    )
+    .await?;
     let answer = execute(
-        &http,
+        &state.http,
         Endpoint::new(Service::Qlever),
         sparql,
         ResponseFormat::Csv,
     )
-    .await?;
+    .await
+    .map_err(|e| ApiError::from_fetch("upstream query failed", e))?;
     Ok(answer.body)
 }
 
@@ -44,6 +55,7 @@ pub fn resolve_count_stats(
 }
 
 pub async fn build_search_response(
+    state: &AppState,
     execution_query: &str,
     limit: usize,
     include_counts: bool,
@@ -56,7 +68,7 @@ pub async fn build_search_response(
         include_counts,
         resolved_taxon_qid,
         warning,
-        |sparql| async move { execute_qlever_csv_bytes(&sparql).await },
+        |sparql| async move { execute_qlever_csv_bytes_with_permit(state, &sparql).await },
     )
     .await
 }
@@ -71,13 +83,11 @@ async fn build_search_response_with<F, Fut>(
 ) -> Result<SearchResponse, ApiError>
 where
     F: Fn(String) -> Fut + Send + Sync,
-    Fut: std::future::Future<Output = Result<Vec<u8>, FetchError>> + Send,
+    Fut: std::future::Future<Output = Result<Vec<u8>, ApiError>> + Send,
 {
     let display_query = lotus_query::limit_query(execution_query, limit.saturating_add(1));
     let rows_future = async {
-        let rows_bytes = fetch_csv(display_query)
-            .await
-            .map_err(|e| ApiError::from_fetch("display query failed", e))?;
+        let rows_bytes = fetch_csv(display_query).await?;
         lotus_query::parse_compounds_csv_capped(&rows_bytes, limit)
             .map_err(|e| ApiError::upstream(format!("display parse failed: {e}")))
     };
@@ -86,9 +96,7 @@ where
         let count_query = lotus_query::counts_query(execution_query);
 
         let stats_future = async {
-            let count_bytes = fetch_csv(count_query)
-                .await
-                .map_err(|e| ApiError::from_fetch("count query failed", e))?;
+            let count_bytes = fetch_csv(count_query).await?;
             lotus_query::parse_counts_csv(&count_bytes)
                 .map_err(|e| ApiError::upstream(format!("count parse failed: {e}")))
         };

@@ -15,11 +15,7 @@ use std::{
 
 use tokio::sync::{OnceCell, Semaphore};
 
-use crate::{
-    config::AppConfig,
-    dto::{ExportUrlResponse, SearchResponse},
-    errors::SharedApiError,
-};
+use crate::{config::AppConfig, dto::SearchResponse, errors::ApiError};
 
 pub use self::cache::{
     CachedExportResponse, CachedTaxonResolution, export_cache_get, export_cache_put,
@@ -27,11 +23,9 @@ pub use self::cache::{
 };
 #[cfg(test)]
 pub use self::cache::{CachedSearchResponse, maybe_prune_cache_at, prune_cache};
+pub use self::inflight::search_inflight_guard;
 #[cfg(test)]
-pub use self::inflight::{
-    export_inflight_cell, export_inflight_remove, search_inflight_cell, search_inflight_remove,
-};
-pub use self::inflight::{export_inflight_guard, search_inflight_guard};
+pub use self::inflight::{search_inflight_cell, search_inflight_remove};
 pub use self::metrics::RuntimeMetrics;
 
 pub const TAXON_CACHE_TTL: Duration = Duration::from_hours(24);
@@ -42,12 +36,12 @@ pub const MAX_TAXON_CACHE_ENTRIES: usize = 512;
 pub const MAX_SEARCH_CACHE_ENTRIES: usize = 128;
 pub const MAX_EXPORT_CACHE_ENTRIES: usize = 256;
 
-pub type InFlightSearch = Arc<OnceCell<Result<SearchResponse, SharedApiError>>>;
-pub type InFlightExport = Arc<OnceCell<Result<ExportUrlResponse, SharedApiError>>>;
+pub type InFlightSearch = Arc<OnceCell<Result<Arc<SearchResponse>, ApiError>>>;
 
 /// Shared state cloned across Axum request handlers.
 #[derive(Clone, Debug)]
 pub struct AppState {
+    pub http: lotus_search::reqwest_client::ReqwestClient,
     pub default_limit: usize,
     pub request_timeout: Duration,
     /// How long an upstream query waits for a permit before the search is shed.
@@ -59,7 +53,6 @@ pub struct AppState {
     pub search_cache: Arc<Mutex<HashMap<String, self::cache::CachedSearchResponse>>>,
     pub export_cache: Arc<Mutex<HashMap<String, CachedExportResponse>>>,
     pub search_inflight: Arc<Mutex<HashMap<String, InFlightSearch>>>,
-    pub export_inflight: Arc<Mutex<HashMap<String, InFlightExport>>>,
     pub taxon_cache_prune_after: Arc<Mutex<Instant>>,
     pub search_cache_prune_after: Arc<Mutex<Instant>>,
     pub export_cache_prune_after: Arc<Mutex<Instant>>,
@@ -67,11 +60,15 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// Construct initial server state sized from `config`.
-    #[must_use]
-    pub fn new(config: &AppConfig) -> Self {
+    /// Construct initial server state sized from `config` with a pooled HTTP client.
+    ///
+    /// # Errors
+    /// Returns [`lotus_search::FetchError`] if initializing the shared HTTP client fails.
+    pub fn try_new(config: &AppConfig) -> Result<Self, lotus_search::FetchError> {
+        let http = lotus_search::reqwest_client::ReqwestClient::new()?;
         let prune_at = Instant::now() + CACHE_PRUNE_INTERVAL;
-        Self {
+        Ok(Self {
+            http,
             default_limit: config.default_limit,
             request_timeout: config.request_timeout,
             upstream_queue_wait: config.upstream_queue_wait,
@@ -81,11 +78,17 @@ impl AppState {
             search_cache: Arc::new(Mutex::new(HashMap::new())),
             export_cache: Arc::new(Mutex::new(HashMap::new())),
             search_inflight: Arc::new(Mutex::new(HashMap::new())),
-            export_inflight: Arc::new(Mutex::new(HashMap::new())),
             taxon_cache_prune_after: Arc::new(Mutex::new(prune_at)),
             search_cache_prune_after: Arc::new(Mutex::new(prune_at)),
             export_cache_prune_after: Arc::new(Mutex::new(prune_at)),
             metrics: Arc::new(RuntimeMetrics::new()),
-        }
+        })
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    #[expect(clippy::expect_used, reason = "test helper builds loopback AppState")]
+    pub fn new(config: &AppConfig) -> Self {
+        Self::try_new(config).expect("ReqwestClient must build in tests")
     }
 }

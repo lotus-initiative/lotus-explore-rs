@@ -27,8 +27,8 @@ use crate::{
         resolve_search_inputs_with, resolve_taxon_qid_cached, resolve_taxon_with,
     },
     state::{
-        AppState, CachedExportResponse, export_inflight_cell, prune_cache, search_inflight_cell,
-        search_inflight_guard, search_inflight_remove, taxon_cache_get, taxon_cache_put,
+        AppState, CachedExportResponse, prune_cache, search_inflight_cell, search_inflight_guard,
+        search_inflight_remove, taxon_cache_get, taxon_cache_put,
     },
 };
 use lotus_query::{self, ExportFormat};
@@ -974,18 +974,6 @@ fn search_inflight_cell_returns_error_on_poisoned_mutex() {
     assert!(err.message.contains("inflight"));
 }
 
-#[test]
-fn export_inflight_cell_returns_error_on_poisoned_mutex() {
-    let config = test_config();
-    let state = AppState::new(&config);
-    poison_inflight_mutex(&state.export_inflight);
-
-    let result = export_inflight_cell(&state, "test-key");
-    let err = result.expect_err("poisoned mutex should return Err, not panic");
-    assert_eq!(err.status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert!(err.message.contains("inflight"));
-}
-
 #[tokio::test]
 async fn search_handler_returns_500_on_poisoned_inflight_mutex() {
     let config = test_config();
@@ -999,33 +987,6 @@ async fn search_handler_returns_500_on_poisoned_inflight_mutex() {
             Request::builder()
                 .method("POST")
                 .uri("/v1/search")
-                .header("content-type", "application/json")
-                .body(Body::from(r#"{"taxon":"*"}"#))
-                .expect("request"),
-        )
-        .await
-        .expect("response");
-
-    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    assert!(content_type_header(&response).starts_with("application/json"));
-    let json = body_json(response).await;
-    let msg = json["error"].as_str().expect("error message");
-    assert!(msg.contains("inflight"));
-}
-
-#[tokio::test]
-async fn export_handler_returns_500_on_poisoned_inflight_mutex() {
-    let config = test_config();
-    let state = AppState::new(&config);
-    poison_inflight_mutex(&state.export_inflight);
-
-    let app = build_router(config.max_body_bytes, &config, state);
-
-    let response = app
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/v1/export-url")
                 .header("content-type", "application/json")
                 .body(Body::from(r#"{"taxon":"*"}"#))
                 .expect("request"),
@@ -1374,7 +1335,7 @@ async fn a_cancelled_leader_does_not_pin_its_search_cell() {
     assert!(!is_leader, "the entry is still there");
     let _ = waiter
         .get_or_init(|| async {
-            Err(crate::errors::SharedApiError::timed_out(
+            Err(crate::errors::ApiError::timed_out(
                 "search execution timed out",
             ))
         })
@@ -1492,17 +1453,17 @@ fn state_caches_prune_bounds_and_inflight_removal_behave_consistently() {
 
     let state = AppState::new(&test_config());
 
-    let search_resp = SearchResponse {
+    let search_resp = std::sync::Arc::new(SearchResponse {
         resolved_taxon_qid: None,
         warning: None,
         query: "SELECT 1".to_string(),
         rows: Vec::new(),
         total_matches: 0,
         stats: SearchStats::from(DatasetStats::default()),
-    };
+    });
     search_cache_put(&state, "k1".into(), search_resp.clone());
     assert_eq!(
-        search_cache_get(&state, "k1").map(|r| r.query),
+        search_cache_get(&state, "k1").map(|r| r.query.clone()),
         Some("SELECT 1".to_string())
     );
 
@@ -1562,13 +1523,6 @@ fn state_caches_prune_bounds_and_inflight_removal_behave_consistently() {
         inserted_at: Instant::now(),
         value: (None, None),
     };
-
-    let (cell, created) = export_inflight_cell(&state, "e-key").expect("inflight acquire");
-    assert!(created);
-    crate::state::export_inflight_remove(&state, "e-key", &cell);
-    let (_cell2, recreated) =
-        export_inflight_cell(&state, "e-key").expect("re-acquire after remove");
-    assert!(recreated);
 
     let mut criteria = lotus_model::SearchCriteria::up_to_year(2026);
     criteria.taxon = "Gentiana".into();
@@ -1630,7 +1584,7 @@ fn cache_rejects_expired_entry_and_bounds_size_before_prune_interval() {
 
     let config = test_config();
     let state = AppState::new(&config);
-    let sample = SearchResponse {
+    let sample = std::sync::Arc::new(SearchResponse {
         resolved_taxon_qid: None,
         warning: None,
         query: "SELECT 1".into(),
@@ -1643,7 +1597,7 @@ fn cache_rejects_expired_entry_and_bounds_size_before_prune_interval() {
             entries: 0,
             unique_entries: 0,
         },
-    };
+    });
     if let Ok(mut guard) = state.search_cache.lock() {
         guard.insert(
             "expired".into(),
@@ -1709,7 +1663,7 @@ async fn search_cache_hit_preserves_caller_taxon_warning_and_qid() {
     search_cache_put(
         &state,
         cache_key,
-        SearchResponse {
+        std::sync::Arc::new(SearchResponse {
             resolved_taxon_qid: Some("LEAKED".into()),
             warning: Some("LEAKED WARNING".into()),
             query,
@@ -1722,7 +1676,7 @@ async fn search_cache_hit_preserves_caller_taxon_warning_and_qid() {
                 entries: 0,
                 unique_entries: 0,
             },
-        },
+        }),
     );
     let app = build_router(config.max_body_bytes, &config, state);
 
@@ -2089,7 +2043,8 @@ async fn resolve_taxon_with_and_inputs_map_non_not_found_parse_errors_to_bad_gat
         reference: "Q23118".into(),
         ..lotus_model::SearchCriteria::up_to_year(crate::clock::current_year())
     };
-    let resolved = resolve_search_inputs(&qid_criteria)
+    let state = AppState::new(&test_config());
+    let resolved = resolve_search_inputs(&state, &qid_criteria)
         .await
         .expect("QID reference resolves without HTTP");
     assert_eq!(resolved.reference_qid.as_deref(), Some("Q23118"));

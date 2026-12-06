@@ -226,3 +226,21 @@ async fn build_cors_layer_enforces_open_and_allowlisted_origins() {
         "non-allowlisted origin must not receive Allow-Origin header"
     );
 }
+
+#[test]
+fn blank_public_dir_normalizes_to_none_and_non_utf8_errors() {
+    for raw in ["", "   "] {
+        let cfg = AppConfig::from_lookup(|name| (name == "PUBLIC_DIR").then_some(raw))
+            .expect("blank PUBLIC_DIR parses");
+        assert_eq!(cfg.public_dir, None, "raw={raw:?}");
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt as _;
+        let bad_os = std::ffi::OsStr::from_bytes(b"/tmp/\xffbad");
+        assert_eq!(
+            validate_public_dir_os(Some(bad_os)),
+            Err(ConfigError::InvalidPublicDir)
+        );
+    }
+}
