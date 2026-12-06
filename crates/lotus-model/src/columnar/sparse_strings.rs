@@ -25,6 +25,7 @@ pub struct SparseStrings {
     /// cost 37 MB to hold 135 distinct strings.
     pub(super) index: FxHashMap<Arc<str>, u32>,
     pub(super) ids: Vec<u32>,
+    frozen: bool,
 }
 
 impl SparseStrings {
@@ -91,11 +92,12 @@ impl SparseStrings {
     /// deduplication stays intact if a frozen column is mutated later.
     pub fn freeze(&mut self) {
         self.index = FxHashMap::default();
+        self.frozen = true;
     }
 
     /// The id for `value`, minting one if it is new.
     fn intern(&mut self, value: &str) -> u32 {
-        if self.index.is_empty() && !self.values.is_empty() {
+        if std::mem::take(&mut self.frozen) {
             self.index.reserve(self.values.len());
             for (idx, existing) in self.values.iter().enumerate() {
                 if let Ok(id) = u32::try_from(idx) {

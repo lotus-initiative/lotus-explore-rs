@@ -529,3 +529,43 @@ fn a_destination_that_cannot_be_written_is_an_error_not_a_silent_skip() {
     );
     let _ = fs::remove_dir_all(&blocker);
 }
+
+#[test]
+fn get_bytes_capped_enforces_exact_byte_boundaries_with_and_without_content_length() {
+    let raw_without_length = |body: &str| {
+        format!("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nConnection: close\r\n\r\n{body}")
+    };
+    let server = MockServer::start(vec![
+        http_ok("1234"),
+        http_ok("12345"),
+        http_ok("123456"),
+        raw_without_length("1234"),
+        raw_without_length("12345"),
+        raw_without_length("123456"),
+    ]);
+    let c = client(3000);
+
+    // Content-Length path: exact (4) succeeds, 5 and 6 both fail.
+    assert_eq!(
+        get_bytes_capped(&c, &server.url("/exact-cl"), 4).unwrap_or_default(),
+        b"1234"
+    );
+    assert!(
+        err(get_bytes_capped(&c, &server.url("/over1-cl"), 4)).contains("exceeds 4 byte limit")
+    );
+    assert!(
+        err(get_bytes_capped(&c, &server.url("/over2-cl"), 4)).contains("exceeds 4 byte limit")
+    );
+
+    // Streamed body without Content-Length: exact (4) succeeds, 5 and 6 both fail.
+    assert_eq!(
+        get_bytes_capped(&c, &server.url("/exact-raw"), 4).unwrap_or_default(),
+        b"1234"
+    );
+    assert!(
+        err(get_bytes_capped(&c, &server.url("/over1-raw"), 4)).contains("exceeds 4 byte limit")
+    );
+    assert!(
+        err(get_bytes_capped(&c, &server.url("/over2-raw"), 4)).contains("exceeds 4 byte limit")
+    );
+}

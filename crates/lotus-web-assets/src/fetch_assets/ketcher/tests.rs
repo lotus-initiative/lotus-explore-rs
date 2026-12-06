@@ -452,7 +452,7 @@ fn extract_with_limit_allows_exact_limit_and_rejects_one_byte_over() {
     let dir_under = temp_dir("ketcher-limit-under");
     let mut under = ZipArchive::new(Cursor::new(zip_of(&[("a.js", "12345")]))).expect("zip");
     assert_eq!(
-        extract_with_limit(&mut under, &dir_under, 10)
+        extract_with_limit(&mut under, &dir_under, 10, MAX_ARCHIVE_ENTRIES)
             .expect("under limit")
             .extracted,
         1
@@ -462,7 +462,7 @@ fn extract_with_limit_allows_exact_limit_and_rejects_one_byte_over() {
     let dir_exact = temp_dir("ketcher-limit-exact");
     let mut exact = ZipArchive::new(Cursor::new(zip_of(&[("a.js", "0123456789")]))).expect("zip");
     assert_eq!(
-        extract_with_limit(&mut exact, &dir_exact, 10)
+        extract_with_limit(&mut exact, &dir_exact, 10, MAX_ARCHIVE_ENTRIES)
             .expect("exact limit")
             .extracted,
         1
@@ -471,12 +471,66 @@ fn extract_with_limit_allows_exact_limit_and_rejects_one_byte_over() {
 
     let dir_over = temp_dir("ketcher-limit-over");
     let mut over = ZipArchive::new(Cursor::new(zip_of(&[("a.js", "01234567890")]))).expect("zip");
-    let message = err(extract_with_limit(&mut over, &dir_over, 10));
+    let message = err(extract_with_limit(
+        &mut over,
+        &dir_over,
+        10,
+        MAX_ARCHIVE_ENTRIES,
+    ));
     assert!(
         message.contains("extraction limit"),
         "expected limit error, got: {message}"
     );
     let _ = fs::remove_dir_all(&dir_over);
+
+    // Entry-count limit: exact `max_entries` succeeds, +1 and +2 both fail.
+    let dir_entries_ok = temp_dir("ketcher-entries-ok");
+    let mut entries_ok =
+        ZipArchive::new(Cursor::new(zip_of(&[("a.js", "a"), ("b.js", "b")]))).expect("zip");
+    assert_eq!(
+        extract_with_limit(&mut entries_ok, &dir_entries_ok, 1024, 2)
+            .expect("exact entry limit")
+            .extracted,
+        2
+    );
+    let _ = fs::remove_dir_all(&dir_entries_ok);
+
+    let dir_entries_over1 = temp_dir("ketcher-entries-over1");
+    let mut entries_over1 = ZipArchive::new(Cursor::new(zip_of(&[
+        ("a.js", "a"),
+        ("b.js", "b"),
+        ("c.js", "c"),
+    ])))
+    .expect("zip");
+    assert!(
+        err(extract_with_limit(
+            &mut entries_over1,
+            &dir_entries_over1,
+            1024,
+            2
+        ))
+        .contains("exceeding limit of 2")
+    );
+    let _ = fs::remove_dir_all(&dir_entries_over1);
+
+    let dir_entries_over2 = temp_dir("ketcher-entries-over2");
+    let mut entries_over2 = ZipArchive::new(Cursor::new(zip_of(&[
+        ("a.js", "a"),
+        ("b.js", "b"),
+        ("c.js", "c"),
+        ("d.js", "d"),
+    ])))
+    .expect("zip");
+    assert!(
+        err(extract_with_limit(
+            &mut entries_over2,
+            &dir_entries_over2,
+            1024,
+            2
+        ))
+        .contains("exceeding limit of 2")
+    );
+    let _ = fs::remove_dir_all(&dir_entries_over2);
 }
 
 #[test]
