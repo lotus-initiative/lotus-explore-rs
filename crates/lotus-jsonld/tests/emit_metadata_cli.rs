@@ -149,3 +149,19 @@ fn a_root_that_cannot_be_written_to_fails_rather_than_pretending() {
         "and it has to say why"
     );
 }
+
+#[test]
+fn unknown_flag_exits_nonzero_and_writes_no_files() {
+    let root = TempRoot::new("unknown-flag");
+    let output = Command::new(BIN)
+        .arg(format!("--root={}", root.path().display()))
+        .arg("--chekc")
+        .output()
+        .expect("emit-metadata runs");
+    assert!(
+        !output.status.success(),
+        "unknown flag must fail loudly, not silently write"
+    );
+    assert!(!root.path().join("codemeta.json").exists());
+    assert!(!root.path().join("CITATION.cff").exists());
+}

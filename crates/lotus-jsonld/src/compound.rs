@@ -85,8 +85,8 @@ pub fn compound_jsonld(entry: &CompoundEntry) -> Value {
         // is worse than the property being absent.
         object.insert("molecularWeight".into(), json!(mass));
     }
-    if let Some(doi) = non_empty_trimmed(entry.ref_doi.as_deref()) {
-        object.insert("citation".into(), json!(doi_uri(doi)));
+    if let Some(doi) = non_empty_trimmed(entry.ref_doi.as_deref()).and_then(doi_uri) {
+        object.insert("citation".into(), json!(doi));
     }
 
     crate::stamp(Value::Object(object), Profile::MolecularEntity)

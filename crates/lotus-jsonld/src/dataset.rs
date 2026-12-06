@@ -10,8 +10,8 @@
 //! of how to obtain the data rather than a fake file.
 
 use crate::{
-    CC0_LICENSE_URL, LOTUS_PAPER_DOI, LOTUS_PAPER_TITLE, LOTUS_WIKIDATA_QID, Profile, SOFTWARE,
-    doi_uri, edam, property_value, result_dataset_url, wikidata_uri,
+    CC0_LICENSE_URL, LOTUS_PAPER_TITLE, LOTUS_PAPER_URL, LOTUS_WIKIDATA_QID, LOTUS_WIKIDATA_URL,
+    Profile, SOFTWARE, edam, property_value, result_dataset_url, wikidata_uri,
 };
 use serde_json::{Value, json};
 
@@ -49,7 +49,7 @@ fn slug(name: &str) -> String {
 /// The `Dataset` for a result set, conforming to the Bioschemas Dataset profile.
 #[must_use]
 pub fn result_set_jsonld(set: &ResultSet<'_>) -> Value {
-    let raw_slug = slug(if set.taxon.is_empty() {
+    let raw_slug = slug(if set.taxon.is_empty() || set.taxon == "*" {
         "all-taxa"
     } else {
         set.taxon
@@ -71,8 +71,7 @@ pub fn result_set_jsonld(set: &ResultSet<'_>) -> Value {
         )
     };
 
-    crate::stamp(
-        json!({
+    let mut node = json!({
         "@type": "Dataset",
         "@id": url,
         "name": format!("LOTUS occurrences — {}", display_taxon(set.taxon)),
@@ -119,9 +118,22 @@ pub fn result_set_jsonld(set: &ResultSet<'_>) -> Value {
             },
         ],
         "includedInDataCatalog": data_catalog(),
-        }),
-        Profile::Dataset,
-    )
+    });
+    let trimmed_query = set.query.trim();
+    if !trimmed_query.is_empty()
+        && let Some(object) = node.as_object_mut()
+    {
+        object.insert(
+            "additionalProperty".into(),
+            json!([{
+                "@type": "PropertyValue",
+                "propertyID": "sparqlQuery",
+                "value": trimmed_query,
+                "encodingFormat": edam::FORMAT_SPARQL,
+            }]),
+        );
+    }
+    crate::stamp(node, Profile::Dataset)
 }
 
 /// The `LOTUS` knowledge graph itself, as a `Dataset` in its own right.
@@ -130,7 +142,7 @@ pub fn dataset_jsonld() -> Value {
     crate::stamp(
         json!({
         "@type": "Dataset",
-        "@id": SOFTWARE.url,
+        "@id": format!("{}#dataset", SOFTWARE.url),
         "name": "LOTUS",
         "description": "The LOTUS knowledge base of chemical structures and biological \
                         sources, stored in Wikidata and queried over SPARQL.",
@@ -138,7 +150,7 @@ pub fn dataset_jsonld() -> Value {
         "identifier": [
             property_value(
                 "wikidata",
-                LOTUS_WIKIDATA_QID,
+                &wikidata_uri(LOTUS_WIKIDATA_QID),
                 "uri",
                 "http://wikiba.se/ontology#WikidataItem",
             ),
@@ -204,16 +216,37 @@ fn lotus_citation() -> Value {
     json!({
         "@type": "ScholarlyArticle",
         "name": LOTUS_PAPER_TITLE,
-        "identifier": doi_uri(LOTUS_PAPER_DOI),
-        "url": doi_uri(LOTUS_PAPER_DOI),
+        "identifier": LOTUS_PAPER_URL,
+        "url": LOTUS_PAPER_URL,
     })
+}
+
+/// The `LOTUS` catalogue description as a stamped Bioschemas `DataCatalog`.
+#[must_use]
+pub fn data_catalog_jsonld() -> Value {
+    crate::stamp(data_catalog(), Profile::DataCatalog)
 }
 
 fn data_catalog() -> Value {
     json!({
         "@type": "DataCatalog",
-        "@id": SOFTWARE.url,
+        "@id": format!("{}#catalog", SOFTWARE.url),
         "name": "LOTUS",
+        "description": "The LOTUS knowledge base of chemical structures, biological taxa, and literature references.",
+        "keywords": [
+            "natural products",
+            "linked open data",
+            "SPARQL",
+            edam::TOPIC_SMALL_MOLECULES,
+            edam::TOPIC_CHEMINFORMATICS,
+            edam::TOPIC_METABOLOMICS,
+            edam::TOPIC_TAXONOMY,
+        ],
+        "provider": {
+            "@type": "Organization",
+            "name": "LOTUS Initiative",
+            "url": LOTUS_WIKIDATA_URL,
+        },
         "url": SOFTWARE.url,
     })
 }

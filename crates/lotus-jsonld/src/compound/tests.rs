@@ -5,7 +5,7 @@
 #![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use super::*;
-use crate::{Profile, check};
+use crate::{Profile, Severity, check};
 use std::sync::Arc;
 
 fn entry() -> CompoundEntry {
@@ -26,7 +26,7 @@ fn a_row_becomes_a_conforming_molecular_entity() {
     let node = compound_jsonld(&entry());
     let issues = check(&node, Profile::MolecularEntity);
     assert!(
-        !issues.iter().any(|i| i.severity == "Violation"),
+        !issues.iter().any(|i| i.severity == Severity::Violation),
         "violations: {issues:?}"
     );
 }
@@ -83,11 +83,11 @@ fn a_sparse_row_still_conforms_on_the_required_properties() {
     let node = compound_jsonld(&sparse);
     let issues = check(&node, Profile::MolecularEntity);
     assert!(
-        !issues.iter().any(|i| i.severity == "Violation"),
+        !issues.iter().any(|i| i.severity == Severity::Violation),
         "a compound with only a QID still conforms: {issues:?}"
     );
     // The profile's recommendations it cannot meet are warnings.
-    assert!(issues.iter().all(|i| i.severity == "Warning"));
+    assert!(issues.iter().all(|i| i.severity == Severity::Warning));
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn compound_normalizes_qids_and_drops_blank_optionals_or_non_finite_mass() {
         smiles: Some(Arc::from("\t")),
         formula: Some(Arc::from(" ")),
         mass: Some(f64::INFINITY),
-        ref_doi: Some(Arc::from(" ")),
+        ref_doi: Some(Arc::from("doi:")),
         ..CompoundEntry::default()
     };
     let node = compound_jsonld(&dirty);
@@ -143,6 +143,6 @@ fn compound_normalizes_qids_and_drops_blank_optionals_or_non_finite_mass() {
             && node.get("molecularFormula").is_none()
             && node.get("molecularWeight").is_none()
             && node.get("citation").is_none(),
-        "blank optional properties and non-finite mass must be omitted: {node}"
+        "blank optional properties, bare doi: prefix, and non-finite mass must be omitted: {node}"
     );
 }

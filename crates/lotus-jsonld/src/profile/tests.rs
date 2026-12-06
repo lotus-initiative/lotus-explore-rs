@@ -40,7 +40,7 @@ fn a_missing_required_property_is_a_violation() {
         .iter()
         .find(|i| i.property == "license")
         .expect("reported");
-    assert_eq!(licence.severity, "Violation");
+    assert_eq!(licence.severity, Severity::Violation);
 }
 
 #[test]
@@ -60,7 +60,7 @@ fn a_document_must_declare_the_profile_it_claims() {
         .iter()
         .find(|i| i.property == "dct:conformsTo")
         .expect("reported");
-    assert_eq!(declared.severity, "Violation");
+    assert_eq!(declared.severity, Severity::Violation);
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn a_document_claiming_a_different_profile_is_reported() {
         .iter()
         .find(|i| i.property == "dct:conformsTo")
         .expect("reported");
-    assert_eq!(declared.severity, "Violation");
+    assert_eq!(declared.severity, Severity::Violation);
     assert!(
         declared.message.contains(Profile::Dataset.id()),
         "the message should name the profile claimed: {}",
@@ -109,9 +109,9 @@ fn a_missing_recommended_property_is_only_a_warning() {
         .iter()
         .find(|i| i.property == "smiles")
         .expect("reported");
-    assert_eq!(smiles.severity, "Warning");
+    assert_eq!(smiles.severity, Severity::Warning);
     assert!(
-        !issues.iter().any(|i| i.severity == "Violation"),
+        !issues.iter().any(|i| i.severity == Severity::Violation),
         "and nothing else is broken"
     );
 }
@@ -190,5 +190,32 @@ fn whitespace_string_and_empty_object_fail_required_property_check() {
     assert!(
         issues.iter().any(|i| i.property == "description"),
         "empty object must violate required property: {issues:?}"
+    );
+}
+
+#[test]
+fn empty_context_and_arrays_of_empty_elements_are_rejected() {
+    for bad_ctx in [
+        json!(""),
+        json!([]),
+        json!(["  ", null]),
+        json!({}),
+        json!(null),
+    ] {
+        let mut doc = conforming(Profile::Taxon);
+        doc["@context"] = bad_ctx.clone();
+        let issues = check(&doc, Profile::Taxon);
+        assert!(
+            issues.iter().any(|i| i.property == "@context"),
+            "empty @context {bad_ctx} must be rejected: {issues:?}"
+        );
+    }
+
+    let mut ds = conforming(Profile::Dataset);
+    ds["keywords"] = json!(["", "   ", null]);
+    let issues = check(&ds, Profile::Dataset);
+    assert!(
+        issues.iter().any(|i| i.property == "keywords"),
+        "array of empty elements must violate required property: {issues:?}"
     );
 }

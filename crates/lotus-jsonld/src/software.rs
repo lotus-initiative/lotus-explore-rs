@@ -131,11 +131,11 @@ pub fn software_jsonld(software: &Software) -> Value {
     ]);
     let mut node = json!({
         "@type": "SoftwareApplication",
-        "@id": software.url,
+        "@id": format!("{}#software", software.url),
         "name": software.name,
         "description": software.description,
         "url": software.url,
-        "license": software.license,
+        "license": software.license_url,
         "softwareVersion": software.version,
         "applicationCategory": software.application_category,
         "applicationSubCategory": application_subcategories(software),
@@ -201,28 +201,31 @@ pub fn software_jsonld(software: &Software) -> Value {
 
 /// The LOTUS paper, as a `ScholarlyArticle` citation.
 fn lotus_paper(paper: &Paper) -> Value {
+    let bare_doi = lotus_model::strip_doi_prefix(paper.doi.trim());
     let mut node = json!({
         "@type": "ScholarlyArticle",
         "name": paper.title,
-        "identifier": doi_uri(paper.doi),
-        "url": doi_uri(paper.doi),
         "datePublished": paper.year.to_string(),
     });
-    if paper.doi.eq_ignore_ascii_case(LOTUS_PAPER_DOI)
-        && let Some(object) = node.as_object_mut()
-    {
-        let authors: Vec<Value> = ELIFE_PAPER_AUTHORS
-            .iter()
-            .map(|(family, given)| {
-                json!({
-                    "@type": "Person",
-                    "givenName": given,
-                    "familyName": family,
-                    "name": format!("{given} {family}"),
+    if let Some(object) = node.as_object_mut() {
+        if let Some(url) = doi_uri(bare_doi) {
+            object.insert("identifier".into(), json!(url));
+            object.insert("url".into(), json!(url));
+        }
+        if bare_doi.eq_ignore_ascii_case(LOTUS_PAPER_DOI) {
+            let authors: Vec<Value> = ELIFE_PAPER_AUTHORS
+                .iter()
+                .map(|(family, given)| {
+                    json!({
+                        "@type": "Person",
+                        "givenName": given,
+                        "familyName": family,
+                        "name": format!("{given} {family}"),
+                    })
                 })
-            })
-            .collect();
-        object.insert("author".into(), Value::Array(authors));
+                .collect();
+            object.insert("author".into(), Value::Array(authors));
+        }
     }
     node
 }
@@ -273,8 +276,8 @@ pub fn codemeta(software: &Software) -> Value {
         ],
     });
     if let Some(object) = node.as_object_mut() {
-        if let Some(doi) = software.doi {
-            object.insert("identifier".into(), json!(doi_uri(doi)));
+        if let Some(url) = software.doi.and_then(doi_uri) {
+            object.insert("identifier".into(), json!(url));
         }
         // The paper is a separate work from the tool, so it goes in `citation` with
         // its own type rather than being folded into `identifier`.
@@ -310,7 +313,13 @@ pub fn citation_cff(software: &Software) -> String {
         format!("url: {}", yaml_scalar(software.url)),
     ];
 
-    if let Some(doi) = software.doi {
+    let bare_software_doi = software
+        .doi
+        .map(str::trim)
+        .map(lotus_model::strip_doi_prefix)
+        .filter(|d| !d.is_empty());
+
+    if let Some(doi) = bare_software_doi {
         // The bare DOI, not the resolver URL. CFF's `doi` field is defined as
         // the identifier without a prefix, and a resolver URL in it is either
         // rejected by `cffconvert --validate` or silently turned into
@@ -325,7 +334,7 @@ pub fn citation_cff(software: &Software) -> String {
         "identifiers:\n  - type: url\n    value: {}\n",
         yaml_scalar(software.url)
     );
-    if let Some(doi) = software.doi {
+    if let Some(doi) = bare_software_doi {
         use std::fmt::Write as _;
         let _ = writeln!(
             identifiers,
@@ -348,7 +357,7 @@ pub fn citation_cff(software: &Software) -> String {
             // keyword: this runs on every CI check.
             let _ = writeln!(list, "  - {}", yaml_scalar(keyword));
         }
-        fields.push(list);
+        fields.push(list.trim_end().to_string());
     }
 
     // The consortium is a Wikidata item, not a person, so it is named with a
@@ -365,20 +374,33 @@ pub fn citation_cff(software: &Software) -> String {
     // point them at the wrong artefact.
     if let Some(paper) = software.paper {
         use std::fmt::Write as _;
+        let bare_paper_doi = lotus_model::strip_doi_prefix(paper.doi.trim());
         let mut reference = format!(
-            "references:\n  - type: article\n    title: {}\n    journal: eLife\n    year: {}\n    doi: {}\n    url: {}\n    authors:",
+            "references:\n  - type: article\n    title: {}\n    year: {}",
             yaml_scalar(paper.title),
             paper.year,
-            yaml_scalar(paper.doi),
-            yaml_scalar(&doi_uri(paper.doi)),
         );
-        for (family, given) in ELIFE_PAPER_AUTHORS {
-            let _ = write!(
-                reference,
-                "\n      - family-names: {}\n        given-names: {}",
-                yaml_scalar(family),
-                yaml_scalar(given),
-            );
+        if bare_paper_doi.eq_ignore_ascii_case(LOTUS_PAPER_DOI) {
+            reference.push_str("\n    journal: eLife");
+        }
+        if !bare_paper_doi.is_empty() {
+            let _ = write!(reference, "\n    doi: {}", yaml_scalar(bare_paper_doi));
+            if let Some(url) = doi_uri(bare_paper_doi) {
+                let _ = write!(reference, "\n    url: {}", yaml_scalar(&url));
+            }
+        }
+        reference.push_str("\n    authors:");
+        if bare_paper_doi.eq_ignore_ascii_case(LOTUS_PAPER_DOI) {
+            for (family, given) in ELIFE_PAPER_AUTHORS {
+                let _ = write!(
+                    reference,
+                    "\n      - family-names: {}\n        given-names: {}",
+                    yaml_scalar(family),
+                    yaml_scalar(given),
+                );
+            }
+        } else {
+            reference.push_str("\n      - name: \"The LOTUS consortium\"");
         }
         fields.push(reference);
     }
@@ -393,20 +415,30 @@ fn yaml_scalar(value: &str) -> String {
     ]);
     let is_reserved_literal = matches!(
         value.to_ascii_lowercase().as_str(),
-        "true" | "false" | "null" | "~" | "yes" | "no" | "on" | "off"
+        "true" | "false" | "null" | "~" | "yes" | "no" | "on" | "off" | "y" | "n"
     );
     let needs_quotes = value.is_empty()
         || value.contains(':')
         || value.contains('#')
-        || value.contains('\n')
-        || value.contains('\r')
-        || value.contains('\t')
+        || value.chars().any(char::is_control)
         || value.starts_with(char::is_whitespace)
         || value.ends_with(char::is_whitespace)
         || starts_with_indicator
-        || is_reserved_literal;
+        || is_reserved_literal
+        || value.parse::<f64>().is_ok();
     if needs_quotes {
-        format!("\"{}\"", lotus_model::escape_double_quoted(value))
+        use std::fmt::Write as _;
+        let mut out = String::with_capacity(value.len() + 2);
+        out.push('"');
+        for ch in lotus_model::escape_double_quoted(value).chars() {
+            if ch.is_control() {
+                let _ = write!(out, "\\u{:04x}", ch as u32);
+            } else {
+                out.push(ch);
+            }
+        }
+        out.push('"');
+        out
     } else {
         value.to_string()
     }
