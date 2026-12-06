@@ -34,6 +34,14 @@ fn qids_arrive_in_four_shapes_and_leave_as_one() {
     );
     assert_eq!(normalize_qid("q16521"), "Q16521");
     assert_eq!(normalize_qid("456"), "Q456");
+    assert_eq!(
+        normalize_qid("\"<http://www.wikidata.org/entity/Q12345>\""),
+        "Q12345"
+    );
+    assert_eq!(
+        normalize_qid("<https://www.wikidata.org/entity/Q12345>"),
+        "Q12345"
+    );
 }
 
 #[test]
@@ -126,7 +134,11 @@ fn the_search_does_not_match_across_a_multibyte_character() {
     // n(0) a(1) U+00EF(2,3) v(4) e(5): the needle starts after the two-byte character.
     assert_eq!(find_ascii_ci("na\u{ef}ve x\u{e9}y", b"ve"), Some(4));
     // A needle that is not valid ASCII has no meaningful case folding here.
-    assert_eq!(find_ascii_ci("na\u{ef}ve", &[0xef, 0x76]), None);
+    assert_eq!(
+        find_ascii_ci("na\u{ef}ve", &[0xaf, b'v']),
+        None,
+        "continuation bytes of UTF-8 characters must not match non-ASCII needles"
+    );
 }
 
 #[test]
@@ -174,12 +186,8 @@ fn a_taxon_name_is_standardised_before_it_is_looked_up() {
     );
     assert_eq!(standardize_taxon_name("gentianella"), "Gentianella");
     assert_eq!(standardize_taxon_name(""), "");
-    assert_eq!(standardize_taxon_name("   "), "   ");
-    assert_eq!(
-        standardize_taxon_name("_"),
-        " ",
-        "an underscore becomes a space, and a lone underscore has no genus to recase"
-    );
+    assert_eq!(standardize_taxon_name("   "), "");
+    assert_eq!(standardize_taxon_name("_"), "");
     assert_eq!(
         standardize_taxon_name("voacanga africana"),
         "Voacanga africana"

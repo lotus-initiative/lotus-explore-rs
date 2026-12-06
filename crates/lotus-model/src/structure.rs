@@ -156,7 +156,10 @@ const fn is_non_smiles_lowercase(ch: char) -> bool {
 #[must_use]
 pub fn could_be_a_compound_name(text: &str) -> bool {
     let trimmed = text.trim();
-    if trimmed.is_empty() {
+    if trimmed.chars().count() < 2
+        || matches!(trimmed, "Cl" | "Br")
+        || trimmed.bytes().all(|b| b == b'c')
+    {
         return false;
     }
     let alphabet_is_name_shaped = trimmed.chars().all(|c| {

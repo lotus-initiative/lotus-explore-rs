@@ -165,28 +165,30 @@ impl DatasetStats {
     /// occurrence is not a taxon.
     #[must_use]
     pub fn from_entries(entries: &[CompoundEntry]) -> Self {
+        let cap = entries.len().min(4_096);
         let mut compounds: FxHashSet<&str> =
-            FxHashSet::with_capacity_and_hasher(entries.len(), FxBuildHasher);
-        let mut taxa: FxHashSet<&str> =
-            FxHashSet::with_capacity_and_hasher(entries.len(), FxBuildHasher);
+            FxHashSet::with_capacity_and_hasher(cap, FxBuildHasher);
+        let mut taxa: FxHashSet<&str> = FxHashSet::with_capacity_and_hasher(cap, FxBuildHasher);
         let mut references: FxHashSet<&str> =
-            FxHashSet::with_capacity_and_hasher(entries.len(), FxBuildHasher);
+            FxHashSet::with_capacity_and_hasher(cap, FxBuildHasher);
         let mut triples: FxHashSet<(&str, &str, &str)> =
-            FxHashSet::with_capacity_and_hasher(entries.len(), FxBuildHasher);
+            FxHashSet::with_capacity_and_hasher(entries.len().min(65_536), FxBuildHasher);
 
         for entry in entries {
-            compounds.insert(entry.compound_qid.as_ref());
             if !entry.taxon_qid.is_empty() {
                 taxa.insert(entry.taxon_qid.as_ref());
             }
             if !entry.reference_qid.is_empty() {
                 references.insert(entry.reference_qid.as_ref());
             }
-            triples.insert((
-                entry.compound_qid.as_ref(),
-                entry.taxon_qid.as_ref(),
-                entry.reference_qid.as_ref(),
-            ));
+            if !entry.compound_qid.is_empty() {
+                compounds.insert(entry.compound_qid.as_ref());
+                triples.insert((
+                    entry.compound_qid.as_ref(),
+                    entry.taxon_qid.as_ref(),
+                    entry.reference_qid.as_ref(),
+                ));
+            }
         }
 
         Self {

@@ -44,12 +44,16 @@ pub fn looks_like_doi(text: &str) -> bool {
     let Some((prefix, suffix)) = body.split_once('/') else {
         return false;
     };
-    // `10.` followed by a registrant code of three or more digits.
-    let digits = prefix.strip_prefix("10.").unwrap_or("");
-    digits.len() >= 3
-        && digits.bytes().all(|b| b.is_ascii_digit())
-        && !suffix.trim().is_empty()
-        && !suffix.contains(char::is_whitespace)
+    // `10.` followed by a 3+ digit registrant code and optional `.subprefix` numeric segments.
+    let Some(registrant) = prefix.strip_prefix("10.") else {
+        return false;
+    };
+    let mut segments = registrant.split('.');
+    let valid_prefix = segments
+        .next()
+        .is_some_and(|first| first.len() >= 3 && first.bytes().all(|b| b.is_ascii_digit()))
+        && segments.all(|sub| !sub.is_empty() && sub.bytes().all(|b| b.is_ascii_digit()));
+    valid_prefix && !suffix.trim().is_empty() && !suffix.contains(char::is_whitespace)
 }
 
 /// The DOI proper, without a resolver prefix.

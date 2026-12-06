@@ -25,9 +25,9 @@ use super::common::{criteria, subquery_depth};
 fn the_closure_covers_every_nomenclatural_property() {
     let query = compounds_by_taxon_query("Q122679");
     for relation in lotus_model::taxon_nomenclature::ALL {
-        for (property, prefixed) in relation.properties() {
+        for property in relation.properties() {
             assert!(
-                query.contains(prefixed),
+                query.contains(property),
                 "{property} ({}) is in the nomenclatural closure",
                 relation.id
             );
@@ -75,16 +75,16 @@ fn each_toggle_brings_only_its_own_properties() {
             2,
             "each relation is a pair of properties"
         );
-        for (property, prefixed) in relation.properties() {
-            assert!(query.contains(prefixed), "{property} is present");
+        for property in relation.properties() {
+            assert!(query.contains(property), "{property} is present");
         }
         for other in lotus_model::taxon_nomenclature::ALL {
             if other.id == relation.id {
                 continue;
             }
-            for (property, prefixed) in other.properties() {
+            for property in other.properties() {
                 assert!(
-                    !query.contains(prefixed),
+                    !query.contains(property),
                     "{property} belongs to {} and must not be here",
                     other.id
                 );
@@ -105,13 +105,13 @@ fn the_closure_is_read_in_both_directions() {
     let query = compounds_by_taxon_query("Q122679");
     let path = closure_path(&query);
     for relation in lotus_model::taxon_nomenclature::ALL {
-        for (property, prefixed) in relation.properties() {
+        for property in relation.properties() {
             assert!(
-                path.contains(&format!("{prefixed}|")) || path.ends_with(prefixed),
+                path.contains(&format!("{property}|")) || path.ends_with(property),
                 "{property} is read forwards"
             );
             assert!(
-                path.contains(&format!("^{prefixed}|")) || path.ends_with(&format!("^{prefixed}")),
+                path.contains(&format!("^{property}|")) || path.ends_with(&format!("^{property}")),
                 "{property} is also read backwards"
             );
         }
@@ -136,16 +136,16 @@ fn the_closure_dedupes_its_properties() {
     let alternatives: Vec<&str> = path.split('|').collect();
     let mut expected = 0;
     for relation in lotus_model::taxon_nomenclature::ALL {
-        for (property, prefixed) in relation.properties() {
+        for property in relation.properties() {
             assert_eq!(
-                alternatives.iter().filter(|a| **a == prefixed).count(),
+                alternatives.iter().filter(|a| **a == property).count(),
                 1,
                 "{property} is read forward exactly once"
             );
             assert_eq!(
                 alternatives
                     .iter()
-                    .filter(|a| **a == format!("^{prefixed}"))
+                    .filter(|a| **a == format!("^{property}"))
                     .count(),
                 1,
                 "{property} is read backward exactly once"
@@ -169,8 +169,8 @@ fn turning_everything_off_restores_the_plain_ancestry_filter() {
     assert!(off.contains("?t (wdt:P171*) wd:Q122679 ."));
     assert!(!off.contains("VALUES ?root"), "no seed to expand");
     for relation in lotus_model::taxon_nomenclature::ALL {
-        for (property, prefixed) in relation.properties() {
-            assert!(!off.contains(prefixed), "{property} is not reached");
+        for property in relation.properties() {
+            assert!(!off.contains(property), "{property} is not reached");
         }
     }
     // Four subqueries shallower than the two-sided synonym-expanded query.
@@ -238,8 +238,8 @@ fn the_all_taxa_wildcard_has_nothing_to_expand() {
     let query = all_compounds_query();
     assert!(!query.contains("VALUES ?root"));
     for relation in lotus_model::taxon_nomenclature::ALL {
-        for (property, prefixed) in relation.properties() {
-            assert!(!query.contains(prefixed), "{property} is absent");
+        for property in relation.properties() {
+            assert!(!query.contains(property), "{property} is absent");
         }
     }
 }

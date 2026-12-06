@@ -110,7 +110,7 @@ impl ColumnarResultSet {
 /// the old filter made six to nine times per row per keystroke.
 #[must_use]
 pub fn folded(text: &str) -> Vec<char> {
-    text.trim().to_lowercase().chars().collect()
+    text.trim().chars().flat_map(char::to_lowercase).collect()
 }
 
 /// Whether `haystack` contains `needle`, ignoring case, without allocating.
@@ -172,8 +172,11 @@ impl Range {
     /// not weighed, which is most of them.
     #[must_use]
     pub fn accepts(self, value: Option<f64>) -> bool {
-        let Some(value) = value else { return false };
-        self.min.is_none_or(|min| value >= min) && self.max.is_none_or(|max| value <= max)
+        let Some(value) = value.filter(|v| v.is_finite()) else {
+            return false;
+        };
+        self.min.is_none_or(|min| min.is_finite() && value >= min)
+            && self.max.is_none_or(|max| max.is_finite() && value <= max)
     }
 }
 

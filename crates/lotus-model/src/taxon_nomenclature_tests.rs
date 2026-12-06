@@ -35,7 +35,7 @@ fn each_relationship_names_its_own_two_properties() {
         assert_eq!(relation.to_accepted, to, "{id} has the wrong inverse");
         assert_eq!(
             relation.properties(),
-            [(from, from), (to, to)],
+            [from, to],
             "{id} hands back its two properties"
         );
     }
@@ -52,11 +52,11 @@ fn a_relationship_is_a_pair_of_distinct_properties() {
     for relation in n::ALL {
         let [first, second] = relation.properties();
         assert_ne!(
-            first.1, second.1,
+            first, second,
             "{} pairs one property with itself",
             relation.id
         );
-        assert!(!first.1.is_empty(), "{} has an empty property", relation.id);
+        assert!(!first.is_empty(), "{} has an empty property", relation.id);
     }
 }
 
@@ -80,7 +80,7 @@ fn the_four_relationships_are_distinct_and_slot_each_one_out() {
             "{}: duplicate slot",
             relation.id
         );
-        for (_, prefixed) in relation.properties() {
+        for prefixed in relation.properties() {
             assert!(
                 !properties.contains(&prefixed),
                 "{prefixed} is claimed by two relationships"

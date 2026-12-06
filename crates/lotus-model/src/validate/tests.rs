@@ -360,3 +360,20 @@ fn an_absent_reference_validates() {
         assert_eq!(validate_criteria(&c, 2026), Ok(()));
     }
 }
+
+#[test]
+fn overlong_formula_and_reference_are_rejected() {
+    let mut c = criteria();
+    c.formula_exact = "C".repeat(crate::FORMULA_MAX_LEN + 1);
+    assert!(matches!(
+        validate_criteria(&c, 2026),
+        Err(ValidationError::FormulaTooLong { .. })
+    ));
+
+    let mut r = criteria();
+    r.reference = format!("10.1000/{}", "a".repeat(crate::REFERENCE_MAX_LEN));
+    assert!(matches!(
+        validate_criteria(&r, 2026),
+        Err(ValidationError::ReferenceTooLong { .. })
+    ));
+}

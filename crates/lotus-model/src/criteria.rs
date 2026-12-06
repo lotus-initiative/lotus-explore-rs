@@ -180,7 +180,7 @@ impl TaxonNomenclature {
             self.basionyms = on;
         } else if relation.slot == n::PROTONYM.slot {
             self.protonyms = on;
-        } else {
+        } else if relation.slot == n::REPLACEMENT.slot {
             self.replacements = on;
         }
     }
@@ -190,7 +190,7 @@ impl TaxonNomenclature {
     /// Dispatching on `Relation::slot` rather than `Relation::id`: an `id` is
     /// a `&'static str`, and a const path in a match arm sits in pattern
     /// position, where only a literal or a binding is allowed. The `slot`
-    /// exists for exactly this.
+    /// exists for exactly this. Returns `false` for unrecognized slots.
     #[must_use]
     pub const fn for_relation(&self, relation: &crate::taxon_nomenclature::Relation) -> bool {
         use crate::taxon_nomenclature as n;
@@ -200,8 +200,10 @@ impl TaxonNomenclature {
             self.basionyms
         } else if relation.slot == n::PROTONYM.slot {
             self.protonyms
-        } else {
+        } else if relation.slot == n::REPLACEMENT.slot {
             self.replacements
+        } else {
+            false
         }
     }
 }

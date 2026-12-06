@@ -315,3 +315,13 @@ fn normalize_structure_trims_smiles_and_keeps_molfile_header_blanks() {
     );
     assert!(!normalized.contains('\r'));
 }
+
+#[test]
+fn single_char_halogens_and_aromatic_carbon_fragments_stay_structures() {
+    for input in ["c", "n", "o", "p", "s", "b", "x", "Cl", "Br", "cc", "ccc"] {
+        assert!(
+            !could_be_a_compound_name(input),
+            "{input:?} must stay a structure rather than trigger compound-name lookup"
+        );
+    }
+}

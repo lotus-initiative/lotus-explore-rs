@@ -66,3 +66,12 @@ fn distinct_triples_can_exceed_distinct_values() {
     assert_eq!(stats.n_references, 2);
     assert_eq!(stats.n_entries_unique, 4);
 }
+
+#[test]
+fn empty_compound_qid_does_not_inflate_compound_or_unique_counts() {
+    let rows = vec![entry("", "Q10", "Q100"), entry("Q1", "Q10", "Q100")];
+    let stats = DatasetStats::from_entries(&rows);
+    assert_eq!(stats.n_compounds, 1);
+    assert_eq!(stats.n_entries_unique, 1);
+    assert_eq!(stats.n_entries, 2);
+}

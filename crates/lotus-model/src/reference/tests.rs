@@ -105,3 +105,15 @@ fn a_non_ascii_reference_field_is_an_answer_rather_than_a_panic() {
     assert!(!looks_like_doi("\u{3b1}10.1000/xyz"));
     assert!(looks_like_doi("10.1000/xyz\u{2014}"));
 }
+
+#[test]
+fn subprefix_dois_are_recognised_and_empty_subsegments_rejected() {
+    assert!(looks_like_doi("10.1000.10/xyz"));
+    assert!(looks_like_doi("10.1002.1.2/abc"));
+    for invalid in ["10.1000./xyz", "10..1000/xyz", "10.1000.a/xyz"] {
+        assert!(
+            !looks_like_doi(invalid),
+            "{invalid:?} must be rejected as an invalid DOI sub-prefix"
+        );
+    }
+}
