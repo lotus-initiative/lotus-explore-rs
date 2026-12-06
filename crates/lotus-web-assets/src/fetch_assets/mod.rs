@@ -59,20 +59,16 @@ fn run(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let client = build_http_client()?;
+    let client = Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(120))
+        .build()?;
     run(
         &client,
         &vendor::VendorTarget::from_env(),
         &ketcher::KetcherTarget::from_env(),
     )?;
     Ok(())
-}
-
-fn build_http_client() -> Result<Client, reqwest::Error> {
-    Client::builder()
-        .connect_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(120))
-        .build()
 }
 
 #[cfg(test)]

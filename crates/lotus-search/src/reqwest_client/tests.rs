@@ -653,3 +653,14 @@ fn deadline_tracker_tracks_remaining_and_one_shot_resume_grace() {
         "deadline addition must saturate instead of wrapping at u64::MAX"
     );
 }
+
+#[tokio::test]
+async fn sleep_wall_clock_waits_for_requested_duration() {
+    let start = std::time::Instant::now();
+    super::sleep_wall_clock(Duration::from_millis(25)).await;
+    assert!(
+        start.elapsed() >= Duration::from_millis(20),
+        "sleep_wall_clock returned early ({:?})",
+        start.elapsed()
+    );
+}

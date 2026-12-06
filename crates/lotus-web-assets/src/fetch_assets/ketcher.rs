@@ -197,17 +197,18 @@ fn extract<R: io::Read + io::Seek>(
     archive: &mut ZipArchive<R>,
     dest: &Path,
 ) -> Result<Tally, Box<dyn std::error::Error>> {
-    extract_with_limit(archive, dest, MAX_EXTRACTED_BYTES)
+    extract_with_limit(archive, dest, MAX_EXTRACTED_BYTES, MAX_ARCHIVE_ENTRIES)
 }
 
 fn extract_with_limit<R: io::Read + io::Seek>(
     archive: &mut ZipArchive<R>,
     dest: &Path,
     max_bytes: u64,
+    max_entries: usize,
 ) -> Result<Tally, Box<dyn std::error::Error>> {
-    if archive.len() > MAX_ARCHIVE_ENTRIES {
+    if archive.len() > max_entries {
         return Err(format!(
-            "archive has {} entries, exceeding limit of {MAX_ARCHIVE_ENTRIES}",
+            "archive has {} entries, exceeding limit of {max_entries}",
             archive.len()
         )
         .into());

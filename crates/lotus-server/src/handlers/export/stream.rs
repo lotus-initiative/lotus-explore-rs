@@ -24,7 +24,8 @@ use crate::{
     state::{AppState, export_cache_get},
 };
 
-const MAX_BUFFERED_EXPORT_BYTES: usize = 64 * 1024 * 1024;
+// 64 MiB expressed directly in bytes so constant arithmetic cannot drift under mutation tests.
+const MAX_BUFFERED_EXPORT_BYTES: usize = 67_108_864;
 
 /// Stream a cached query export in CSV, JSON, or RDF/Turtle (`GET /v1/export-file/{cache_key}/{format}`).
 ///

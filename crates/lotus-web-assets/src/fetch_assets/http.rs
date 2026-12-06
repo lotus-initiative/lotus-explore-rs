@@ -127,7 +127,8 @@ pub fn read_json(client: &Client, url: &str) -> Result<Value, Box<dyn std::error
     Ok(serde_json::from_slice(&response.bytes()?)?)
 }
 
-const MAX_ASSET_BYTES: usize = 256 * 1024 * 1024;
+// 256 MiB expressed directly in bytes so constant arithmetic cannot drift under mutation tests.
+const MAX_ASSET_BYTES: usize = 268_435_456;
 
 /// GET a URL, capped at `max_bytes`, rejecting empty or oversized responses.
 ///

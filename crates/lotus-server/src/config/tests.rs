@@ -233,7 +233,15 @@ fn blank_public_dir_normalizes_to_none_and_non_utf8_errors() {
         let cfg = AppConfig::from_lookup(|name| (name == "PUBLIC_DIR").then_some(raw))
             .expect("blank PUBLIC_DIR parses");
         assert_eq!(cfg.public_dir, None, "raw={raw:?}");
+        assert_eq!(
+            validate_public_dir_os(Some(std::ffi::OsStr::new(raw))),
+            Ok(None)
+        );
     }
+    assert_eq!(
+        validate_public_dir_os(Some(std::ffi::OsStr::new(" /srv/public "))),
+        Ok(Some("/srv/public"))
+    );
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt as _;

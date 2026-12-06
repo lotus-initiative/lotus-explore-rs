@@ -207,9 +207,8 @@ fn module_script_name(html: &str) -> Option<String> {
 fn asset_prefix(html: &str) -> Option<String> {
     let mut rest = html;
     while let Some(link_start) = rest.find("<link") {
-        let after = &rest[link_start..];
-        let tag_end = after.find('>')?;
-        let tag = &after[..tag_end];
+        let after = rest.get(link_start..)?;
+        let (tag, after_tag) = after.split_once('>')?;
         if tag.contains(GLUE_PRELOAD) {
             let href_at = tag.find("href=\"")? + "href=\"".len();
             let href = &tag[href_at..];
@@ -219,7 +218,7 @@ fn asset_prefix(html: &str) -> Option<String> {
             // `/./assets/…`, so keeping the slash here is what carries the base path.
             return href.rfind('/').map(|slash| href[..=slash].to_owned());
         }
-        rest = &after[tag_end + 1..];
+        rest = after_tag;
     }
     None
 }

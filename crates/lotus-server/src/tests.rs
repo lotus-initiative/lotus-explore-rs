@@ -1326,6 +1326,14 @@ async fn resolve_search_inputs_with_resolves_compounds_and_dois_and_maps_misses_
 #[tokio::test]
 async fn a_cancelled_leader_does_not_pin_its_search_cell() {
     let state = AppState::new(&test_config());
+    let prune_after = *state
+        .taxon_cache_prune_after
+        .lock()
+        .expect("taxon prune timestamp lock");
+    assert!(
+        prune_after > std::time::Instant::now(),
+        "initial cache prune deadline must be in the future"
+    );
 
     let (leader, is_leader) = search_inflight_cell(&state, "k").expect("a cell");
     assert!(is_leader, "the first request creates the cell");
@@ -1452,6 +1460,14 @@ fn state_caches_prune_bounds_and_inflight_removal_behave_consistently() {
     use lotus_model::DatasetStats;
 
     let state = AppState::new(&test_config());
+    let prune_after = *state
+        .taxon_cache_prune_after
+        .lock()
+        .expect("taxon prune timestamp lock");
+    assert!(
+        prune_after > std::time::Instant::now(),
+        "initial cache prune deadline must be in the future"
+    );
 
     let search_resp = std::sync::Arc::new(SearchResponse {
         resolved_taxon_qid: None,
@@ -1955,6 +1971,14 @@ fn apply_request_enables_formula_for_each_halogen_state_individually() {
 #[tokio::test]
 async fn resolve_taxon_qid_cached_caches_non_empty_keys_only() {
     let state = AppState::new(&test_config());
+    let prune_after = *state
+        .taxon_cache_prune_after
+        .lock()
+        .expect("taxon prune timestamp lock");
+    assert!(
+        prune_after > std::time::Instant::now(),
+        "initial cache prune deadline must be in the future"
+    );
 
     let wildcard = resolve_taxon_qid_cached(&state, "*".to_string())
         .await
@@ -2044,6 +2068,14 @@ async fn resolve_taxon_with_and_inputs_map_non_not_found_parse_errors_to_bad_gat
         ..lotus_model::SearchCriteria::up_to_year(crate::clock::current_year())
     };
     let state = AppState::new(&test_config());
+    let prune_after = *state
+        .taxon_cache_prune_after
+        .lock()
+        .expect("taxon prune timestamp lock");
+    assert!(
+        prune_after > std::time::Instant::now(),
+        "initial cache prune deadline must be in the future"
+    );
     let resolved = resolve_search_inputs(&state, &qid_criteria)
         .await
         .expect("QID reference resolves without HTTP");
@@ -2055,6 +2087,14 @@ fn inflight_guard_finish_and_drop_respect_active_followers_and_stale_cells() {
     use std::sync::Arc;
 
     let state = AppState::new(&test_config());
+    let prune_after = *state
+        .taxon_cache_prune_after
+        .lock()
+        .expect("taxon prune timestamp lock");
+    assert!(
+        prune_after > std::time::Instant::now(),
+        "initial cache prune deadline must be in the future"
+    );
 
     // 1. `finish()` removes the entry even while a follower still holds a guard.
     let g1 = search_inflight_guard(&state, "k1").expect("leader");
