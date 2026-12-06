@@ -219,6 +219,20 @@ impl PartialEq for ColumnarResultSet {
 }
 
 impl ColumnarResultSet {
+    pub(super) fn freeze_sparse_indexes(&mut self) {
+        self.compound_names.freeze();
+        self.compound_inchikeys.freeze();
+        self.compound_smiles.freeze();
+        self.compound_formulas.freeze();
+        self.taxon_names.freeze();
+        self.reference_titles.freeze();
+        self.reference_dois.freeze();
+        self.statement_fallbacks.freeze();
+        self.reference_node_hashes.freeze();
+    }
+}
+
+impl ColumnarResultSet {
     /// Build a set from rows that already exist as [`CompoundEntry`] values.
     ///
     /// For the CLI, for tests, and for anything holding a page rather than a
