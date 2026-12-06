@@ -105,24 +105,36 @@ fn shaped_set() -> ColumnarResultSet {
 #[test]
 fn every_dictionary_cost_is_the_documented_arithmetic() {
     let ptr = std::mem::size_of::<Arc<str>>();
+    let idx_entry = ptr + std::mem::size_of::<u32>() + 8;
+    let mut set = shaped_set();
     assert_eq!(
-        shaped_set().dictionary_costs(),
+        set.dictionary_costs(),
         vec![
             ("compound qids", 3, 48),
-            ("compound names", 4, 2 * ptr + 5 + 4 * 4),
-            ("compound inchikeys", 1, ptr + 1 + 4),
-            ("compound smiles", 3, 2 * ptr + 7 + 3 * 4),
-            ("compound formulas", 6, 3 * ptr + 10 + 6 * 4),
+            ("compound names", 4, 2 * ptr + 5 + 4 * 4 + 2 * idx_entry),
+            ("compound inchikeys", 1, ptr + 1 + 4 + idx_entry),
+            ("compound smiles", 3, 2 * ptr + 7 + 3 * 4 + 2 * idx_entry),
+            ("compound formulas", 6, 3 * ptr + 10 + 6 * 4 + 3 * idx_entry),
             ("compound masses", 4, 32),
             ("taxon qids", 2, 32),
-            ("taxon names", 2, ptr + 4 + 2 * 4),
+            ("taxon names", 2, ptr + 4 + 2 * 4 + idx_entry),
             ("reference qids", 5, 80),
-            ("reference titles", 5, 4 * ptr + 10 + 5 * 4),
-            ("reference dois", 2, ptr + 6 + 2 * 4),
+            ("reference titles", 5, 4 * ptr + 10 + 5 * 4 + 4 * idx_entry),
+            ("reference dois", 2, ptr + 6 + 2 * 4 + idx_entry),
             ("reference years", 6, 24),
-            ("statement fallbacks", 2, 2 * ptr + 8 + 3 * 4),
-            ("reference nodes", 2, ptr + 6 + 2 * 4),
+            (
+                "statement fallbacks",
+                2,
+                2 * ptr + 8 + 3 * 4 + 2 * idx_entry
+            ),
+            ("reference nodes", 2, ptr + 6 + 2 * 4 + idx_entry),
         ]
+    );
+    let unfrozen_total = set.total_dictionary_bytes();
+    set.freeze_sparse_indexes();
+    assert_eq!(
+        set.total_dictionary_bytes(),
+        unfrozen_total - 17 * idx_entry
     );
 }
 
@@ -130,6 +142,7 @@ fn every_dictionary_cost_is_the_documented_arithmetic() {
 #[test]
 fn the_total_is_the_sum_of_the_itemised_costs() {
     let ptr = std::mem::size_of::<Arc<str>>();
+    let idx_entry = ptr + std::mem::size_of::<u32>() + 8;
     let itemised = 48
         + (2 * ptr + 5 + 16)
         + (ptr + 5)
@@ -143,7 +156,8 @@ fn the_total_is_the_sum_of_the_itemised_costs() {
         + (ptr + 14)
         + 24
         + (2 * ptr + 8 + 12)
-        + (ptr + 14);
+        + (ptr + 14)
+        + 17 * idx_entry;
     assert_eq!(shaped_set().total_dictionary_bytes(), itemised);
 }
 
@@ -453,4 +467,62 @@ fn range_accepts_rejects_non_finite_values_and_bounds() {
         max: Some(f64::NAN),
     };
     assert!(!nan_bound.accepts(Some(5.0)));
+}
+
+#[test]
+fn freezing_drops_the_interning_index_and_later_writes_still_deduplicate() {
+    let mut strings = column(&[Some("alpha"), Some("beta")]);
+    assert_eq!(strings.index.len(), 2);
+    strings.freeze();
+    assert!(strings.index.is_empty());
+    assert_eq!(strings.get(0), Some("alpha"));
+    assert_eq!(strings.get(1), Some("beta"));
+
+    // A later write after freezing lazily rebuilds the index and reuses id 0 / Arc.
+    assert_eq!(strings.set(2, Some("alpha")), 0);
+    assert_eq!(strings.distinct_len(), 2);
+    assert!(Arc::ptr_eq(
+        &strings.get_arc(0).expect("slot 0"),
+        &strings.get_arc(2).expect("slot 2"),
+    ));
+    assert_eq!(strings.intern_text("beta"), 1);
+    assert_eq!(strings.intern_text("gamma"), 2);
+    assert_eq!(strings.distinct_len(), 3);
+}
+
+#[test]
+fn building_freezes_every_sparse_string_index() {
+    let mut builder = ColumnarBuilder::new();
+    builder.push(RawRow {
+        compound_qid: "Q1",
+        name: "Caffeine",
+        inchikey: Some("RYYVLZVUVIJVGH-UHFFFAOYSA-N"),
+        smiles: Some("Cn1cnc2c1c(=O)n(C)c(=O)n2C"),
+        mass: Some(194.19),
+        formula: Some("C8H10N4O2"),
+        taxon_qid: "Q10",
+        taxon_name: "Coffea arabica",
+        reference_qid: "Q20",
+        reference_node: "deadbeef",
+        ref_title: Some("A study"),
+        ref_doi: Some("10.1000/test"),
+        pub_year: Some(2020),
+        statement: Some("custom-fallback-id"),
+    });
+    let set = builder.build();
+    assert!(set.compound_names.index.is_empty());
+    assert!(set.compound_inchikeys.index.is_empty());
+    assert!(set.compound_smiles.index.is_empty());
+    assert!(set.compound_formulas.index.is_empty());
+    assert!(set.taxon_names.index.is_empty());
+    assert!(set.reference_titles.index.is_empty());
+    assert!(set.reference_dois.index.is_empty());
+    assert!(set.statement_fallbacks.index.is_empty());
+    assert!(set.reference_node_hashes.index.is_empty());
+
+    let entry = set.entry(0).expect("row 0");
+    assert_eq!(entry.name.as_ref(), "Caffeine");
+    assert_eq!(entry.taxon_name.as_ref(), "Coffea arabica");
+    assert_eq!(entry.ref_doi.as_deref(), Some("10.1000/TEST"));
+    assert_eq!(set.reference_node_text(0).as_deref(), Some("deadbeef"));
 }

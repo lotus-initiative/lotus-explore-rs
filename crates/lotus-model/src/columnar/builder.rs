@@ -238,7 +238,11 @@ impl ColumnarBuilder {
 
     /// Take the statistics and produce the set.
     #[must_use]
-    pub fn build(self) -> ColumnarResultSet {
+    pub fn build(mut self) -> ColumnarResultSet {
+        // Drop the build-time interning hash maps before allocating the
+        // triple-dedup set in `distinct_triples` to lower peak RSS as well as
+        // retained memory.
+        self.set.freeze_sparse_indexes();
         let compounds = self.set.compounds.used(self.set.compound_ids.iter());
         let taxa = self.set.taxa.used(self.set.taxon_ids.iter());
         let references = self.set.references.used(self.set.reference_ids.iter());

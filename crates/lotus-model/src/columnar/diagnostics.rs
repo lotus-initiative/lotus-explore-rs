@@ -14,8 +14,10 @@ impl ColumnarResultSet {
     /// feature -- see the note on it in `Cargo.toml`.
     ///
     /// Returns `(label, entries, bytes)`. `bytes` counts the string data, one fat
-    /// pointer per string and one slot per map entry: what the structure holds,
-    /// not what the allocator reserved.
+    /// pointer per string, one slot per entry, and any live interning-map entry
+    /// (zero on built sets once [`SparseStrings::freeze`](SparseStrings::freeze)
+    /// drops the build-time hash table): what the structure holds, not what the
+    /// allocator reserved.
     #[must_use]
     pub fn dictionary_costs(&self) -> Vec<(&'static str, usize, usize)> {
         const PTR: usize = std::mem::size_of::<Arc<str>>();
@@ -26,6 +28,7 @@ impl ColumnarResultSet {
             s.values.len() * PTR
                 + s.values.iter().map(|v| v.len()).sum::<usize>()
                 + s.ids.len() * std::mem::size_of::<u32>()
+                + s.index.len() * (PTR + std::mem::size_of::<u32>() + 8)
         };
         vec![
             ("compound qids", self.compounds.len(), qids(&self.compounds)),

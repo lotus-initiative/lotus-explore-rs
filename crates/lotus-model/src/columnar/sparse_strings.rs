@@ -23,7 +23,7 @@ pub struct SparseStrings {
     /// Without this the column is not sparse: it stored a fresh copy per *row* and
     /// pointed the slot at the last, so a taxon name shared by half a million rows
     /// cost 37 MB to hold 135 distinct strings.
-    index: FxHashMap<Arc<str>, u32>,
+    pub(super) index: FxHashMap<Arc<str>, u32>,
     pub(super) ids: Vec<u32>,
 }
 
@@ -84,8 +84,25 @@ impl SparseStrings {
         id
     }
 
+    /// Drop the interning hash index once no further strings will be interned.
+    ///
+    /// Frees the map buckets and the duplicate `Arc<str>` key handle per
+    /// distinct value. Subsequent writes lazily rebuild the index so
+    /// deduplication stays intact if a frozen column is mutated later.
+    pub fn freeze(&mut self) {
+        self.index = FxHashMap::default();
+    }
+
     /// The id for `value`, minting one if it is new.
     fn intern(&mut self, value: &str) -> u32 {
+        if self.index.is_empty() && !self.values.is_empty() {
+            self.index.reserve(self.values.len());
+            for (idx, existing) in self.values.iter().enumerate() {
+                if let Ok(id) = u32::try_from(idx) {
+                    self.index.insert(Arc::clone(existing), id);
+                }
+            }
+        }
         if let Some(id) = self.index.get(value) {
             return *id;
         }
