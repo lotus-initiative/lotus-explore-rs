@@ -72,7 +72,9 @@ fn metadata_json_contains_schema_dataset() {
     let taxon_node = at(&parsed, "/about/4");
     let taxon_issues = lotus_jsonld::check(&taxon_node, lotus_jsonld::Profile::Taxon);
     assert!(
-        !taxon_issues.iter().any(|i| i.severity == "Violation"),
+        !taxon_issues
+            .iter()
+            .any(|i| i.severity == lotus_jsonld::Severity::Violation),
         "embedded Taxon node in Dataset.about must conform to Bioschemas Taxon 1.0-RELEASE: {taxon_issues:?}"
     );
     assert_eq!(

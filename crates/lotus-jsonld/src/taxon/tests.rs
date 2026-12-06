@@ -5,7 +5,7 @@
 #![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use super::*;
-use crate::{Profile, check};
+use crate::{Profile, Severity, check};
 
 fn node(rank: Option<&str>) -> Value {
     taxon_jsonld("Q16521", "Gentiana lutea", rank)
@@ -18,7 +18,7 @@ fn a_taxon_conforms_on_the_profile() {
     for rank in [None, Some("http://schema.org/Species")] {
         let issues = check(&node(rank), Profile::Taxon);
         assert!(
-            !issues.iter().any(|i| i.severity == "Violation"),
+            !issues.iter().any(|i| i.severity == Severity::Violation),
             "rank {rank:?} violations: {issues:?}"
         );
     }

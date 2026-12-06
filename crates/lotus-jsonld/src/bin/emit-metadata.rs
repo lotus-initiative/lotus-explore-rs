@@ -31,14 +31,29 @@ struct Options {
 
 impl Options {
     /// Read the options out of the arguments after the program name.
-    fn parse(args: &[String]) -> Self {
-        Self {
-            check: args.iter().any(|arg| arg == "--check"),
-            root: args
-                .iter()
-                .find_map(|arg| arg.strip_prefix("--root="))
-                .map_or_else(|| ".".to_owned(), ToOwned::to_owned),
+    fn parse(args: &[String]) -> Result<Self, String> {
+        let mut check = false;
+        let mut root: Option<String> = None;
+        for arg in args {
+            if arg == "--check" {
+                check = true;
+            } else if let Some(val) = arg.strip_prefix("--root=") {
+                if val.is_empty() {
+                    return Err("--root= requires a non-empty directory path".to_owned());
+                }
+                if root.is_none() {
+                    root = Some(val.to_owned());
+                }
+            } else {
+                return Err(format!(
+                    "unknown argument `{arg}`; expected `--check` or `--root=<dir>`"
+                ));
+            }
         }
+        Ok(Self {
+            check,
+            root: root.unwrap_or_else(|| ".".to_owned()),
+        })
     }
 }
 
@@ -115,7 +130,13 @@ fn run(options: &Options) -> ExitCode {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    run(&Options::parse(&args))
+    match Options::parse(&args) {
+        Ok(options) => run(&options),
+        Err(err) => {
+            eprintln!("emit-metadata: {err}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(test)]

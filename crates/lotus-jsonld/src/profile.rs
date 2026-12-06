@@ -153,13 +153,39 @@ impl Profile {
     }
 }
 
+/// Severity level of a Bioschemas profile validation issue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Severity {
+    /// Required constraint failure (SHACL `Violation`).
+    Violation,
+    /// Recommended constraint gap (SHACL `Warning`).
+    Warning,
+}
+
+impl Severity {
+    /// Canonical SHACL severity label.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Violation => "Violation",
+            Self::Warning => "Warning",
+        }
+    }
+}
+
+impl std::fmt::Display for Severity {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// A property a document is missing, or has where the profile forbids it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidationIssue {
     /// The property, or `@type` when the document's type is wrong.
     pub property: String,
     /// `Violation` for a required property, `Warning` for a recommended one.
-    pub severity: &'static str,
+    pub severity: Severity,
     /// Which profile wanted it, so a reader can look it up.
     pub message: String,
 }
@@ -176,7 +202,7 @@ pub fn check(document: &serde_json::Value, profile: Profile) -> Vec<ValidationIs
     let Some(object) = document.as_object() else {
         return vec![ValidationIssue {
             property: "@type".into(),
-            severity: "Violation",
+            severity: Severity::Violation,
             message: format!("expected a JSON object, got {}", kind_of(document)),
         }];
     };
@@ -186,7 +212,7 @@ pub fn check(document: &serde_json::Value, profile: Profile) -> Vec<ValidationIs
     if object.get("@type").and_then(|t| t.as_str()) != Some(profile.rdf_type()) {
         issues.push(ValidationIssue {
             property: "@type".into(),
-            severity: "Violation",
+            severity: Severity::Violation,
             message: format!(
                 "expected @type {} for the {} profile",
                 profile.rdf_type(),
@@ -197,10 +223,10 @@ pub fn check(document: &serde_json::Value, profile: Profile) -> Vec<ValidationIs
 
     // `@context` and `dct:conformsTo` are the document's own metadata and are
     // checked explicitly before the profile's required/recommended properties.
-    if object.get("@context").is_none() {
+    if !has_non_empty_property(object, "@context") {
         issues.push(ValidationIssue {
             property: "@context".into(),
-            severity: "Violation",
+            severity: Severity::Violation,
             message: "JSON-LD needs a @context to mean anything".into(),
         });
     }
@@ -208,7 +234,7 @@ pub fn check(document: &serde_json::Value, profile: Profile) -> Vec<ValidationIs
     match object.get("dct:conformsTo") {
         None => issues.push(ValidationIssue {
             property: "dct:conformsTo".into(),
-            severity: "Violation",
+            severity: Severity::Violation,
             message: format!(
                 "a document claiming {} must say so with dct:conformsTo",
                 profile.id()
@@ -217,7 +243,7 @@ pub fn check(document: &serde_json::Value, profile: Profile) -> Vec<ValidationIs
         Some(declared) if declared.as_str() == Some(profile.id()) => {}
         Some(declared) => issues.push(ValidationIssue {
             property: "dct:conformsTo".into(),
-            severity: "Violation",
+            severity: Severity::Violation,
             message: format!(
                 "claims profile {declared} but was checked against {}",
                 profile.id()
@@ -229,7 +255,7 @@ pub fn check(document: &serde_json::Value, profile: Profile) -> Vec<ValidationIs
         if !has_non_empty_property(object, required) {
             issues.push(ValidationIssue {
                 property: (*required).to_string(),
-                severity: "Violation",
+                severity: Severity::Violation,
                 message: format!("{} requires {required}", profile.id()),
             });
         }
@@ -238,7 +264,7 @@ pub fn check(document: &serde_json::Value, profile: Profile) -> Vec<ValidationIs
         if !has_non_empty_property(object, recommended) {
             issues.push(ValidationIssue {
                 property: (*recommended).to_string(),
-                severity: "Warning",
+                severity: Severity::Warning,
                 message: format!("{} recommends {recommended}", profile.id()),
             });
         }
@@ -249,14 +275,19 @@ pub fn check(document: &serde_json::Value, profile: Profile) -> Vec<ValidationIs
 
 /// Whether `object` carries a non-empty value for `key`.
 ///
-/// An empty value counts as absent: a `keywords: []` satisfies nothing.
+/// An empty value counts as absent: a `keywords: []` or `["", " "]` satisfies nothing.
 fn has_non_empty_property(object: &serde_json::Map<String, serde_json::Value>, key: &str) -> bool {
-    object.get(key).is_some_and(|value| {
-        !value.is_null()
-            && !value.as_array().is_some_and(Vec::is_empty)
-            && !value.as_object().is_some_and(serde_json::Map::is_empty)
-            && !value.as_str().is_some_and(|s| s.trim().is_empty())
-    })
+    object.get(key).is_some_and(is_non_empty_value)
+}
+
+fn is_non_empty_value(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Null => false,
+        serde_json::Value::Bool(_) | serde_json::Value::Number(_) => true,
+        serde_json::Value::String(s) => !s.trim().is_empty(),
+        serde_json::Value::Array(arr) => arr.iter().any(is_non_empty_value),
+        serde_json::Value::Object(map) => !map.is_empty(),
+    }
 }
 
 const fn kind_of(value: &serde_json::Value) -> &'static str {

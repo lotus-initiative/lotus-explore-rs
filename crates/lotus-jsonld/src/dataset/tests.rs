@@ -187,3 +187,58 @@ fn dataset_and_result_set_include_edam_topics_in_about() {
         expected
     );
 }
+
+#[test]
+fn dataset_identifier_uses_uri_wildcard_slug_distinct_ids_and_query_metadata() {
+    let ds = dataset_jsonld();
+    assert_eq!(
+        ds["identifier"][0]["value"],
+        json!(wikidata_uri(LOTUS_WIKIDATA_QID)),
+        "wikidata valueType=uri identifier must emit the entity URI, not bare QID"
+    );
+    let catalog = ds["includedInDataCatalog"].clone();
+    assert_ne!(
+        ds["@id"], catalog["@id"],
+        "Dataset and DataCatalog need distinct @id fragments"
+    );
+    assert_ne!(
+        ds["@id"],
+        crate::software_jsonld(&SOFTWARE)["@id"],
+        "Dataset and SoftwareApplication need distinct @id fragments"
+    );
+    let catalog_issues = check(&crate::data_catalog_jsonld(), Profile::DataCatalog);
+    assert!(
+        !catalog_issues
+            .iter()
+            .any(|i| i.severity == crate::Severity::Violation),
+        "data_catalog_jsonld must satisfy DataCatalog required properties: {catalog_issues:?}"
+    );
+
+    let rows = rows();
+    let wildcard_rs = result_set_jsonld(&ResultSet {
+        taxon: "*",
+        ..set(&rows, "SELECT ?s WHERE {}")
+    });
+    assert_eq!(
+        wildcard_rs["@id"],
+        json!("https://lotus-initiative.github.io/lotus-explore-rs/#dataset/all-taxa/abc"),
+        "wildcard '*' taxon must map to all-taxa slug"
+    );
+    assert_eq!(
+        wildcard_rs["additionalProperty"][0]["propertyID"],
+        json!("sparqlQuery")
+    );
+    assert_eq!(
+        wildcard_rs["additionalProperty"][0]["value"],
+        json!("SELECT ?s WHERE {}")
+    );
+    assert_eq!(
+        wildcard_rs["additionalProperty"][0]["encodingFormat"],
+        json!(edam::FORMAT_SPARQL)
+    );
+    let blank_q = result_set_jsonld(&set(&rows, "   "));
+    assert!(
+        blank_q.get("additionalProperty").is_none(),
+        "blank query must omit additionalProperty"
+    );
+}

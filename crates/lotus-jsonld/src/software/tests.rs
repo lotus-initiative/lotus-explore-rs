@@ -393,3 +393,42 @@ fn a_quoted_scalar_escapes_what_would_end_the_quotes() {
         "newlines, tabs, quotes, and backslashes must be escaped cleanly in YAML scalars"
     );
 }
+
+#[test]
+fn software_jsonld_uses_license_url_and_cff_normalizes_doi_and_other_papers() {
+    let sw_doc = software_jsonld(&SOFTWARE);
+    assert_eq!(sw_doc["license"], json!(SOFTWARE.license_url));
+
+    let prefixed = Software {
+        doi: Some(" https://doi.org/10.5281/zenodo.999 "),
+        paper: Some(Paper {
+            title: "Other Paper",
+            doi: "doi:10.1000/other",
+            year: 2025,
+        }),
+        ..SOFTWARE
+    };
+    let cff = citation_cff(&prefixed);
+    assert!(cff.contains("\ndoi: 10.5281/zenodo.999\n"), "{cff}");
+    assert!(
+        cff.contains("  - type: doi\n    value: 10.5281/zenodo.999\n"),
+        "{cff}"
+    );
+    assert!(cff.contains("    doi: 10.1000/other\n"), "{cff}");
+    assert!(!cff.contains("journal: eLife"), "{cff}");
+    assert!(
+        cff.contains("    authors:\n      - name: \"The LOTUS consortium\""),
+        "non-eLife paper must still carry a valid authors entry:\n{cff}"
+    );
+    assert!(
+        !cff.contains("- rust\n\nauthors:"),
+        "keywords list must not emit a blank separator line:\n{cff}"
+    );
+
+    assert_eq!(yaml_scalar("y"), "\"y\"");
+    assert_eq!(yaml_scalar("n"), "\"n\"");
+    assert_eq!(yaml_scalar("42"), "\"42\"");
+    assert_eq!(yaml_scalar("1.5"), "\"1.5\"");
+    assert_eq!(yaml_scalar("a\x07b"), "\"a\\u0007b\"");
+    assert_eq!(yaml_scalar("0.1.0"), "0.1.0");
+}

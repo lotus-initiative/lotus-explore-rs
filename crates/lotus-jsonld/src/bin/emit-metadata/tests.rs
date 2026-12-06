@@ -22,52 +22,58 @@ fn temp_root(tag: &str) -> std::path::PathBuf {
 fn check_is_off_unless_the_flag_is_there() {
     assert_eq!(
         Options::parse(&args(&[])),
-        Options {
+        Ok(Options {
             check: false,
             root: ".".to_owned()
-        },
+        }),
         "no arguments means write into the current directory"
     );
     assert_eq!(
         Options::parse(&args(&["--check"])),
-        Options {
+        Ok(Options {
             check: true,
             root: ".".to_owned()
-        }
+        })
     );
 }
 
 #[test]
 fn an_argument_that_is_not_the_flag_does_not_turn_checking_on() {
-    // The test is an exact match, so a `--root=--check` style argument is
-    // not mistaken for it.
-    let options = Options::parse(&args(&["--root=/tmp/x"]));
+    let options = Options::parse(&args(&["--root=/tmp/x"])).expect("valid options");
     assert!(!options.check);
     assert_eq!(options.root, "/tmp/x");
 }
 
 #[test]
 fn the_root_comes_from_the_prefixed_argument() {
-    assert_eq!(Options::parse(&args(&["--root=/a/b"])).root, "/a/b");
     assert_eq!(
-        Options::parse(&args(&["--check", "--root=/a/b"])),
-        Options {
-            check: true,
-            root: "/a/b".to_owned()
-        },
-        "the two options are independent"
+        Options::parse(&args(&["--root=/a/b"])).expect("valid").root,
+        "/a/b"
     );
     assert_eq!(
-        Options::parse(&args(&["--root="])).root,
-        "",
-        "an empty root is as given"
+        Options::parse(&args(&["--check", "--root=/a/b"])),
+        Ok(Options {
+            check: true,
+            root: "/a/b".to_owned()
+        }),
+        "the two options are independent"
+    );
+    assert!(
+        Options::parse(&args(&["--root="])).is_err(),
+        "an empty root must fail"
+    );
+    assert!(
+        Options::parse(&args(&["--chekc"])).is_err(),
+        "an unknown flag must fail"
     );
 }
 
 #[test]
 fn a_root_is_matched_on_its_prefix_not_its_whole_text() {
     assert_eq!(
-        Options::parse(&args(&["--root=/a", "--root=/b"])).root,
+        Options::parse(&args(&["--root=/a", "--root=/b"]))
+            .expect("valid")
+            .root,
         "/a",
         "the first wins, so a later duplicate cannot move the output"
     );
