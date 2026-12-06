@@ -57,7 +57,10 @@ fn sample_prepared(query: &str) -> PreparedSearchRequest {
 
 #[test]
 fn attach_caller_context_sets_taxon_and_warning() {
-    let resp = attach_caller_context(sample_response("SELECT 1"), &sample_prepared("SELECT 1"));
+    let resp = attach_caller_context(
+        Arc::new(sample_response("SELECT 1")),
+        &sample_prepared("SELECT 1"),
+    );
     assert_eq!(
         resp.resolved_taxon_qid.as_deref(),
         Some("Q158572"),
@@ -80,7 +83,11 @@ async fn cached_search_response_with_hits_prepopulated_cache() {
         prepared.include_counts,
     );
 
-    search_cache_put(&state, key, sample_response(&prepared.execution_query));
+    search_cache_put(
+        &state,
+        key,
+        Arc::new(sample_response(&prepared.execution_query)),
+    );
     let calls = Arc::new(AtomicUsize::new(0));
     let calls_hit = Arc::clone(&calls);
     let hit = cached_search_response_with(&state, &prepared, move |q, _, _| async move {
@@ -224,9 +231,14 @@ async fn cached_search_response_with_handles_timeout_closed_semaphore_and_upstre
 
     let closed_state = test_state();
     closed_state.upstream_permits.close();
-    let err_closed = cached_search_response_with(&closed_state, &prepared, |q, _, _| async move {
-        Ok(sample_response(&q))
-    })
+    let err_closed = crate::services::build_search_response(
+        &closed_state,
+        &prepared.execution_query,
+        prepared.limit,
+        prepared.include_counts,
+        None,
+        None,
+    )
     .await
     .err();
     assert_eq!(
@@ -293,7 +305,11 @@ async fn search_handler_covers_overload_cache_hit_and_error_paths() {
         prepared.limit,
         prepared.include_counts,
     );
-    search_cache_put(&state, key, sample_response(&prepared.execution_query));
+    search_cache_put(
+        &state,
+        key,
+        Arc::new(sample_response(&prepared.execution_query)),
+    );
 
     let Json(resp) = search(State(state.clone()), Json(req_ok))
         .await

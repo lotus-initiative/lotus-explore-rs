@@ -15,7 +15,7 @@ use tokio::{
 use crate::{
     cache_key::build_export_cache_key,
     dto::SearchRequest,
-    errors::{ApiError, SharedApiError},
+    errors::ApiError,
     query_logic::{
         apply_request, build_execution_query_with, resolve_search_inputs, resolve_taxon_qid_cached,
     },
@@ -78,8 +78,7 @@ async fn prepare_query(
                 state.upstream_queue_wait,
                 &state.metrics,
             )
-            .await
-            .map_err(ApiError::from)?,
+            .await?,
         )
     } else {
         None
@@ -109,22 +108,24 @@ async fn prepare_query(
                 state.upstream_queue_wait,
                 &state.metrics,
             )
-            .await
-            .map_err(ApiError::from)?,
+            .await?,
         )
     } else {
         None
     };
-    let resolved_inputs = timeout(state.request_timeout, resolve_search_inputs(&criteria))
-        .await
-        .map_err(|_| {
-            state
-                .metrics
-                .request_timeouts
-                .fetch_add(1, Ordering::Relaxed);
-            log::warn!("event={event} state=timeout phase=inputs");
-            ApiError::timed_out("input resolution timed out")
-        })??;
+    let resolved_inputs = timeout(
+        state.request_timeout,
+        resolve_search_inputs(state, &criteria),
+    )
+    .await
+    .map_err(|_| {
+        state
+            .metrics
+            .request_timeouts
+            .fetch_add(1, Ordering::Relaxed);
+        log::warn!("event={event} state=timeout phase=inputs");
+        ApiError::timed_out("input resolution timed out")
+    })??;
     drop(inputs_permit);
 
     let execution_query =
@@ -177,26 +178,24 @@ pub(super) async fn prepare_export_request(
 }
 
 /// Acquire one upstream `QLever` query slot, or shed with `503 Retry-After`.
-pub(super) async fn acquire_upstream_permit(
+pub async fn acquire_upstream_permit(
     permits: &Arc<Semaphore>,
     wait: Duration,
     metrics: &RuntimeMetrics,
-) -> Result<OwnedSemaphorePermit, SharedApiError> {
+) -> Result<OwnedSemaphorePermit, ApiError> {
     match timeout(wait, Arc::clone(permits).acquire_owned()).await {
         Ok(Ok(permit)) => Ok(permit),
-        Ok(Err(_closed)) => Err(SharedApiError::from(ApiError::internal(
-            "the server is shutting down",
-        ))),
+        Ok(Err(_closed)) => Err(ApiError::internal("the server is shutting down")),
         Err(_) => {
             metrics.upstream_shed.fetch_add(1, Ordering::Relaxed);
             log::warn!(
                 "event=search state=shed reason=upstream_budget wait_ms={}",
                 wait.as_millis()
             );
-            Err(SharedApiError::from(ApiError::upstream_overloaded(
+            Err(ApiError::upstream_overloaded(
                 "Every query slot to the public endpoint is busy. Retry in a few seconds.",
                 UPSTREAM_RETRY_AFTER_SECS,
-            )))
+            ))
         }
     }
 }

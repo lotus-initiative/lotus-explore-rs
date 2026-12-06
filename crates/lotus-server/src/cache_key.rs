@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 pub fn build_search_cache_key(query: &str, limit: usize, include_counts: bool) -> String {
     let mut hasher = Sha256::new();
     hasher.update(b"search");
-    hasher.update(limit.to_le_bytes());
+    hasher.update((limit as u64).to_le_bytes());
     hasher.update([u8::from(include_counts)]);
     hasher.update(query.as_bytes());
     prefixed_sha256_hex("search:", hasher.finalize())

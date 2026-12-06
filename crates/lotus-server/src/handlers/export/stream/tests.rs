@@ -639,3 +639,38 @@ async fn pump_export_covers_disconnect_timeout_parse_failure_and_rdf() {
         "missing filename must return None"
     );
 }
+
+#[tokio::test]
+async fn buffered_export_aborts_when_raw_csv_exceeds_limit() {
+    let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+    let pump = pump_export_with_limit(
+        CompleteUpstream {
+            pieces: [
+                "compound,taxon\n",
+                "Q1,Q2\n",
+                "Q3,Q4\n",
+                "Q5,Q6\n",
+                "Q7,Q8\n",
+            ]
+            .into(),
+        },
+        tx,
+        ExportFormat::Json,
+        false,
+        std::time::Duration::from_secs(5),
+        32,
+    );
+    let drain = async {
+        let mut items = Vec::new();
+        while let Some(item) = rx.recv().await {
+            items.push(item);
+        }
+        items
+    };
+    let ((), items) = tokio::join!(pump, drain);
+    assert!(
+        items.last().is_some_and(Result::is_err),
+        "oversized buffered export must terminate with error, got {} items",
+        items.len()
+    );
+}

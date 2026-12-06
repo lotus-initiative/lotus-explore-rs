@@ -28,7 +28,7 @@ pub struct CachedEntry<V> {
 }
 
 pub type CachedTaxonResolution = CachedEntry<(Option<String>, Option<String>)>;
-pub type CachedSearchResponse = CachedEntry<SearchResponse>;
+pub type CachedSearchResponse = CachedEntry<Arc<SearchResponse>>;
 pub type CachedExportResponse = CachedEntry<ExportUrlResponse>;
 
 fn cache_get<V: Clone>(
@@ -54,6 +54,9 @@ fn cache_put<V>(
     key: String,
     value: V,
 ) {
+    if max_entries == 0 {
+        return;
+    }
     let mut cache = lock_or_recover(cache, "write");
     let now = Instant::now();
     maybe_prune_cache_at(&mut cache, prune_after, ttl, max_entries, now, |entry| {
@@ -71,7 +74,7 @@ fn cache_put<V>(
     );
 }
 
-pub fn search_cache_get(state: &AppState, key: &str) -> Option<SearchResponse> {
+pub fn search_cache_get(state: &AppState, key: &str) -> Option<Arc<SearchResponse>> {
     cache_get(
         &state.search_cache,
         &state.search_cache_prune_after,
@@ -81,7 +84,7 @@ pub fn search_cache_get(state: &AppState, key: &str) -> Option<SearchResponse> {
     )
 }
 
-pub fn search_cache_put(state: &AppState, key: String, value: SearchResponse) {
+pub fn search_cache_put(state: &AppState, key: String, value: Arc<SearchResponse>) {
     cache_put(
         &state.search_cache,
         &state.search_cache_prune_after,

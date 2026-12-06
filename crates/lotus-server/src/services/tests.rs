@@ -9,6 +9,7 @@
 
 use super::*;
 use axum::http::StatusCode;
+use lotus_search::FetchError;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -118,7 +119,10 @@ async fn build_search_response_with_handles_counts_and_uncapped_fallback() {
     let resp_fallback =
         build_search_response_with(&base_query, 5, true, None, None, |q| async move {
             if q.contains("COUNT(") {
-                Err(FetchError::Network("count failed".into()))
+                Err(ApiError::from_fetch(
+                    "count query failed",
+                    FetchError::Network("count failed".into()),
+                ))
             } else {
                 Ok(DISPLAY_CSV.to_vec())
             }
@@ -137,7 +141,10 @@ async fn build_search_response_with_propagates_fetch_and_parse_errors() {
 
     let err_capped = build_search_response_with(&base_query, 0, true, None, None, |q| async move {
         if q.contains("COUNT(") {
-            Err(FetchError::Network("count failed".into()))
+            Err(ApiError::from_fetch(
+                "count query failed",
+                FetchError::Network("count failed".into()),
+            ))
         } else {
             Ok(DISPLAY_CSV.to_vec())
         }
@@ -152,10 +159,13 @@ async fn build_search_response_with_propagates_fetch_and_parse_errors() {
 
     let err_display_timeout =
         build_search_response_with(&base_query, 5, false, None, None, |_| async move {
-            Err(FetchError::TimedOut {
-                budget: Some("30s".into()),
-                message: "timed out".into(),
-            })
+            Err(ApiError::from_fetch(
+                "display query failed",
+                FetchError::TimedOut {
+                    budget: Some("30s".into()),
+                    message: "timed out".into(),
+                },
+            ))
         })
         .await
         .err();
@@ -191,5 +201,51 @@ async fn build_search_response_with_propagates_fetch_and_parse_errors() {
         err_count_parse.map(|e| e.status),
         Some(StatusCode::BAD_GATEWAY),
         "count parse failure when capped must return 502"
+    );
+}
+
+#[tokio::test]
+async fn include_counts_respects_single_upstream_permit_without_deadlock() {
+    let config = crate::config::AppConfig::from_provider(|name| match name {
+        "UPSTREAM_CONCURRENCY" => Some("1".to_string()),
+        "REQUEST_TIMEOUT_MS" => Some("2000".to_string()),
+        _ => None,
+    })
+    .expect("test config");
+    let state = AppState::new(&config);
+    let in_flight = Arc::new(AtomicUsize::new(0));
+    let peak = Arc::new(AtomicUsize::new(0));
+
+    let base_query = lotus_query::compounds_by_taxon_query("Q42");
+    let resp = build_search_response_with(&base_query, 5, true, None, None, |q| {
+        let state_ref = state.clone();
+        let in_flight = Arc::clone(&in_flight);
+        let peak = Arc::clone(&peak);
+        async move {
+            let _permit = acquire_upstream_permit(
+                &state_ref.upstream_permits,
+                state_ref.upstream_queue_wait,
+                &state_ref.metrics,
+            )
+            .await?;
+            let now = in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+            peak.fetch_max(now, Ordering::SeqCst);
+            tokio::task::yield_now().await;
+            in_flight.fetch_sub(1, Ordering::SeqCst);
+            if q.contains("COUNT(") {
+                Ok(COUNTS_CSV.to_vec())
+            } else {
+                Ok(DISPLAY_CSV.to_vec())
+            }
+        }
+    })
+    .await
+    .expect("single-permit counted search must complete without deadlock");
+
+    assert_eq!(resp.total_matches, 25);
+    assert_eq!(
+        peak.load(Ordering::SeqCst),
+        1,
+        "upstream concurrency=1 must serialize display and count queries cleanly"
     );
 }

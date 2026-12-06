@@ -13,20 +13,11 @@ pub struct ErrorResponse {
 }
 
 /// Typed HTTP API error mapped to an Axum JSON response.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ApiError {
     pub status: StatusCode,
     pub message: String,
     /// Seconds to wait before trying again, sent as `Retry-After`.
-    pub retry_after: Option<u64>,
-}
-
-#[derive(Debug, Clone)]
-pub struct SharedApiError {
-    pub status: StatusCode,
-    pub message: String,
-    /// Carried through from leader to coalesced followers so a shed search's
-    /// `Retry-After` reaches every caller.
     pub retry_after: Option<u64>,
 }
 
@@ -92,37 +83,6 @@ impl ApiError {
                 Self::timed_out(format!("{context}: {err}"))
             }
             other => Self::upstream(format!("{context}: {other}")),
-        }
-    }
-}
-
-impl SharedApiError {
-    #[must_use]
-    pub fn timed_out(message: impl Into<String>) -> Self {
-        Self {
-            status: StatusCode::GATEWAY_TIMEOUT,
-            message: message.into(),
-            retry_after: None,
-        }
-    }
-}
-
-impl From<ApiError> for SharedApiError {
-    fn from(value: ApiError) -> Self {
-        Self {
-            status: value.status,
-            message: value.message,
-            retry_after: value.retry_after,
-        }
-    }
-}
-
-impl From<SharedApiError> for ApiError {
-    fn from(value: SharedApiError) -> Self {
-        Self {
-            status: value.status,
-            message: value.message,
-            retry_after: value.retry_after,
         }
     }
 }

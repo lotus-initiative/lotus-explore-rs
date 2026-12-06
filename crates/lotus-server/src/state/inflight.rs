@@ -9,7 +9,7 @@ use std::{
 
 use tokio::sync::OnceCell;
 
-use super::{AppState, InFlightExport, InFlightSearch};
+use super::{AppState, InFlightSearch};
 use crate::errors::ApiError;
 
 fn acquire_inflight_cell<T>(
@@ -89,30 +89,10 @@ impl<T> Drop for InflightGuard<T> {
 pub fn search_inflight_guard(
     state: &AppState,
     key: &str,
-) -> Result<
-    InflightGuard<Result<crate::dto::SearchResponse, crate::errors::SharedApiError>>,
-    ApiError,
-> {
+) -> Result<InflightGuard<Result<Arc<crate::dto::SearchResponse>, ApiError>>, ApiError> {
     let (cell, is_leader) = search_inflight_cell(state, key)?;
     Ok(InflightGuard {
         map: Arc::clone(&state.search_inflight),
-        key: key.to_string(),
-        cell,
-        is_leader,
-        completed: false,
-    })
-}
-
-pub fn export_inflight_guard(
-    state: &AppState,
-    key: &str,
-) -> Result<
-    InflightGuard<Result<crate::dto::ExportUrlResponse, crate::errors::SharedApiError>>,
-    ApiError,
-> {
-    let (cell, is_leader) = export_inflight_cell(state, key)?;
-    Ok(InflightGuard {
-        map: Arc::clone(&state.export_inflight),
         key: key.to_string(),
         cell,
         is_leader,
@@ -134,20 +114,4 @@ pub fn search_inflight_cell(
 #[cfg(test)]
 pub fn search_inflight_remove(state: &AppState, key: &str, cell: &InFlightSearch) {
     remove_inflight_cell(&state.search_inflight, key, cell);
-}
-
-pub fn export_inflight_cell(
-    state: &AppState,
-    key: &str,
-) -> Result<(InFlightExport, bool), ApiError> {
-    acquire_inflight_cell(
-        &state.export_inflight,
-        key,
-        "export inflight mutex poisoned",
-    )
-}
-
-#[cfg(test)]
-pub fn export_inflight_remove(state: &AppState, key: &str, cell: &InFlightExport) {
-    remove_inflight_cell(&state.export_inflight, key, cell);
 }

@@ -10,72 +10,42 @@ use lotus_query::ExportFormat;
 use super::super::prepare::{PreparedExportRequest, prepare_export_request, reject_overloaded};
 use crate::{
     dto::{ExportUrlResponse, SearchRequest},
-    errors::{ApiError, ErrorResponse, SharedApiError},
-    state::{AppState, export_cache_get, export_cache_put, export_inflight_guard},
+    errors::{ApiError, ErrorResponse},
+    state::{AppState, export_cache_get, export_cache_put},
 };
 
-async fn cached_export_urls(
-    state: &AppState,
-    prepared: &PreparedExportRequest,
-) -> Result<ExportUrlResponse, ApiError> {
+fn cached_export_urls(state: &AppState, prepared: &PreparedExportRequest) -> ExportUrlResponse {
     if let Some(cached) = export_cache_get(state, &prepared.cache_key) {
         state
             .metrics
             .export_cache_hits
             .fetch_add(1, Ordering::Relaxed);
         log::debug!("event=export state=cache_hit");
-        return Ok(cached);
+        return cached;
     }
     state
         .metrics
         .export_cache_misses
         .fetch_add(1, Ordering::Relaxed);
+    state
+        .metrics
+        .export_upstream_hits
+        .fetch_add(1, Ordering::Relaxed);
     log::debug!("event=export state=cache_miss");
-
-    let guard = export_inflight_guard(state, &prepared.cache_key)?;
-    if guard.is_leader() {
-        state
-            .metrics
-            .export_upstream_hits
-            .fetch_add(1, Ordering::Relaxed);
-        log::debug!("event=export state=upstream_hit");
-    } else {
-        state
-            .metrics
-            .export_inflight_waits
-            .fetch_add(1, Ordering::Relaxed);
-        log::debug!("event=export state=coalesced_wait");
-    }
 
     let query = prepared.query.clone();
     let cache_key = prepared.cache_key.clone();
-    let response = guard
-        .cell()
-        .get_or_init(|| async move {
-            Ok::<_, SharedApiError>(ExportUrlResponse {
-                csv_url: crate::export_urls::qlever_export_url(&query, ExportFormat::Csv),
-                json_url: crate::export_urls::qlever_export_url(&query, ExportFormat::Json),
-                rdf_url: crate::export_urls::qlever_export_url(&query, ExportFormat::Rdf),
-                csv_gz_url: crate::export_urls::api_export_file_url(&cache_key, ExportFormat::Csv),
-                json_gz_url: crate::export_urls::api_export_file_url(
-                    &cache_key,
-                    ExportFormat::Json,
-                ),
-                rdf_gz_url: crate::export_urls::api_export_file_url(&cache_key, ExportFormat::Rdf),
-                query,
-            })
-        })
-        .await
-        .clone();
-    guard.finish();
-
-    match response {
-        Ok(response) => {
-            export_cache_put(state, prepared.cache_key.clone(), response.clone());
-            Ok(response)
-        }
-        Err(err) => Err(err.into()),
-    }
+    let response = ExportUrlResponse {
+        csv_url: crate::export_urls::qlever_export_url(&query, ExportFormat::Csv),
+        json_url: crate::export_urls::qlever_export_url(&query, ExportFormat::Json),
+        rdf_url: crate::export_urls::qlever_export_url(&query, ExportFormat::Rdf),
+        csv_gz_url: crate::export_urls::api_export_file_url(&cache_key, ExportFormat::Csv),
+        json_gz_url: crate::export_urls::api_export_file_url(&cache_key, ExportFormat::Json),
+        rdf_gz_url: crate::export_urls::api_export_file_url(&cache_key, ExportFormat::Rdf),
+        query,
+    };
+    export_cache_put(state, cache_key, response.clone());
+    response
 }
 
 /// Generate direct and proxied export download URLs (`POST /v1/export-url`).
@@ -107,22 +77,10 @@ pub async fn export_urls(
     let prepared = prepare_export_request(&state, &req).await?;
     log::info!("event=export state=start");
 
-    match cached_export_urls(&state, &prepared).await {
-        Ok(response) => {
-            log::info!(
-                "event=export state=success elapsed_ms={:.1}",
-                req_started.elapsed().as_secs_f64() * 1000.0,
-            );
-            Ok(Json(response))
-        }
-        Err(err) => {
-            log::warn!(
-                "event=export state=error elapsed_ms={:.1} status={} message={}",
-                req_started.elapsed().as_secs_f64() * 1000.0,
-                err.status,
-                err.message,
-            );
-            Err(err)
-        }
-    }
+    let response = cached_export_urls(&state, &prepared);
+    log::info!(
+        "event=export state=success elapsed_ms={:.1}",
+        req_started.elapsed().as_secs_f64() * 1000.0,
+    );
+    Ok(Json(response))
 }
