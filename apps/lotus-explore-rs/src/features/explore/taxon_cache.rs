@@ -88,45 +88,49 @@ pub fn lookup(name: &str) -> Option<CachedTaxon> {
     CACHE.with(|cache| cache.borrow().get(key.as_ref()).cloned())
 }
 
+fn has_negative_flag(
+    cell: &'static std::thread::LocalKey<RefCell<std::collections::HashSet<String>>>,
+    name: &str,
+) -> bool {
+    let key = normalize_key(name);
+    !key.is_empty() && cell.with(|set| set.borrow().contains(key.as_ref()))
+}
+
+fn record_negative_flag(
+    cell: &'static std::thread::LocalKey<RefCell<std::collections::HashSet<String>>>,
+    name: &str,
+) {
+    let key = normalize_key(name);
+    if !key.is_empty() {
+        cell.with(|set| {
+            let mut set = set.borrow_mut();
+            if set.len() >= MAX_CACHE_ENTRIES && !set.contains(key.as_ref()) {
+                set.clear();
+            }
+            set.insert(key.into_owned());
+        });
+    }
+}
+
 /// Whether `name` was already checked against `P225` and returned no scientific match.
 pub fn has_no_scientific_match(name: &str) -> bool {
-    let key = normalize_key(name);
-    !key.is_empty() && NO_SCIENTIFIC.with(|set| set.borrow().contains(key.as_ref()))
+    has_negative_flag(&NO_SCIENTIFIC, name)
 }
 
 /// Record that `name` matched no scientific name (`P225`), so a retry after a
 /// transient failure on the common-name lookup does not re-send the scientific query.
 pub fn record_no_scientific_match(name: &str) {
-    let key = normalize_key(name);
-    if !key.is_empty() {
-        NO_SCIENTIFIC.with(|set| {
-            let mut set = set.borrow_mut();
-            if set.len() >= MAX_CACHE_ENTRIES && !set.contains(key.as_ref()) {
-                set.clear();
-            }
-            set.insert(key.into_owned());
-        });
-    }
+    record_negative_flag(&NO_SCIENTIFIC, name);
 }
 
 /// Whether `name` was already checked against both `P225` and `P1843` and matched nothing.
 pub fn is_unresolved(name: &str) -> bool {
-    let key = normalize_key(name);
-    !key.is_empty() && UNRESOLVED.with(|set| set.borrow().contains(key.as_ref()))
+    has_negative_flag(&UNRESOLVED, name)
 }
 
 /// Record that `name` matched neither a scientific nor a common name in Wikidata.
 pub fn record_unresolved(name: &str) {
-    let key = normalize_key(name);
-    if !key.is_empty() {
-        UNRESOLVED.with(|set| {
-            let mut set = set.borrow_mut();
-            if set.len() >= MAX_CACHE_ENTRIES && !set.contains(key.as_ref()) {
-                set.clear();
-            }
-            set.insert(key.into_owned());
-        });
-    }
+    record_negative_flag(&UNRESOLVED, name);
 }
 
 /// Stores `resolution` in the cache under the normalised form of `name`.
