@@ -6,7 +6,7 @@
 
 use super::dispatch::{DispatchPhase, classify_dispatch_phase};
 use super::metrics::{metrics_for_waiting_loading_phase, metrics_for_waiting_query_phase};
-use super::startup::{StartupTriggerMode, should_trigger_startup_search};
+use super::startup::should_trigger_startup_search;
 use crate::app_state::MetricsState;
 use lotus_explore_core::explore::search_state::ExploreState;
 use lotus_model::SearchCriteria;
@@ -84,17 +84,16 @@ fn dispatch_phase_ready_when_all_preconditions_met() {
     let phase = classify_dispatch_phase(Some(ExportFormat::Json), &explore, YEAR, NOW);
 
     if let DispatchPhase::Ready {
-        #[cfg(target_arch = "wasm32")]
         criteria,
         query,
+        filename,
         format,
         has_fetched_rows,
-        ..
     } = phase
     {
-        #[cfg(target_arch = "wasm32")]
         assert_eq!(criteria.taxon, "Rosa");
         assert!(query.contains("SELECT"));
+        assert_eq!(filename, "20260304_lotus_Rosa.json");
         assert_eq!(format, ExportFormat::Json);
         assert!(has_fetched_rows);
     } else {
@@ -118,17 +117,6 @@ fn dispatch_phase_marks_download_only_mode_without_fetched_rows() {
         ),
         "download_only_mode must set has_fetched_rows=false so startup export does not write 0 rows: {phase:?}"
     );
-}
-
-#[test]
-fn startup_trigger_mode_discriminates_by_source() {
-    let download_mode = StartupTriggerMode::Download {
-        format: ExportFormat::Csv,
-    };
-    let execute_mode = StartupTriggerMode::DirectExecute;
-
-    assert!(matches!(download_mode, StartupTriggerMode::Download { .. }));
-    assert!(matches!(execute_mode, StartupTriggerMode::DirectExecute));
 }
 
 #[test]

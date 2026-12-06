@@ -129,6 +129,3 @@ pub(super) async fn resolve_exact_mass(
 #[cfg(test)]
 #[path = "chemical/tests.rs"]
 mod tests;
-
-#[cfg(test)]
-pub use tests::extract_exact_mass_from_json;

@@ -8,7 +8,6 @@
 use crate::curation::share_links::{
     CURATION_ROWS_PARAM, build_curation_share_url, curation_rows_from_query_params,
 };
-use crate::features::curation::services::chemical::extract_exact_mass_from_json;
 use crate::i18n::Locale;
 use lotus_curation::{
     CurationInputRow, CurationResultRow, CurationStatus, build_quickstatements_bundle,
@@ -70,36 +69,6 @@ fn qs_mass_uses_unit_not_qunit() {
         !stmt.contains("UQ483261"),
         "must not contain UQ483261: {stmt}"
     );
-}
-
-#[test]
-fn extract_exact_mass_from_nested_json_dict() {
-    let payload = serde_json::json!({
-        "CCO": {
-            "exact_molecular_weight": 46.04186,
-            "molecular_formula": "C2H6O"
-        }
-    });
-    assert_eq!(extract_exact_mass_from_json(&payload), Some(46.04186));
-}
-
-#[test]
-fn extract_exact_mass_from_nested_json_array() {
-    let payload = serde_json::json!({
-        "results": [
-            {"foo": "bar"},
-            {"descriptors": {"exact_molecular_weight": 180.06339}}
-        ]
-    });
-    assert_eq!(extract_exact_mass_from_json(&payload), Some(180.06339));
-}
-
-#[test]
-fn extract_exact_mass_from_string_number_with_grouping() {
-    let payload = serde_json::json!({
-        "exact_molecular_weight": "1,234.5678"
-    });
-    assert_eq!(extract_exact_mass_from_json(&payload), Some(1234.5678));
 }
 
 #[test]

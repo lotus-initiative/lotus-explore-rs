@@ -74,19 +74,16 @@ fn the_estimates_are_ordered_the_way_the_formats_nest() {
     // budget it cannot hold. Ceiling is the inverse of cost and is bounded by
     // `DOWNLOAD_MAX_ROWS`, so CSV and Turtle both land on the same ceiling while
     // costing very different amounts, and ordering the ceilings would say nothing.
-    let cost = |f: super::ExportFormat| match f {
-        super::ExportFormat::Csv => 116,
-        super::ExportFormat::Json => 667,
-        super::ExportFormat::Rdf => 276,
-    };
+    let csv = super::measured_bytes_per_row(super::ExportFormat::Csv);
+    let json = super::measured_bytes_per_row(super::ExportFormat::Json);
+    let rdf = super::measured_bytes_per_row(super::ExportFormat::Rdf);
     assert!(
-        cost(super::ExportFormat::Csv) < cost(super::ExportFormat::Json),
-        "a CSV line is the narrowest of the three"
+        csv < json,
+        "a CSV line ({csv}) is narrower than JSON ({json})"
     );
     assert!(
-        cost(super::ExportFormat::Rdf) < cost(super::ExportFormat::Json),
-        "measured: Turtle writes short repeated IRIs where JSON spells out a key \
-         per column, so Turtle is the cheaper of the two despite emitting more lines"
+        rdf < json,
+        "measured: Turtle ({rdf}) writes short repeated IRIs where JSON ({json}) spells out a key per column"
     );
 }
 

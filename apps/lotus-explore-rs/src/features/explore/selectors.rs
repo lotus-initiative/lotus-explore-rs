@@ -80,18 +80,24 @@ pub struct ExploreUiState {
 }
 
 impl ExploreUiState {
+    /// Derive the UI snapshot directly from an [`ExploreState`] snapshot.
+    #[must_use]
+    pub fn from_state(explore: &ExploreState, criteria_dirty: bool) -> Self {
+        Self {
+            phase: crate::ui::content_phase::ContentPhase::from_explore_state(
+                explore,
+                criteria_dirty,
+            ),
+            searched_once: explore.lifecycle.searched_once,
+            download_dispatching: explore.lifecycle.download_dispatching,
+            has_entries: !explore.result.set.is_empty(),
+        }
+    }
+
     /// `criteria_dirty` comes from the form signal rather than `explore`.
     pub fn from_explore(explore: Signal<ExploreState>, criteria_dirty: bool) -> Self {
         let explore_read = explore.read();
-        Self {
-            phase: crate::ui::content_phase::ContentPhase::from_explore_state(
-                &explore_read,
-                criteria_dirty,
-            ),
-            searched_once: explore_read.lifecycle.searched_once,
-            download_dispatching: explore_read.lifecycle.download_dispatching,
-            has_entries: !explore_read.result.set.is_empty(),
-        }
+        Self::from_state(&explore_read, criteria_dirty)
     }
 
     #[must_use]

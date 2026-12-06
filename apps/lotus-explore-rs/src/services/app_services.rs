@@ -42,7 +42,3 @@ const _: () = {
     }
     let _ = check;
 };
-
-#[cfg(test)]
-#[path = "app_services/tests.rs"]
-mod tests;

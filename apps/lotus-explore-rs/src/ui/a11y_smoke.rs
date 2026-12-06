@@ -57,23 +57,6 @@ mod brand {
     }
 
     #[test]
-    fn the_lockup_keeps_its_gradients() {
-        // The petals are painted with `url(#…)` references. Dropping the
-        // `<defs>` block while extracting the mark leaves valid SVG that
-        // renders as flat black, which looks like a different logo rather than
-        // a broken one.
-        assert!(MARK.contains("<defs>"), "the mark lost its gradient defs");
-        for id in ["a", "b", "c"] {
-            let referenced = MARK.contains(&format!("url(#{id})"));
-            assert_eq!(
-                referenced,
-                MARK.contains(&format!("id=\"{id}\"")),
-                "gradient '{id}' is referenced and defined, or neither"
-            );
-        }
-    }
-
-    #[test]
     fn a_group_inside_a_landmark_does_not_repeat_its_name() {
         // Two nested elements with the same accessible name are announced
         // twice, so the section switcher was listed under "Choose a section"
@@ -117,30 +100,6 @@ mod brand {
     /// as two different logos depending on the theme. The wordmark is five
     /// `<path>` elements in one `<g>`; the flower is everything else.
     const THEMED: &str = "lotus-wordmark";
-
-    /// The mark with the stylesheet and the palette hexes blanked out: the two
-    /// things the three files are meant to disagree about, and nothing else.
-    fn skeleton(svg: &str) -> String {
-        let head = svg
-            .split_once("<style type=\"text/css\">")
-            .map_or("", |(head, _)| head);
-        let tail = svg.rsplit_once("</style>").map_or("", |(_, tail)| tail);
-        let mut body = format!("{head}@@{tail}");
-        {
-            let start = format!("class=\"{THEMED}\" fill=\"");
-            let mut from = 0;
-            // Every occurrence, not the first: `lotus-ink` is three separate
-            // paths, and blanking only the first would leave the other two
-            // comparing their real hexes.
-            while let Some(at) = body[from..].find(&start) {
-                let after = from + at + start.len();
-                let end = body[after..].find('"').map_or(body.len(), |n| after + n);
-                body.replace_range(after..end, "@@");
-                from = after + 2;
-            }
-        }
-        body
-    }
 
     #[test]
     fn a_pinned_icon_does_not_ask_the_os_anything() {

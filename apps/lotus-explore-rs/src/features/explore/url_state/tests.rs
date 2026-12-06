@@ -83,8 +83,10 @@ fn the_pinned_icons_are_not_the_os_driven_one() {
     // `favicon.svg` asks the OS. Pinning that file would answer the wrong
     // question on exactly the machine the pin exists for.
     for dark_mode in [false, true] {
-        assert_ne!(theme_icon_href(dark_mode), "favicon.svg");
+        assert!(!theme_icon_href(dark_mode).ends_with("/favicon.svg"));
     }
+    assert!(theme_icon_href(false).ends_with("/favicon-light.svg"));
+    assert!(theme_icon_href(true).ends_with("/favicon-dark.svg"));
 }
 
 /// The browser chrome has to follow the page, not the OS, once the theme is

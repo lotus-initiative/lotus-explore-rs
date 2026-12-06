@@ -50,10 +50,24 @@ fn render() -> String {
     dioxus_ssr::render(&dom)
 }
 
-/// The text content of every `<th>` in `html`, in order.
-///
-/// A string scan rather than a DOM walk, because that is what an accessibility
-/// checker does too.
+fn strip_html_tags(fragment: &str) -> String {
+    let mut out = String::with_capacity(fragment.len());
+    let mut in_tag = false;
+    for ch in fragment.chars() {
+        match ch {
+            '<' => {
+                in_tag = true;
+                out.push(' ');
+            }
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The visible/screen-reader text content of every `<th>` in `html`, in order.
 fn th_texts(html: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut rest = html;
@@ -66,7 +80,7 @@ fn th_texts(html: &str) -> Vec<String> {
         let Some(end) = rest.find("</th>") else {
             break;
         };
-        out.push(rest[..end].trim().to_string());
+        out.push(strip_html_tags(&rest[..end]));
         rest = &rest[end..];
     }
     out

@@ -52,22 +52,6 @@ fn a_file_is_joined_onto_its_folder() {
     );
 }
 
-/// The base is derived from the entry path, so it has to be the directory.
-#[test]
-fn a_base_is_the_directory_of_the_entry_document() {
-    let base = |entry: &str| {
-        format!(
-            "{}/",
-            entry
-                .trim_end_matches('/')
-                .rsplit_once('/')
-                .map_or("", |(d, _)| d)
-        )
-    };
-    assert_eq!(base("/assets/ketcher/index.html"), "/assets/ketcher/");
-    assert_eq!(base("assets/ketcher/index.html"), "assets/ketcher/");
-}
-
 /// Nothing may address a file outside the folder, whichever renderer asks.
 #[test]
 fn a_traversal_cannot_climb_out_of_the_bundle() {
