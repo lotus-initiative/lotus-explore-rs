@@ -96,7 +96,8 @@ impl std::fmt::Display for TaxonNote {
             Self::Ambiguous { candidates } => {
                 write!(
                     f,
-                    "several taxa matched; using the first of {}",
+                    "several taxa matched ({}); using the first of {}",
+                    candidates.len(),
                     candidates.join(", ")
                 )
             }

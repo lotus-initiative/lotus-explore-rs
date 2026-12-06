@@ -62,7 +62,7 @@ fn the_services_are_the_three_public_endpoints() {
 
 #[test]
 fn an_endpoint_reports_the_url_it_will_use() {
-    let endpoint = Endpoint::new(Service::Qlever);
+    let endpoint = Endpoint::from_env(Service::Qlever, |_| None);
     assert_eq!(endpoint.url(), Service::Qlever.url());
     assert_eq!(endpoint.service(), Service::Qlever);
 }

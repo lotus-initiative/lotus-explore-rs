@@ -277,16 +277,22 @@ fn a_created_compound_is_classed_before_it_is_filled_in() {
 
 #[test]
 fn every_escape_is_reversible() {
-    for value in [r#"a"b"#, r"a\b", "a\nb", "a;b", "plain"] {
+    for (value, expected) in [
+        (r#"a"b"#, r#"a\"b"#),
+        (r"a\b", r"a\\b"),
+        ("a\nb", "a b"),
+        ("a\rb", "a b"),
+        ("a\tb", "a b"),
+        ("a;b", "a;b"),
+        ("plain", "plain"),
+    ] {
         let escaped = escape_sparql_string(value);
-        let unescaped = escaped
-            .replace("\\\"", "\"")
-            .replace("\\\\", "\\")
-            .replace('\n', " ");
-        assert!(!unescaped.contains('"') || value.contains('"'), "{value}");
-        assert!(
-            !escaped.contains('\n'),
-            "a newline in a literal is a syntax error"
+        assert_eq!(escaped, expected, "input: {value:?}");
+        let unescaped = escaped.replace("\\\"", "\"").replace("\\\\", "\\");
+        assert_eq!(
+            unescaped,
+            value.replace(['\n', '\r', '\t'], " "),
+            "round-trip mismatch for {value:?}"
         );
     }
 }

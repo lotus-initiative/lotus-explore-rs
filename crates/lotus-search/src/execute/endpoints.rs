@@ -89,9 +89,18 @@ impl Endpoint {
     /// environment override.
     #[must_use]
     pub fn new(service: Service) -> Self {
+        Self::from_env(service, |name| std::env::var(name).ok())
+    }
+
+    /// Resolve a service using an explicit environment reader instead of `std::env::var`.
+    #[must_use]
+    pub fn from_env<F>(service: Service, env: F) -> Self
+    where
+        F: FnMut(&str) -> Option<String>,
+    {
         Self {
             service,
-            url: service.target(),
+            url: service.target_from(env),
         }
     }
 

@@ -131,11 +131,7 @@ async fn a_query_that_ran_out_of_time_is_sent_once_and_never_retried() {
 
 #[tokio::test]
 async fn a_qlever_request_declares_a_time_budget_and_names_the_client() {
-    // Both of these are about how the endpoint sees us. The budget is five
-    // seconds under the public instance's own 30s ceiling, so a query that is
-    // going to be cancelled is cancelled before it has spent the whole ceiling;
-    // the identification is what makes a heavy user something an operator can
-    // contact rather than an anonymous address.
+    // Both headers/params identify the client and set QLever's public 30s ceiling.
     let http = Scripted::new(vec![(200, TAXON_CSV), (200, ROWS_CSV), (200, COUNTS_CSV)]);
     let request = SearchRequest::new(criteria("Gentiana lutea"), NOW);
 
@@ -172,8 +168,8 @@ async fn a_bare_qid_skips_the_lookup_entirely() {
     assert_eq!(http.call_count(), 2, "no lookup round trip for a QID");
 }
 
-#[tokio::test]
-async fn a_lone_q_is_a_search_term_not_an_identifier() {
+#[test]
+fn a_lone_q_is_a_search_term_not_an_identifier() {
     // A QID has digits. Treating a bare `Q` as one would send a query the
     // endpoint cannot answer.
     assert!(!lotus_model::is_qid("Q"));
@@ -689,8 +685,15 @@ async fn a_two_block_string_is_not_an_inchikey() {
     // service rather than the identifier lookup.
     let outcome = lotus_search::resolve_structure(&http, "DBOVHQOUSDWAPQ-WTONXPSSSA").await;
     assert!(
-        outcome.is_err() || !http.queries().iter().all(|q| q.contains("wdt:P235")),
-        "a string with no version block must not take the InChIKey route"
+        outcome.is_ok(),
+        "expected structure resolution to succeed via structure lookup, got {outcome:?}"
+    );
+    assert!(
+        http.queries()
+            .iter()
+            .any(|q| q.contains("idsm") || q.contains("sachem")),
+        "a string with no version block must take the structure service route: {:?}",
+        http.queries()
     );
 }
 

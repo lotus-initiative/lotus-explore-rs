@@ -342,7 +342,7 @@ fn a_bare_integer_qid_is_read_as_a_qid() {
 #[test]
 fn the_isomeric_smiles_wins_over_the_connection_table() {
     let header = "compound,compound_smiles_iso,compound_smiles_conn\n";
-    let payload = format!("{header}Q1,CCO,CCO\nQ2,,CCC\n");
+    let payload = format!("{header}Q1,C/C=C/C,CC=CC\nQ2,,CCC\n");
 
     let mut reader = CsvColumnarReader::new();
     reader
@@ -352,7 +352,7 @@ fn the_isomeric_smiles_wins_over_the_connection_table() {
 
     assert_eq!(
         set.entry(0).and_then(|e| e.smiles.map(|s| s.to_string())),
-        Some("CCO".to_string()),
+        Some("C/C=C/C".to_string()),
     );
     assert_eq!(
         set.entry(1).and_then(|e| e.smiles.map(|s| s.to_string())),

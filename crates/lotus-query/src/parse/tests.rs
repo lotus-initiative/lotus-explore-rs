@@ -31,11 +31,11 @@ fn csv(rows: &str) -> Vec<u8> {
 #[test]
 fn the_iso_smiles_wins_over_the_connection_table_one() {
     let rows = parse_compounds_csv(
-        &csv("Q1,L,IK,CC=CC,CC=CC,78.0,C6H6,Q10,T,Q100,Title,10.1/a,2021,http://x/S1\n"),
+        &csv("Q1,L,IK,CC=CC,C/C=C/C,78.0,C6H6,Q10,T,Q100,Title,10.1/a,2021,abcdef,S1\n"),
         10,
     )
     .expect("valid CSV");
-    assert_eq!(rows[0].smiles.as_deref(), Some("CC=CC"));
+    assert_eq!(rows[0].smiles.as_deref(), Some("C/C=C/C"));
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn the_connection_table_smiles_is_used_when_there_is_no_iso_form() {
 #[test]
 fn a_doi_prefix_is_stripped_but_a_reference_title_is_not() {
     let rows = parse_compounds_csv(
-        &csv("Q1,L,IK,CC=CC,,78.0,C6H6,Q10,T,Q100,,https://doi.org/10.1/B,10.1/B,2021,\n"),
+        &csv("Q1,L,IK,CC=CC,,78.0,C6H6,Q10,T,Q100,,https://doi.org/10.1/B,https://doi.org/10.1/B,2021,\n"),
         10,
     )
     .expect("valid CSV");

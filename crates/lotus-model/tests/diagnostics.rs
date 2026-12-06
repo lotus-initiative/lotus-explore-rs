@@ -89,7 +89,7 @@ fn a_longer_value_costs_more_and_a_second_row_costs_almost_nothing() {
     let one = set_of(&[full_row()]);
     let two = set_of(&[full_row(), full_row()]);
     assert!(
-        two.total_dictionary_bytes() <= one.total_dictionary_bytes() * 2,
+        two.total_dictionary_bytes() < one.total_dictionary_bytes() * 2,
         "a second row sharing every value must not double the dictionaries: \\
          {} against {}",
         two.total_dictionary_bytes(),

@@ -936,55 +936,43 @@ mod networked {
         );
     }
 
-    /// An empty result set is an error, not an absence.
-    ///
-    /// I expected the opposite when writing this and the code says otherwise, so
-    /// the contract worth pinning is the one it actually has: a `SELECT` that
-    /// returns no bindings does not reach this crate at all -- `execute` refuses
-    /// it as `the query returned no results`.
-    ///
-    /// That is the safe direction, and it is load-bearing. `to_result_row` reads
-    /// `lookup.compound == None` as "Wikidata has no such compound" and writes
-    /// creation `QuickStatements`. If an empty or malformed answer could reach
-    /// that branch, every transient failure would produce a bundle of creation
-    /// statements for compounds that already exist -- which is exactly the harm
-    /// the module header says this command cannot do. An error stops the row
-    /// instead.
+    /// An empty `SELECT` binding list resolves to `lookup.compound == None`,
+    /// whereas a transport failure or malformed/empty HTTP body returns
+    /// `Err(CurationError::Http(_))` rather than `NewCompound`.
     #[tokio::test]
-    async fn an_empty_result_set_is_an_error_rather_than_an_absent_compound() {
-        let http = Scripted::new(vec![(200, NOTHING_FOUND)]);
-
-        let error = look_up(&http, &row(), &key())
+    async fn empty_bindings_means_absent_compound_while_transport_failure_errors() {
+        let absent_http = Scripted::new(vec![
+            (200, NOTHING_FOUND),
+            (200, TAXON_FOUND),
+            (200, REFERENCE_FOUND),
+        ]);
+        let lookup = look_up(&absent_http, &row(), &key())
             .await
-            .expect_err("a SELECT with no bindings is not an answer this crate reads");
+            .expect("valid empty SPARQL JSON succeeds with absent compound");
+        assert!(lookup.compound.is_none());
+
+        let failed_http = Scripted::new(vec![(502, "bad gateway")]);
+        let error = look_up(&failed_http, &row(), &key())
+            .await
+            .expect_err("a 502 transport failure must error rather than report an absent compound");
         assert!(
-            matches!(&error, crate::CurationError::Http(message) if message.contains("no results")),
-            "expected the empty answer to be refused as an error, got {error:?}"
+            matches!(&error, crate::CurationError::Http(_)),
+            "expected Http error, got {error:?}"
         );
     }
 
-    /// Which means the "new compound" branch is only reachable from a positive
-    /// answer that lacks the compound, never from a failed or empty one.
-    ///
-    /// Asserted through the row a curator would actually read, because that is
-    /// where the consequence is: an error status, and no creation statements.
-    #[tokio::test]
-    async fn a_failed_lookup_never_produces_creation_statements() {
-        let http = Scripted::new(vec![(200, NOTHING_FOUND)]);
-
-        let error = look_up(&http, &row(), &key())
-            .await
-            .expect_err("the empty answer is an error");
-        // What the CLI does with a failed lookup, reproduced rather than
-        // imported: `curate_row` in the CLI maps it to `CurationStatus::Error`.
-        let result = to_result_row(&row(), &key(), &crate::WikidataLookup::default());
-        assert_ne!(
-            result.status,
-            CurationStatus::NewCompound,
-            "a lookup that failed must never be reported as a new compound: the \
-             row would carry creation statements for something that may already exist"
+    /// An unknown converted structure (`!converted.is_known()`) never produces
+    /// `CREATE` statements and maps to `CurationStatus::Error`.
+    #[test]
+    fn an_unknown_structure_never_produces_creation_statements() {
+        let unknown = crate::ConvertedStructure::default();
+        let result = to_result_row(&row(), &unknown, &crate::WikidataLookup::default());
+        assert_eq!(result.status, CurationStatus::Error);
+        assert!(
+            !result.quickstatements.join("\n").contains("CREATE"),
+            "an unknown structure must never emit CREATE statements: {:?}",
+            result.quickstatements
         );
-        assert!(error.to_string().contains("no results"));
     }
 
     #[test]

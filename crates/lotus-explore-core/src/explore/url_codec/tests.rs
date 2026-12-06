@@ -262,16 +262,18 @@ fn a_shareable_link_records_the_exact_mode_rather_than_omitting_it() {
 
 #[test]
 fn the_matching_mode_survives_a_named_compound_in_the_criteria() {
-    // Hidden is not discarded. Putting a structure back into the field should
-    // find the mode the reader had chosen, not the default.
     let criteria = SearchCriteria {
         structure: "amarogentina".into(),
-        structure_search: SmilesSearchType::Substructure,
+        structure_search: SmilesSearchType::Similarity,
         structure_threshold: 0.7,
         ..SearchCriteria::up_to_year(2026)
     };
-    assert_eq!(criteria.structure_search, SmilesSearchType::Substructure);
-    assert!((criteria.structure_threshold - 0.7).abs() < f64::EPSILON);
+    let url = build_shareable_url(&criteria, 2026).expect("named compound search builds a URL");
+    let params = parse_query_string(url.trim_start_matches("/search"));
+    let parsed = parse_criteria_from_params(&params, 2026);
+    assert_eq!(parsed.structure, "amarogentina");
+    assert_eq!(parsed.structure_search, SmilesSearchType::Similarity);
+    assert!((parsed.structure_threshold - 0.7).abs() < f64::EPSILON);
 }
 
 #[test]

@@ -85,7 +85,7 @@ async fn pipeline_produces_exact_frozen_csv_and_metadata() {
 
 #[test]
 fn write_archive_produces_deterministic_manifest_and_checksums() {
-    let artifacts: ArchiveArtifacts = write_archive(&WriteArchiveInput {
+    let input = WriteArchiveInput {
         fetched_at: NOW,
         archive_filename: "lotus-2026-03-04.tar.gz",
         endpoint: "https://qlever.dev/api/wikidata",
@@ -93,8 +93,22 @@ fn write_archive_produces_deterministic_manifest_and_checksums() {
         missing_inchi_key_records: &[],
         records: &[],
         parse_errors: &[],
-    })
-    .expect("write_archive should succeed");
+    };
+    let artifacts: ArchiveArtifacts = write_archive(&input).expect("write_archive should succeed");
+    let repeat: ArchiveArtifacts =
+        write_archive(&input).expect("repeat write_archive should succeed");
+    assert_eq!(
+        artifacts.manifest, repeat.manifest,
+        "manifest must be deterministic"
+    );
+    assert_eq!(
+        artifacts.checksums, repeat.checksums,
+        "checksums must be deterministic"
+    );
+    assert_eq!(
+        artifacts.archive, repeat.archive,
+        "archive bytes must be deterministic"
+    );
 
     let manifest: serde_json::Value =
         serde_json::from_str(&artifacts.manifest).expect("manifest is valid JSON");

@@ -104,25 +104,24 @@ fn shaped_set() -> ColumnarResultSet {
 #[cfg(feature = "diagnostics")]
 #[test]
 fn every_dictionary_cost_is_the_documented_arithmetic() {
-    // A QID entry is 16 bytes: two u32 and 8 of map slack. A string column is
-    // 16 per value (an `Arc<str>`), its string bytes, and 4 per slot.
+    let ptr = std::mem::size_of::<Arc<str>>();
     assert_eq!(
         shaped_set().dictionary_costs(),
         vec![
             ("compound qids", 3, 48),
-            ("compound names", 4, 2 * 16 + 5 + 4 * 4),
-            ("compound inchikeys", 1, 16 + 1 + 4),
-            ("compound smiles", 3, 2 * 16 + 7 + 3 * 4),
-            ("compound formulas", 6, 3 * 16 + 10 + 6 * 4),
+            ("compound names", 4, 2 * ptr + 5 + 4 * 4),
+            ("compound inchikeys", 1, ptr + 1 + 4),
+            ("compound smiles", 3, 2 * ptr + 7 + 3 * 4),
+            ("compound formulas", 6, 3 * ptr + 10 + 6 * 4),
             ("compound masses", 4, 32),
             ("taxon qids", 2, 32),
-            ("taxon names", 2, 16 + 4 + 2 * 4),
+            ("taxon names", 2, ptr + 4 + 2 * 4),
             ("reference qids", 5, 80),
-            ("reference titles", 5, 4 * 16 + 10 + 5 * 4),
-            ("reference dois", 2, 16 + 6 + 2 * 4),
+            ("reference titles", 5, 4 * ptr + 10 + 5 * 4),
+            ("reference dois", 2, ptr + 6 + 2 * 4),
             ("reference years", 6, 24),
-            ("statement fallbacks", 2, 2 * 16 + 8 + 3 * 4),
-            ("reference nodes", 2, 16 + 6 + 2 * 4),
+            ("statement fallbacks", 2, 2 * ptr + 8 + 3 * 4),
+            ("reference nodes", 2, ptr + 6 + 2 * 4),
         ]
     );
 }
@@ -130,9 +129,22 @@ fn every_dictionary_cost_is_the_documented_arithmetic() {
 #[cfg(feature = "diagnostics")]
 #[test]
 fn the_total_is_the_sum_of_the_itemised_costs() {
-    let itemised = 48 + 53 + 21 + 51 + 82 + 32 + 32 + 28 + 80 + 94 + 30 + 24 + 52 + 30;
-    assert_eq!(itemised, 657);
-    assert_eq!(shaped_set().total_dictionary_bytes(), 657);
+    let ptr = std::mem::size_of::<Arc<str>>();
+    let itemised = 48
+        + (2 * ptr + 5 + 16)
+        + (ptr + 5)
+        + (2 * ptr + 7 + 12)
+        + (3 * ptr + 10 + 24)
+        + 32
+        + 32
+        + (ptr + 12)
+        + 80
+        + (4 * ptr + 10 + 20)
+        + (ptr + 14)
+        + 24
+        + (2 * ptr + 8 + 12)
+        + (ptr + 14);
+    assert_eq!(shaped_set().total_dictionary_bytes(), itemised);
 }
 
 #[test]
