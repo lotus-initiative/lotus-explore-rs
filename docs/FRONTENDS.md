@@ -10,7 +10,7 @@ about what differs between them, and why.
 | --------- | -------------------------------------- | --------------------------------------------- | ------------------------ |
 | Web       | `apps/lotus-explore-rs` (`dioxus/web`) | `dx build --platform web`                     | QLever / WDQS over HTTPS |
 | CLI       | `crates/lotus-cli`                     | `cargo build -p lotus-cli`                    | QLever / WDQS over HTTPS |
-| HTTP API  | `crates/lotus-server`                  | `cargo run -p lotus-server --bin lotus-server` | QLever / WDQS over HTTPS |
+| HTTP API  | `crates/lotus-server`                  | `cargo build -p lotus-server --bin lotus-server` | QLever / WDQS over HTTPS |
 
 All three hit the same public endpoints, so a query that works in one works in
 all three. The API exists so that bulk callers can cap a response and get an

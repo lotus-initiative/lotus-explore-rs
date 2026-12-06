@@ -75,8 +75,8 @@ lexical form drops the tag, and the tag has to go: a common name is the word a
 reader reaches for in _their_ language, so pinning the match to `@en` would break
 the feature for most of the people who would use it.
 
-**Case is not consistent.** `P1843` stores whatever a curator typed. Q158572
-carries `bitterwort`, `Common wormwood` and `Bijvoet` in the same breath, so the
+**Case is not consistent.** `P1843` stores whatever a curator typed across languages
+and capitalisations (e.g. `bitterwort` vs `Yellow Gentian`), so the
 comparison folds case on both sides.
 
 ### Why the common-name lookup is a second request
@@ -249,7 +249,7 @@ Read across and each row is a different relationship doing the work:
 ## The two names that were returning half a plant
 
 _Salvia rosmarinus_ (`Q102240169`) replaced _Rosmarinus officinalis_
-(`Q122679`), and the LOTUS data is split along the seam: 31 compounds under the
+(`Q122679`), and the LOTUS data is split along the seam: 31 rows under the
 new name, 595 under the old.
 
 |                                                      | rows | taxa matched                   |
@@ -388,8 +388,7 @@ The four switches above are not name _resolution_. Where that lives:
 | Search      | `resolve_taxon::resolve` runs the first, and only if it came back empty runs the second                                          |
 | Cache       | `taxon_cache::CachedTaxon` carries the QID, the label, **the source** and the candidate list                                     |
 | Notice      | `LookupNotice::CommonName`, formatted by `warn_taxon_common_name` in all four locales                                            |
-| Field label | `TaxonField` reads _Taxon scientific or common name_; the group heading stays `Taxon`                                            |
-| UI          | the field label is `TaxonField` ("Taxon scientific or common name"); the group heading stays `Taxon`                             |
+| UI label    | `TaxonField` renders _Taxon scientific or common name_; the group heading stays `Taxon`                                         |
 
 The cache carrying the source is the load-bearing row. Without it a repeat search
 answers from the cache, has no idea which property answered, and reports only the

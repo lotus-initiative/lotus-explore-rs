@@ -36,7 +36,7 @@ thing that answers it is a smaller query.
 Retrying a `429` is the one response that cannot help — retrying twice inside
 `execute` and once at pipeline level would spend the endpoint's 30-second budget
 multiple times on the same expensive query. `429` is excluded from the
-retryable set and surfaces as [`FetchError::TimedOut`] rather than a transient
+retryable set and surfaces as `FetchError::TimedOut` rather than a transient
 status:
 
 | Layer                                         | Was                                   | Now                                                   |
@@ -78,9 +78,10 @@ Examples for valid strings: '100ms', '3s'"_ — so a fractional second is not a
 smaller budget but a malformed one.
 
 `LOTUS_QLEVER_TIMEOUT` overrides the budget in QLever's own duration syntax
-(`30s`, `1500ms`, `1min`) for a deployment that has an access token and a raised
-ceiling. It is clamped to 30 s locally, because a request that is certain to be
-refused should not be sent.
+(`30s`, `1500ms`, `1min`). When `LOTUS_QLEVER_TOKEN` is unset, anonymous budgets
+above 30 s are clamped to 30 s locally so requests certain to fail with `403`
+are not dispatched; when `LOTUS_QLEVER_TOKEN` is set, the parsed duration is
+formatted in milliseconds and forwarded without clamping.
 
 ## Say who you are
 
@@ -128,7 +129,7 @@ against `qlever.dev`, uncached:
 
 | Query                       | Bytes      | Rows        | Wall      |
 | --------------------------- | ---------- | ----------- | --------- |
-| `Gentiana lutea` (`Q21754`) | 16 MB      | 32,161      | 5.1 s     |
+| `Gentianales` (`Q21754`)    | 16 MB      | 32,161      | 5.1 s     |
 | everything (`*`)            | **110 MB** | **265,266** | **~30 s** |
 
 The second one is the whole problem: it finishes at about the endpoint's
@@ -176,19 +177,17 @@ Two details that are load-bearing:
   the raw one sent every row needing canonicalisation down the per-row path to
   be asked the same question again.
 
-### What is left
+### Deliberate query boundaries
 
-- **A second pass rebuilds its prefetch.** `run_second_pass` calls the pipeline
-  afresh, so it re-asks the batch questions rather than reusing them. That is
-  three queries, not the four-per-row it was, which is why it was left: the
-  remaining win is small and the change threads a run context through the page
-  controller.
-- **A row whose taxon the batch cannot resolve still costs one query**, in
-  `resolve_or_create_taxon`. That is the honest case: the batch asked, and the
-  answer was "no such item", and the row loop needs to know that individually
-  because it may have to _create_ the taxon.
-- **Rows are still curated one at a time**, deliberately. The endpoint is the
-  shared resource, not this browser's main thread.
+- **A second pass rebuilds its prefetch.** `run_second_pass` invokes the curation
+  pipeline afresh rather than threading a cross-pass cache through the page
+  controller, costing five batched queries instead of four-per-row unbatched.
+- **Unresolved taxa still issue one lookup in the row loop.**
+  `resolve_or_create_taxon` performs a single lookup for any taxon absent from
+  the batch cache because the workflow needs exact entity confirmation before
+  minting creation statements.
+- **Rows are curated sequentially.** Curation targets a shared public endpoint
+  and runs row-by-row rather than fanning out concurrent bursts.
 
 ## What is deliberately _not_ here
 
