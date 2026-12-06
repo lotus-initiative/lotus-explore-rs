@@ -27,7 +27,7 @@ pub fn ShareBar(locale: Locale, share: Arc<str>) -> Element {
     let share_url = absolute_share_url(&share);
     let copy_text = Arc::<str>::from(share_url.as_str());
     rsx! {
-        div { class: "flex flex-col gap-2 p-3 rounded-xl border border-shell-border bg-shell-raised", role: "status",
+        div { class: "flex flex-col gap-2 p-3 rounded-xl border border-shell-border bg-shell-raised",
             span { class: "text-ui font-semibold text-muted", "{t(locale, TextKey::Share)}" }
             div { class: "flex flex-col gap-2 sm:flex-row sm:items-center",
                 input {

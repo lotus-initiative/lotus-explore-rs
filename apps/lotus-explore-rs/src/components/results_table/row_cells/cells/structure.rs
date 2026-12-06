@@ -3,7 +3,6 @@
 //! Structure depiction cell for results-table rows.
 //! Renders a depiction image (lazy-loaded) when available, otherwise a dash.
 
-use crate::components::results_table::row_cells::row_text::RowText;
 use crate::i18n::{Locale, aria_chemical_structure};
 use dioxus::prelude::*;
 
@@ -16,13 +15,12 @@ fn truncate_alt(text: &str, max: usize) -> String {
         while end > 0 && !text.is_char_boundary(end) {
             end -= 1;
         }
-        format!("{}...", &text[..end])
+        format!("{}...", text.get(..end).unwrap_or(text))
     }
 }
 
 pub(in crate::components::results_table::row_cells) fn structure_cell(
     locale: Locale,
-    _text: RowText,
     depict_url: Option<std::sync::Arc<str>>,
     name: &str,
 ) -> Element {

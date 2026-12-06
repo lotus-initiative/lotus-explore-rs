@@ -11,12 +11,6 @@ use dioxus::prelude::*;
 #[cfg(target_arch = "wasm32")]
 use super::scroll_runtime;
 use super::scroll_signals::ScrollSignals;
-#[cfg(target_arch = "wasm32")]
-use wasm_bindgen::JsCast;
-#[cfg(target_arch = "wasm32")]
-use wasm_bindgen::closure::Closure;
-#[cfg(target_arch = "wasm32")]
-use web_sys::window;
 
 #[derive(Clone)]
 pub(super) struct ResultsTableVirtualizationController {
@@ -79,16 +73,15 @@ pub(super) fn use_results_table_virtualization(
 impl ResultsTableVirtualizationController {
     #[cfg(target_arch = "wasm32")]
     pub(super) fn sync_after_render(&mut self, total_rows: usize) {
+        if should_reset_first_visible_row(total_rows, *self.scroll.first_visible_row.read()) {
+            self.scroll.first_visible_row.set(0);
+        }
+
         if total_rows == 0 {
             self.scroll.row_height_measured.set(false);
             if *self.row_height_px.read() != ROW_HEIGHT_PX_COMFORTABLE {
                 self.row_height_px.set(ROW_HEIGHT_PX_COMFORTABLE);
             }
-            return;
-        }
-
-        if should_reset_first_visible_row(total_rows, *self.scroll.first_visible_row.read()) {
-            self.scroll.first_visible_row.set(0);
             return;
         }
 
@@ -100,42 +93,20 @@ impl ResultsTableVirtualizationController {
             let scroll_id = self.config.scroll_id;
             let mut row_height_px = self.row_height_px;
             let fallback = current_row_height;
-            // Both halves of this are load-bearing, and they pull in opposite
-            // directions, which is why it is written out.
-            //
-            // The closure is forgotten, so it can never be dropped while a frame is
-            // still queued against it. Owning it in a signal instead is the obvious
-            // tidy-up and it is wrong: unmounting the table would drop the closure
-            // while the browser still held a handle to call, and every frame after that
-            // throws "closure invoked recursively or after being dropped".
-            //
-            // The write is fallible, because a forgotten closure outlives the component
-            // that owns the signal it writes. Searching again replaces the table and the
-            // signal is gone, and `set` unwraps internally -- so an unguarded write turns
-            // a row height nobody will read into a panic that takes the app down.
-            //
-            // Cancelling the frame would answer both at once, but it needs the frame id
-            // kept and cancelled on unmount, and there is no unmount hook on this path.
-            // What leaks is one closure per table mount, and the measurement runs once
-            // per mount.
-            if let Some(win) = window() {
-                let outer = Closure::wrap(Box::new(move |_time: f64| {
-                    let inner = Closure::wrap(Box::new(move || {
-                        let measured = scroll_runtime::measure_row_height_px(scroll_id, fallback);
-                        if measured != fallback
-                            && let Ok(mut slot) = row_height_px.try_write()
-                        {
-                            *slot = measured;
-                        }
-                    }) as Box<dyn FnMut()>);
-                    if let Some(win) = window() {
-                        let _ = win.request_animation_frame(inner.as_ref().unchecked_ref());
+            // Park both one-shot measurement callbacks in `PENDING_FRAME_CLOSURES`
+            // via `request_reclaimable_animation_frame` so queued frames are never
+            // dropped prematurely while completed frames are reclaimed instead of
+            // leaked, and use fallible `try_write()` in case the table unmounted.
+            let _ = scroll_runtime::request_reclaimable_animation_frame(move || {
+                let _ = scroll_runtime::request_reclaimable_animation_frame(move || {
+                    let measured = scroll_runtime::measure_row_height_px(scroll_id, fallback);
+                    if measured != fallback
+                        && let Ok(mut slot) = row_height_px.try_write()
+                    {
+                        *slot = measured;
                     }
-                    inner.forget();
-                }) as Box<dyn FnMut(f64)>);
-                let _ = win.request_animation_frame(outer.as_ref().unchecked_ref());
-                outer.forget();
-            }
+                });
+            });
         }
 
         // Schedule a frame only during initial attachment/measurement and viewport bootstrap,

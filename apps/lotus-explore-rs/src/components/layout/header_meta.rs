@@ -118,13 +118,14 @@ pub fn HeaderMetaSection() -> Element {
         if has_meta {
             div { class: "flex flex-wrap items-center gap-2 rounded-xl border border-border bg-panel-soft px-4 py-2.5 text-ui",
                 if let Some(qid) = resolved_qid_value.as_ref() {
-                    // The strip is hidden as soon as the criteria change, so while
-                    // it shows, the form still holds what was searched.
+                    // Use the executed criteria so typing new edits before pressing
+                    // Search never mutates the metadata strip for the displayed results.
                     ResolvedTaxonMetaItem {
                         locale,
                         qid: qid.clone(),
-                        typed: form_ctx.criteria.read().taxon.trim().to_owned(),
-                        linked_names: &**qid != "*" && form_ctx.criteria.read().taxon_names.any(),
+                        typed: explore.read().ui.executed_criteria.taxon.trim().to_owned(),
+                        linked_names: &**qid != "*"
+                            && explore.read().ui.executed_criteria.taxon_names.any(),
                     }
                 }
                 if let Some(qh) = query_hash_value.as_ref() {

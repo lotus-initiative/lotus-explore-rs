@@ -40,7 +40,7 @@ pub fn TsvImportCard(
             "data-mcp-schema": "{tsv_schema}",
             onsubmit: move |evt: Event<FormData>| {
                 evt.prevent_default();
-                if has_tsv_input {
+                if !processing && has_tsv_input {
                     on_parse_tsv.call(());
                 }
             },

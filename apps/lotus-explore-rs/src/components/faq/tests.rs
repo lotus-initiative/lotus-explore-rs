@@ -165,3 +165,35 @@ fn faq_tables_are_keyboard_scrollable_with_accessible_labels() {
         "FAQ table wrappers and tables must carry accessible labels and captions:\n{html}"
     );
 }
+
+#[test]
+fn faq_entries_use_article_and_table_captions_describe_all_headers() {
+    use super::FaqPage;
+    use crate::app::routes::RouteQuery;
+    use crate::i18n::Locale;
+    use dioxus::prelude::*;
+
+    #[component]
+    fn Subject() -> Element {
+        use_context_provider(|| Signal::new(Locale::En));
+        rsx! { FaqPage { query: RouteQuery::default(), hash: String::new() } }
+    }
+
+    let mut dom = VirtualDom::new(Subject);
+    dom.rebuild_in_place();
+    let html = dioxus_ssr::render(&dom);
+    assert!(
+        html.contains("<article") && !html.contains("<dt><h4"),
+        "FAQ items must use semantic <article> with <h4> instead of <h4> nested in <dt>:\n{html}"
+    );
+    let has_joined_caption = html
+        .split("<caption")
+        .skip(1)
+        .filter_map(|tail| tail.split_once('>').map(|(_, rest)| rest))
+        .filter_map(|body| body.split_once("</caption>").map(|(cap, _)| cap))
+        .any(|caption| caption.contains(" — "));
+    assert!(
+        has_joined_caption,
+        "FAQ table captions must summarize all column headers joined with ` — `:\n{html}"
+    );
+}

@@ -341,6 +341,15 @@ pub fn DownloadActionsGroup() -> Element {
         notice: use_signal(|| None),
     };
 
+    // Clear the previous download notice whenever the active result set/query changes.
+    use_effect(move || {
+        let _ = toolbar_snapshot.read();
+        let mut notice = signals.notice;
+        if notice.peek().is_some() {
+            notice.set(None);
+        }
+    });
+
     let snapshot = toolbar_snapshot.read();
     let sparql_query_value = snapshot.sparql_query.clone();
     let metadata_json_value = snapshot.metadata_json.clone();
@@ -426,7 +435,11 @@ pub fn DownloadActionsGroup() -> Element {
                                     };
                                     #[cfg(target_arch = "wasm32")]
                                     if let Some(win) = web_sys::window() {
-                                        let _ = win.open_with_url_and_target(url, "_blank");
+                                        let _ = win.open_with_url_and_target_and_features(
+                                            url,
+                                            "_blank",
+                                            "noopener,noreferrer",
+                                        );
                                     }
                                     // A desktop window is not a browser, so there is
                                     // nothing to navigate: without this branch the

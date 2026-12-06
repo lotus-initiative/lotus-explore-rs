@@ -20,6 +20,7 @@ use crate::i18n::{TextKey, t};
 use crate::state::form_context::use_form_criteria_context;
 use crate::state::{use_app_state_context, use_results_context};
 use crate::ui::content_phase::ContentPhase;
+use crate::ui::notice::NoticeTone;
 use dioxus::prelude::*;
 use lotus_explore_core::explore::url_codec::{GraphViewParams, parse_graph_view_from_params};
 use lotus_explore_core::filters::ColumnFilters;
@@ -51,6 +52,12 @@ use history::PivotHistory;
 use inspector::GraphInspector;
 use toolbar::{GraphToolbar, NODE_FINDER_INPUT_ID};
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct PngNotice {
+    pub tone: NoticeTone,
+    pub message: String,
+}
+
 fn initial_graph_view_params() -> GraphViewParams {
     let params = Route::current_query_params().unwrap_or_else(read_url_query_params);
     parse_graph_view_from_params(&params)
@@ -74,7 +81,7 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
     let mounted = use_signal(|| false);
     let webgl_unavailable = use_signal(|| false);
     let context_lost = use_signal(|| false);
-    let png_notice = use_signal(|| Option::<String>::None);
+    let png_notice = use_signal(|| Option::<PngNotice>::None);
     let projection = use_signal(move || initial.projection);
     let mut scope = use_signal(move || initial.scope);
     let mut is_3d = use_signal(move || initial.is_3d);

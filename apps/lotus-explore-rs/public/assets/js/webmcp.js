@@ -246,6 +246,14 @@
             if (busy || !document.querySelector("table tbody tr")) {
               sawBusyOrClear = true;
             }
+            var alertEl = document.querySelector('[role="alert"]');
+            if (!busy && alertEl && !document.querySelector("table tbody tr")) {
+              resolve(
+                "Search error: " +
+                  (alertEl.textContent || "").replace(/\s+/g, " ").trim(),
+              );
+              return;
+            }
             var curTbody = document.querySelector("table tbody");
             var curSnapshot = curTbody ? curTbody.textContent : "";
             var changed = curSnapshot !== prevSnapshot;

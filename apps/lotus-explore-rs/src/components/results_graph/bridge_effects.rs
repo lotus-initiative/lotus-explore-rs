@@ -2,10 +2,13 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! WebGL2 bridge lifecycle effects and PNG export handling for the graph workspace.
 
+use super::PngNotice;
 use super::actions::resolve_selected_index;
 use super::bridge::{self, CANVAS_ID, GraphEvent, LABELS_ID};
 use crate::app_state::AppState;
 use crate::features::explore::selectors::ExploreUiState;
+#[cfg(not(target_arch = "wasm32"))]
+use crate::ui::notice::NoticeTone;
 use dioxus::prelude::*;
 use lotus_explore_core::graph::{GraphModel, NodeKey};
 use std::sync::Arc;
@@ -22,7 +25,7 @@ pub(super) struct GraphBridgeEffects {
     pub mounted: Signal<bool>,
     pub webgl_unavailable: Signal<bool>,
     pub context_lost: Signal<bool>,
-    pub png_notice: Signal<Option<String>>,
+    pub png_notice: Signal<Option<PngNotice>>,
     pub last_selected_key: Signal<Option<NodeKey>>,
     pub had_rendered_graph: Signal<bool>,
 }
@@ -30,7 +33,7 @@ pub(super) struct GraphBridgeEffects {
 pub(super) fn setup_graph_effects(ctx: &GraphBridgeEffects) {
     attach_bridge_listener(ctx);
     attach_bridge_mount_and_sync(ctx);
-    use_drop(bridge::destroy_graph);
+    use_drop(bridge::teardown_bridge);
 }
 
 fn attach_bridge_listener(ctx: &GraphBridgeEffects) {
@@ -154,15 +157,21 @@ fn attach_bridge_mount_and_sync(ctx: &GraphBridgeEffects) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn handle_png_data(data_url: &str, mut png_notice: Signal<Option<String>>) {
+fn handle_png_data(data_url: &str, mut png_notice: Signal<Option<PngNotice>>) {
     match crate::download::save_png_data_url(data_url, "lotus-network.png") {
-        Ok(path) => png_notice.set(Some(path.display().to_string())),
+        Ok(path) => png_notice.set(Some(PngNotice {
+            tone: NoticeTone::Neutral,
+            message: path.display().to_string(),
+        })),
         Err(err) => {
             log::warn!("event=graph_png_export state=error reason={err}");
-            png_notice.set(Some(err.to_string()));
+            png_notice.set(Some(PngNotice {
+                tone: NoticeTone::Warning,
+                message: err.to_string(),
+            }));
         }
     }
 }
 
 #[cfg(target_arch = "wasm32")]
-const fn handle_png_data(_data_url: &str, _png_notice: Signal<Option<String>>) {}
+const fn handle_png_data(_data_url: &str, _png_notice: Signal<Option<PngNotice>>) {}
