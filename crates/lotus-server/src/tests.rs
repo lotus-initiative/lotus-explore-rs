@@ -358,7 +358,7 @@ async fn input_lookup_routes_shed_with_retry_after_when_upstream_slots_are_busy(
         r#"{"smiles":"Q23118","smiles_search_type":"similarity"}"#,
         r#"{"smiles":"Berberine","smiles_search_type":"substructure"}"#,
         r#"{"smiles":"DBOVHQOUSDWAPQ-WTONXPSSSA-N","smiles_search_type":"similarity"}"#,
-        r#"{"smiles":"c1ccccc1","smiles_search_type":"similarity"}"#,
+        r#"{"smiles":"c1ccccc1","smiles_search_type":"exact"}"#,
         r#"{"reference":"10.7554/eLife.70780"}"#,
     ];
 
@@ -397,6 +397,26 @@ async fn input_lookup_routes_shed_with_retry_after_when_upstream_slots_are_busy(
             "upstream_shed metric must increment for {body}"
         );
     }
+
+    let raw_sim = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/v1/export-url")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    r#"{"smiles":"c1ccccc1","smiles_search_type":"similarity"}"#,
+                ))
+                .expect("request"),
+        )
+        .await
+        .expect("raw SMILES similarity export-url response");
+    assert_eq!(
+        raw_sim.status(),
+        StatusCode::OK,
+        "raw SMILES similarity needs no upstream lookup and must not shed"
+    );
 
     let exact_qid = app
         .oneshot(

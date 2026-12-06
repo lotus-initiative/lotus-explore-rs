@@ -139,6 +139,9 @@ fn clear_browser_timeout(handle: &JsValue) {
     }
 }
 
+/// Maximum delay accepted cleanly by browser `setTimeout` without 32-bit signed overflow.
+const MAX_JS_SETTIMEOUT_MS: u32 = i32::MAX as u32;
+
 struct BrowserTimeout {
     handle: Option<JsValue>,
     rx: futures::channel::oneshot::Receiver<()>,
@@ -146,43 +149,27 @@ struct BrowserTimeout {
 }
 
 impl BrowserTimeout {
-    fn new(delay_ms: u32) -> Self {
+    fn try_new(delay_ms: u32) -> Option<Self> {
+        let clamped_ms = delay_ms.min(MAX_JS_SETTIMEOUT_MS);
         let (tx, rx) = futures::channel::oneshot::channel();
         let global = js_sys::global();
-        let Ok(set_timeout) = js_sys::Reflect::get(&global, &JsValue::from_str("setTimeout"))
-        else {
-            return Self {
-                handle: None,
-                rx,
-                _on_fire: None,
-            };
-        };
-        let Ok(func) = set_timeout.dyn_into::<js_sys::Function>() else {
-            return Self {
-                handle: None,
-                rx,
-                _on_fire: None,
-            };
-        };
+        let set_timeout = js_sys::Reflect::get(&global, &JsValue::from_str("setTimeout")).ok()?;
+        let func = set_timeout.dyn_into::<js_sys::Function>().ok()?;
         let on_fire = Closure::once(move || {
             let _ = tx.send(());
         });
-        let Ok(handle) = func.call2(
-            &global,
-            on_fire.as_ref(),
-            &JsValue::from_f64(f64::from(delay_ms)),
-        ) else {
-            return Self {
-                handle: None,
-                rx,
-                _on_fire: None,
-            };
-        };
-        Self {
+        let handle = func
+            .call2(
+                &global,
+                on_fire.as_ref(),
+                &JsValue::from_f64(f64::from(clamped_ms)),
+            )
+            .ok()?;
+        Some(Self {
             handle: Some(handle),
             rx,
             _on_fire: Some(on_fire),
-        }
+        })
     }
 }
 
@@ -287,7 +274,10 @@ async fn wait_deadline_with_grace(duration: std::time::Duration, resume_grace_ms
         if remaining_ms == 0 {
             return;
         }
-        let timer = BrowserTimeout::new(remaining_ms);
+        let Some(timer) = BrowserTimeout::try_new(remaining_ms) else {
+            futures::future::pending::<()>().await;
+            return;
+        };
         if let Some(rx) = vis_rx.as_mut() {
             futures::pin_mut!(timer);
             let next_vis = rx.next();
