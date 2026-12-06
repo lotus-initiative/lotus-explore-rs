@@ -8,12 +8,7 @@ use crate::ui::content_phase::ContentPhase;
 #[test]
 fn explore_ui_state_defaults_to_welcome_with_inactive_flags() {
     let explore = ExploreState::default();
-    let ui_state = ExploreUiState {
-        phase: ContentPhase::from_explore_state(&explore, false),
-        searched_once: explore.lifecycle.searched_once,
-        download_dispatching: explore.lifecycle.download_dispatching,
-        has_entries: !explore.result.set.is_empty(),
-    };
+    let ui_state = ExploreUiState::from_state(&explore, false);
 
     assert_eq!(ui_state.phase, ContentPhase::Welcome);
     assert!(!ui_state.is_loading());

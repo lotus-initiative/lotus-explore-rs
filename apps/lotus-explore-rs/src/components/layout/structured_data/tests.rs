@@ -33,12 +33,13 @@ fn a_closing_tag_is_neutralised_wherever_it_appears() {
 
 #[test]
 fn line_terminators_that_break_javascript_are_escaped() {
-    // Valid JSON, invalid JavaScript: U+2028 terminates a line in a JS parser,
-    // so a taxon name with one in it throws rather than parses.
-    let escaped = escape_for_script_element("{\"a\":\"x\u{2028}y\"}");
+    // Valid JSON, invalid JavaScript: U+2028/U+2029 terminate lines in JS parsers,
+    // so a taxon name containing either throws rather than parses.
+    let escaped = escape_for_script_element("{\"a\":\"x\u{2028}y\u{2029}z\"}");
     assert!(!escaped.contains('\u{2028}'), "{escaped}");
     assert!(escaped.contains("\\u2028"), "{escaped}");
-    assert!(!escaped.contains('\u{2029}'));
+    assert!(!escaped.contains('\u{2029}'), "{escaped}");
+    assert!(escaped.contains("\\u2029"), "{escaped}");
 }
 
 #[test]

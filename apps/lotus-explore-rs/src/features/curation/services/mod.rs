@@ -14,9 +14,6 @@ use futures::future::LocalBoxFuture;
 use lotus_model::QLEVER_WIKIDATA;
 use lotus_search::{FetchError, ResponseFormat};
 
-#[cfg(test)]
-pub mod chemical;
-#[cfg(not(test))]
 mod chemical;
 pub mod enrichment;
 mod http_client;

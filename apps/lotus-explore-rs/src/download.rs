@@ -123,12 +123,15 @@ const IN_MEMORY_BUDGET_BYTES: usize = 512 * 1024 * 1024;
 /// The most rows the in-memory path will attempt, in `format`.
 #[must_use]
 pub fn blob_path_ceiling(format: ExportFormat) -> usize {
-    let per_row = BYTES_PER_ROW
+    let per_row = measured_bytes_per_row(format).max(1);
+    (IN_MEMORY_BUDGET_BYTES / per_row).min(DOWNLOAD_MAX_ROWS)
+}
+
+fn measured_bytes_per_row(format: ExportFormat) -> usize {
+    BYTES_PER_ROW
         .iter()
         .find(|(f, _)| *f == format)
-        .map_or(CSV_BYTES_PER_ROW, |(_, b)| *b);
-    let per_row = per_row.max(1);
-    (IN_MEMORY_BUDGET_BYTES / per_row).min(DOWNLOAD_MAX_ROWS)
+        .map_or(CSV_BYTES_PER_ROW, |(_, b)| *b)
 }
 
 /// The per-row cost assumed for a format missing from [`BYTES_PER_ROW`].

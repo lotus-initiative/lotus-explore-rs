@@ -28,11 +28,12 @@ fn sampled_row_height_falls_back_when_no_rows_are_measured() {
 }
 
 #[test]
-fn sampled_row_height_uses_upward_biased_average() {
+fn sampled_row_height_uses_floor_average() {
     assert_eq!(resolve_sampled_row_height_px(520, 4, 114), 130);
+    assert_eq!(resolve_sampled_row_height_px(523, 4, 114), 130);
 }
 
 #[test]
-fn sampled_row_height_never_drops_below_fallback() {
+fn sampled_row_height_clamps_to_minimum_one_px() {
     assert_eq!(resolve_sampled_row_height_px(0, 4, 114), 1);
 }

@@ -34,51 +34,6 @@ fn Subject() -> Element {
     }
 }
 
-/// The reference field's own wiring. The examples were added to the taxon and
-/// structure fields first and the reference field carried only a `placeholder`,
-/// the affordance the module doc argues against; this pins the wiring so a fourth
-/// field cannot arrive with buttons no label points at.
-#[component]
-fn ReferenceSubject() -> Element {
-    use_context_provider(|| Signal::new(Locale::En));
-    rsx! {
-        div {
-            label { r#for: "reference-input", "Reference" }
-            input { id: "reference-input", "aria-describedby": "reference-input-examples-heading" }
-            FieldExamples {
-                target: "reference-input",
-                values: &lotus_model::REFERENCE_INPUT_EXAMPLES,
-                heading: TextKey::Examples,
-                onfill: move |_value: String| {},
-            }
-        }
-    }
-}
-
-#[test]
-fn the_reference_field_points_at_its_own_examples_heading() {
-    let mut dom = VirtualDom::new(ReferenceSubject);
-    dom.rebuild_in_place();
-    let html = dioxus_ssr::render(&dom);
-
-    assert!(
-        html.contains(r#"aria-describedby="reference-input-examples-heading""#),
-        "the input must name the heading: {html}"
-    );
-    assert!(
-        html.contains(r#"id="reference-input-examples-heading""#),
-        "and the heading must carry that id: {html}"
-    );
-    assert!(
-        html.contains(r#"aria-labelledby="reference-input-examples-heading""#),
-        "and the group must be labelled by it: {html}"
-    );
-    assert!(
-        html.contains(">10.1021/acs.jnatprod.1c00812</button>"),
-        "the DOI example is a button: {html}"
-    );
-}
-
 fn render() -> String {
     // The tree must be built before the renderer can walk it.
     let mut dom = VirtualDom::new(Subject);

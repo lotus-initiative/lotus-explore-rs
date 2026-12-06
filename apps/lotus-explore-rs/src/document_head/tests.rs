@@ -111,16 +111,18 @@ fn the_compiled_sheet_carries_custom_utilities_and_typography_scale() {
 #[test]
 fn graph_stage_and_ketcher_frame_use_responsive_viewport_heights() {
     for selector in [".lotus-graph-stage", ".lotus-ketcher-frame"] {
-        let body = THEME_SOURCE
+        let block = THEME_SOURCE
             .split_once(selector)
-            .map_or_default(|(_, rest)| rest);
+            .and_then(|(_, rest)| rest.split_once('{'))
+            .and_then(|(_, rest)| rest.split_once('}'))
+            .map_or("", |(body, _)| body);
         assert!(
-            !body.is_empty(),
-            "missing {selector} in tailwind/styles.css"
+            !block.is_empty(),
+            "missing {selector} rule in tailwind/styles.css"
         );
         assert!(
-            body.contains("clamp(") && body.contains("svh"),
-            "{selector} should size against the viewport via clamp(..., svh, ...)"
+            block.contains("clamp(") && block.contains("svh"),
+            "{selector} should size against the viewport via clamp(..., svh, ...): {block}"
         );
     }
 }

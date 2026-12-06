@@ -32,3 +32,21 @@ fn default_sparql_tempfile_propagates_transport_error() {
         "transport error should pass through unchanged"
     );
 }
+
+#[test]
+fn browser_streaming_and_yield_paths_never_use_zero_delay_set_timeout() {
+    let app_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repo_files = [
+        app_dir.join("src/repositories/hybrid.rs"),
+        app_dir.join("src/upload.rs"),
+        app_dir.join("../../crates/lotus-search/src/reqwest_client/wasm.rs"),
+    ];
+    for path in repo_files {
+        let source = std::fs::read_to_string(&path).expect("read browser async source");
+        assert!(
+            !source.contains("TimeoutFuture::new(0)"),
+            "{} must yield via MessageChannel (`yield_to_browser`) instead of `TimeoutFuture::new(0)`",
+            path.display()
+        );
+    }
+}

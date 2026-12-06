@@ -275,6 +275,26 @@ fn parse_graph_event_decodes_all_bridge_variants() {
         Some(GraphEvent::Select(None))
     );
     assert_eq!(
+        parse_graph_event(&serde_json::json!({ "type": "hover", "index": 2 })),
+        Some(GraphEvent::Hover(Some(2)))
+    );
+    assert_eq!(
+        parse_graph_event(&serde_json::json!({ "type": "hover", "index": null })),
+        Some(GraphEvent::Hover(None))
+    );
+    assert_eq!(
+        parse_graph_event(&serde_json::json!({ "type": "settled" })),
+        Some(GraphEvent::Settled)
+    );
+    assert_eq!(
+        parse_graph_event(&serde_json::json!({ "type": "contextlost" })),
+        Some(GraphEvent::ContextLost)
+    );
+    assert_eq!(
+        parse_graph_event(&serde_json::json!({ "type": "contextrestored" })),
+        Some(GraphEvent::ContextRestored)
+    );
+    assert_eq!(
         parse_graph_event(
             &serde_json::json!({ "type": "png_data", "dataUrl": "data:image/png;base64,AA==" })
         ),
@@ -681,22 +701,4 @@ fn graph_renderer_recovers_frames_and_clears_drag_on_visibility_and_blur() {
         graph_js.contains(r#""blur""#) && graph_js.contains("state.pointer.down = false"),
         "lotus-graph-gl.js must clear stuck pointer drag state on hide and window blur"
     );
-}
-
-#[test]
-fn browser_streaming_and_yield_paths_never_use_zero_delay_set_timeout() {
-    let app_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let repo_files = [
-        app_dir.join("src/repositories/hybrid.rs"),
-        app_dir.join("src/upload.rs"),
-        app_dir.join("../../crates/lotus-search/src/reqwest_client/wasm.rs"),
-    ];
-    for path in repo_files {
-        let source = std::fs::read_to_string(&path).expect("read browser async source");
-        assert!(
-            !source.contains("TimeoutFuture::new(0)"),
-            "{} must yield via MessageChannel (`yield_to_browser`) instead of `TimeoutFuture::new(0)`",
-            path.display()
-        );
-    }
 }

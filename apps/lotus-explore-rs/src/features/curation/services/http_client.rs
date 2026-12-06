@@ -29,13 +29,7 @@ use serde_json::Value;
 
 use lotus_curation::CurationError;
 
-/// Call a method on the `RDKit` bridge and return its answer, after the bridge
-/// loads `RDKit` internally.
-///
-/// # Errors
-/// Returns a message if the bridge is missing, the load failed, the call threw,
-/// or nothing arrived on the channel.
-pub(super) async fn rdkit_bridge_call(method: &str, smiles: &str) -> Result<Value, CurationError> {
+pub(super) fn build_rdkit_eval_script(method: &str, smiles: &str) -> Result<String, CurationError> {
     // The SMILES is user input: raw interpolation would let a quote or a
     // backslash end the literal and change what the script parses as.
     let smiles_literal = serde_json::to_string(smiles.trim())
@@ -44,7 +38,7 @@ pub(super) async fn rdkit_bridge_call(method: &str, smiles: &str) -> Result<Valu
     // `method` is a literal at every call site, so it is not attacker-controlled
     // and needs no escaping. `dioxus.send` is called on both paths, so the
     // channel always produces exactly one value and `recv` cannot hang.
-    let script = format!(
+    Ok(format!(
         r#"(async () => {{
             const fail = (message) => dioxus.send({{ lotus_rdkit_error: String(message) }});
             try {{
@@ -59,14 +53,13 @@ pub(super) async fn rdkit_bridge_call(method: &str, smiles: &str) -> Result<Valu
                 fail((error && error.message) || error);
             }}
         }})();"#
-    );
+    ))
+}
 
-    let mut eval = document::eval(&script);
-    let outcome: Value = eval
-        .recv()
-        .await
-        .map_err(|e| CurationError::Http(format!("the RDKit bridge did not answer: {e}")))?;
-
+pub(super) fn parse_rdkit_bridge_outcome(
+    method: &str,
+    outcome: &Value,
+) -> Result<Value, CurationError> {
     if let Some(message) = outcome.get("lotus_rdkit_error").and_then(Value::as_str) {
         return Err(CurationError::Http(format!(
             "rdkit.js {method} failed: {message}"
@@ -76,6 +69,22 @@ pub(super) async fn rdkit_bridge_call(method: &str, smiles: &str) -> Result<Valu
         .get("lotus_rdkit_value")
         .cloned()
         .ok_or_else(|| CurationError::Http(format!("rdkit.js {method} returned no value")))
+}
+
+/// Call a method on the `RDKit` bridge and return its answer, after the bridge
+/// loads `RDKit` internally.
+///
+/// # Errors
+/// Returns a message if the bridge is missing, the load failed, the call threw,
+/// or nothing arrived on the channel.
+pub(super) async fn rdkit_bridge_call(method: &str, smiles: &str) -> Result<Value, CurationError> {
+    let script = build_rdkit_eval_script(method, smiles)?;
+    let mut eval = document::eval(&script);
+    let outcome: Value = eval
+        .recv()
+        .await
+        .map_err(|e| CurationError::Http(format!("the RDKit bridge did not answer: {e}")))?;
+    parse_rdkit_bridge_outcome(method, &outcome)
 }
 
 #[cfg(test)]

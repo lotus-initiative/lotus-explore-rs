@@ -160,4 +160,8 @@ fn faq_tables_are_keyboard_scrollable_with_accessible_labels() {
         html.contains(r#"tabindex="0""#) && html.contains(r#"role="group""#),
         "FAQ table scroll containers must be keyboard focusable:\n{html}"
     );
+    assert!(
+        html.contains("aria-label=") && html.contains("<caption"),
+        "FAQ table wrappers and tables must carry accessible labels and captions:\n{html}"
+    );
 }

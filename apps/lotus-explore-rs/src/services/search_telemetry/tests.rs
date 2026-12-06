@@ -79,46 +79,48 @@ fn telemetry_and_event_log_emit_structured_fields_across_all_helpers() {
     taxon_cache_hit(elapsed, "Gentiana", "Q42");
     taxon_sparql_done(elapsed);
 
-    if INSTALLED.load(std::sync::atomic::Ordering::SeqCst) {
-        let records = RECORDS
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-        assert_eq!(
-            records.len(),
-            31,
-            "expected 4 event_log + 27 telemetry log records"
-        );
-        assert!(
-            records
-                .iter()
-                .any(|(lvl, msg)| *lvl == log::Level::Info && msg.contains("state=retryable")),
-            "retryable classification must log Info with state=retryable"
-        );
-        assert!(
-            records
-                .iter()
-                .any(|(lvl, msg)| *lvl == log::Level::Info && msg.contains("state=permanent")),
-            "permanent classification must log Info with state=permanent"
-        );
-        assert!(
-            records
-                .iter()
-                .any(|(lvl, msg)| *lvl == log::Level::Warn && msg.contains("max_retries_exceeded")),
-            "max_retries_exceeded must log Warn"
-        );
-        assert!(
-            records.iter().any(|(_, msg)| {
-                msg.contains("has_SERVICE=true has_SELECT=true query_bytes=128")
-            }),
-            "query_check must format boolean and byte fields"
-        );
-        assert!(
-            records
-                .iter()
-                .any(|(_, msg)| msg.contains("elapsed_ms=42.0")
-                    && msg.contains("taxon_input=Gentiana")),
-            "timing helpers must format elapsed_ms and details"
-        );
-    }
+    assert!(
+        INSTALLED.load(std::sync::atomic::Ordering::SeqCst),
+        "SpyLogger must install in test binary"
+    );
+    let records = RECORDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    assert_eq!(
+        records.len(),
+        31,
+        "expected 4 event_log + 27 telemetry log records"
+    );
+    assert!(
+        records
+            .iter()
+            .any(|(lvl, msg)| *lvl == log::Level::Info && msg.contains("state=retryable")),
+        "retryable classification must log Info with state=retryable"
+    );
+    assert!(
+        records
+            .iter()
+            .any(|(lvl, msg)| *lvl == log::Level::Info && msg.contains("state=permanent")),
+        "permanent classification must log Info with state=permanent"
+    );
+    assert!(
+        records
+            .iter()
+            .any(|(lvl, msg)| *lvl == log::Level::Warn && msg.contains("max_retries_exceeded")),
+        "max_retries_exceeded must log Warn"
+    );
+    assert!(
+        records
+            .iter()
+            .any(|(_, msg)| { msg.contains("has_SERVICE=true has_SELECT=true query_bytes=128") }),
+        "query_check must format boolean and byte fields"
+    );
+    assert!(
+        records
+            .iter()
+            .any(|(_, msg)| msg.contains("elapsed_ms=42.0")
+                && msg.contains("taxon_input=Gentiana")),
+        "timing helpers must format elapsed_ms and details"
+    );
 }

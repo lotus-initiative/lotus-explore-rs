@@ -1,114 +1,79 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! The tests for `results_viewport`, in their own file.
+//! Component rendering tests for `results_viewport`.
 
-// A gate failing on a missing anchor is reporting, not panicking on input.
-#![allow(clippy::expect_used)]
+use super::{QueryDisplay, StaleNotice};
+use crate::i18n::{Locale, TextKey, t};
+use dioxus::prelude::*;
+use std::sync::Arc;
 
-/// The query of a failed search is behind a disclosure, not in the open.
-///
-/// It used to be an always-expanded `<pre>`, which made the largest element on
-/// the page the least useful one: a reader whose search failed was looking at a
-/// wall of SPARQL while the reason it failed sat in a banner above it.
-///
-/// Read as source, like the other gates in this crate, because the rendered
-/// output of a `#[component]` is not available to a host test run.
-#[test]
-fn the_failed_query_is_not_shown_expanded() {
-    const SOURCE: &str = include_str!("../results_viewport.rs");
+fn render_query_display(query: &str) -> String {
+    #[derive(Clone, Props, PartialEq)]
+    struct SubjectProps {
+        query: Arc<str>,
+    }
 
-    assert!(
-        SOURCE.contains("fn QueryDisplay"),
-        "the disclosure has to exist for this gate to mean anything"
-    );
-    let display = SOURCE
-        .split_once("fn QueryDisplay")
-        .expect("QueryDisplay is defined")
-        .1;
+    #[component]
+    fn Subject(props: SubjectProps) -> Element {
+        use_context_provider(|| Signal::new(Locale::En));
+        rsx! { QueryDisplay { query: props.query } }
+    }
 
-    assert!(
-        display.contains("details {"),
-        "a failed query goes behind a native disclosure, matching the SPARQL \
-         panel in the results toolbar"
+    let mut dom = VirtualDom::new_with_props(
+        Subject,
+        SubjectProps {
+            query: Arc::<str>::from(query),
+        },
     );
-    assert!(
-        !display.contains("open: true"),
-        "the disclosure starts closed: a reader who did not ask for the query \
-         should not be handed it"
-    );
-    assert!(
-        !display.contains("h2"),
-        "the query is no longer the page's heading; the warning leads instead"
-    );
+    dom.rebuild_in_place();
+    dioxus_ssr::render(&dom)
 }
 
-/// The warning is in the summary, so it is visible without expanding anything.
-///
-/// A summary that has to be opened to find out whether the search worked is the
-/// wrong summary: the reason for the failure is in the banner above, and this
-/// says why there is more to see.
 #[test]
-fn the_summary_carries_the_warning_and_not_a_neutral_label() {
-    const SOURCE: &str = include_str!("../results_viewport.rs");
-    let display = SOURCE
-        .split_once("fn QueryDisplay")
-        .expect("QueryDisplay is defined")
-        .1;
-
-    let summary = display
-        .split_once("summary {")
-        .expect("the disclosure has a summary")
-        .1;
+fn failed_query_renders_collapsed_disclosure_with_warning_summary_and_labelled_pre() {
+    let html = render_query_display("SELECT ?compound WHERE { ?compound ?p ?o }");
     assert!(
-        summary.contains("TextKey::ShowFailedQuery"),
-        "the summary is the warning; it cannot be the generic SPARQL label"
+        html.contains("<details") && !html.contains("<details open"),
+        "failed query disclosure must start collapsed:\n{html}"
     );
     assert!(
-        !summary.contains("TextKey::SparqlQuery"),
-        "a neutral label says nothing about why a search failed"
+        !html.contains("<h2"),
+        "failed query must not steal the page heading level:\n{html}"
     );
-}
-
-/// What is shown is a reconstruction, and says so.
-///
-/// `dispatch_error` rebuilds the query from the criteria rather than remembering
-/// what was sent, so calling it the query that failed would overstate it.
-#[test]
-fn the_reconstruction_is_disclosed_rather_than_claimed() {
-    const SOURCE: &str = include_str!("../results_viewport.rs");
-    let display = SOURCE
-        .split_once("fn QueryDisplay")
-        .expect("QueryDisplay is defined")
-        .1;
-
     assert!(
-        display.contains("TextKey::FailedQueryReconstructed"),
-        "the query is rebuilt from the criteria, and the reader is told so"
+        html.contains(r#"id="failed-query-summary""#)
+            && html.contains(&t(Locale::En, TextKey::ShowFailedQuery).to_string())
+            && !html.contains(&t(Locale::En, TextKey::SparqlQuery).to_string()),
+        "summary must carry warning label instead of neutral SPARQL label:\n{html}"
+    );
+    assert!(
+        html.contains(&t(Locale::En, TextKey::FailedQueryReconstructed).to_string()),
+        "disclosure must explain query is reconstructed:\n{html}"
+    );
+    assert!(
+        html.contains("<pre")
+            && html.contains(r#"tabindex="0""#)
+            && html.contains(r#"aria-labelledby="failed-query-summary""#)
+            && html.contains("max-w-[68ch]"),
+        "scrollable <pre> must be focusable, labelled, and bounded:\n{html}"
     );
 }
 
 #[test]
-fn the_failed_query_pre_is_focusable_and_labelled() {
-    const SOURCE: &str = include_str!("../results_viewport.rs");
-    let display = SOURCE
-        .split_once("fn QueryDisplay")
-        .expect("QueryDisplay is defined")
-        .1;
+fn stale_notice_renders_polite_status_message() {
+    #[component]
+    fn Subject() -> Element {
+        use_context_provider(|| Signal::new(Locale::En));
+        rsx! { StaleNotice {} }
+    }
 
+    let mut dom = VirtualDom::new(Subject);
+    dom.rebuild_in_place();
+    let html = dioxus_ssr::render(&dom);
     assert!(
-        display.contains(r#"id: "failed-query-summary""#),
-        "summary needs a stable id for aria_labelledby"
-    );
-    assert!(
-        display.contains(r#"tabindex: "0""#),
-        "scrollable <pre> must be keyboard focusable"
-    );
-    assert!(
-        display.contains(r#"aria_labelledby: "failed-query-summary""#),
-        "scrollable <pre> must carry an accessible name"
-    );
-    assert!(
-        display.contains("max-w-[68ch]"),
-        "failed-query notice prose must stay within readable line measure"
+        html.contains(r#"role="status""#)
+            && html.contains(r#"aria-live="polite""#)
+            && html.contains(&t(Locale::En, TextKey::StaleResults).to_string()),
+        "expected polite stale notice:\n{html}"
     );
 }

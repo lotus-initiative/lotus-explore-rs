@@ -48,9 +48,14 @@ fn the_measurement_write_survives_a_dropped_signal() {
         "the measurement write must be fallible: a frame in flight when the table \
          unmounts arrives after the signal is gone"
     );
-    let unguarded = format!("row_height_px.{}set(", "set");
+    let closure_body = SOURCE
+        .split_once("Closure::wrap")
+        .map_or("", |(_, rest)| rest);
+    assert!(!closure_body.is_empty(), "expected Closure::wrap in source");
+    let unguarded = concat!("row_height_px.", "set(");
     assert!(
-        !SOURCE.contains(&unguarded),
-        "an unguarded write on the measurement signal is the panic this replaced"
+        !closure_body.contains(unguarded),
+        "an unguarded write on the measurement signal inside the async frame closure \
+         is the panic this replaced"
     );
 }

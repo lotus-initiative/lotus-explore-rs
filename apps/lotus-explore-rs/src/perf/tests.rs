@@ -230,6 +230,10 @@ fn opening_the_same_label_twice_is_reported() {
     let label = "LOTUS:test_timer_duplicate";
     let first = Timer::start(label);
     assert!(label_is_open(label), "the first open takes the label");
+    assert!(
+        !super::claim_timer(label),
+        "a duplicate claim must return false so start_timer reports the collision"
+    );
 
     // A second open of a label already held must not take it again, and must not go on
     // to overwrite the open timer. `start_timer` logs and carries on; what matters is

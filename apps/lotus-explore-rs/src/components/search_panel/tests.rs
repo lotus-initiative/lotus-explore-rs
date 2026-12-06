@@ -36,7 +36,7 @@ fn Subject() -> Element {
     use_context_provider(|| form);
     use_context_provider(|| interactions);
     rsx! {
-        form { SearchPanel {} }
+        SearchPanel {}
     }
 }
 
@@ -63,7 +63,7 @@ fn FilteredSubject() -> Element {
     use_context_provider(|| form);
     use_context_provider(|| interactions);
     rsx! {
-        form { SearchPanel {} }
+        SearchPanel {}
     }
 }
 
@@ -185,5 +185,26 @@ fn structure_search_radios_expose_explicit_values_and_reference_links_datalist()
     assert!(
         !html.contains("C7H5O5N"),
         "non-Hill formula C7H5O5N must not appear:\n{html}"
+    );
+}
+
+#[test]
+fn reference_input_points_at_its_examples_heading() {
+    let html = render();
+    assert!(
+        html.contains(r#"aria-describedby="reference-input-examples-heading""#),
+        "reference input must name its examples heading:\n{html}"
+    );
+    assert!(
+        html.contains(r#"id="reference-input-examples-heading""#),
+        "examples heading must carry reference-input-examples-heading:\n{html}"
+    );
+    assert!(
+        html.contains(r#"aria-labelledby="reference-input-examples-heading""#),
+        "example buttons group must be labelled by the heading:\n{html}"
+    );
+    assert!(
+        html.contains(">10.1021/acs.jnatprod.1c00812</button>"),
+        "reference DOI example button must render:\n{html}"
     );
 }
