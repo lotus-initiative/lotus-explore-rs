@@ -21,7 +21,7 @@ struct SparqlResults {
     bindings: Vec<SparqlBinding>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq, Eq)]
 pub(super) struct SparqlBinding {
     compound: SparqlValue,
     #[serde(rename = "inchiKey")]
@@ -31,10 +31,12 @@ pub(super) struct SparqlBinding {
     smiles_kind: SparqlValue,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq, Eq)]
 pub(super) struct SparqlValue {
     value: String,
 }
+
+const MAX_ARCHIVE_PAGES: usize = 1_000;
 
 /// HTTP client for fetching LOTUS SMILES from `QLever`.
 #[derive(Clone, Debug)]
@@ -76,18 +78,47 @@ impl<'a, H: Http + 'a> QleverClient<'a, H> {
         &self,
         base_query: &str,
     ) -> Result<Vec<SparqlBinding>, ArchiveError> {
+        self.fetch_bindings_bounded(base_query, ARCHIVE_PAGE_SIZE, MAX_ARCHIVE_PAGES)
+            .await
+    }
+
+    pub(super) async fn fetch_bindings_bounded(
+        &self,
+        base_query: &str,
+        page_size: usize,
+        max_pages: usize,
+    ) -> Result<Vec<SparqlBinding>, ArchiveError> {
         let mut bindings = Vec::new();
-        let mut offset = 0;
+        let mut offset = 0usize;
+        let mut pages = 0usize;
+        let mut prev_full_len: Option<usize> = None;
 
         loop {
             let page = self.fetch_page(base_query, offset).await?;
             let page_len = page.len();
+            if prev_full_len == Some(page_len)
+                && page_len > 0
+                && bindings.get(bindings.len().saturating_sub(page_len)..) == Some(page.as_slice())
+            {
+                return Err(ArchiveError::Io(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "QLever pagination stalled: endpoint returned a repeated page",
+                )));
+            }
             bindings.extend(page);
+            pages += 1;
 
-            if page_len < ARCHIVE_PAGE_SIZE {
+            if page_len < page_size {
                 return Ok(bindings);
             }
-            offset = offset.checked_add(ARCHIVE_PAGE_SIZE).ok_or_else(|| {
+            if pages >= max_pages {
+                return Err(ArchiveError::Io(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    format!("QLever pagination exceeded limit of {max_pages} pages"),
+                )));
+            }
+            prev_full_len = Some(page_len);
+            offset = offset.checked_add(page_size).ok_or_else(|| {
                 ArchiveError::Io(std::io::Error::new(
                     std::io::ErrorKind::InvalidData,
                     "QLever page offset overflow",

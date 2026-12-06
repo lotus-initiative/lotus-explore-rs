@@ -11,9 +11,6 @@
     )
 )]
 
-//! Bulk export pipelines for the LOTUS Wikidata knowledge graph.
-
-/// The Wikidata SMILES archive: fetch, deduplicate, package.
 pub mod archive;
 /// The LOTUS exporter pipeline: fetch, join, write.
 pub mod pipeline;

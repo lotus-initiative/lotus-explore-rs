@@ -393,3 +393,34 @@ async fn run_archive_rejects_lowercase_or_non_numeric_compound_qids() {
         );
     }
 }
+
+#[tokio::test]
+async fn repeated_full_page_triggers_pagination_stall_error() {
+    let full = smiles_page(&vec![("Q1", "IK1", "CCO", "canonical"); ARCHIVE_PAGE_SIZE]);
+    let http = Scripted::new(vec![
+        json_reply(200, &full),
+        json_reply(200, &full),
+        json_reply(200, &smiles_page(&[])),
+    ]);
+    let result = QleverClient::new(&http, endpoint())
+        .fetch_bindings(ARCHIVE_SMILES_QUERY)
+        .await;
+    assert!(
+        matches!(result, Err(ArchiveError::Io(_))),
+        "repeated full page must trigger pagination stall error"
+    );
+}
+
+#[tokio::test]
+async fn pagination_ceiling_stops_infinite_full_pages() {
+    let page1 = smiles_page(&[("Q1", "IK1", "CCO", "canonical")]);
+    let page2 = smiles_page(&[("Q2", "IK2", "CC", "canonical")]);
+    let http = Scripted::new(vec![json_reply(200, &page1), json_reply(200, &page2)]);
+    let result = QleverClient::new(&http, endpoint())
+        .fetch_bindings_bounded(ARCHIVE_SMILES_QUERY, 1, 2)
+        .await;
+    assert!(
+        matches!(result, Err(ArchiveError::Io(_))),
+        "exceeding max_pages with full pages must fail with ArchiveError::Io"
+    );
+}

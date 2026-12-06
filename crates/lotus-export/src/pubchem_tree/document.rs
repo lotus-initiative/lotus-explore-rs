@@ -7,7 +7,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::nodes::{TreeNode, count_nodes};
-use super::{APP_NAME, APP_VERSION, NPCLASSIFIER_CACHE_URL};
+use super::{APP_NAME, APP_VERSION};
 
 /// Which of the three trees a document carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,7 +29,7 @@ struct Texts<'a> {
 }
 
 impl TreeKind {
-    const fn texts(self, sparql_endpoint: &str) -> Texts<'_> {
+    const fn texts(self, source_endpoint: &str) -> Texts<'_> {
         match self {
             Self::Biological => Texts {
                 name: "LOTUS biological Tree",
@@ -43,7 +43,7 @@ impl TreeKind {
                 ],
                 root: "Biota (Q2382443)",
                 classification: "Wikidata",
-                endpoint: sparql_endpoint,
+                endpoint: source_endpoint,
             },
             Self::Chemical => Texts {
                 name: "LOTUS chemical Tree (Wikidata)",
@@ -57,7 +57,7 @@ impl TreeKind {
                 ],
                 root: "chemical compound (Q11173)",
                 classification: "Wikidata",
-                endpoint: sparql_endpoint,
+                endpoint: source_endpoint,
             },
             Self::NpClassifier => Texts {
                 name: "LOTUS chemical Tree (NPClassifier)",
@@ -71,7 +71,7 @@ impl TreeKind {
                 ],
                 root: "NPClassifier pathways",
                 classification: "NPClassifier",
-                endpoint: NPCLASSIFIER_CACHE_URL,
+                endpoint: source_endpoint,
             },
         }
     }
@@ -91,9 +91,9 @@ impl<'a, T: TreeNode> FullDocument<'a, T> {
         kind: TreeKind,
         tree: &'a [T],
         generated: &str,
-        sparql_endpoint: &str,
+        source_endpoint: &str,
     ) -> Self {
-        let texts = kind.texts(sparql_endpoint);
+        let texts = kind.texts(source_endpoint);
         Self {
             documentation: documentation(kind, &texts),
             metadata: json!({
