@@ -128,18 +128,19 @@ fn transport_error_summary(locale: Locale, source: &RepositoryError) -> String {
 }
 
 fn looks_like_html(msg: &str) -> bool {
-    let head = msg.trim_start();
+    let head = msg.trim_start().as_bytes();
     if head.is_empty() {
         return false;
     }
-    // Sample at most 256 bytes (ASCII-safe) to avoid scanning huge payloads
-    let sample = &head[..head.len().min(256)];
-    // Case-insensitive prefix check without heap allocation
-    let lc: String = sample.to_ascii_lowercase();
-    lc.starts_with("<!doctype html")
-        || lc.starts_with("<html")
-        || lc.contains("<html")
-        || lc.contains("<body")
+    // Sample at most 256 bytes without slicing `&str` mid-codepoint or heap-allocating.
+    let sample = head.get(..head.len().min(256)).unwrap_or(head);
+    let starts_with_doctype = sample
+        .get(..b"<!doctype html".len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"<!doctype html"));
+    starts_with_doctype
+        || sample
+            .windows(b"<html".len())
+            .any(|w| w.eq_ignore_ascii_case(b"<html") || w.eq_ignore_ascii_case(b"<body"))
 }
 
 fn compact_error_text(msg: &str) -> String {

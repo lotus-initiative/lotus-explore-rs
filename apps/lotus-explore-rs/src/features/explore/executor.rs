@@ -65,11 +65,9 @@ where
         let mut metrics = SearchMetrics::default();
         telemetry::search_start();
 
-        // The REST API fast-path is opt-in: it only runs when the user has
-        // explicitly enabled it (non-empty base URL). Otherwise we go direct to
-        // SPARQL so a misconfigured/absent API never wastes a request on every
-        // search (and never triggers the "builder error" fallback storm).
-        let api_enabled = crate::api::config::api_base_url().is_some_and(|b| !b.is_empty());
+        // The REST API fast-path is opt-in and only runs when `api_base_url()`
+        // returns a validated HTTP(S) URL. Otherwise we go direct to SPARQL.
+        let api_enabled = crate::api::config::api_base_url().is_some();
         let strategy = ExecutionStrategy::resolve(request.direct_download(), api_enabled);
         let smiles = normalize_smiles(&request.criteria().structure);
 

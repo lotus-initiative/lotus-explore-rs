@@ -27,6 +27,12 @@ use wasm::{read_bytes, read_text, send_request};
 #[cfg(target_arch = "wasm32")]
 pub use wasm::{sleep_wall_clock, wait_deadline, yield_to_browser};
 
+/// Sleep asynchronously for `duration` using `tokio::time::sleep` on native targets.
+#[cfg(not(target_arch = "wasm32"))]
+pub async fn sleep_wall_clock(duration: std::time::Duration) {
+    tokio::time::sleep(duration).await;
+}
+
 #[cfg(any(target_arch = "wasm32", test))]
 use schedule::{DeadlineTracker, RESUME_GRACE_MS, YieldSchedule, duration_millis_u32};
 

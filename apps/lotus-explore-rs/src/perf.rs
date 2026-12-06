@@ -86,18 +86,18 @@ pub fn log_timing(phase: &str, message: &str, duration: Option<Duration>) {
 /// Start a `console.time()` block on WASM, or start an [`std::time::Instant`] on native.
 #[must_use]
 pub fn start_timer(label: &str) -> clock::Handle {
-    if !claim_timer(label) {
+    if claim_timer(label) {
+        clock::open(label);
+    } else {
         // Already open, which means this label is used from two places at once. Say so
-        // in the app's own log rather than the browser console's, and carry on: the
-        // inner timer cannot be made correct here, but the outer one is still worth
-        // having, and on native it is now the same diagnostic rather than nothing.
+        // in the app's own log rather than opening a second browser console timer, so the
+        // outer timer stays intact, and on native keep the same diagnostic.
         log::warn!(
             "event=perf state=reopened_timer label={label} detail=\"a console.time \
              label holds one timer; two sites sharing a label report each other's \
              duration\""
         );
     }
-    clock::open(label);
     clock::start()
 }
 

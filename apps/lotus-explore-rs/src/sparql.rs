@@ -146,7 +146,7 @@ pub async fn execute_sparql_tempfile_at(
     sparql: &str,
     url: &str,
 ) -> Result<tempfile::NamedTempFile, FetchError> {
-    use std::io::{BufWriter, Write as _};
+    use std::io::{BufWriter, Seek as _, Write as _};
 
     let http = ReqwestClient::new()?;
     let mut answer =
@@ -164,6 +164,8 @@ pub async fn execute_sparql_tempfile_at(
         .map_err(|e| FetchError::Network(format!("could not flush the export: {e}")))?;
     file.flush()
         .map_err(|e| FetchError::Network(format!("could not flush the export: {e}")))?;
+    file.rewind()
+        .map_err(|e| FetchError::Network(format!("could not rewind the export: {e}")))?;
     Ok(file)
 }
 

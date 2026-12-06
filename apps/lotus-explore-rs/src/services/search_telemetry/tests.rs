@@ -5,10 +5,11 @@
 use super::*;
 use crate::services::event_log::{log_debug_evt, log_info_evt, log_timing_evt, log_warn_evt};
 use std::sync::{LazyLock, Mutex, Once};
+use std::thread::ThreadId;
 
 static INIT: Once = Once::new();
 static INSTALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static RECORDS: LazyLock<Mutex<Vec<(log::Level, String)>>> =
+static RECORDS: LazyLock<Mutex<Vec<(ThreadId, log::Level, String)>>> =
     LazyLock::new(|| Mutex::new(Vec::new()));
 
 struct SpyLogger;
@@ -20,7 +21,11 @@ impl log::Log for SpyLogger {
 
     fn log(&self, record: &log::Record<'_>) {
         if let Ok(mut guard) = RECORDS.lock() {
-            guard.push((record.level(), record.args().to_string()));
+            guard.push((
+                std::thread::current().id(),
+                record.level(),
+                record.args().to_string(),
+            ));
         }
     }
 
@@ -41,8 +46,9 @@ fn install_logger() {
 #[test]
 fn telemetry_and_event_log_emit_structured_fields_across_all_helpers() {
     install_logger();
+    let current_tid = std::thread::current().id();
     if let Ok(mut guard) = RECORDS.lock() {
-        guard.clear();
+        guard.retain(|(tid, _, _)| *tid != current_tid);
     }
 
     let elapsed = Duration::from_millis(42);
@@ -83,10 +89,13 @@ fn telemetry_and_event_log_emit_structured_fields_across_all_helpers() {
         INSTALLED.load(std::sync::atomic::Ordering::SeqCst),
         "SpyLogger must install in test binary"
     );
-    let records = RECORDS
+    let records: Vec<(log::Level, String)> = RECORDS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .clone();
+        .iter()
+        .filter(|(tid, _, _)| *tid == current_tid)
+        .map(|(_, lvl, msg)| (*lvl, msg.clone()))
+        .collect();
     assert_eq!(
         records.len(),
         31,

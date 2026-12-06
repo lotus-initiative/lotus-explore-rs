@@ -775,3 +775,25 @@ fn unknown_routes_resolve_wasm_loader_and_root_fallback() -> Result<(), Box<dyn 
     }
     Ok(())
 }
+
+#[test]
+fn headers_allow_qlever_form_action_and_vary_on_lang_param() -> Result<(), Box<dyn Error>> {
+    let headers = build_headers_txt(&real_metadata()?, &real_index_script_hashes()?);
+    let csp = headers
+        .lines()
+        .find(|line| line.contains("Content-Security-Policy:"))
+        .ok_or_else(|| "_headers missing CSP".to_owned())?;
+    assert!(
+        csp.contains("form-action 'self' https://qlever.dev"),
+        "form-action must allow QLever POST export form submissions: {csp}"
+    );
+    assert!(
+        headers.contains(r#"No-Vary-Search: key-order, params, except=("lang")"#),
+        "No-Vary-Search must exempt the active `lang` query param, not `locale`: {headers}"
+    );
+    assert!(
+        !headers.contains(r#"except=("locale")"#),
+        "stale `locale` name must not remain in No-Vary-Search"
+    );
+    Ok(())
+}

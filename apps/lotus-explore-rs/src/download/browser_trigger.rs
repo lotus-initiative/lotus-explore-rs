@@ -45,6 +45,14 @@ fn blob_url_from_str(content: &str, mime: &str) -> Result<String, DownloadError>
 }
 
 #[cfg(target_arch = "wasm32")]
+fn schedule_revoke_object_url(url: String) {
+    wasm_bindgen_futures::spawn_local(async move {
+        lotus_search::reqwest_client::sleep_wall_clock(std::time::Duration::from_secs(60)).await;
+        let _ = Url::revoke_object_url(&url);
+    });
+}
+
+#[cfg(target_arch = "wasm32")]
 fn target_download_filename(filename: &str, extension: &str) -> String {
     let name = sanitize_filename(filename);
     if extension.is_empty() || name.ends_with(extension) {
@@ -93,9 +101,16 @@ pub(super) fn download_byte_chunks_as_blob(
 
     let url = Url::create_object_url_with_blob(&blob)
         .map_err(|e| DownloadError::Browser(format!("failed to create object URL: {e:?}")))?;
-    click_download_anchor(&url, &safe_name, false)
-        .map(|_| ())
-        .map_err(|e| DownloadError::Browser(format!("download failed: {e}")))
+    match click_download_anchor(&url, &safe_name, false) {
+        Ok(_) => {
+            schedule_revoke_object_url(url);
+            Ok(())
+        }
+        Err(e) => {
+            let _ = Url::revoke_object_url(&url);
+            Err(DownloadError::Browser(format!("download failed: {e}")))
+        }
+    }
 }
 
 /// Download `content` as `{filename}{extension}` with `mime`.
@@ -111,9 +126,16 @@ pub(super) fn download_text_as_blob(
 ) -> Result<(), DownloadError> {
     let safe_name = target_download_filename(filename, extension);
     let url = blob_url_from_str(content, mime)?;
-    click_download_anchor(&url, &safe_name, false)
-        .map(|_| ())
-        .map_err(|e| DownloadError::Browser(format!("download failed: {e}")))
+    match click_download_anchor(&url, &safe_name, false) {
+        Ok(_) => {
+            schedule_revoke_object_url(url);
+            Ok(())
+        }
+        Err(e) => {
+            let _ = Url::revoke_object_url(&url);
+            Err(DownloadError::Browser(format!("download failed: {e}")))
+        }
+    }
 }
 
 /// Triggers a browser download of a URL: a `QLever` export URL, a remote file.

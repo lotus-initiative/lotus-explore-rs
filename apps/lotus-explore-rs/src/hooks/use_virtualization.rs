@@ -49,17 +49,17 @@ pub fn compute_virtualization_state(
     } else {
         viewport_height_px
     };
-    let window_rows = ((viewport_height_px.saturating_add(config.row_height_px - 1))
-        / config.row_height_px)
+    let row_height_px = config.row_height_px.max(1);
+    let window_rows = ((viewport_height_px.saturating_add(row_height_px - 1)) / row_height_px)
         .max(1)
         .saturating_add(config.overscan_rows * 2);
     let first_row = first_visible_row.min(total_rows);
     let start_row = first_row.saturating_sub(config.overscan_rows);
     let end_row = start_row.saturating_add(window_rows).min(total_rows);
-    let top_spacer_px = start_row.saturating_mul(config.row_height_px);
+    let top_spacer_px = start_row.saturating_mul(row_height_px);
     let bottom_spacer_px = total_rows
         .saturating_sub(end_row)
-        .saturating_mul(config.row_height_px);
+        .saturating_mul(row_height_px);
 
     VirtualizationState {
         start_row,

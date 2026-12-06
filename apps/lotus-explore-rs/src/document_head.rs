@@ -14,6 +14,12 @@
 
 use dioxus::prelude::*;
 
+fn window_global_assignment_script(global: &str, value: &str) -> Option<String> {
+    serde_json::to_string(value)
+        .ok()
+        .map(|encoded| format!("window.{global} = {encoded};"))
+}
+
 /// Injects the curation page's third-party JS into the document `<head>`.
 ///
 /// The `RDKit` loader is tagged here rather than by the bridge. The bridge used
@@ -41,11 +47,15 @@ pub fn CurationScripts() -> Element {
     // unescape. Ordering is not a concern: this runs during the render, and the
     // loader below is `defer`red, so it executes after.
     use_effect(move || {
-        if let Some(wasm) = wasm.as_deref() {
-            document::eval(&format!("window.{RDKIT_WASM_GLOBAL} = '{wasm}';"));
+        if let Some(wasm) = wasm.as_deref()
+            && let Some(script) = window_global_assignment_script(RDKIT_WASM_GLOBAL, wasm)
+        {
+            document::eval(&script);
         }
-        if let Some(citation) = citation.as_deref() {
-            document::eval(&format!("window.{CITATION_SCRIPT_GLOBAL} = '{citation}';"));
+        if let Some(citation) = citation.as_deref()
+            && let Some(script) = window_global_assignment_script(CITATION_SCRIPT_GLOBAL, citation)
+        {
+            document::eval(&script);
         }
     });
 

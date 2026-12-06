@@ -88,10 +88,20 @@ impl SetCache {
         if let Some(richest) = &self.richest {
             reader.seed_from(richest);
         }
-        if let Some(extra) = &self.extra_seed {
+        if let Some(extra) = &self.extra_seed
+            && !self.richest.as_ref().is_some_and(|r| Arc::ptr_eq(r, extra))
+        {
             reader.seed_from(extra);
         }
         for set in &self.seed_sets {
+            if self.richest.as_ref().is_some_and(|r| Arc::ptr_eq(r, set))
+                || self
+                    .extra_seed
+                    .as_ref()
+                    .is_some_and(|e| Arc::ptr_eq(e, set))
+            {
+                continue;
+            }
             reader.seed_from(set);
         }
     }

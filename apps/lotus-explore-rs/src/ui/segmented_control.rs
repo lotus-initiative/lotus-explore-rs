@@ -57,7 +57,7 @@ pub fn SegmentedControl(props: SegmentedControlProps) -> Element {
             class: if wrap {
                 "flex max-w-full flex-wrap items-center gap-1.5"
             } else {
-                "inline-flex max-w-full flex-wrap items-center gap-1.5"
+                "inline-flex max-w-full flex-nowrap items-center gap-1.5"
             },
             for item in &props.items {
                 SegmentedButton {

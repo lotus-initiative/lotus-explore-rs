@@ -5,11 +5,12 @@
 use super::{SegmentedControl, SegmentedControlItem};
 use dioxus::prelude::*;
 
-fn render_segmented(selected: &'static str, stretch: bool) -> String {
+fn render_segmented(selected: &'static str, stretch: bool, wrap: bool) -> String {
     #[derive(Clone, Props, PartialEq)]
     struct SubjectProps {
         selected: &'static str,
         stretch: bool,
+        wrap: bool,
     }
 
     #[component]
@@ -29,12 +30,20 @@ fn render_segmented(selected: &'static str, stretch: bool) -> String {
                     },
                 ],
                 stretch: props.stretch,
+                wrap: props.wrap,
                 on_select: move |_v: String| {},
             }
         }
     }
 
-    let mut dom = VirtualDom::new_with_props(Subject, SubjectProps { selected, stretch });
+    let mut dom = VirtualDom::new_with_props(
+        Subject,
+        SubjectProps {
+            selected,
+            stretch,
+            wrap,
+        },
+    );
     dom.rebuild_in_place();
     dioxus_ssr::render(&dom)
 }
@@ -54,7 +63,7 @@ fn rendered_nowrap_buttons_never_shrink_below_labels_and_meet_touch_targets() {
         ("editor", true),
         ("search", true),
     ] {
-        let html = render_segmented(selected, stretch);
+        let html = render_segmented(selected, stretch, true);
         let buttons = button_open_tags(&html);
         assert_eq!(buttons.len(), 2, "expected 2 buttons in:\n{html}");
         for attrs in buttons {
@@ -83,4 +92,17 @@ fn rendered_nowrap_buttons_never_shrink_below_labels_and_meet_touch_targets() {
             }
         }
     }
+}
+
+#[test]
+fn non_wrapping_group_uses_flex_nowrap() {
+    let html = render_segmented("editor", false, false);
+    assert!(
+        html.contains("flex-nowrap"),
+        "expected wrap:false group to emit flex-nowrap in:\n{html}"
+    );
+    assert!(
+        !html.contains("flex-wrap"),
+        "wrap:false group must not emit flex-wrap in:\n{html}"
+    );
 }

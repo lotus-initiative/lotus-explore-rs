@@ -110,6 +110,34 @@ fn only_web_urls_are_handed_to_the_system_opener() {
 }
 
 #[test]
+fn open_externally_rejects_control_characters_and_avoids_windows_shell() {
+    for bad in [
+        "https://example.org/\nfoo",
+        "https://example.org/\rfoo",
+        "https://example.org/\0foo",
+    ] {
+        let err = super::open_externally(bad)
+            .expect_err("control characters must be rejected")
+            .to_string();
+        assert!(
+            err.contains("control characters"),
+            "{bad:?} produced unexpected error: {err}"
+        );
+    }
+
+    let (win_prog, win_args) =
+        super::open_externally_command("https://example.org/?a=1&b=2", "windows");
+    assert_eq!(win_prog, "rundll32");
+    assert_eq!(
+        win_args,
+        vec![
+            "url.dll,FileProtocolHandler",
+            "https://example.org/?a=1&b=2"
+        ]
+    );
+}
+
+#[test]
 fn base64_png_decoding_and_byte_writes_handle_valid_and_invalid_inputs() {
     let dir = scratch("bytes");
     let decoded = decode_base64("iVBORw0KGgo=").expect("valid base64");

@@ -17,20 +17,6 @@ pub fn api_base_url() -> Option<String> {
         return Some(normalized);
     }
 
-    #[cfg(target_arch = "wasm32")]
-    {
-        if let Some(window) = web_sys::window()
-            && let Ok(hostname) = window.location().hostname()
-        {
-            let hostname = hostname.to_ascii_lowercase();
-            if hostname == "localhost" || hostname == "127.0.0.1" {
-                // Use relative/empty base for development to use the Dioxus dev server proxy.
-                // The dev server is configured to proxy /v1 requests to the API backend.
-                return Some(String::new());
-            }
-        }
-    }
-
     None
 }
 
