@@ -182,13 +182,8 @@ fn a_lone_q_is_a_search_term_not_an_identifier() {
 
 #[tokio::test]
 async fn a_molfile_asked_for_as_similarity_runs_as_a_similarity_search() {
-    // The mode asked for is the mode run. A molfile used to be downgraded to substructure on the
-    // belief that the similarity service could not take a multi-line literal; measured
-    // against the live endpoint it accepts a CTAB and answers a cutoff search, so the
-    // downgrade only hid the reader's choice. Resolving a structure input to a compound is
-    // a round trip like any other and was missing from this script -- the search passed only
-    // because the results parser used to read the counts payload as an empty result set.
-    let http = Scripted::new(vec![(200, LOOKUP_CSV), (200, ROWS_CSV), (200, COUNTS_CSV)]);
+    // Raw multi-line CTABs go straight to IDSM in similarity mode with no compound lookup.
+    let http = Scripted::new(vec![(200, ROWS_CSV), (200, COUNTS_CSV)]);
     let request = SearchRequest::new(
         SearchCriteria {
             structure: MOLFILE.into(),
@@ -211,11 +206,8 @@ async fn a_molfile_asked_for_as_similarity_runs_as_a_similarity_search() {
 
 #[tokio::test]
 async fn a_molfile_asked_for_as_substructure_still_runs_as_one() {
-    // A structure input is resolved to a compound before the query is built, and
-    // that is a round trip like any other. It was missing from this script, and the
-    // search still passed only because the results parser used to read the
-    // counts payload as an empty result set.
-    let http = Scripted::new(vec![(200, LOOKUP_CSV), (200, ROWS_CSV), (200, COUNTS_CSV)]);
+    // Raw multi-line CTABs go straight to IDSM in substructure mode with no compound lookup.
+    let http = Scripted::new(vec![(200, ROWS_CSV), (200, COUNTS_CSV)]);
     let request = SearchRequest::new(
         SearchCriteria {
             structure: MOLFILE.into(),
@@ -237,11 +229,8 @@ async fn a_molfile_asked_for_as_substructure_still_runs_as_one() {
 
 #[tokio::test]
 async fn a_smiles_asked_for_as_similarity_keeps_its_cutoff() {
-    // A structure input is resolved to a compound before the query is built, and
-    // that is a round trip like any other. It was missing from this script, and the
-    // search still passed only because the results parser used to read the
-    // counts payload as an empty result set.
-    let http = Scripted::new(vec![(200, LOOKUP_CSV), (200, ROWS_CSV), (200, COUNTS_CSV)]);
+    // Raw SMILES in similarity mode go straight to IDSM with no compound lookup.
+    let http = Scripted::new(vec![(200, ROWS_CSV), (200, COUNTS_CSV)]);
     let request = SearchRequest::new(
         SearchCriteria {
             structure: "c1ccccc1".into(),
@@ -1081,9 +1070,15 @@ async fn inputs_require_lookup_matches_resolve_inputs_network_calls() {
                 };
                 let predicted = lotus_search::inputs_require_lookup(&crit);
                 let struct_trimmed = lotus_model::normalize_structure(structure);
-                let needs_struct = !struct_trimmed.is_empty()
-                    && (mode != SmilesSearchType::Exact
-                        || !lotus_model::is_qid(struct_trimmed.trim()));
+                let s_trimmed = struct_trimmed.trim();
+                let needs_struct = !s_trimmed.is_empty()
+                    && if mode == SmilesSearchType::Exact {
+                        !lotus_model::is_qid(s_trimmed)
+                    } else {
+                        lotus_model::is_qid(s_trimmed)
+                            || lotus_model::looks_like_inchikey(s_trimmed)
+                            || lotus_model::could_be_a_compound_name(s_trimmed)
+                    };
                 let needs_ref =
                     !reference.trim().is_empty() && !lotus_model::is_qid(reference.trim());
 
@@ -1108,6 +1103,30 @@ async fn inputs_require_lookup_matches_resolve_inputs_network_calls() {
                     "inputs_require_lookup disagreed with resolve_inputs for structure={structure:?} mode={mode:?} reference={reference:?}"
                 );
             }
+        }
+    }
+}
+
+#[tokio::test]
+async fn non_exact_raw_smiles_and_molfile_skip_remote_sachem_lookup() {
+    for mode in [
+        lotus_model::SmilesSearchType::Substructure,
+        lotus_model::SmilesSearchType::Similarity,
+    ] {
+        for structure in ["c1ccccc1", MOLFILE] {
+            let crit = SearchCriteria {
+                structure: structure.into(),
+                structure_search: mode,
+                ..criteria("")
+            };
+            assert!(!lotus_search::inputs_require_lookup(&crit));
+            let http = Scripted::new(Vec::new());
+            let resolved = lotus_search::resolve_inputs(&http, &crit)
+                .await
+                .expect("raw non-exact structure needs zero lookup calls");
+            assert_eq!(http.call_count(), 0);
+            assert_eq!(resolved.compounds, Vec::<String>::new());
+            assert_eq!(resolved.smiles, None);
         }
     }
 }

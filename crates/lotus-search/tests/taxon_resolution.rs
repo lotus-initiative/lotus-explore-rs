@@ -187,11 +187,11 @@ async fn of_two_homonyms_the_one_with_recorded_compounds_is_used() {
         resolution.notes,
         vec![TaxonNote::Ambiguous {
             candidates: vec![
-                "Michelia (Q107310648)".to_string(),
                 "Michelia (Q15287905)".to_string(),
+                "Michelia (Q107310648)".to_string(),
             ],
         }],
-        "the alternatives are still named, so the reader can pick the other"
+        "the chosen homonym must appear first in Ambiguous candidates"
     );
     let queries = http.queries();
     assert!(queries[1].contains("wd:Q107310648") && queries[1].contains("\nLIMIT 1"));

@@ -878,3 +878,35 @@ async fn qlever_host_check_rejects_lookalike_and_query_hosts() {
         "subdomain with port must still match qlever.dev"
     );
 }
+
+#[test]
+fn bearer_token_requires_https_qlever_or_loopback() {
+    for allowed in [
+        "https://qlever.dev/api/wikidata",
+        "https://sparql.qlever.dev/api",
+        "http://127.0.0.1:8080/sparql",
+        "http://localhost:8080/sparql",
+        "http://[::1]:8080/sparql",
+    ] {
+        let headers = super::budget::request_headers_with_token(allowed, Some("sec"));
+        assert!(
+            headers
+                .iter()
+                .any(|(k, v)| *k == ACCESS_TOKEN_HEADER && v == "Bearer sec"),
+            "{allowed} should carry Bearer token: {headers:?}"
+        );
+    }
+
+    for refused in [
+        "http://qlever.dev/api/wikidata",
+        "http://sparql.qlever.dev/api",
+        "https://query-next.wikidata.org/sparql",
+        "https://evil.example/api",
+    ] {
+        let headers = super::budget::request_headers_with_token(refused, Some("sec"));
+        assert!(
+            !headers.iter().any(|(k, _)| *k == ACCESS_TOKEN_HEADER),
+            "{refused} must never receive Bearer token: {headers:?}"
+        );
+    }
+}

@@ -16,19 +16,30 @@ use crate::error::{FetchError, ResponseFormat};
 /// Whether [`resolve_inputs`] will send at least one upstream lookup request
 /// for `criteria`.
 ///
-/// Matches [`resolve_inputs`] and [`resolve_reference`] exactly: any non-empty
-/// structure requires an upstream lookup unless it is a compound QID in
-/// `Exact` mode, and any non-empty reference requires a DOI lookup unless it
-/// is already a QID.
+/// Matches [`resolve_inputs`] and [`resolve_reference`] exactly:
+/// - In `Exact` mode, any non-empty structure other than a compound QID requires lookup.
+/// - In `Substructure`/`Similarity` modes, only a compound QID, `InChIKey`, or compound
+///   name requires lookup; raw SMILES/molfile inputs go straight to IDSM without lookup.
+/// - Any non-empty reference requires lookup unless it is already a QID.
 #[must_use]
 pub fn inputs_require_lookup(criteria: &SearchCriteria) -> bool {
     let structure = normalize_structure(&criteria.structure);
-    let structure_needs_lookup = !structure.is_empty()
-        && (criteria.structure_search != lotus_model::SmilesSearchType::Exact
-            || !is_qid(structure.trim()));
+    let trimmed = structure.trim();
+    let structure_needs_lookup = !trimmed.is_empty()
+        && if criteria.structure_search == lotus_model::SmilesSearchType::Exact {
+            !is_qid(trimmed)
+        } else {
+            is_lookup_identifier(trimmed)
+        };
     let reference = criteria.reference.trim();
     let reference_needs_lookup = !reference.is_empty() && !is_qid(reference);
     structure_needs_lookup || reference_needs_lookup
+}
+
+fn is_lookup_identifier(trimmed: &str) -> bool {
+    is_qid(trimmed)
+        || looks_like_inchikey(trimmed)
+        || lotus_model::could_be_a_compound_name(trimmed)
 }
 
 /// Resolve every input that is not already an identifier.
@@ -50,8 +61,11 @@ pub async fn resolve_inputs<H: Http>(
     let mut resolved = ResolvedInputs::default();
 
     let structure = normalize_structure(&criteria.structure);
-    if !structure.is_empty() {
-        let trimmed = structure.trim();
+    let trimmed = structure.trim();
+    if !trimmed.is_empty()
+        && (criteria.structure_search == lotus_model::SmilesSearchType::Exact
+            || is_lookup_identifier(trimmed))
+    {
         let found = resolve_structure(http, &structure).await?;
         if found.compounds.is_empty()
             && (looks_like_inchikey(trimmed) || lotus_model::could_be_a_compound_name(trimmed))
@@ -104,8 +118,8 @@ pub struct StructureResolution {
     /// The compound QIDs a name, `InChIKey` or exact structure resolved to.
     ///
     /// More than one is normal: a structure at a cutoff of 1.0 matches
-    /// stereoisomers and salts of the same thing, and `6d67d76` established that
-    /// asking about only the first of those asks an arbitrary question.
+    /// stereoisomers and salts of the same thing, so asking about only the
+    /// first of those would drop matching isomers or salts.
     pub compounds: Vec<String>,
     /// The structure to search with: the reader's own input when nothing resolved,
     /// and the compound's canonical SMILES when a name identified one.
@@ -157,8 +171,9 @@ pub async fn resolve_structure<H: Http>(
 
 /// Append distinct compound QIDs in first-seen order.
 fn push_unique_qids(target: &mut Vec<String>, matches: Vec<CompoundMatch>) {
+    let mut seen: std::collections::HashSet<String> = target.iter().cloned().collect();
     for found in matches {
-        if !target.contains(&found.qid) {
+        if seen.insert(found.qid.clone()) {
             target.push(found.qid);
         }
     }

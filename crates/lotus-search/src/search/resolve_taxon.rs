@@ -87,12 +87,15 @@ pub async fn resolve_taxon<H: Http>(http: &H, input: &str) -> Result<TaxonResolu
         });
     }
     if is_ambiguous(&candidates) {
+        let ordered = candidates
+            .iter()
+            .filter(|c| c.qid == chosen)
+            .chain(candidates.iter().filter(|c| c.qid != chosen))
+            .take(4)
+            .map(|c| format!("{} ({})", c.name, c.qid))
+            .collect();
         notes.push(TaxonNote::Ambiguous {
-            candidates: candidates
-                .iter()
-                .take(4)
-                .map(|c| format!("{} ({})", c.name, c.qid))
-                .collect(),
+            candidates: ordered,
         });
     }
 
