@@ -16,7 +16,11 @@ pub async fn search(
     limit: usize,
     include_counts: bool,
 ) -> Result<SearchResponse, ApiClientError> {
-    let base = api_base_url().unwrap_or_default();
+    let Some(base) = api_base_url() else {
+        return Err(ApiClientError::Network(
+            "LOTUS API base URL is not configured".to_string(),
+        ));
+    };
     let request = SearchRequest::from_criteria(
         criteria,
         limit,
@@ -41,7 +45,11 @@ pub async fn search(
 pub async fn export_urls(
     criteria: &SearchCriteria,
 ) -> Result<lotus_explore_core::api::dto::ExportUrlResponse, ApiClientError> {
-    let base = api_base_url().unwrap_or_default();
+    let Some(base) = api_base_url() else {
+        return Err(ApiClientError::Network(
+            "LOTUS API base URL is not configured".to_string(),
+        ));
+    };
     let request = SearchRequest::from_criteria(criteria, 1, false, crate::clock::current_year());
     let response: lotus_explore_core::api::dto::ExportUrlResponse =
         post_json(&base, "/v1/export-url", &request).await?;

@@ -114,6 +114,19 @@ fn unmatched_quote_or_paren_in_plain_param_does_not_swallow_next_param() {
 }
 
 #[test]
+fn bracket_in_smiles_or_structure_param_does_not_swallow_next_param() {
+    let q = RouteQuery::from_decoded("smiles=[C@@H&lang=fr&dark_mode=true");
+    assert_eq!(q.get("smiles"), Some("[C@@H"));
+    assert_eq!(q.get("lang"), Some("fr"));
+    assert_eq!(q.get("dark_mode"), Some("true"));
+
+    let q2 = RouteQuery::from_decoded("structure=[O-&lang=de&curation_rows=[{\"name\":\"A&B\"}]");
+    assert_eq!(q2.get("structure"), Some("[O-"));
+    assert_eq!(q2.get("lang"), Some("de"));
+    assert_eq!(q2.get("curation_rows"), Some("[{\"name\":\"A&B\"}]"));
+}
+
+#[test]
 fn root_and_search_are_distinct_routes_showing_the_same_view() {
     let landing = "/".parse::<Route>();
     let search = "/search".parse::<Route>();

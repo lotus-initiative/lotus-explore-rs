@@ -142,3 +142,15 @@ fn body_type_scale_starts_at_16px_and_high_contrast_deepens_borders() {
         "prefers-contrast: more in light theme should strengthen border contrast"
     );
 }
+
+#[test]
+fn window_global_assignment_script_json_encodes_quotes_and_backslashes() {
+    let script = super::window_global_assignment_script(
+        "LOTUS_TEST_GLOBAL",
+        "assets/path'with\"quotes\\and\nline",
+    );
+    assert_eq!(
+        script.as_deref(),
+        Some(r#"window.LOTUS_TEST_GLOBAL = "assets/path'with\"quotes\\and\nline";"#)
+    );
+}

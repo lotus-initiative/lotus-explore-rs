@@ -372,3 +372,12 @@ fn structure_search_stage_has_localized_label_across_locales() {
         }
     }
 }
+
+#[test]
+fn looks_like_html_handles_multibyte_utf8_across_sample_boundary_without_panicking() {
+    let across_boundary = format!("{}é<html>", "a".repeat(255));
+    assert!(!looks_like_html(&across_boundary));
+
+    let html_after_utf8 = format!("{}é<body>error</body>", "a".repeat(100));
+    assert!(looks_like_html(&html_after_utf8));
+}

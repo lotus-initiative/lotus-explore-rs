@@ -132,8 +132,10 @@ fn split_decoded_query(query: &str) -> Vec<&str> {
         if !seen_eq {
             if ch == '=' {
                 seen_eq = true;
+                let key = &query[start..index];
                 let rest = &query[index + 1..];
-                json_mode = rest.starts_with('[') || rest.starts_with('{');
+                json_mode = rest.starts_with('{')
+                    || (rest.starts_with('[') && !matches!(key, "smiles" | "structure"));
             } else if ch == '&' {
                 parts.push(&query[start..index]);
                 start = index + 1;

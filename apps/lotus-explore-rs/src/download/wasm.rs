@@ -253,6 +253,9 @@ pub(super) async fn execute_download_wasm(
     // This changes nothing about what is in the file. Both routes export the
     // server-side `query` and neither applies the client-side column filters, so the
     // download matches the result set rather than the filtered view either way.
+    if api::config::api_base_url().is_none() {
+        return qlever_route(format, query, filename, dl_timer).await;
+    }
     match api::client::export_urls(&criteria).await {
         Ok(urls) => {
             let Some(url) = api_export_url(format, &urls) else {

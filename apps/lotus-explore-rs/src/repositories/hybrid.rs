@@ -74,9 +74,9 @@ impl LotusRepository for HybridRepository {
         limit: usize,
         include_counts: bool,
     ) -> Option<Result<SearchResponse, RepositoryError>> {
-        // The API fast-path is opt-in: treat an empty (auto-detected dev) base URL
-        // the same as "not configured" so we never build a malformed relative URL.
-        if api::config::api_base_url().is_none_or(|b| b.is_empty()) {
+        // The API fast-path is opt-in and only runs when `api_base_url()`
+        // returns a validated HTTP(S) base URL.
+        if api::config::api_base_url().is_none() {
             return Some(Err(RepositoryError::NotConfigured));
         }
         // Call the transport client directly, mapping ApiClientError → RepositoryError
@@ -178,19 +178,9 @@ fn is_rate_limit_refusal(err: &FetchError) -> bool {
     }
 }
 
-#[cfg_attr(
-    not(target_arch = "wasm32"),
-    expect(
-        clippy::unused_async,
-        reason = "async for parity with the wasm32 branch awaiting sleep_wall_clock"
-    )
-)]
 async fn sleep_ms(ms: u32) {
-    #[cfg(target_arch = "wasm32")]
     lotus_search::reqwest_client::sleep_wall_clock(std::time::Duration::from_millis(u64::from(ms)))
         .await;
-    #[cfg(not(target_arch = "wasm32"))]
-    std::thread::sleep(std::time::Duration::from_millis(u64::from(ms)));
 }
 
 async fn with_rate_limit_backoff<T, F, Fut>(mut op: F) -> Result<T, FetchError>

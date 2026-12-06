@@ -235,8 +235,18 @@ fn unique_path(dir: &Path, name: &str) -> PathBuf {
 /// used to carry only a `wasm32` branch, so in a desktop build it did nothing.
 ///
 /// # Errors
-/// Returns a message if the URL is not http(s) or the opener fails. Only http
-/// and https are accepted, because the URL is handed to an external program.
+/// Launch program and argument list for opening `url` on `target_os`.
+fn open_externally_command<'a>(url: &'a str, target_os: &str) -> (&'static str, Vec<&'a str>) {
+    match target_os {
+        "macos" => ("open", vec![url]),
+        "windows" => ("rundll32", vec!["url.dll,FileProtocolHandler", url]),
+        _ => ("xdg-open", vec![url]),
+    }
+}
+
+/// Returns a message if the URL is not http(s), contains control characters,
+/// or the opener fails. Only http and https are accepted, because the URL is
+/// handed to an external program.
 pub fn open_externally(url: &str) -> Result<(), DownloadError> {
     let url = url.trim();
     if !(url.starts_with("https://") || url.starts_with("http://")) {
@@ -244,16 +254,13 @@ pub fn open_externally(url: &str) -> Result<(), DownloadError> {
             "refusing to open a non-http URL: {url}"
         )));
     }
+    if url.chars().any(char::is_control) {
+        return Err(DownloadError::InvalidInput(
+            "refusing to open a URL containing control characters".to_owned(),
+        ));
+    }
 
-    let (program, args): (&str, &[&str]) = if cfg!(target_os = "macos") {
-        ("open", &[url])
-    } else if cfg!(target_os = "windows") {
-        // `start` is a shell builtin, so this needs a shell. The empty string is
-        // the window title, which `start` would otherwise take from the URL.
-        ("cmd", &["/c", "start", "", url])
-    } else {
-        ("xdg-open", &[url])
-    };
+    let (program, args) = open_externally_command(url, std::env::consts::OS);
 
     std::process::Command::new(program)
         .args(args)

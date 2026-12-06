@@ -64,7 +64,7 @@ impl FormCriteriaContext {
     /// compares against the defaults instead, which is the question the button's
     /// enabled state is asking.
     pub fn has_filters(&self, year_max: u16) -> bool {
-        *self.criteria.peek() != SearchCriteria::up_to_year(year_max)
+        *self.criteria.read() != SearchCriteria::up_to_year(year_max)
     }
 }
 

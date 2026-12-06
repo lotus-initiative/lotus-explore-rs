@@ -57,3 +57,12 @@ fn first_visible_row_is_clamped_to_total_rows() {
     assert_eq!(state.bottom_spacer_px, 0);
     assert_eq!(state.visible_count(), 2);
 }
+
+#[test]
+fn zero_row_height_does_not_underflow_or_divide_by_zero() {
+    let mut cfg = config();
+    cfg.row_height_px = 0;
+    let state = compute_virtualization_state(cfg, 10, 0, 500);
+    assert!(state.visible_count() <= 10);
+    assert_eq!(state.end_row, 10);
+}
