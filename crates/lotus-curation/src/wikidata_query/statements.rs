@@ -36,7 +36,7 @@ pub fn escape_sparql_string(value: &str) -> String {
         match c {
             '\\' => out.push_str("\\\\"),
             '"' => out.push_str("\\\""),
-            '\n' | '\r' | '\t' => out.push(' '),
+            c if c.is_control() => out.push(' '),
             _ => out.push(c),
         }
     }
@@ -72,22 +72,20 @@ pub fn create_compound_statements(
     let mut out = format!(
         "CREATE\n  LAST|{label}|\"{name}\"\n  \
          LAST|P31|{entity_type}\n  \
-         LAST|P279|{compound_class}\n  \
-         LAST|{canonical}|\"{canonical_value}\"",
+         LAST|P279|{compound_class}",
         label = property::LABEL,
         name = crate::escape_quickstatements(name),
         entity_type = WD_TYPE_CHEMICAL_ENTITY_QID,
         compound_class = WD_CHEMICAL_COMPOUND_QID,
-        canonical = property::CANONICAL_SMILES,
-        canonical_value = crate::escape_quickstatements(canonical_smiles),
     );
-    if !isomeric_smiles.trim().is_empty() {
-        let _ = write!(
-            out,
-            "\n  LAST|{isomeric}|\"{isomeric_value}\"",
-            isomeric = property::ISOMERIC_SMILES,
-            isomeric_value = crate::escape_quickstatements(isomeric_smiles),
-        );
+    let has_isomeric = !isomeric_smiles.trim().is_empty();
+    if !canonical_smiles.trim().is_empty() {
+        let stmt = crate::qs_canonical_smiles_statement("LAST", canonical_smiles, has_isomeric);
+        let _ = write!(out, "\n  {stmt}");
+    }
+    if has_isomeric {
+        let stmt = crate::qs_isomeric_smiles_statement("LAST", isomeric_smiles);
+        let _ = write!(out, "\n  {stmt}");
     }
     out
 }

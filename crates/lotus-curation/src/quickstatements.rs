@@ -114,6 +114,7 @@ pub fn merge_new_compound_creates(rows: &mut [CurationResultRow]) {
             .filter(|line| line.starts_with(OCCURRENCE_PREFIX))
             .map(str::to_owned)
             .collect();
+        let had_occurrence = !moved.is_empty();
         later.quickstatements.clear();
         let Some(first_row) = rows.get_mut(first) else {
             continue;
@@ -126,10 +127,17 @@ pub fn merge_new_compound_creates(rows: &mut [CurationResultRow]) {
             if !later.note.is_empty() {
                 later.note.push_str("; ");
             }
-            let _ = write!(
-                later.note,
-                "the same new compound as \"{first_name}\"; its occurrence is in that row's statements"
-            );
+            if had_occurrence {
+                let _ = write!(
+                    later.note,
+                    "the same new compound as \"{first_name}\"; its occurrence is in that row's statements"
+                );
+            } else {
+                let _ = write!(
+                    later.note,
+                    "the same new compound as \"{first_name}\"; duplicate CREATE omitted"
+                );
+            }
         }
     }
 }
@@ -182,8 +190,13 @@ const QS_REF_INFERRED_FROM_ISOMERIC_SMILES: &str = "Q123282952";
 
 /// Format a Wikidata `QuickStatements` mass statement using the dalton unit (`U483261`),
 /// with an `S887` `inferred from SMILES` reference (`Q113907573`).
+///
+/// Returns an empty string when `mass` is non-finite or non-positive.
 #[must_use]
 pub fn qs_mass_statement(subject: &str, mass: f64) -> String {
+    if !mass.is_finite() || mass <= 0.0 {
+        return String::new();
+    }
     format!(
         "{subject}|{}|+{mass:.6}U483261|S887|{QS_REF_INFERRED_FROM_SMILES}",
         crate::property::EXACT_MASS

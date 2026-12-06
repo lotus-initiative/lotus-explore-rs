@@ -130,12 +130,12 @@ fn normalize_infraspecific_rank(tok: &str) -> Option<&'static str> {
 
 fn starts_with_author_token(tok: &str, next: Option<&str>) -> bool {
     tok.starts_with('(')
-        || tok.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+        || tok.chars().next().is_some_and(char::is_uppercase)
         || (matches!(
             tok.to_ascii_lowercase().as_str(),
             "van" | "von" | "de" | "da" | "del" | "du" | "ex" | "et" | "in"
         ) && next.is_some_and(|n| {
-            n.starts_with('(') || n.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+            n.starts_with('(') || n.chars().next().is_some_and(char::is_uppercase)
         }))
 }
 

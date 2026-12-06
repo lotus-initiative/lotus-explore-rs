@@ -364,3 +364,12 @@ fn parse_tabular_handles_deterministic_quoted_csv_and_tsv_rows() {
         );
     }
 }
+
+#[test]
+fn parse_tabular_skips_leading_blanks_and_comment_lines_before_header() {
+    let tsv = "\u{feff}\n# LOTUS curation template\n  # column descriptions\n\nname\tsmiles\nEthanol\tCCO\n";
+    let rows = parse_tabular(tsv).expect("leading comments must be skipped before header");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name, "Ethanol");
+    assert_eq!(rows[0].smiles, "CCO");
+}

@@ -586,3 +586,24 @@ fn occurrence_queries_reject_sparql_injection_in_qids() {
         "build_occurrence_with_ref_query must drop hostile QID tuples: {batch_ref}"
     );
 }
+
+#[test]
+fn create_compound_omits_empty_p233_unicode_author_stripped_and_controls_escaped() {
+    let blank_p233 = create_compound_statements("Sample", "  ", "");
+    assert!(
+        !blank_p233.contains("P233"),
+        "blank canonical SMILES must not emit empty P233: {blank_p233}"
+    );
+
+    assert_eq!(
+        extract_canonical_taxon_name("Gentiana lutea Čelak.").as_deref(),
+        Some("Gentiana lutea"),
+        "Unicode uppercase author citation must be stripped"
+    );
+
+    assert_eq!(
+        escape_sparql_string("a\x00b\x07c"),
+        "a b c",
+        "ASCII control characters must be replaced by spaces"
+    );
+}
