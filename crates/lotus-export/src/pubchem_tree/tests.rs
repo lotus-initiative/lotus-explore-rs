@@ -171,6 +171,7 @@ async fn documents() -> [Value; 6] {
         &PubchemTreeOptions {
             endpoint: Endpoint::new(Service::Qlever),
             now: NOW,
+            npclassifier_cache_url: None,
         },
         |step| {
             steps.push(step);
@@ -211,7 +212,7 @@ async fn documents() -> [Value; 6] {
     );
     assert_eq!(
         http.endpoints().last().map(String::as_str),
-        Some(NPCLASSIFIER_CACHE_URL)
+        Some(DEFAULT_NPCLASSIFIER_CACHE_URL)
     );
     [
         documents.biological_full,
@@ -370,7 +371,7 @@ async fn npclassifier_tree_keeps_known_structures() {
         metadata(
             "LOTUS chemical Tree (NPClassifier)",
             "NPClassifier-based hierarchical classification of natural products",
-            (NPCLASSIFIER_CACHE_URL, "NPClassifier"),
+            (DEFAULT_NPCLASSIFIER_CACHE_URL, "NPClassifier"),
             "NPClassifier pathways",
             5,
         )
@@ -876,7 +877,11 @@ async fn run_pubchem_tree_records_configured_endpoint_in_wikidata_metadata() {
     let expected_url = endpoint.url().to_string();
     let outputs = run_pubchem_tree(
         &scripted(),
-        &PubchemTreeOptions { endpoint, now: NOW },
+        &PubchemTreeOptions {
+            endpoint,
+            now: NOW,
+            npclassifier_cache_url: None,
+        },
         |_| {},
     )
     .await
@@ -892,7 +897,29 @@ async fn run_pubchem_tree_records_configured_endpoint_in_wikidata_metadata() {
     );
     assert_eq!(
         parse(&outputs.npclassifier_full)["metadata"]["source"]["endpoint"],
-        NPCLASSIFIER_CACHE_URL
+        DEFAULT_NPCLASSIFIER_CACHE_URL
+    );
+
+    let custom_url = "https://example.invalid/custom-npclassifier.csv";
+    let custom_http = scripted();
+    let custom_outputs = run_pubchem_tree(
+        &custom_http,
+        &PubchemTreeOptions {
+            endpoint: Endpoint::new(Service::Qlever),
+            now: NOW,
+            npclassifier_cache_url: Some(custom_url),
+        },
+        |_| {},
+    )
+    .await
+    .expect("custom npclassifier URL succeeds");
+    assert_eq!(
+        custom_http.endpoints().last().map(String::as_str),
+        Some(custom_url)
+    );
+    assert_eq!(
+        parse(&custom_outputs.npclassifier_full)["metadata"]["source"]["endpoint"],
+        custom_url
     );
 }
 
@@ -918,6 +945,7 @@ async fn run_pubchem_tree_propagates_npclassifier_cache_errors() {
         &PubchemTreeOptions {
             endpoint: Endpoint::new(Service::Qlever),
             now: NOW,
+            npclassifier_cache_url: None,
         },
         |_| {},
     )
@@ -1045,6 +1073,7 @@ async fn empty_npclassifier_renders_valid_json_documents() {
         &PubchemTreeOptions {
             endpoint: Endpoint::new(Service::Qlever),
             now: NOW,
+            npclassifier_cache_url: None,
         },
         |_| {},
     )

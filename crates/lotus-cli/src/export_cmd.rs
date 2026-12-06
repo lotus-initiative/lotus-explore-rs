@@ -153,6 +153,7 @@ pub async fn export_pubchem_tree(args: ExportPubchemTreeArgs) -> anyhow::Result<
         &PubchemTreeOptions {
             endpoint,
             now: &now,
+            npclassifier_cache_url: None,
         },
         |table| progress.step(table),
     )

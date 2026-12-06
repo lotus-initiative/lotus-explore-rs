@@ -48,27 +48,18 @@ pub(super) struct ReferenceProps {
     pub(super) journal_label: Option<String>,
 }
 
-/// Read a named column from `record`, returning `""` when the column is absent.
-fn record_col<'a>(
-    headers: &csv::StringRecord,
-    record: &'a csv::StringRecord,
-    name: &str,
-) -> &'a str {
-    headers
-        .iter()
-        .position(|h| h == name)
-        .and_then(|i| record.get(i))
-        .unwrap_or("")
+fn col_index(headers: &csv::StringRecord, name: &str) -> Option<usize> {
+    headers.iter().position(|h| h == name)
 }
 
-/// Overwrite `slot` when `record` carries a non-empty value for `name`.
-fn set_col(
-    slot: &mut Option<String>,
-    headers: &csv::StringRecord,
-    record: &csv::StringRecord,
-    name: &str,
-) {
-    let val = record_col(headers, record, name);
+/// Read an indexed column from `record`, returning `""` when the column is absent.
+fn cell(record: &csv::StringRecord, at: Option<usize>) -> &str {
+    at.and_then(|i| record.get(i)).unwrap_or("")
+}
+
+/// Overwrite `slot` when `record` carries a non-empty value at `at`.
+fn set_col(slot: &mut Option<String>, record: &csv::StringRecord, at: Option<usize>) {
+    let val = cell(record, at);
     if !val.is_empty() {
         *slot = Some(val.to_string());
     }
@@ -78,20 +69,17 @@ fn require_col(
     headers: &csv::StringRecord,
     table: &'static str,
     column: &'static str,
-) -> Result<(), ExportError> {
-    if headers.iter().any(|h| h == column) {
-        Ok(())
-    } else {
-        Err(ExportError::MissingColumn { table, column })
-    }
+) -> Result<usize, ExportError> {
+    col_index(headers, column).ok_or(ExportError::MissingColumn { table, column })
 }
 
-/// Index a CSV payload by QID without allocating per-row `HashMap`s.
-fn index_csv_records<V: Default>(
+/// Index a CSV payload by QID without allocating per-row `HashMap`s or rescanning headers.
+fn index_csv_records<V: Default, C>(
     bytes: &[u8],
     table: &'static str,
     key_col: &'static str,
-    mut populate: impl FnMut(&mut V, &csv::StringRecord, &csv::StringRecord),
+    resolve_cols: impl FnOnce(&csv::StringRecord) -> C,
+    mut populate: impl FnMut(&mut V, &C, &csv::StringRecord),
 ) -> Result<HashMap<String, V>, ExportError> {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let mut reader = csv::ReaderBuilder::new()
@@ -99,15 +87,16 @@ fn index_csv_records<V: Default>(
         .flexible(true)
         .from_reader(bytes);
     let headers = reader.headers()?.clone();
-    require_col(&headers, table, key_col)?;
+    let key_idx = require_col(&headers, table, key_col)?;
+    let cols = resolve_cols(&headers);
     let mut index = HashMap::new();
     for record in reader.records() {
         let record = record?;
-        let key = lotus_query::extract_qid(record_col(&headers, &record, key_col)).to_string();
+        let key = lotus_query::extract_qid(cell(&record, Some(key_idx))).to_string();
         if key.is_empty() {
             continue;
         }
-        populate(index.entry(key).or_default(), &headers, &record);
+        populate(index.entry(key).or_default(), &cols, &record);
     }
     Ok(index)
 }
@@ -120,19 +109,18 @@ pub(super) fn read_triplets(bytes: &[u8]) -> Result<Vec<TripletRow>, ExportError
         .flexible(true)
         .from_reader(bytes);
     let headers = reader.headers()?.clone();
-    for column in ["compound", "compound_inchikey", "taxon", "reference"] {
-        require_col(&headers, "compound_taxon_reference", column)?;
-    }
+    let compound_col = require_col(&headers, "compound_taxon_reference", "compound")?;
+    let inchikey_col = require_col(&headers, "compound_taxon_reference", "compound_inchikey")?;
+    let taxon_col = require_col(&headers, "compound_taxon_reference", "taxon")?;
+    let reference_col = require_col(&headers, "compound_taxon_reference", "reference")?;
     let mut rows = Vec::new();
     for record in reader.records() {
         let record = record?;
         rows.push(TripletRow {
-            compound_qid: lotus_query::extract_qid(record_col(&headers, &record, "compound"))
-                .to_string(),
-            compound_inchikey: record_col(&headers, &record, "compound_inchikey").to_string(),
-            taxon_qid: lotus_query::extract_qid(record_col(&headers, &record, "taxon")).to_string(),
-            reference_qid: lotus_query::extract_qid(record_col(&headers, &record, "reference"))
-                .to_string(),
+            compound_qid: lotus_query::extract_qid(cell(&record, Some(compound_col))).to_string(),
+            compound_inchikey: cell(&record, Some(inchikey_col)).to_string(),
+            taxon_qid: lotus_query::extract_qid(cell(&record, Some(taxon_col))).to_string(),
+            reference_qid: lotus_query::extract_qid(cell(&record, Some(reference_col))).to_string(),
         });
     }
     Ok(rows)
@@ -146,20 +134,17 @@ pub(super) fn build_compound_index(
         bytes,
         "compounds",
         "compound",
-        |entry: &mut CompoundProps, headers, record| {
-            set_col(
-                &mut entry.smiles_can,
-                headers,
-                record,
-                "compound_smiles_can",
-            );
-            set_col(
-                &mut entry.smiles_iso,
-                headers,
-                record,
-                "compound_smiles_iso",
-            );
-            set_col(&mut entry.cid, headers, record, "compound_cid");
+        |headers| {
+            (
+                col_index(headers, "compound_smiles_can"),
+                col_index(headers, "compound_smiles_iso"),
+                col_index(headers, "compound_cid"),
+            )
+        },
+        |entry: &mut CompoundProps, &(can, iso, cid), record| {
+            set_col(&mut entry.smiles_can, record, can);
+            set_col(&mut entry.smiles_iso, record, iso);
+            set_col(&mut entry.cid, record, cid);
         },
     )
 }
@@ -170,14 +155,25 @@ pub(super) fn build_taxon_index(bytes: &[u8]) -> Result<HashMap<String, TaxonPro
         bytes,
         "taxa",
         "taxon",
-        |entry: &mut TaxonProps, headers, record| {
-            set_col(&mut entry.name, headers, record, "taxon_name");
-            set_col(&mut entry.ncbi, headers, record, "taxon_ncbi");
-            set_col(&mut entry.ott, headers, record, "taxon_ott");
-            set_col(&mut entry.gbif, headers, record, "taxon_gbif");
-            set_col(&mut entry.parent, headers, record, "taxon_parent");
-            set_col(&mut entry.rank, headers, record, "taxon_rank");
-            set_col(&mut entry.rank_label, headers, record, "taxon_rank_label");
+        |headers| {
+            (
+                col_index(headers, "taxon_name"),
+                col_index(headers, "taxon_ncbi"),
+                col_index(headers, "taxon_ott"),
+                col_index(headers, "taxon_gbif"),
+                col_index(headers, "taxon_parent"),
+                col_index(headers, "taxon_rank"),
+                col_index(headers, "taxon_rank_label"),
+            )
+        },
+        |entry: &mut TaxonProps, &(name, ncbi, ott, gbif, parent, rank, rank_label), record| {
+            set_col(&mut entry.name, record, name);
+            set_col(&mut entry.ncbi, record, ncbi);
+            set_col(&mut entry.ott, record, ott);
+            set_col(&mut entry.gbif, record, gbif);
+            set_col(&mut entry.parent, record, parent);
+            set_col(&mut entry.rank, record, rank);
+            set_col(&mut entry.rank_label, record, rank_label);
         },
     )
 }
@@ -190,14 +186,25 @@ pub(super) fn build_reference_index(
         bytes,
         "references",
         "reference",
-        |entry: &mut ReferenceProps, headers, record| {
-            set_col(&mut entry.doi, headers, record, "doi");
-            set_col(&mut entry.pmid, headers, record, "pmid");
-            set_col(&mut entry.pmcid, headers, record, "pmcid");
-            set_col(&mut entry.title, headers, record, "title");
-            set_col(&mut entry.date, headers, record, "date");
-            set_col(&mut entry.journal, headers, record, "journal");
-            set_col(&mut entry.journal_label, headers, record, "journal_label");
+        |headers| {
+            (
+                col_index(headers, "doi"),
+                col_index(headers, "pmid"),
+                col_index(headers, "pmcid"),
+                col_index(headers, "title"),
+                col_index(headers, "date"),
+                col_index(headers, "journal"),
+                col_index(headers, "journal_label"),
+            )
+        },
+        |entry: &mut ReferenceProps, &(doi, pmid, pmcid, title, date, journal, j_label), record| {
+            set_col(&mut entry.doi, record, doi);
+            set_col(&mut entry.pmid, record, pmid);
+            set_col(&mut entry.pmcid, record, pmcid);
+            set_col(&mut entry.title, record, title);
+            set_col(&mut entry.date, record, date);
+            set_col(&mut entry.journal, record, journal);
+            set_col(&mut entry.journal_label, record, j_label);
         },
     )
 }

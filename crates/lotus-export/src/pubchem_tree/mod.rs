@@ -32,8 +32,8 @@ use self::npclassifier::{SmilesIndex, classify, npclassifier_tree};
 use self::trees::{biological_tree, chemical_tree};
 use crate::pipeline::{ExportError, read_csv_rows};
 
-/// The `NPClassifier` cache CSV URL.
-const NPCLASSIFIER_CACHE_URL: &str = "https://media.githubusercontent.com/media/adafede/marimo/main/apps/public/npclassifier/npclassifier_cache.csv";
+/// Default `NPClassifier` cache CSV URL when [`PubchemTreeOptions::npclassifier_cache_url`] is `None`.
+pub const DEFAULT_NPCLASSIFIER_CACHE_URL: &str = "https://media.githubusercontent.com/media/adafede/marimo/main/apps/public/npclassifier/npclassifier_cache.csv";
 
 /// The app version carried in every metadata document.
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -47,6 +47,8 @@ pub struct PubchemTreeOptions<'a> {
     pub endpoint: Endpoint,
     /// Caller-supplied ISO-8601 UTC timestamp written into document metadata.
     pub now: &'a str,
+    /// Optional override URL for the `NPClassifier` classification cache CSV.
+    pub npclassifier_cache_url: Option<&'a str>,
 }
 
 /// The six JSON documents produced by [`run_pubchem_tree`].
@@ -83,12 +85,9 @@ async fn http_get_text<H: Http>(http: &H, url: &str) -> Result<String, ExportErr
     Ok(text)
 }
 
-/// Pretty-print one document. It goes through [`serde_json::Value`] because
-/// that map keeps its keys sorted, which is the key order the documents have
-/// always had; a struct written directly would keep its field order instead.
+/// Pretty-print one serialized tree document directly without building an intermediate `Value`.
 fn render(document: &impl Serialize) -> Result<String, ExportError> {
-    serde_json::to_value(document)
-        .and_then(|value| serde_json::to_string_pretty(&value))
+    serde_json::to_string_pretty(document)
         .map_err(|e| ExportError::Io(std::io::Error::other(e.to_string())))
 }
 
@@ -111,7 +110,12 @@ pub async fn run_pubchem_tree<H: Http>(
     let chemical = chemical_tree(&data, &index);
 
     on_progress("npclassifier_cache");
-    let npclassifier_text = http_get_text(http, NPCLASSIFIER_CACHE_URL).await?;
+    let cache_url = options
+        .npclassifier_cache_url
+        .map(str::trim)
+        .filter(|url| !url.is_empty())
+        .unwrap_or(DEFAULT_NPCLASSIFIER_CACHE_URL);
+    let npclassifier_text = http_get_text(http, cache_url).await?;
     let npclassifier_rows = read_csv_rows(npclassifier_text.as_bytes())?;
     let npclassifier = npclassifier_tree(
         &classify(&npclassifier_rows),
@@ -124,7 +128,7 @@ pub async fn run_pubchem_tree<H: Http>(
         TreeKind::NpClassifier,
         &npclassifier,
         options.now,
-        sparql_endpoint,
+        cache_url,
     ))?;
     let npclassifier_pubchem = render(&compact::npclassifier(&npclassifier))?;
 
