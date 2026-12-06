@@ -3,14 +3,12 @@
 //! Taxon identity cell for results-table rows.
 //! Renders the taxon name link and Scholia badge.
 
-use crate::components::results_table::row_cells::row_text::RowText;
 use crate::i18n::{Locale, TextKey, t};
 use dioxus::prelude::*;
 use lotus_model::CompoundEntry;
 
 pub(in crate::components::results_table::row_cells) fn taxon_cell(
     locale: Locale,
-    _text: RowText,
     entry: &CompoundEntry,
     taxon_qid: &str,
 ) -> Element {

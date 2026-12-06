@@ -159,6 +159,19 @@ pub fn destroy_graph() {
     eval_gl_method("destroy", "");
 }
 
+/// Tear down the WebGL2 renderer and detach the window bridge event listener on unmount.
+pub fn teardown_bridge() {
+    destroy_graph();
+    document::eval(
+        r"
+        if (window.__lotusGraphBridgeHandler) {
+          window.removeEventListener('lotus-graph-event', window.__lotusGraphBridgeHandler);
+          delete window.__lotusGraphBridgeHandler;
+        }
+        ",
+    );
+}
+
 /// Focus `element_id` when focus is not already inside an editable form field.
 pub fn focus_finder_if_not_typing(element_id: &str) {
     let Ok(id_json) = serde_json::to_string(element_id) else {

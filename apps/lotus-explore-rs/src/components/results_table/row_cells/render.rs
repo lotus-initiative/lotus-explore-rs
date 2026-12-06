@@ -55,11 +55,11 @@ fn row_view(
             // just a dead tab stop. Hover tint stays (no cursor change); the
             // scroll container keeps its own `tabindex`.
             class: "data-row border-b border-shell-border hover:bg-surface/40 [contain:layout_paint]",
-            {structure_cell(locale, text, prepared.depict_url.clone(), name)}
-            {compound_cell(locale, text, entry, prepared, name, compound_qid)}
+            {structure_cell(locale, prepared.depict_url.clone(), name)}
+            {compound_cell(locale, entry, prepared, name, compound_qid)}
             {mass_cell(entry.mass)}
             {formula_cell(entry.formula.as_deref())}
-            {taxon_cell(locale, text, entry, taxon_qid)}
+            {taxon_cell(locale, entry, taxon_qid)}
             {reference_cell(locale, text, entry, prepared, reference_qid)}
             {year_cell(entry.pub_year)}
         }

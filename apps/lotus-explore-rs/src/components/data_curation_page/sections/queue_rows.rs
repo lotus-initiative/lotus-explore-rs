@@ -83,7 +83,13 @@ pub fn QueueRowsCard(
                                     td { class: "border-b border-panel-border px-3 py-2.5 align-top text-ui text-text w-[110px] min-w-[110px]",
                                         Button {
                                             label: button_remove(locale).to_string(),
-                                            class: "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl border border-danger/35 bg-danger/10 text-danger font-semibold hover:bg-danger/15 active:bg-danger/20 min-h-[44px] min-w-[44px] gap-1.5 px-3.5 py-2 text-ui active:scale-[0.98]",
+                                            aria_label: Some(format!(
+                                                "{} {}",
+                                                button_remove(locale),
+                                                row.name
+                                            )),
+                                            disabled: processing,
+                                            class: "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl border border-danger/35 bg-danger/10 text-danger font-semibold hover:bg-danger/15 active:bg-danger/20 min-h-[44px] min-w-[44px] gap-1.5 px-3.5 py-2 text-ui active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed",
                                             onclick: Some(EventHandler::new(move |_: Event<MouseData>| {
                                                 let row_count = rows.read().len();
                                                 if idx < row_count {

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `button`, in their own file.
 
-use super::{Button, POINTER, with_pointer};
+use super::{Button, POINTER, with_cursor};
 use dioxus::prelude::*;
 
 /// An attribute the caller did not ask for must not appear at all.
@@ -90,20 +90,37 @@ fn a_blank_optional_attribute_is_treated_as_absent() {
 #[test]
 fn pointer_is_added_when_the_caller_omits_it() {
     assert_eq!(
-        with_pointer("inline-flex rounded-xl bg-accent"),
+        with_cursor("inline-flex rounded-xl bg-accent", false),
         format!("inline-flex rounded-xl bg-accent {POINTER}")
     );
 }
 
 #[test]
 fn pointer_is_not_duplicated() {
-    let once = with_pointer("rounded-xl");
-    assert_eq!(with_pointer(&once), once);
+    let once = with_cursor("rounded-xl", false);
+    assert_eq!(with_cursor(&once, false), once);
 }
 
 #[test]
 fn an_existing_pointer_survives_a_substring_lookalike() {
     // `cursor-pointer-events` is a different utility; only the exact token counts.
     let class = "rounded-xl cursor-pointer-events";
-    assert_eq!(with_pointer(class), format!("{class} {POINTER}"));
+    assert_eq!(with_cursor(class, false), format!("{class} {POINTER}"));
+}
+
+#[component]
+fn DisabledButton() -> Element {
+    rsx! {
+        Button {
+            disabled: true,
+            label: Some("Unavailable".to_string()),
+        }
+    }
+}
+
+#[test]
+fn disabled_button_uses_not_allowed_cursor_instead_of_pointer() {
+    let html = render_of(DisabledButton);
+    assert!(html.contains("cursor-not-allowed"), "{html}");
+    assert!(!html.contains(POINTER), "{html}");
 }

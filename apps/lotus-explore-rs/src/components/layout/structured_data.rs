@@ -26,7 +26,7 @@ use crate::state::use_results_context;
 /// them in breaks the block outright.
 #[must_use]
 pub fn escape_for_script_element(json: &str) -> String {
-    json.replace("</", "<\\/")
+    json.replace('<', "\\u003c")
         .replace('\u{2028}', "\\u2028")
         .replace('\u{2029}', "\\u2029")
 }

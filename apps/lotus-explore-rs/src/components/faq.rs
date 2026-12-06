@@ -100,20 +100,14 @@ pub fn FaqPage(query: RouteQuery, hash: String) -> Element {
                         class: "mt-8 scroll-mt-24 text-subtitle font-semibold text-text",
                         "{category.label(locale)}"
                     }
-                    dl { class: "mt-3 flex max-w-[68ch] flex-col gap-5",
+                    div { class: "mt-3 flex max-w-[68ch] flex-col gap-5",
                         for entry in entries {
-                            div { class: "min-w-0",
-                                // Term and description, so "copy the definition" and
-                                // most screen-reader browse modes work, not only reading
-                                // top to bottom.
-                                dt {
-                                    class: "text-body font-semibold text-text",
-                                    h4 { id: "{entry.id}",
-                                        class: "scroll-mt-24",
-                                        "{entry.question(locale)}"
-                                    }
+                            article { class: "min-w-0",
+                                h4 { id: "{entry.id}",
+                                    class: "scroll-mt-24 text-body font-semibold text-text",
+                                    "{entry.question(locale)}"
                                 }
-                                dd {
+                                p {
                                     class: "mt-1 text-body leading-relaxed text-muted",
                                     "{entry.answer(locale)}"
                                 }
@@ -215,11 +209,7 @@ fn render_block(block: FaqBlock, first: bool) -> Element {
             // these tables are mostly measured numbers compared across columns. The
             // caption repeats the header row for anyone arriving by cell rather than by
             // reading headers.
-            let caption = rows
-                .first()
-                .and_then(|row| row.first())
-                .copied()
-                .unwrap_or_default();
+            let caption = rows.first().copied().unwrap_or_default().join(" — ");
             rsx! {
                 div {
                     class: "mt-4 overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",

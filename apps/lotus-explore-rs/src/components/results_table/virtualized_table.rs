@@ -30,7 +30,8 @@ pub(super) fn VirtualizedResultsTable(table_view_model: Memo<TableViewModel>) ->
     let scroll_virtualization = virtualization.clone();
 
     use_effect(move || {
-        effect_virtualization.sync_after_render(total);
+        let current_total = table_view_model.read().visible_row_count();
+        effect_virtualization.sync_after_render(current_total);
     });
 
     let on_scroll = move |_| scroll_virtualization.handle_scroll(total);

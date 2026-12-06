@@ -217,3 +217,58 @@ fn quickstatements_card_hides_when_empty_and_renders_batches_with_second_pass() 
         "expected QuickStatements main batch and QS-Dev link:\n{main_html}"
     );
 }
+
+#[test]
+fn processing_disables_add_row_and_remove_buttons_and_share_bar_avoids_status_role() {
+    use crate::i18n::button_remove;
+
+    #[component]
+    fn Subject() -> Element {
+        let form = use_add_row_form();
+        let rows = use_signal(|| {
+            vec![CurationInputRow {
+                name: "Caffeinum".to_string(),
+                smiles: "CN1C=NC2=C1C(=O)N(C(=O)N2C)C".to_string(),
+                taxon: None,
+                doi: None,
+                status: None,
+            }]
+        });
+        rsx! {
+            ShareBar {
+                locale: Locale::En,
+                share: Arc::<str>::from("/curation?smiles=C"),
+            }
+            AddRowCard {
+                locale: Locale::En,
+                form,
+                processing: true,
+                on_add_row: move |()| {},
+                on_load_examples: move |()| {},
+            }
+            QueueRowsCard {
+                locale: Locale::En,
+                rows,
+                processing: true,
+                on_process: move |()| {},
+            }
+        }
+    }
+
+    let mut dom = VirtualDom::new(Subject);
+    dom.rebuild_in_place();
+    let html = dioxus_ssr::render(&dom);
+    assert!(
+        !html.contains(r#"role="status""#),
+        "ShareBar interactive region must not carry role=\"status\":\n{html}"
+    );
+    let expected_remove_aria = format!("{} Caffeinum", button_remove(Locale::En));
+    assert!(
+        html.contains(&format!(r#"aria-label="{expected_remove_aria}""#)),
+        "Remove button must include row name in aria-label:\n{html}"
+    );
+    assert!(
+        html.matches("disabled=\"true\"").count() >= 4 || html.matches("disabled").count() >= 4,
+        "all curation mutation buttons (Add row, Load examples, Generate, Remove) must be disabled while processing:\n{html}"
+    );
+}

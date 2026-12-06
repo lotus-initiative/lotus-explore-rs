@@ -13,10 +13,10 @@ fn a_closing_script_tag_cannot_escape_the_element() {
     let json = r#"{"name":"</script><img src=x onerror=alert(1)>"}"#;
     let escaped = escape_for_script_element(json);
     assert!(
-        !escaped.to_lowercase().contains("</script"),
+        !escaped.to_lowercase().contains("</script") && !escaped.contains('<'),
         "still breakable: {escaped}"
     );
-    assert!(escaped.contains("<\\/script"), "{escaped}");
+    assert!(escaped.contains("\\u003c/script"), "{escaped}");
 }
 
 #[test]
@@ -62,4 +62,22 @@ fn escaping_preserves_the_json_after_it_is_unescaped_by_a_parser() {
         .and_then(serde_json::Value::as_str)
         .expect("a string");
     assert_eq!(back, "a/b</script>c");
+}
+
+#[test]
+fn html_comment_and_open_tag_sequences_escape_angle_brackets() {
+    for hostile in [
+        r#"{"a":"<!--","b":"<script>"}"#,
+        r#"{"a":"</script>"}"#,
+        r#"{"a":"x</SCRIPT >y"}"#,
+    ] {
+        let escaped = escape_for_script_element(hostile);
+        assert!(
+            !escaped.contains('<'),
+            "raw `<` must be escaped as \\u003c to prevent script/comment breakout: {escaped}"
+        );
+        let parsed: serde_json::Value =
+            serde_json::from_str(&escaped).expect("escaped JSON must still parse cleanly");
+        assert!(parsed.is_object());
+    }
 }

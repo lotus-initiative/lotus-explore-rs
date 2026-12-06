@@ -127,6 +127,29 @@ fn retain_frame_closure(fired: Rc<Cell<bool>>, raf_cb: RafClosure) {
     });
 }
 
+/// Schedule a one-shot `requestAnimationFrame` callback tracked in
+/// [`PENDING_FRAME_CLOSURES`] so it stays alive while queued and is reclaimed
+/// after it fires.
+#[cfg(target_arch = "wasm32")]
+pub(super) fn request_reclaimable_animation_frame(
+    mut callback: impl FnMut() + 'static,
+) -> Option<i32> {
+    let win = web_sys::window()?;
+    let fired = Rc::new(Cell::new(false));
+    let fired_in_cb = Rc::clone(&fired);
+    let raf_cb = wasm_bindgen::closure::Closure::wrap(Box::new(move |_ts: f64| {
+        fired_in_cb.set(true);
+        callback();
+    }) as Box<dyn FnMut(f64)>);
+    let scheduled_id = win
+        .request_animation_frame(raf_cb.as_ref().unchecked_ref())
+        .ok();
+    if scheduled_id.is_some() {
+        retain_frame_closure(fired, raf_cb);
+    }
+    scheduled_id
+}
+
 /// Record `next`, unless the signal is gone or already holds it.
 ///
 /// A frame outlives the scope that queued it: searching again replaces the table

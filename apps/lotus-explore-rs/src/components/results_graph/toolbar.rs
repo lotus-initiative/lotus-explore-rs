@@ -259,8 +259,10 @@ fn FinderResultItem(
 
     rsx! {
         li {
+            role: "presentation",
             button {
                 r#type: "button",
+                role: "option",
                 class: "flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-ui hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 onclick: move |_| on_pick.call(item.key),
                 EntityShapeIcon { kind: item.key.kind }

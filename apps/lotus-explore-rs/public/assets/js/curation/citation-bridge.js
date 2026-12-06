@@ -40,7 +40,9 @@
 
     bridge.loadPromise = new Promise((resolve, reject) => {
       const src = citationJsSrc();
-      const existing = document.querySelector(`script[src="${src}"]`);
+      const existing = Array.from(document.scripts).find(
+        (el) => el.getAttribute("src") === src || el.src === src,
+      );
       let timer = null;
       const cleanup = () => {
         if (timer !== null) {

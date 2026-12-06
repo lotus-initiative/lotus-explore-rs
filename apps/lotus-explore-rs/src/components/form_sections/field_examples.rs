@@ -100,7 +100,7 @@ pub fn focus(target: &str) {
     let Ok(literal) = serde_json::to_string(target) else {
         return;
     };
-    let script = format!("document.getElementById({literal}).focus()");
+    let script = format!("document.getElementById({literal})?.focus()");
     // Fire and forget: nothing reads a result, and awaiting makes the click handler
     // wait on a round trip to say nothing.
     let _ = document::eval(&script);

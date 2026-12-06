@@ -702,3 +702,98 @@ fn graph_renderer_recovers_frames_and_clears_drag_on_visibility_and_blur() {
         "lotus-graph-gl.js must clear stuck pointer drag state on hide and window blur"
     );
 }
+
+#[derive(Clone, PartialEq)]
+struct StageNoticeHarnessProps {
+    notice: Option<PngNotice>,
+}
+
+#[component]
+fn StageNoticeHarness(props: StageNoticeHarnessProps) -> Element {
+    let locale_sig = use_signal(|| Locale::En);
+    let app_state_sig = use_signal(AppState::default);
+    let explore = use_signal(ExploreState::default);
+    use_context_provider(|| locale_sig);
+    use_context_provider(|| AppStateContext {
+        state: app_state_sig,
+    });
+    use_context_provider(|| ResultsContext::new(explore));
+
+    let scope = GraphScope::Overview {
+        max_nodes: DEFAULT_MAX_NODES,
+    };
+    let model = Arc::new(build_graph(
+        &sample_result_set(1),
+        &[0],
+        GraphProjection::Auto,
+        scope,
+    ));
+    rsx! {
+        GraphCanvasStage {
+            model,
+            scope,
+            dark_mode: false,
+            loading: false,
+            webgl_unavailable: false,
+            context_lost: false,
+            png_notice: props.notice,
+            on_zoom: |_| {},
+            on_reset_view: move |()| {},
+            on_clear_selection: move |()| {},
+            on_back_to_overview: move |()| {},
+            on_change_max_nodes: move |_| {},
+            on_projection_change: move |_| {},
+        }
+    }
+}
+
+#[test]
+fn graph_toolbar_finder_options_carry_role_option() {
+    let app_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let toolbar_src =
+        std::fs::read_to_string(app_dir.join("src/components/results_graph/toolbar.rs"))
+            .expect("read toolbar.rs");
+    assert!(
+        toolbar_src.contains(r#"role: "option""#),
+        "FinderResultItem inside role=\"listbox\" must render role=\"option\""
+    );
+}
+
+#[test]
+fn png_notice_renders_saved_and_error_states_with_distinct_semantics() {
+    let mut err_dom = VirtualDom::new_with_props(
+        StageNoticeHarness,
+        StageNoticeHarnessProps {
+            notice: Some(PngNotice {
+                tone: crate::ui::notice::NoticeTone::Warning,
+                message: "disk full".to_string(),
+            }),
+        },
+    );
+    err_dom.rebuild_in_place();
+    let err_html = dioxus_ssr::render(&err_dom);
+    assert!(
+        err_html.contains("disk full") && err_html.contains(r#"role="alert""#),
+        "PNG error notice must render alert with error text:\n{err_html}"
+    );
+    assert!(
+        !err_html.contains(t(Locale::En, TextKey::GraphPngSaved)),
+        "PNG error notice must not claim PNG was saved:\n{err_html}"
+    );
+
+    let mut ok_dom = VirtualDom::new_with_props(
+        StageNoticeHarness,
+        StageNoticeHarnessProps {
+            notice: Some(PngNotice {
+                tone: crate::ui::notice::NoticeTone::Neutral,
+                message: "/tmp/net.png".to_string(),
+            }),
+        },
+    );
+    ok_dom.rebuild_in_place();
+    let ok_html = dioxus_ssr::render(&ok_dom);
+    assert!(
+        ok_html.contains(t(Locale::En, TextKey::GraphPngSaved)) && ok_html.contains("/tmp/net.png"),
+        "PNG saved notice must render GraphPngSaved and path:\n{ok_html}"
+    );
+}

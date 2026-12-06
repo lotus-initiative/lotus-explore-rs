@@ -41,7 +41,9 @@ pub fn AddRowCard(
             "data-mcp-schema": "{schema}",
             onsubmit: move |evt: Event<FormData>| {
                 evt.prevent_default();
-                on_add_row.call(());
+                if !processing {
+                    on_add_row.call(());
+                }
             },
             class: "flex flex-col gap-4 rounded-xl border border-border bg-panel-soft p-4",
             SectionHeading { text: heading_add_one_row(locale).to_string() }
@@ -111,7 +113,8 @@ pub fn AddRowCard(
                 Button {
                     r#type: "submit",
                     label: button_add_row(locale).to_string(),
-                    class: "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl bg-accent text-bg font-semibold shadow-xs hover:bg-accent-2 active:bg-accent-2 min-h-[44px] min-w-[44px] gap-1.5 px-3.5 py-2 text-ui active:scale-[0.98]",
+                    class: "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl bg-accent text-bg font-semibold shadow-xs hover:bg-accent-2 active:bg-accent-2 min-h-[44px] min-w-[44px] gap-1.5 px-3.5 py-2 text-ui active:scale-[0.98] disabled:opacity-100 disabled:bg-accent/30 disabled:text-bg/60 disabled:cursor-not-allowed",
+                    disabled: processing,
                     onclick: Some(EventHandler::new(move |evt: Event<MouseData>| {
                         evt.prevent_default();
                         on_add_row.call(());

@@ -39,9 +39,28 @@ pub struct ButtonProps {
 /// otherwise lose the pointer.
 const POINTER: &str = "cursor-pointer";
 
-/// Append [`POINTER`] unless the caller's class already carries it.
-fn with_pointer(class: &str) -> String {
-    if class.split_whitespace().any(|token| token == POINTER) {
+/// Append `cursor-pointer` (when enabled) or `cursor-not-allowed` (when
+/// disabled/loading) unless overridden cleanly.
+fn with_cursor(class: &str, disabled: bool) -> String {
+    let cursor = if disabled {
+        "cursor-not-allowed"
+    } else {
+        POINTER
+    };
+    if disabled {
+        let filtered: Vec<&str> = class
+            .split_whitespace()
+            .filter(|token| *token != POINTER)
+            .collect();
+        let base = filtered.join(" ");
+        if filtered.contains(&cursor) {
+            base
+        } else if base.is_empty() {
+            cursor.to_owned()
+        } else {
+            format!("{base} {cursor}")
+        }
+    } else if class.split_whitespace().any(|token| token == POINTER) {
         class.to_owned()
     } else {
         format!("{class} {POINTER}")
@@ -50,8 +69,9 @@ fn with_pointer(class: &str) -> String {
 
 #[component]
 pub fn Button(props: ButtonProps) -> Element {
-    let default_class = "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl bg-accent text-bg font-semibold shadow-xs hover:bg-accent-2 active:bg-accent-2 min-h-[44px] min-w-[44px] gap-2 px-3.5 py-2 text-ui active:scale-[0.98] cursor-pointer";
-    let class = with_pointer(props.class.as_deref().unwrap_or(default_class));
+    let is_disabled = props.disabled || props.loading;
+    let default_class = "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl bg-accent text-bg font-semibold shadow-xs hover:bg-accent-2 active:bg-accent-2 min-h-[44px] min-w-[44px] gap-2 px-3.5 py-2 text-ui active:scale-[0.98]";
+    let class = with_cursor(props.class.as_deref().unwrap_or(default_class), is_disabled);
     // Only the attributes that were given. An empty `aria-label=""` is not the
     // absence of a label: it overrides the visible text as the accessible name,
     // so a button with a label on it and an empty `aria-label` on it is announced
@@ -74,10 +94,10 @@ pub fn Button(props: ButtonProps) -> Element {
     rsx! {
         button {
             r#type: props.r#type,
-            disabled: props.disabled || props.loading,
+            disabled: is_disabled,
             class: class,
             onclick: move |evt| {
-                if !props.disabled && !props.loading
+                if !is_disabled
                     && let Some(handler) = props.onclick.as_ref() {
                         handler.call(evt);
                     }
