@@ -236,12 +236,8 @@ fn sample_metadata() -> DepositMetadata {
     }
 }
 
-fn temp_upload_dir(label: &str) -> PathBuf {
-    let dir =
-        std::env::temp_dir().join(format!("lotus-zenodo-test-{label}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("create temp dir");
-    dir
+fn temp_upload_dir() -> tempfile::TempDir {
+    tempfile::tempdir().expect("create temp dir")
 }
 
 #[tokio::test]
@@ -270,9 +266,9 @@ async fn publish_dataset_creates_uploads_and_publishes_initial_record() {
     })
     .await;
 
-    let dir = temp_upload_dir("initial");
-    let archive = dir.join("archive.tar.gz");
-    let manifest = dir.join("manifest.json");
+    let dir = temp_upload_dir();
+    let archive = dir.path().join("archive.tar.gz");
+    let manifest = dir.path().join("manifest.json");
     std::fs::write(&archive, b"tgz-bytes").expect("write archive");
     std::fs::write(&manifest, b"{}").expect("write manifest");
     let uploads = prepare_uploads([
@@ -307,7 +303,6 @@ async fn publish_dataset_creates_uploads_and_publishes_initial_record() {
             .1
             .contains("\"upload_type\":\"dataset\"")
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]
@@ -344,8 +339,8 @@ async fn publish_dataset_versions_published_root_and_clears_old_files() {
     })
     .await;
 
-    let dir = temp_upload_dir("newversion");
-    let data = dir.join("data.tar.gz");
+    let dir = temp_upload_dir();
+    let data = dir.path().join("data.tar.gz");
     std::fs::write(&data, b"payload").expect("write data");
     let uploads = prepare_uploads([("data.tar.gz".to_string(), data.as_path())]).expect("uploads");
 
@@ -366,7 +361,6 @@ async fn publish_dataset_versions_published_root_and_clears_old_files() {
         .collect();
     assert!(paths.contains(&"DELETE /api/deposit/depositions/51/files/old-1".to_string()));
     assert!(paths.contains(&"POST /api/deposit/depositions/50/actions/newversion".to_string()));
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[tokio::test]

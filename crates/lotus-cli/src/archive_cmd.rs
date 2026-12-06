@@ -244,11 +244,38 @@ pub async fn publish_to_zenodo(
     manifest_path: &std::path::Path,
     checksums_path: &std::path::Path,
 ) -> anyhow::Result<()> {
-    let source_code_url = source_code_url_env()?;
+    publish_to_zenodo_from(
+        title,
+        creator,
+        publication_date,
+        root_id,
+        archive_path,
+        manifest_path,
+        checksums_path,
+        |key| std::env::var(key),
+    )
+    .await
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "injects environment lookup alongside publish_to_zenodo arguments for offline tests"
+)]
+pub async fn publish_to_zenodo_from(
+    title: &str,
+    creator: &str,
+    publication_date: lotus_model::utc::UtcDateTime,
+    root_id: Option<zenodo::DepositionId>,
+    archive_path: &std::path::Path,
+    manifest_path: &std::path::Path,
+    checksums_path: &std::path::Path,
+    mut get_var: impl FnMut(&str) -> Result<String, std::env::VarError>,
+) -> anyhow::Result<()> {
+    let source_code_url = source_code_url_from(&mut get_var)?;
     let metadata = zenodo_metadata(title, creator, publication_date, &source_code_url);
     let upload_specs = archive_upload_paths(archive_path, manifest_path, checksums_path)?;
 
-    let (client, target_label) = zenodo::ZenodoClient::from_env_or_sandbox()?;
+    let (client, target_label) = zenodo::ZenodoClient::from_env_with(get_var)?;
     eprintln!("lotus: publishing to {target_label}");
     let published = Box::pin(client.publish_dataset(root_id, &metadata, &upload_specs)).await?;
 

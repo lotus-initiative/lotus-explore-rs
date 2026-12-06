@@ -207,11 +207,15 @@ async fn push_and_handle(
     }
 }
 
-fn log_pump_warn(format: ExportFormat, state: &str, detail: &dyn std::fmt::Display) {
-    log::warn!(
+fn format_pump_warn(format: ExportFormat, state: &str, detail: &dyn std::fmt::Display) -> String {
+    format!(
         "event=export_file state={state} format={} detail={detail}",
         format.log_name()
-    );
+    )
+}
+
+fn log_pump_warn(format: ExportFormat, state: &str, detail: &dyn std::fmt::Display) {
+    log::warn!("{}", format_pump_warn(format, state, detail));
 }
 
 async fn finish_pump(

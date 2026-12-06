@@ -101,16 +101,15 @@ fn zenodo_metadata_builds_with_valid_inputs() {
     );
 }
 
-/// A fresh, empty directory under the system temp dir, unique to this test.
-fn scratch_dir(test: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("lotus-cli-{test}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    dir
+/// A fresh, empty temporary directory owned by the test.
+fn scratch_dir() -> tempfile::TempDir {
+    tempfile::tempdir().expect("create tempdir")
 }
 
 #[test]
 fn write_archive_files_writes_the_three_artifacts_under_their_names() {
-    let dir = scratch_dir("write-archive");
+    let dir = scratch_dir();
+    let dir_path = dir.path().to_path_buf();
     let fetched_at = parse_iso_utc("2025-01-15T12:30:05Z").expect("valid RFC3339");
     let artifacts = lotus_export::archive::ArchiveArtifacts {
         archive: vec![0x1f, 0x8b, 0x08],
@@ -119,15 +118,18 @@ fn write_archive_files_writes_the_three_artifacts_under_their_names() {
     };
 
     let (archive, manifest, checksums) =
-        write_archive_files(Some(&dir), &archive_filename(fetched_at), &artifacts)
+        write_archive_files(Some(&dir_path), &archive_filename(fetched_at), &artifacts)
             .expect("files are written");
 
     assert_eq!(
         archive,
-        dir.join("lotus-wikidata-smiles-20250115T123005Z.tar.gz")
+        dir_path.join("lotus-wikidata-smiles-20250115T123005Z.tar.gz")
     );
-    assert_eq!(manifest, dir.join("lotus-wikidata-smiles.manifest.json"));
-    assert_eq!(checksums, dir.join("lotus-wikidata-smiles.SHA256SUMS"));
+    assert_eq!(
+        manifest,
+        dir_path.join("lotus-wikidata-smiles.manifest.json")
+    );
+    assert_eq!(checksums, dir_path.join("lotus-wikidata-smiles.SHA256SUMS"));
     assert_eq!(
         std::fs::read(&archive).expect("archive"),
         vec![0x1f, 0x8b, 0x08]
@@ -140,7 +142,6 @@ fn write_archive_files_writes_the_three_artifacts_under_their_names() {
         std::fs::read_to_string(&checksums).expect("checksums"),
         "abc  archive\n"
     );
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -208,7 +209,8 @@ fn a_dry_run_reports_an_upload_plan_that_cannot_be_built() {
 /// `sha256sum -c` fails for anyone who downloads the deposit.
 #[test]
 fn the_checksums_file_names_the_archive_that_was_written() {
-    let dir = scratch_dir("checksum-names");
+    let dir = scratch_dir();
+    let dir_path = dir.path().to_path_buf();
     let fetched_at = parse_iso_utc("2025-01-15T12:30:05Z").expect("valid RFC3339");
     let filename = archive_filename(fetched_at);
     let artifacts =
@@ -224,7 +226,7 @@ fn the_checksums_file_names_the_archive_that_was_written() {
         .expect("an empty archive serialises");
 
     let (archive, _, checksums) =
-        write_archive_files(Some(&dir), &filename, &artifacts).expect("files are written");
+        write_archive_files(Some(&dir_path), &filename, &artifacts).expect("files are written");
 
     let written = archive
         .file_name()
@@ -256,9 +258,28 @@ async fn archive_rejects_invalid_now_before_contacting_sparql() {
 }
 
 #[tokio::test]
-async fn publish_to_zenodo_rejects_bad_env_or_duplicate_uploads_offline() {
+async fn publish_to_zenodo_rejects_missing_source_url_and_duplicate_uploads_offline() {
     let fetched_at = parse_iso_utc("2025-01-15T12:30:05Z").expect("valid RFC3339");
-    let err = publish_to_zenodo(
+    let missing_url_err = crate::archive_cmd::publish_to_zenodo_from(
+        "LOTUS Wikidata SMILES — 2025-01-15",
+        "The LOTUS Initiative",
+        fetched_at,
+        None,
+        std::path::Path::new("one/archive.tar.gz"),
+        std::path::Path::new("two/manifest.json"),
+        std::path::Path::new("out/SUMS"),
+        |_| Err(std::env::VarError::NotPresent),
+    )
+    .await
+    .expect_err("missing SOURCE_CODE_URL must fail offline");
+    assert!(
+        missing_url_err.to_string().contains("SOURCE_CODE_URL"),
+        "unexpected error: {missing_url_err}"
+    );
+
+    let valid_url =
+        format!("https://github.com/lotus-initiative/lotus-explore-rs/commit/{VALID_SHA}");
+    let dup_err = crate::archive_cmd::publish_to_zenodo_from(
         "LOTUS Wikidata SMILES — 2025-01-15",
         "The LOTUS Initiative",
         fetched_at,
@@ -266,13 +287,16 @@ async fn publish_to_zenodo_rejects_bad_env_or_duplicate_uploads_offline() {
         std::path::Path::new("one/same"),
         std::path::Path::new("two/same"),
         std::path::Path::new("out/SUMS"),
+        |key| match key {
+            "SOURCE_CODE_URL" => Ok(valid_url.clone()),
+            _ => Err(std::env::VarError::NotPresent),
+        },
     )
     .await
-    .expect_err("missing SOURCE_CODE_URL or colliding upload names must fail offline");
-    let msg = err.to_string();
+    .expect_err("duplicate upload names must fail offline");
     assert!(
-        msg.contains("SOURCE_CODE_URL") || msg.contains("duplicate upload filename"),
-        "unexpected error: {msg}"
+        dup_err.to_string().contains("duplicate upload filename"),
+        "unexpected error: {dup_err}"
     );
 }
 
@@ -316,7 +340,7 @@ fn env_lookup_helpers_resolve_deposition_id_and_source_url() {
 }
 
 #[tokio::test]
-async fn archive_with_writes_artifacts_handles_dry_run_and_propagates_errors() {
+async fn archive_with_writes_local_artifacts_to_disk() {
     let dir = tempfile::tempdir().expect("tempdir");
     let smiles_json = serde_json::json!({
         "head": { "vars": ["compound", "inchiKey", "smiles", "smilesKind"] },

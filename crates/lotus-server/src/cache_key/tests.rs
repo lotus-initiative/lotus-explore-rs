@@ -51,11 +51,21 @@ fn keys_are_hex_of_the_right_length() {
 
 #[test]
 fn a_byte_boundary_cannot_paste_two_inputs_together() {
-    // `update` without a length prefix means "SELECT" + "1" and
-    // "SELECT" + "T1" hash identically if the caller ever concatenates.
-    // This documents that the separator has to be explicit, not that the
-    // current call sites are wrong.
-    assert_ne!(build_export_cache_key("abc"), build_export_cache_key("cba"));
+    assert_ne!(
+        build_search_cache_key("SELECT 1", 10, true),
+        build_search_cache_key("SELECT 1", 10, false),
+        "include_counts must distinguish keys"
+    );
+    assert_ne!(
+        build_search_cache_key("SELECT 1", 10, false),
+        build_search_cache_key("SELECT 1", 11, false),
+        "limit must distinguish keys"
+    );
+    assert_ne!(
+        build_search_cache_key("10", 1, false),
+        build_search_cache_key("0", 11, false),
+        "adjacent limit/query fields must not collide"
+    );
 }
 
 #[test]

@@ -207,19 +207,30 @@ fn the_documented_examples_parse() {
             }
             // A quoted value is one argument, however many spaces it holds.
             let args = shell_words(rest);
-            if args.iter().any(|a| a == "--explain") {
-                continue;
+            let mut cmd = lotus();
+            cmd.args(&args);
+            if !args.iter().any(|a| a == "--explain") {
+                cmd.arg("--explain");
             }
-            let output = lotus()
-                .args(&args)
-                .arg("--explain")
-                .output()
-                .expect("the binary runs");
-            assert!(
-                output.status.success(),
-                "{name}: `lotus {rest}` is rejected:\n{}",
-                String::from_utf8_lossy(&output.stderr)
-            );
+            let output = cmd.output().expect("the binary runs");
+            if line.starts_with("$ lotus ") && rest.contains("Gentiana lutea") {
+                assert!(
+                    !output.status.success(),
+                    "{name}: expected `{line}` to demonstrate --explain refusal"
+                );
+                assert!(
+                    String::from_utf8_lossy(&output.stderr)
+                        .contains("--explain does not resolve taxon names"),
+                    "{name}: unexpected stderr for `{line}`:\n{}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+            } else {
+                assert!(
+                    output.status.success(),
+                    "{name}: `lotus {rest}` is rejected:\n{}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+            }
             checked += 1;
         }
     }

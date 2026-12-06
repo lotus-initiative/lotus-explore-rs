@@ -213,17 +213,22 @@ fn the_attempt_that_gives_up_is_the_last_one() {
     // the third. A port nothing listens on refuses at the transport layer, which
     // is the branch whose guard this pins.
     let server = MockServer::start(vec![
-        http_ok(r#"{"version":"9"}"#),
-        http_ok(r#"{"version":"9"}"#),
+        http_status(503, "Service Unavailable"),
+        http_status(503, "Service Unavailable"),
         http_ok(r#"{"version":"9"}"#),
     ]);
-    // The server has three responses queued, so if it gave up early the surplus
-    // would be left unread. Exhausting it is the observable.
     assert_eq!(
         read_json(&client(3000), &server.url("/counted")).unwrap_or_default()["version"],
         Value::from("9"),
-        "the request succeeded on a later attempt, so it retried"
+        "the request succeeded on attempt 3 after two 503 retries"
     );
+    for attempt in 1..=3 {
+        let req = server.next_request();
+        assert!(
+            req.starts_with("GET /counted"),
+            "attempt {attempt} did not hit /counted: {req}"
+        );
+    }
 
     // Three 503s queued, so the *third* attempt is the one that gets a status
     // rather than a refused connection. The error then names the 503, which is

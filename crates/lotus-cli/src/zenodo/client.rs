@@ -47,11 +47,7 @@ impl ZenodoClient {
     /// # Errors
     /// Returns an error if neither environment variable holds a non-empty token
     /// or if the HTTP client cannot be constructed.
-    pub fn from_env_or_sandbox() -> anyhow::Result<(Self, &'static str)> {
-        Self::from_env_with(|name| std::env::var(name))
-    }
-
-    pub(super) fn from_env_with(
+    pub(crate) fn from_env_with(
         mut get_env: impl FnMut(&str) -> Result<String, std::env::VarError>,
     ) -> anyhow::Result<(Self, &'static str)> {
         if let Some(token) = read_non_empty_env("ZENODO_SANDBOX_TOKEN", &mut get_env)? {
