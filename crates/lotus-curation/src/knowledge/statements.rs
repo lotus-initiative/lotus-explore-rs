@@ -6,8 +6,9 @@ use std::fmt::Write as _;
 
 use super::lookup::WikidataLookup;
 use crate::{
-    CurationInputRow, WikidataCompound, create_compound_statements, escape_quickstatements,
-    property,
+    CurationInputRow, QS_REF_INFERRED_FROM_SMILES, WikidataCompound, create_compound_statements,
+    escape_quickstatements, property, qs_canonical_smiles_statement, qs_inchi_statement,
+    qs_inchikey_statement, qs_isomeric_smiles_statement, qs_statement_with_refs,
 };
 
 /// Shared note explaining why `status=revised` rows suppress automated writes.
@@ -54,17 +55,19 @@ fn missing_compound_property_statements(
     let mut lines = Vec::new();
     let qid = &compound.qid;
 
+    let has_isomeric = compound.isomeric_smiles.is_some()
+        || converted
+            .isomeric_smiles
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty());
+
     if compound.canonical_smiles.is_none()
         && let Some(canonical) = converted
             .canonical_smiles
             .as_deref()
             .filter(|s| !s.trim().is_empty())
     {
-        lines.push(format!(
-            "{qid}|{prop}|\"{val}\"",
-            prop = property::CANONICAL_SMILES,
-            val = escape_quickstatements(canonical),
-        ));
+        lines.push(qs_canonical_smiles_statement(qid, canonical, has_isomeric));
     }
     if compound.isomeric_smiles.is_none()
         && let Some(isomeric) = converted
@@ -72,28 +75,21 @@ fn missing_compound_property_statements(
             .as_deref()
             .filter(|s| !s.trim().is_empty())
     {
-        lines.push(format!(
-            "{qid}|{prop}|\"{val}\"",
-            prop = property::ISOMERIC_SMILES,
-            val = escape_quickstatements(isomeric),
-        ));
+        lines.push(qs_isomeric_smiles_statement(qid, isomeric));
     }
     if compound.inchi.is_none()
         && let Some(inchi) = converted.inchi.as_deref().filter(|s| !s.trim().is_empty())
     {
-        lines.push(format!(
-            "{qid}|{prop}|\"{val}\"",
-            prop = property::INCHI,
-            val = escape_quickstatements(inchi),
-        ));
+        lines.push(qs_inchi_statement(qid, inchi));
     }
     if compound.formula.is_none()
         && let Some(formula) = converted.formula()
     {
-        lines.push(format!(
-            "{qid}|{prop}|\"{val}\"",
-            prop = property::FORMULA,
-            val = escape_quickstatements(&formula),
+        lines.push(qs_statement_with_refs(
+            qid,
+            property::FORMULA,
+            &formula,
+            &[QS_REF_INFERRED_FROM_SMILES],
         ));
     }
 
@@ -120,29 +116,26 @@ pub(super) fn statements_for(
             let canonical = converted.canonical_smiles.as_deref().unwrap_or_default();
             let isomeric = converted.isomeric_smiles.as_deref().unwrap_or_default();
             let mut block = create_compound_statements(row.name.trim(), canonical, isomeric);
-            if let Some(inchikey) = converted.inchikey.as_deref() {
-                let _ = write!(
-                    block,
-                    "\n  LAST|{key}|\"{val}\"",
-                    key = property::INCHIKEY,
-                    val = escape_quickstatements(inchikey),
-                );
+            if let Some(inchikey) = converted
+                .inchikey
+                .as_deref()
+                .filter(|s| !s.trim().is_empty())
+            {
+                let stmt = qs_inchikey_statement("LAST", inchikey);
+                let _ = write!(block, "\n  {stmt}");
             }
             if let Some(inchi) = converted.inchi.as_deref().filter(|s| !s.trim().is_empty()) {
-                let _ = write!(
-                    block,
-                    "\n  LAST|{prop}|\"{val}\"",
-                    prop = property::INCHI,
-                    val = escape_quickstatements(inchi),
-                );
+                let stmt = qs_inchi_statement("LAST", inchi);
+                let _ = write!(block, "\n  {stmt}");
             }
             if let Some(formula) = converted.formula() {
-                let _ = write!(
-                    block,
-                    "\n  LAST|{prop}|\"{val}\"",
-                    prop = property::FORMULA,
-                    val = escape_quickstatements(&formula),
+                let stmt = qs_statement_with_refs(
+                    "LAST",
+                    property::FORMULA,
+                    &formula,
+                    &[QS_REF_INFERRED_FROM_SMILES],
                 );
+                let _ = write!(block, "\n  {stmt}");
             }
             if let Some(taxon) = lookup.taxon_qid.as_deref()
                 && !ref_pending

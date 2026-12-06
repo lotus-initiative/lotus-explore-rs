@@ -410,6 +410,11 @@ fn strip_stereo_marks_removes_cxsmiles_extension_and_stereo() {
         "CC(O)C(C)Cl"
     );
     assert_eq!(strip_stereo_marks("C/C=C/C |r|"), "CC=CC");
+    assert_eq!(
+        strip_stereo_marks("C[C@H](O)C |&1:1|   "),
+        "CC(O)C",
+        "trailing whitespace after CXSMILES extension must not disable stripping"
+    );
     assert_eq!(strip_stereo_marks("C[C@H](O)C"), "CC(O)C");
     assert_eq!(strip_stereo_marks("|raw|"), "|raw|");
 }

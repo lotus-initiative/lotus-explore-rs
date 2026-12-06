@@ -423,3 +423,30 @@ fn non_new_or_already_linked_rows_with_create_are_never_merged() {
         "rows that already have a Wikidata QID must never merge even with NewCompound status"
     );
 }
+
+#[test]
+fn non_finite_or_negative_mass_produces_empty_statement_and_merge_without_occurrence_note_is_accurate()
+ {
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -1.0] {
+        assert_eq!(qs_mass_statement("LAST", bad), "");
+    }
+
+    let mut rows = vec![
+        new_compound("A", "KEY", &["CREATE", "LAST|Len|\"A\""]),
+        new_compound("B", "KEY", &["CREATE", "LAST|Len|\"B\""]),
+    ];
+    merge_new_compound_creates(&mut rows);
+    assert_eq!(
+        rows.iter()
+            .map(|r| r.quickstatements.len())
+            .collect::<Vec<_>>(),
+        vec![2, 0]
+    );
+    assert!(
+        !rows.iter().any(|r| r
+            .note
+            .contains("its occurrence is in that row's statements")),
+        "row with no moved occurrence must not claim one was moved: {:?}",
+        rows.iter().map(|r| &r.note).collect::<Vec<_>>()
+    );
+}

@@ -107,14 +107,18 @@ pub async fn look_up<H: Http>(
     {
         let json = execute(http, &taxon_by_name_query(taxon)).await?;
         if let Some(bindings) = first_bindings(&json) {
-            out.taxon_qid = binding_qid(bindings, "taxon");
+            out.taxon_qid = Some(binding_qid(bindings, "taxon").ok_or_else(|| {
+                CurationError::Parse("the taxon came back without a valid QID".into())
+            })?);
         }
     }
 
     if let Some(doi) = row.doi.as_deref().and_then(lotus_model::normalize_doi) {
         let json = execute(http, &reference_by_doi_query(&doi)).await?;
         if let Some(bindings) = first_bindings(&json) {
-            out.reference_qid = binding_qid(bindings, "ref");
+            out.reference_qid = Some(binding_qid(bindings, "ref").ok_or_else(|| {
+                CurationError::Parse("the reference came back without a valid QID".into())
+            })?);
         }
     }
 
@@ -133,7 +137,10 @@ pub async fn look_up<H: Http>(
 async fn execute<H: Http>(http: &H, query: &str) -> Result<serde_json::Value, CurationError> {
     let answer = lotus_search::execute_with_fallback(http, query, ResponseFormat::SparqlJson)
         .await
-        .map_err(|e: FetchError| CurationError::Http(e.to_string()))?;
+        .map_err(|e: FetchError| match e {
+            FetchError::Parse(msg) => CurationError::Parse(msg),
+            other => CurationError::Http(other.to_string()),
+        })?;
     let text = answer
         .text()
         .map_err(|e: FetchError| CurationError::Parse(e.to_string()))?;

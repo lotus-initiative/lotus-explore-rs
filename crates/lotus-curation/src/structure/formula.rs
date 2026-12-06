@@ -46,15 +46,20 @@ pub fn has_stereo_marks(smiles: &str) -> bool {
     smiles.contains('@') || smiles.contains('/') || smiles.contains('\\')
 }
 
-/// Strip tetrahedral (`@`, `@@`) and cis/trans (`/`, `\`) stereochemistry
-/// markers and any trailing CXSMILES (`|...|`) extension from a `SMILES` string
-/// so it can be asserted as a non-isomeric canonical `SMILES` (`P233`).
+/// Strip stereo markers (`@`, `/`, `\`) and trailing CXSMILES (` |...|`) from a `SMILES` string.
+///
+/// Prepares the structure for non-isomeric canonical `SMILES` (`P233`) by unbracketing
+/// unsubstituted chiral carbons (`[C@@H]`, `[C@H]`, `[C@@]`, `[C@]`, `[c@@H]`, `[c@H]`),
+/// dropping `@`/`/`/`\` markers while leaving isotope/charge brackets intact, and preserving
+/// strings beginning with `|` (such as `"|raw|"`).
 #[must_use]
 pub fn strip_stereo_marks(smiles: &str) -> String {
-    let core = smiles
+    let trimmed = smiles.trim();
+    let core = trimmed
         .strip_suffix('|')
         .and_then(|prefix| prefix.rsplit_once(" |"))
-        .map_or(smiles, |(head, _)| head);
+        .filter(|(head, _)| !head.trim().is_empty())
+        .map_or(trimmed, |(head, _)| head);
     let unbracketed = core
         .replace("[C@@H]", "C")
         .replace("[C@H]", "C")

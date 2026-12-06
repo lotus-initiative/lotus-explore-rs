@@ -30,19 +30,13 @@ use crate::{CurationError, CurationInputRow};
 /// batch.
 pub fn parse_tabular(input: &str) -> Result<Vec<CurationInputRow>, CurationError> {
     let input = input.strip_prefix('\u{feff}').unwrap_or(input);
-    let trimmed_start = input.trim_start_matches(['\r', '\n']);
-    if trimmed_start.trim().is_empty() {
+    let body = skip_leading_blanks_and_comments(input);
+    if body.trim().is_empty() {
         return Ok(Vec::new());
     }
 
-    let tsv_rows = parse_records(trimmed_start, '\t');
-    let csv_rows = parse_records(trimmed_start, ',');
-    let chosen = if csv_rows.first().map_or(0, Vec::len) > tsv_rows.first().map_or(0, Vec::len) {
-        csv_rows
-    } else {
-        tsv_rows
-    };
-    let mut records = chosen.into_iter();
+    let delimiter = infer_delimiter(body);
+    let mut records = parse_records_limited(body, delimiter, None).into_iter();
     let Some(header) = records.next() else {
         return Ok(Vec::new());
     };
@@ -110,13 +104,44 @@ pub fn parse_tabular(input: &str) -> Result<Vec<CurationInputRow>, CurationError
     Ok(out)
 }
 
+fn skip_leading_blanks_and_comments(mut input: &str) -> &str {
+    loop {
+        let line = input
+            .split_once('\n')
+            .map_or(input, |(head, _)| head)
+            .trim_end_matches('\r');
+        let trimmed = line.trim_start();
+        if !trimmed.is_empty() && !trimmed.starts_with('#') {
+            return input;
+        }
+        let Some((_, rest)) = input.split_once('\n') else {
+            return "";
+        };
+        input = rest;
+    }
+}
+
+fn infer_delimiter(body: &str) -> char {
+    let tsv_cols = parse_records_limited(body, '\t', Some(1))
+        .first()
+        .map_or(0, Vec::len);
+    let csv_cols = parse_records_limited(body, ',', Some(1))
+        .first()
+        .map_or(0, Vec::len);
+    if csv_cols > tsv_cols { ',' } else { '\t' }
+}
+
 fn find_col(columns: &[String], aliases: &[&str]) -> Option<usize> {
     aliases
         .iter()
         .find_map(|alias| columns.iter().position(|col| col == alias))
 }
 
-fn parse_records(input: &str, delimiter: char) -> Vec<Vec<String>> {
+fn parse_records_limited(
+    input: &str,
+    delimiter: char,
+    max_rows: Option<usize>,
+) -> Vec<Vec<String>> {
     let mut rows = Vec::new();
     let mut current_row = Vec::new();
     let mut current_field = String::new();
@@ -147,6 +172,9 @@ fn parse_records(input: &str, delimiter: char) -> Vec<Vec<String>> {
             at_field_start = true;
         } else if matches!(ch, '\r' | '\n') {
             finish_row(&mut rows, &mut current_row, &mut current_field);
+            if max_rows.is_some_and(|cap| rows.len() >= cap) {
+                return rows;
+            }
             at_field_start = true;
         } else {
             current_field.push(ch);

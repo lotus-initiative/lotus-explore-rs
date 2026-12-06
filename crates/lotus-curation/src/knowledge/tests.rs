@@ -353,10 +353,10 @@ mod unit {
         assert_eq!(
             result.quickstatements,
             vec![
-                "Q218642|P233|\"CC(C(=O)O)N\"".to_string(),
+                "Q218642|P233|\"CC(C(=O)O)N\"|S887|Q123282952".to_string(),
                 "Q218642|P2017|\"C[C@@H](C(=O)O)N\"".to_string(),
-                "Q218642|P234|\"InChI=1S/C3H7NO2\"".to_string(),
-                "Q218642|P274|\"C₃H₇NO₂\"".to_string(),
+                "Q218642|P234|\"InChI=1S/C3H7NO2\"|S887|Q113907573".to_string(),
+                "Q218642|P274|\"C₃H₇NO₂\"|S887|Q113907573".to_string(),
             ]
         );
     }
@@ -1033,5 +1033,26 @@ mod networked {
             !line.contains('\n') && line.contains(r#"\" DEF GHI"#),
             "InChIKey QuickStatement must escape quotes and collapse pipes/newlines: {line}"
         );
+    }
+
+    #[tokio::test]
+    async fn lookup_rejects_malformed_taxon_and_reference_qids() {
+        let bad_taxon = r#"{"results":{"bindings":[{"taxon":{"value":"not-a-uri"}}]}}"#;
+        let http = Scripted::new(vec![(200, NOTHING_FOUND), (200, bad_taxon)]);
+        let err = look_up(&http, &row(), &key())
+            .await
+            .expect_err("malformed taxon URI must return Parse error");
+        assert!(matches!(err, CurationError::Parse(_)), "{err:?}");
+
+        let bad_ref = r#"{"results":{"bindings":[{"ref":{"value":"not-a-uri"}}]}}"#;
+        let http_ref = Scripted::new(vec![
+            (200, NOTHING_FOUND),
+            (200, TAXON_FOUND),
+            (200, bad_ref),
+        ]);
+        let err_ref = look_up(&http_ref, &row(), &key())
+            .await
+            .expect_err("malformed reference URI must return Parse error");
+        assert!(matches!(err_ref, CurationError::Parse(_)), "{err_ref:?}");
     }
 }
