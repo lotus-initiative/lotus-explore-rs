@@ -334,3 +334,34 @@ fn run_injects_wasm_preload_once_and_rejects_broken_bundles() {
     .expect("write no-preload index");
     assert!(run(no_preload.path()).is_err());
 }
+
+#[test]
+fn asset_prefix_stays_within_link_tag_and_unrelated_fetch_preload_does_not_skip() {
+    let dir = TempDir::new("bounded-link");
+    dir.asset(
+        "lotus-explore-rs-dxh1e.js",
+        "export default \"lotus-explore-rs-d1g2h3i4.wasm\";",
+    );
+    dir.asset("lotus-explore-rs-d1g2h3i4.wasm", "\0asm");
+    let html = concat!(
+        "<html><head>\n",
+        r#"  <link rel="preload" as="fetch" href="/other/data.json" crossorigin>"#,
+        "\n",
+        r#"  <link href="/app/./assets/lotus-explore-rs-dxh1e.js" rel="preload" as="script" crossorigin>"#,
+        "\n",
+        r#"  <link rel="stylesheet" href="/wrong/style.css">"#,
+        "\n",
+        r#"  <script type="module" async src="/app/./assets/lotus-explore-rs-dxh1e.js"></script>"#,
+        "\n</head></html>\n",
+    );
+    fs::write(dir.path().join("index.html"), html).expect("write index");
+    run(dir.path())
+        .expect("wasm preload injects even when fetch preload exists and href precedes rel");
+    let out = fs::read_to_string(dir.path().join("index.html")).expect("read");
+    assert!(
+        out.contains(
+            r#"type="application/wasm" href="/app/./assets/lotus-explore-rs-d1g2h3i4.wasm""#
+        ),
+        "got:\n{out}"
+    );
+}

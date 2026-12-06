@@ -8,6 +8,7 @@
 
 use std::env;
 use std::fs;
+use std::io::Read as _;
 use std::path::Path;
 
 use reqwest::blocking::Client;
@@ -126,6 +127,37 @@ pub fn read_json(client: &Client, url: &str) -> Result<Value, Box<dyn std::error
     Ok(serde_json::from_slice(&response.bytes()?)?)
 }
 
+const MAX_ASSET_BYTES: usize = 256 * 1024 * 1024;
+
+/// GET a URL, capped at `max_bytes`, rejecting empty or oversized responses.
+///
+/// # Errors
+/// Returns transport errors, non-2xx statuses, empty bodies, or bodies exceeding `max_bytes`.
+pub fn get_bytes_capped(
+    client: &Client,
+    url: &str,
+    max_bytes: usize,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let mut response = get(client, url)?;
+    if let Some(len) = response.content_length()
+        && len > max_bytes as u64
+    {
+        return Err(
+            format!("response for {url} ({len} bytes) exceeds {max_bytes} byte limit").into(),
+        );
+    }
+    let mut bytes = Vec::new();
+    let limit = (max_bytes as u64).saturating_add(1);
+    response.by_ref().take(limit).read_to_end(&mut bytes)?;
+    if bytes.len() > max_bytes {
+        return Err(format!("response for {url} exceeds {max_bytes} byte limit").into());
+    }
+    if bytes.is_empty() {
+        return Err(format!("empty response fetching {url}").into());
+    }
+    Ok(bytes)
+}
+
 /// GET a URL and write the body to `destination`, creating parent directories.
 ///
 /// An empty body is an error: it is how a captive portal or a truncated CDN
@@ -141,11 +173,7 @@ pub fn fetch_file(
     destination: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
     println!("Downloading {url} ...");
-    let response = get(client, url)?;
-    let bytes = response.bytes()?;
-    if bytes.is_empty() {
-        return Err(format!("empty response fetching {url}").into());
-    }
+    let bytes = get_bytes_capped(client, url, MAX_ASSET_BYTES)?;
     if let Some(parent) = destination.parent() {
         fs::create_dir_all(parent)?;
     }

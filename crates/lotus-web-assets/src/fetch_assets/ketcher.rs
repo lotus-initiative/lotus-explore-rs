@@ -69,6 +69,7 @@ fn is_unused_entry(name: &str) -> bool {
 /// anywhere on the machine.
 // 256 MiB
 const MAX_EXTRACTED_BYTES: u64 = 268_435_456;
+const MAX_ARCHIVE_ENTRIES: usize = 8_192;
 
 fn is_unsafe_entry_path(relative: &str) -> bool {
     let has_drive_prefix = relative.len() >= 2
@@ -145,7 +146,8 @@ impl Tally {
             dir.display()
         );
         if self.skipped_bytes > 0 {
-            let _ = writeln!(
+            out.push('\n');
+            let _ = write!(
                 out,
                 "  skipped {} bytes of unused entry bundles (closable/duo/popup)",
                 self.skipped_bytes
@@ -155,36 +157,61 @@ impl Tally {
     }
 }
 
-/// Where an archive entry lands under the destination, or `None` to skip it.
+/// Where an archive entry lands under the destination, or `Ok(None)` to skip it.
 ///
-/// Kept separate from the writing so the decision is testable without a zip.
-fn destination_for(name: &str, strip_prefix: Option<&str>) -> Option<String> {
-    if is_macos_junk(name) || is_unused_entry(name) {
-        return None;
+/// Checked before any `/` trimming or prefix stripping so an entry like `/etc/passwd`
+/// or `standalone/../escape` fails loudly instead of being normalized or skipped.
+fn destination_for(
+    name: &str,
+    strip_prefix: Option<&str>,
+) -> Result<Option<String>, Box<dyn std::error::Error>> {
+    if is_unsafe_entry_path(name) {
+        return Err(format!("unsafe archive entry path: {name:?}").into());
     }
-    let relative = strip_prefix
-        .and_then(|prefix| name.strip_prefix(prefix))
-        .unwrap_or(name);
-    let relative = relative.trim_start_matches('/');
-    (!is_unsafe_entry_path(relative)).then(|| relative.to_owned())
+    if is_macos_junk(name) || is_unused_entry(name) {
+        return Ok(None);
+    }
+    let relative = match strip_prefix {
+        Some(prefix) => {
+            let Some(tail) = name.strip_prefix(prefix) else {
+                return Err(format!("archive entry {name:?} missing prefix {prefix:?}").into());
+            };
+            tail.strip_prefix('/').unwrap_or(tail)
+        }
+        None => name,
+    };
+    if relative.is_empty() {
+        return Ok(None);
+    }
+    if is_unsafe_entry_path(relative) {
+        return Err(format!("unsafe archive entry path: {name:?}").into());
+    }
+    Ok(Some(relative.to_owned()))
 }
 
 /// Write every worthwhile entry of `archive` into `dest`.
 ///
 /// # Errors
 /// Returns the first filesystem or archive failure.
-fn extract(
-    archive: &mut ZipArchive<Cursor<Vec<u8>>>,
+fn extract<R: io::Read + io::Seek>(
+    archive: &mut ZipArchive<R>,
     dest: &Path,
 ) -> Result<Tally, Box<dyn std::error::Error>> {
     extract_with_limit(archive, dest, MAX_EXTRACTED_BYTES)
 }
 
-fn extract_with_limit(
-    archive: &mut ZipArchive<Cursor<Vec<u8>>>,
+fn extract_with_limit<R: io::Read + io::Seek>(
+    archive: &mut ZipArchive<R>,
     dest: &Path,
     max_bytes: u64,
 ) -> Result<Tally, Box<dyn std::error::Error>> {
+    if archive.len() > MAX_ARCHIVE_ENTRIES {
+        return Err(format!(
+            "archive has {} entries, exceeding limit of {MAX_ARCHIVE_ENTRIES}",
+            archive.len()
+        )
+        .into());
+    }
     // `ZipFile::name()` now surfaces name-decoding errors as a `Result`, so every
     // read of an entry's name is `?`-ed. Collecting names first keeps the
     // common-prefix pass separate from the write pass (zip 8 did the same two
@@ -203,13 +230,10 @@ fn extract_with_limit(
     for index in 0..archive.len() {
         let mut file = archive.by_index(index)?;
         let name = file.name()?;
-        if is_macos_junk(&name) || is_unused_entry(&name) {
+        let Some(relative) = destination_for(&name, strip_prefix.as_deref())? else {
             if is_unused_entry(&name) {
                 tally.record_skipped(file.size());
             }
-            continue;
-        }
-        let Some(relative) = destination_for(&name, strip_prefix.as_deref()) else {
             continue;
         };
 
@@ -247,6 +271,10 @@ pub struct KetcherTarget {
     pub url: Option<String>,
 }
 
+fn non_empty_setting(value: Option<String>) -> Option<String> {
+    value.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
+}
+
 impl KetcherTarget {
     /// Read the settings this binary is documented to honour.
     #[must_use]
@@ -254,7 +282,7 @@ impl KetcherTarget {
         Self {
             dir: std::path::PathBuf::from(setting("KETCHER_DIR", DEFAULT_DIR)),
             requested: setting("KETCHER_VERSION", "latest"),
-            url: std::env::var("KETCHER_URL").ok(),
+            url: non_empty_setting(std::env::var("KETCHER_URL").ok()),
         }
     }
 }
@@ -291,46 +319,54 @@ pub fn fetch_ketcher(
         return Ok(());
     }
     if target.dir.join("index.html").is_file() {
-        fs::remove_dir_all(&target.dir)?;
         println!("Updating Ketcher to v{version}");
     }
 
     let url = target.url.clone().unwrap_or_else(|| release_url(&version));
     println!("Downloading Ketcher v{version} from {url} ...");
-    let response = super::http::get(client, &url)?;
-    let bytes = response.bytes()?;
+    let max_zip = usize::try_from(MAX_EXTRACTED_BYTES).unwrap_or(usize::MAX);
+    let bytes = super::http::get_bytes_capped(client, &url, max_zip)?;
     println!("  downloaded {} bytes", bytes.len());
 
-    let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec()))?;
+    let mut archive = ZipArchive::new(Cursor::new(bytes))?;
     let tally = install(&mut archive, &target.dir)?;
     println!("{}", tally.summary(&target.dir));
     Ok(())
 }
 
-/// Unpack `archive` beside `dir`, then put it in `dir`'s place.
-///
-/// Extracting into `dir` itself meant a failure part way left the editor's
-/// `index.html` naming the version, and [`already_present`] then trusted the
-/// half-written tree on every later run. Here a failure leaves `dir` without an
-/// editor -- the old one is removed whether or not the new one arrives -- and
-/// the next run downloads again.
-fn install(
-    archive: &mut ZipArchive<Cursor<Vec<u8>>>,
+/// Unpack `archive` beside `dir`, then swap it atomically into `dir`'s place.
+fn install<R: io::Read + io::Seek>(
+    archive: &mut ZipArchive<R>,
     dir: &Path,
 ) -> Result<Tally, Box<dyn std::error::Error>> {
-    let mut staging = dir.as_os_str().to_owned();
-    staging.push(".partial");
-    let staging = std::path::PathBuf::from(staging);
+    let mut staging_os = dir.as_os_str().to_os_string();
+    staging_os.push(".partial");
+    let staging = std::path::PathBuf::from(staging_os);
+    let mut backup_os = dir.as_os_str().to_os_string();
+    backup_os.push(".old");
+    let backup = std::path::PathBuf::from(backup_os);
     if staging.exists() {
         fs::remove_dir_all(&staging)?;
     }
-    if dir.exists() {
-        fs::remove_dir_all(dir)?;
+    if backup.exists() {
+        fs::remove_dir_all(&backup)?;
     }
     fs::create_dir_all(&staging)?;
     match extract(archive, &staging) {
         Ok(tally) => {
-            fs::rename(&staging, dir)?;
+            if dir.exists() {
+                fs::rename(dir, &backup)?;
+            }
+            if let Err(err) = fs::rename(&staging, dir) {
+                if backup.exists() {
+                    let _ = fs::rename(&backup, dir);
+                }
+                let _ = fs::remove_dir_all(&staging);
+                return Err(err.into());
+            }
+            if backup.exists() {
+                let _ = fs::remove_dir_all(&backup);
+            }
             Ok(tally)
         }
         Err(e) => {

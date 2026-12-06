@@ -113,13 +113,18 @@ impl VendoredAsset {
             return Ok(());
         }
 
-        // Only this asset's own directory goes, so a stale Citation.js never
-        // costs a re-download of RDKit and vice versa.
+        // Stage into a sibling directory so an interrupted fetch leaves the
+        // existing tree intact.
         let dir = root.join(self.dir);
-        if dir.exists() {
-            fs::remove_dir_all(&dir)?;
+        let staging = root.join(format!(".{}.partial", self.dir));
+        let backup = root.join(format!(".{}.old", self.dir));
+        if staging.exists() {
+            fs::remove_dir_all(&staging)?;
         }
-        fs::create_dir_all(&dir)?;
+        if backup.exists() {
+            fs::remove_dir_all(&backup)?;
+        }
+        fs::create_dir_all(&staging)?;
         println!(
             "↓ {} {} is not cached — fetching {} files into {}/{}",
             self.name,
@@ -129,7 +134,23 @@ impl VendoredAsset {
             self.dir
         );
         for (url, relative_path) in &self.files {
-            fetch_file(client, url, &dir.join(relative_path))?;
+            if let Err(err) = fetch_file(client, url, &staging.join(relative_path)) {
+                let _ = fs::remove_dir_all(&staging);
+                return Err(err);
+            }
+        }
+        if dir.exists() {
+            fs::rename(&dir, &backup)?;
+        }
+        if let Err(err) = fs::rename(&staging, &dir) {
+            if backup.exists() {
+                let _ = fs::rename(&backup, &dir);
+            }
+            let _ = fs::remove_dir_all(&staging);
+            return Err(err.into());
+        }
+        if backup.exists() {
+            let _ = fs::remove_dir_all(&backup);
         }
 
         state.insert(self.state_key.to_owned(), self.version.clone());
@@ -215,7 +236,11 @@ fn write_state(path: &Path, state: &BTreeMap<String, String>) -> io::Result<()> 
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(path, render_state(state))
+    let mut tmp = path.as_os_str().to_os_string();
+    tmp.push(".partial");
+    let tmp = PathBuf::from(tmp);
+    fs::write(&tmp, render_state(state))?;
+    fs::rename(&tmp, path)
 }
 
 /// Where to put the vendored curation assets and resolve their versions from.

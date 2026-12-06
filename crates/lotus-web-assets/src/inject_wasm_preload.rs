@@ -22,7 +22,7 @@ const GLUE_PRELOAD: &str = "rel=\"preload\" as=\"script\"";
 /// Fallback anchor, for a bundle built without dx's own preload.
 const MODULE_SCRIPT: &str = "<script type=\"module\"";
 /// Marker for a link this tool already added.
-const WASM_PRELOAD_MARKER: &str = "as=\"fetch\"";
+const WASM_PRELOAD_MARKER: &str = "type=\"application/wasm\"";
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = env::args().skip(1);
@@ -205,15 +205,23 @@ fn module_script_name(html: &str) -> Option<String> {
 
 /// The `…/assets/` prefix dx wrote, so the injected link honours `--base-path`.
 fn asset_prefix(html: &str) -> Option<String> {
-    let at = html.find(GLUE_PRELOAD)?;
-    let rest = &html[at..];
-    let href_at = rest.find("href=\"")? + "href=\"".len();
-    let href = &rest[href_at..];
-    let end = href.find('"')?;
-    let href = &href[..end];
-    // Everything up to and including the slash before the file name. dx emits
-    // `/./assets/…`, so keeping the slash here is what carries the base path.
-    href.rfind('/').map(|slash| href[..=slash].to_owned())
+    let mut rest = html;
+    while let Some(link_start) = rest.find("<link") {
+        let after = &rest[link_start..];
+        let tag_end = after.find('>')?;
+        let tag = &after[..tag_end];
+        if tag.contains(GLUE_PRELOAD) {
+            let href_at = tag.find("href=\"")? + "href=\"".len();
+            let href = &tag[href_at..];
+            let end = href.find('"')?;
+            let href = &href[..end];
+            // Everything up to and including the slash before the file name. dx emits
+            // `/./assets/…`, so keeping the slash here is what carries the base path.
+            return href.rfind('/').map(|slash| href[..=slash].to_owned());
+        }
+        rest = &after[tag_end + 1..];
+    }
+    None
 }
 
 #[cfg(test)]
