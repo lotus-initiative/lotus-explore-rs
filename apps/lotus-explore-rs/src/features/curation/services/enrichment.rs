@@ -23,7 +23,7 @@ use lotus_curation::{
 };
 use lotus_model::normalize_doi;
 use new_compound::create_new;
-pub(super) use row_context::convert_structure;
+pub(super) use row_context::{Converted, convert_structure};
 use row_context::{Row, revised_result_row};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -33,7 +33,6 @@ use self::{
     dependencies::resolve_or_create_reference,
     existing::{missing_statements, occurrence_statement},
     new_compound::build_new_compound_row,
-    row_context::Converted,
 };
 #[cfg(test)]
 use super::curation_note_missing_doi;
@@ -46,11 +45,16 @@ fn pending_messages<'a>(row: &'a Row<'_>) -> &'a [String] {
 }
 
 /// Curation for one row, reporting errors in-band as a failed [`CurationResultRow`].
+#[expect(
+    clippy::too_many_arguments,
+    reason = "injects repository plus shared per-run prefetch maps and cache"
+)]
 pub async fn curate_single_row(
     locale: Locale,
     input: CurationInputRow,
     repository: Arc<dyn CurationKnowledgeRepository>,
     prefetched_compounds: Arc<HashMap<String, WikidataCompound>>,
+    prefetched_structures: Arc<HashMap<String, Converted>>,
     prefetched_taxa: Arc<HashMap<String, String>>,
     prefetched_references: Arc<HashMap<String, String>>,
     occurrence_ask_cache: Arc<Mutex<OccurrenceAskCache>>,
@@ -60,6 +64,7 @@ pub async fn curate_single_row(
         &input,
         repository.as_ref(),
         prefetched_compounds.as_ref(),
+        prefetched_structures.as_ref(),
         prefetched_taxa.as_ref(),
         prefetched_references.as_ref(),
         occurrence_ask_cache.as_ref(),
@@ -82,16 +87,24 @@ pub async fn curate_single_row(
     })
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "receives shared per-run prefetch maps and repository handles"
+)]
 async fn enrich_and_generate(
     locale: Locale,
     input: &CurationInputRow,
     repository: &dyn CurationKnowledgeRepository,
     prefetched_compounds: &HashMap<String, WikidataCompound>,
+    prefetched_structures: &HashMap<String, Converted>,
     prefetched_taxa: &HashMap<String, String>,
     prefetched_references: &HashMap<String, String>,
     occurrence_ask_cache: &Mutex<OccurrenceAskCache>,
 ) -> Result<CurationResultRow, CurationError> {
-    let structure = convert_structure(&input.smiles).await?;
+    let structure = match prefetched_structures.get(input.smiles.trim()) {
+        Some(converted) => converted.clone(),
+        None => convert_structure(&input.smiles).await?,
+    };
     let normalized_doi = input.doi.as_deref().and_then(normalize_doi);
     let existing = prefetched_compounds.get(&structure.inchikey).cloned();
 

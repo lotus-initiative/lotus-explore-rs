@@ -18,6 +18,7 @@
     reason = "drives ?Send CurationKnowledgeRepository futures and WebView document::eval calls"
 )]
 
+use super::enrichment::Converted;
 use super::occurrence_cache::{OccurrenceAskCache, record_pairs_cached, record_triples_cached};
 use crate::features::curation::repositories::CurationKnowledgeRepository;
 use lotus_curation::{CurationError, CurationInputRow, WikidataCompound};
@@ -50,27 +51,39 @@ impl Asked {
                 .existing_occurrences(&self.pairs)
                 .await
                 .map_err(|e| annotate(&e, "occurrence lookup"))?;
-            for pair in &self.pairs {
-                record_pairs_cached(cache, [pair.clone()], existing.contains(pair));
-            }
+            let (found, missing): (Vec<_>, Vec<_>) =
+                self.pairs.into_iter().partition(|p| existing.contains(p));
+            record_pairs_cached(cache, found, true);
+            record_pairs_cached(cache, missing, false);
         }
         if !self.triples.is_empty() {
             let existing = repository
                 .existing_occurrences_with_ref(&self.triples)
                 .await
                 .map_err(|e| annotate(&e, "occurrence-with-reference lookup"))?;
-            for triple in &self.triples {
-                record_triples_cached(cache, [triple.clone()], existing.contains(triple));
-            }
+            let (found, missing): (Vec<_>, Vec<_>) =
+                self.triples.into_iter().partition(|t| existing.contains(t));
+            record_triples_cached(cache, found, true);
+            record_triples_cached(cache, missing, false);
         }
         Ok(())
     }
 }
 
-/// Name the phase in the error, because "the query failed" is useless to somebody
-/// looking at a five-query run and wondering which one it was.
+/// Name the phase while preserving the [`CurationError`] classification.
 fn annotate(error: &CurationError, phase: &str) -> CurationError {
-    CurationError::Http(format!("{phase}: {error}"))
+    match error {
+        CurationError::InvalidInput(msg) => CurationError::InvalidInput(format!("{phase}: {msg}")),
+        CurationError::MissingTsvColumn(col) => CurationError::MissingTsvColumn(col),
+        CurationError::Http(msg) => CurationError::Http(format!("{phase}: {msg}")),
+        CurationError::Parse(msg) => CurationError::Parse(format!("{phase}: {msg}")),
+    }
+}
+
+/// Converted structures and existing compounds resolved across the curation batch.
+pub struct PrefetchedKnowledge {
+    pub compounds: HashMap<String, WikidataCompound>,
+    pub structures: HashMap<String, Converted>,
 }
 
 /// One row, reduced to what Wikidata is asked about it.
@@ -99,26 +112,37 @@ pub async fn prefetch_knowledge(
     taxa: &HashMap<String, String>,
     references: &HashMap<String, String>,
     cache: &Mutex<OccurrenceAskCache>,
-) -> Result<HashMap<String, WikidataCompound>, CurationError> {
-    let keys = row_keys(rows).await;
-    prefetch_for_keys(&keys, repository, taxa, references, cache).await
+) -> Result<PrefetchedKnowledge, CurationError> {
+    let (keys, structures) = row_keys(rows).await;
+    let compounds = prefetch_for_keys(&keys, repository, taxa, references, cache).await?;
+    Ok(PrefetchedKnowledge {
+        compounds,
+        structures,
+    })
 }
 
-/// Convert every row's structure, which is the only part that needs a runtime.
-async fn row_keys(rows: &[CurationInputRow]) -> Vec<RowKeys<'_>> {
+/// Convert every row's unique SMILES once and project lightweight keys for Wikidata queries.
+async fn row_keys(rows: &[CurationInputRow]) -> (Vec<RowKeys<'_>>, HashMap<String, Converted>) {
     let mut keys = Vec::with_capacity(rows.len());
+    let mut structures: HashMap<String, Converted> = HashMap::new();
     for row in rows {
-        let inchikey = super::enrichment::convert_structure(&row.smiles)
-            .await
-            .ok()
-            .map(|structure| structure.inchikey);
+        let trimmed = row.smiles.trim();
+        let inchikey = if let Some(cached) = structures.get(trimmed) {
+            Some(cached.inchikey.clone())
+        } else if let Ok(converted) = super::enrichment::convert_structure(&row.smiles).await {
+            let key = converted.inchikey.clone();
+            structures.insert(trimmed.to_owned(), converted);
+            Some(key)
+        } else {
+            None
+        };
         keys.push(RowKeys {
             inchikey,
             taxon: row.taxon.as_deref(),
             doi: row.doi.as_deref(),
         });
     }
-    keys
+    (keys, structures)
 }
 
 /// The whole prefetch, over keys rather than rows.
@@ -187,12 +211,12 @@ fn collect_asks(
         else {
             continue;
         };
-        let reference = row
-            .doi
-            .and_then(normalize_doi)
-            .and_then(|doi| references.get(&doi));
-
-        if let Some(reference) = reference {
+        if let Some(doi) = row.doi.and_then(normalize_doi) {
+            // If the DOI is unresolved, `reference_is_pending` defers P703 to pass 2
+            // and the row loop will never query `(compound, taxon)`.
+            let Some(reference) = references.get(&doi) else {
+                continue;
+            };
             let triple = (compound.qid.clone(), taxon.clone(), reference.clone());
             if seen_triples.insert(triple.clone()) {
                 asked.triples.push(triple);

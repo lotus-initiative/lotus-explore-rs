@@ -90,6 +90,8 @@ pub enum Cached {
     Unknown,
 }
 
+const MAX_CACHE_ENTRIES: usize = 512;
+
 type Cache = HashMap<String, Cached>;
 
 thread_local! {
@@ -137,7 +139,11 @@ pub fn store(input: &str, resolution: Option<CachedCompound>) {
     }
     let entry = resolution.map_or(Cached::Unresolved, |c| Cached::Resolved(Box::new(c)));
     CACHE.with(|cache| {
-        cache.borrow_mut().insert(key.into_owned(), entry);
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= MAX_CACHE_ENTRIES && !cache.contains_key(key.as_ref()) {
+            cache.clear();
+        }
+        cache.insert(key.into_owned(), entry);
     });
 }
 

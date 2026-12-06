@@ -35,17 +35,29 @@ impl ResultsExecutionPlan {
     }
 
     pub(super) fn into_download_only_outcome(self) -> SearchOutcome {
-        self.into_outcome(FetchResult::empty())
+        let query = if is_wdqs_fallback_used() {
+            crate::sparql::wdqs_download_query(&self.execution_query).1
+        } else {
+            self.execution_query.clone()
+        };
+        self.into_outcome(FetchResult::empty(), query)
     }
 
     pub(super) fn into_interactive_outcome(self, fetch_result: FetchResult) -> SearchOutcome {
-        self.into_outcome(fetch_result)
+        let query = if is_wdqs_fallback_used() {
+            crate::repositories::hybrid::get_wdqs_transformed_query()
+                .unwrap_or_else(|| self.execution_query.clone())
+        } else {
+            self.execution_query.clone()
+        };
+        self.into_outcome(fetch_result, query)
     }
 
     /// The endpoint, warnings and display query are a function of the fallback state
-    /// alone, so the two outcomes differ only in what was fetched: a download-only
-    /// search fetched nothing, which is `FetchResult::empty`.
-    fn into_outcome(self, fetch_result: FetchResult) -> SearchOutcome {
+    /// alone, so the two outcomes differ only in what was fetched and which query was
+    /// executed: a download-only search must never return an earlier lookup query from
+    /// taxon/structure/reference resolution.
+    fn into_outcome(self, fetch_result: FetchResult, query: String) -> SearchOutcome {
         let endpoint = if is_wdqs_fallback_used() {
             SparqlEndpoint::Wdqs
         } else {
@@ -59,8 +71,6 @@ impl ResultsExecutionPlan {
         if is_wdqs_fallback_used() {
             warnings.push(lotus_explore_core::explore::error::LookupNotice::WdqsFallback);
         }
-        let query = crate::repositories::hybrid::get_wdqs_transformed_query()
-            .unwrap_or_else(|| self.execution_query.clone());
 
         SearchOutcome {
             set: fetch_result.set,

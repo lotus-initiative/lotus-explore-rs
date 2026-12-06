@@ -13,6 +13,7 @@ use lotus_curation::{
 };
 
 /// Everything both outcomes need from the row, resolved once.
+#[derive(Clone)]
 pub struct Converted {
     pub canonical_smiles: String,
     pub isomeric_smiles: String,

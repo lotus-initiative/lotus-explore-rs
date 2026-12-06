@@ -8,7 +8,7 @@ use lotus_model::{TaxonMatch, TaxonNameSource};
 /// How many candidates the ambiguity notice lists before it truncates.
 const MAX_LISTED_CANDIDATES: usize = 4;
 
-fn eq_casefold(a: &str, b: &str) -> bool {
+pub(super) fn eq_casefold(a: &str, b: &str) -> bool {
     if a.is_ascii() && b.is_ascii() {
         return a.eq_ignore_ascii_case(b);
     }

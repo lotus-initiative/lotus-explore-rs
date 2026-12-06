@@ -104,3 +104,17 @@ fn an_ambiguous_resolution_reproduces_the_same_notice_on_every_read() {
         Some([LookupNotice::AmbiguousTaxon { .. }])
     ));
 }
+
+#[test]
+fn taxon_caches_stay_bounded() {
+    clear();
+    for i in 0..=MAX_CACHE_ENTRIES {
+        let name = format!("Taxon-{i}");
+        store(&name, &resolved(&format!("Q{i}"), &name));
+        record_unresolved(&format!("Missing-{i}"));
+        record_no_scientific_match(&format!("NoSci-{i}"));
+    }
+    CACHE.with(|c| assert!(c.borrow().len() <= MAX_CACHE_ENTRIES));
+    UNRESOLVED.with(|c| assert!(c.borrow().len() <= MAX_CACHE_ENTRIES));
+    NO_SCIENTIFIC.with(|c| assert!(c.borrow().len() <= MAX_CACHE_ENTRIES));
+}

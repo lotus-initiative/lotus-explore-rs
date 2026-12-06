@@ -50,9 +50,9 @@ fn a_missing_taxon_defers_the_statement() {
         row_has_doi: true,
     };
     assert_eq!(
-        resolved.statement_for("Q9").as_deref(),
-        Some("Q9|P703|[NEW_TAXON_QID]"),
-        "the placeholder is filled in on the next pass"
+        resolved.statement_for("Q9"),
+        None,
+        "unresolved taxa must defer P703 to pass 2 rather than emit an invalid QID placeholder"
     );
 }
 

@@ -60,6 +60,19 @@ impl ProgressThrottle {
         Some(rows)
     }
 
+    /// Record EOF progress `rows` and return the final count if not yet reported.
+    #[must_use]
+    pub fn flush_final(&mut self, rows: usize) -> Option<usize> {
+        self.last_seen = Some(self.last_seen.map_or(rows, |prev| prev.max(rows)));
+        let latest = self.last_seen?;
+        if self.reported == Some(latest) {
+            None
+        } else {
+            self.reported = Some(latest);
+            Some(latest)
+        }
+    }
+
     /// The count to show when the body has finished.
     ///
     /// Separate from [`Self::offer`] because the last chunk is as likely to fall short

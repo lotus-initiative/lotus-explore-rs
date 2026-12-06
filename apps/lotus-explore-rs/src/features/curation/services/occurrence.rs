@@ -33,20 +33,17 @@ impl Resolved<'_> {
 
     /// The `P703` line for a compound that already exists, keyed on `qid`.
     ///
-    /// `None` means the statement has to wait for the reference item.
+    /// `None` means the statement is deferred until both the taxon (when named)
+    /// and any DOI reference exist in Wikidata.
     pub(crate) fn statement_for(&self, qid: &str) -> Option<String> {
         if self.reference_is_pending() {
             return None;
         }
-        Some(match (self.taxon_qid, self.reference_qid) {
-            (Some(taxon), Some(reference)) => {
-                format!("{qid}|{WD_OCCURS_IN_TAXON_PROP}|{taxon}|S248|{reference}")
-            }
-            (Some(taxon), None) => format!("{qid}|{WD_OCCURS_IN_TAXON_PROP}|{taxon}"),
-            // No taxon resolved: the dependency block creates it, so the
-            // statement that names it is written on the next pass.
-            (None, _) => format!("{qid}|{WD_OCCURS_IN_TAXON_PROP}|[NEW_TAXON_QID]"),
-        })
+        let taxon = self.taxon_qid?;
+        Some(self.reference_qid.map_or_else(
+            || format!("{qid}|{WD_OCCURS_IN_TAXON_PROP}|{taxon}"),
+            |reference| format!("{qid}|{WD_OCCURS_IN_TAXON_PROP}|{taxon}|S248|{reference}"),
+        ))
     }
 
     /// The `P703` line for a compound being created, written against `LAST`.

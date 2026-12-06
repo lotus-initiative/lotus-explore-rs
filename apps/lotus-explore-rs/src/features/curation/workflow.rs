@@ -19,14 +19,7 @@ use lotus_curation::{
 use std::collections::HashMap;
 use std::sync::Arc;
 
-pub struct RunCurationOutcome {
-    pub result_rows: Arc<[CurationResultRow]>,
-    pub quickstatements: QuickStatementsBundle,
-    pub awaiting_second_pass: bool,
-    pub status_message: String,
-}
-
-pub struct SecondPassOutcome {
+pub struct CurationOutcome {
     pub result_rows: Arc<[CurationResultRow]>,
     pub quickstatements: QuickStatementsBundle,
     pub awaiting_second_pass: bool,
@@ -55,7 +48,7 @@ pub fn format_curation_error_typed(locale: Locale, err: &CurationError) -> Strin
 pub async fn run_curation(
     locale: Locale,
     snapshot: Vec<CurationInputRow>,
-) -> Result<RunCurationOutcome, CurationError> {
+) -> Result<CurationOutcome, CurationError> {
     let (curated_rows, quickstatements) = curate_rows(locale, snapshot).await?;
     let pending_count = curated_rows
         .iter()
@@ -68,7 +61,7 @@ pub async fn run_curation(
         msg_done_review_copy(locale)
     };
 
-    Ok(RunCurationOutcome {
+    Ok(CurationOutcome {
         awaiting_second_pass: !quickstatements.dependencies.is_empty(),
         result_rows: Arc::from(curated_rows.into_boxed_slice()),
         quickstatements,
@@ -87,7 +80,7 @@ pub fn apply_second_pass(
     locale: Locale,
     previous_rows: &[CurationResultRow],
     updated_rows: Vec<CurationResultRow>,
-) -> SecondPassOutcome {
+) -> CurationOutcome {
     let mut by_key = updated_rows
         .into_iter()
         .map(|row| (row_uniqueness_key(&row.input), row))
@@ -115,7 +108,7 @@ pub fn apply_second_pass(
         msg_second_pass_done(locale).into()
     };
 
-    SecondPassOutcome {
+    CurationOutcome {
         result_rows: Arc::from(merged_rows.into_boxed_slice()),
         quickstatements,
         awaiting_second_pass,

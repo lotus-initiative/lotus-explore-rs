@@ -67,6 +67,14 @@ impl SearchTaskController {
             telemetry::search_inflight_cancelled();
         }
     }
+
+    pub fn cancel_in_flight(&self) {
+        *self.active.borrow_mut() = None;
+        if let Some(prev) = self.in_flight.borrow_mut().take() {
+            prev.cancel();
+            telemetry::search_inflight_cancelled();
+        }
+    }
 }
 
 #[cfg(test)]

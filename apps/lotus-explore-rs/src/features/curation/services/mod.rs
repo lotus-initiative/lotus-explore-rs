@@ -61,20 +61,13 @@ where
 
     match result {
         Ok(response) => Ok(response),
-        Err(error) if should_fallback_to_wdqs(&error) => {
+        Err(error) if error.is_endpoint_unavailable() => {
             log::warn!("event=curation_sparql phase=fallback reason=qlever_unavailable");
             let (endpoint, fallback_query) = wdqs_download_query(query);
             execute(&fallback_query, endpoint, format).await
         }
         Err(error) => Err(error),
     }
-}
-
-const fn should_fallback_to_wdqs(error: &FetchError) -> bool {
-    matches!(
-        error,
-        FetchError::Http { status: 502, .. } | FetchError::Network(_)
-    )
 }
 
 #[cfg(test)]
