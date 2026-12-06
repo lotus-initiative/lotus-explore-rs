@@ -2,7 +2,13 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
 // Two builds share this crate: the browser WASM client and the native test build.
-#![cfg_attr(target_arch = "wasm32", allow(clippy::future_not_send))]
+#![cfg_attr(
+    target_arch = "wasm32",
+    allow(
+        clippy::future_not_send,
+        reason = "wasm32 browser futures, web-sys handles, and Dioxus signals are single-threaded and !Send"
+    )
+)]
 #![cfg_attr(
     not(target_arch = "wasm32"),
     allow(
@@ -18,7 +24,6 @@
     clippy::empty_enums,
     reason = "Dioxus's `Props` derive emits an empty enum for every `#[component]`; clippy 1.100 reports it at each call site"
 )]
-#![cfg_attr(test, allow(dead_code))]
 //! `lotus-explore-rs` — LOTUS Explorer browser client.
 
 // Dioxus components are PascalCase by convention, so every `#[component]` fn in

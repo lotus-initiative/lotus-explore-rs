@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
-#![allow(clippy::expect_used, clippy::float_cmp)]
+#![allow(clippy::expect_used)]
 
 use super::*;
 use lotus_model::{ElementState, SearchCriteria, SmilesSearchType};

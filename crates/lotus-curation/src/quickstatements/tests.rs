@@ -2,8 +2,6 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `quickstatements`, in their own file.
 
-#![allow(clippy::needless_raw_string_hashes)]
-
 use super::*;
 use crate::{CurationInputRow, CurationStatus};
 
@@ -318,7 +316,7 @@ fn the_redirect_note_joins_an_existing_note() {
 fn quickstatements_statements_preserve_smiles_and_escape_delimiters() {
     // SMILES with backslashes (stereochemistry) must NOT be double-escaped
     // See https://www.wikidata.org/wiki/Q140985706
-    let smiles = r#"C/C(=C\CC/C=C(\C)CC/C=C(\C)CCC(=O)O)CC/C=C(\C)CCC(=O)O"#;
+    let smiles = r"C/C(=C\CC/C=C(\C)CC/C=C(\C)CCC(=O)O)CC/C=C(\C)CCC(=O)O";
     assert_eq!(
         qs_canonical_smiles_statement("LAST", smiles, false),
         format!(r#"LAST|P233|"{smiles}""#),

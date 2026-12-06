@@ -8,8 +8,6 @@
 //! "Must be called from inside a Dioxus runtime", which is a fact about Dioxus
 //! rather than about this code and so belongs here rather than in each test.
 
-#![allow(clippy::expect_used)]
-
 use super::*;
 use crate::clock::current_year;
 

@@ -2,8 +2,6 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `entity_group`, in their own file.
 
-#![allow(clippy::expect_used)]
-
 use super::*;
 use crate::i18n::Locale;
 

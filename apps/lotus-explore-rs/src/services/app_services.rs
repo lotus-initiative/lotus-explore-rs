@@ -18,6 +18,10 @@ pub struct AppServices {
 
 impl AppServices {
     /// Create a new services container with all dependencies initialized.
+    #[cfg_attr(
+        all(test, not(target_arch = "wasm32")),
+        expect(dead_code, reason = "called from AppShell startup on wasm32")
+    )]
     pub const fn new() -> Self {
         Self {
             repo: HybridRepository,

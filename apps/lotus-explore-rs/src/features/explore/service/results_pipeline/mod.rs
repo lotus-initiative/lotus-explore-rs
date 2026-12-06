@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-// The search future is not `Send`: `on_phase` is a closure over a Dioxus
-// `Signal`, which is a `RefCell`. See the full explanation in
-// `features/explore/executor.rs`, which is the same cause reached from here.
+// Generic `R: AppRepository` trait futures and `Fn` progress callbacks lack `Send`/`Sync` bounds.
 #![expect(
     clippy::future_not_send,
-    reason = "`on_phase` captures a Dioxus `Signal`, which is a `RefCell` and not `Sync`"
+    reason = "generic R: AppRepository trait futures and phase/progress callbacks are not Send/Sync across .await"
 )]
 //! SPARQL-side results pipeline: the non-API execution path, after strategy
 //! selection.

@@ -8,7 +8,7 @@
 //! back to being reported as an untranslated parse error, which is the bug this
 //! exists to fix. The first test here fails in that case, on purpose.
 
-#![allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use super::{NOTICE_CLAUSE, REASON_CLOSE, REASON_OPEN, Reason, truncation_reason};
 

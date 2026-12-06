@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `faq_guide`, in their own file.
 
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(clippy::panic)]
 
 use super::{FaqBlock, Labels, SECTIONS, untranslated_notice};
 use crate::i18n::{Locale, TextKey, t};

@@ -7,7 +7,7 @@
 //! bare DOI is required, without complaining. Most of what follows exists to
 //! catch exactly those.
 
-#![allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use super::*;
 use crate::profile::check;

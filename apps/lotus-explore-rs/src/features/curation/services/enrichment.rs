@@ -4,7 +4,7 @@
 
 #![expect(
     clippy::future_not_send,
-    reason = "Dioxus curation pipelines capture Signal handles via async trait futures"
+    reason = "drives ?Send CurationKnowledgeRepository futures and WebView document::eval calls"
 )]
 
 mod dependencies;

@@ -2,8 +2,6 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `filters`, in their own file.
 
-#![allow(clippy::expect_used)]
-
 use super::*;
 use lotus_model::{ColumnarResultSet, CompoundEntry};
 use std::sync::Arc;

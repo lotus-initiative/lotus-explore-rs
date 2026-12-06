@@ -5,7 +5,7 @@
 //! *and* when a search-and-replace left a name in a comment. The rule is written
 //! out at length in `form_sections::field_examples`.
 
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(clippy::panic)]
 
 use super::*;
 use crate::features::explore::interactions::ExploreInteractions;

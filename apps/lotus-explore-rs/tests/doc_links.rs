@@ -10,7 +10,10 @@
 //! else's to answer for, and checking it would make `cargo test` depend on the
 //! network, which this workspace otherwise does not.
 
-#![allow(unused_crate_dependencies)]
+#![allow(
+    unused_crate_dependencies,
+    reason = "integration test links the app crate dependencies without importing every crate directly"
+)]
 
 use std::path::{Path, PathBuf};
 

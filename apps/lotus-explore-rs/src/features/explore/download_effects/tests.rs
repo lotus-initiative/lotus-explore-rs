@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
-#![allow(clippy::uninlined_format_args)]
 #![allow(clippy::panic)]
 
 use super::dispatch::{DispatchPhase, classify_dispatch_phase};
@@ -97,7 +96,7 @@ fn dispatch_phase_ready_when_all_preconditions_met() {
         assert_eq!(format, ExportFormat::Json);
         assert!(has_fetched_rows);
     } else {
-        panic!("expected Ready phase, got {:?}", phase);
+        panic!("expected Ready phase, got {phase:?}");
     }
 }
 

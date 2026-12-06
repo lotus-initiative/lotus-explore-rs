@@ -11,7 +11,6 @@
 // is the failure it is reporting, and the lint exists to keep library code
 // free of panics on external input.
 #![allow(clippy::expect_used, clippy::indexing_slicing)]
-#![allow(clippy::format_collect)]
 
 use super::*;
 use lotus_model::WIKIDATA_STATEMENT_BASE;
@@ -128,10 +127,13 @@ fn a_duplicate_triple_is_kept_but_counted_once_each_way() {
 
 #[test]
 fn capping_hides_rows_but_not_counts() {
+    use std::fmt::Write as _;
+
     // Five distinct compounds, so the cap hides rows rather than duplicates.
-    let rows: String = (1..=5)
-        .map(|i| format!("Q{i},L,IK,CC=CC,,78.0,C6H6,Q10,T,Q100,T,10.1/a,2021,\n"))
-        .collect();
+    let mut rows = String::new();
+    for i in 1..=5 {
+        let _ = writeln!(rows, "Q{i},L,IK,CC=CC,,78.0,C6H6,Q10,T,Q100,T,10.1/a,2021,");
+    }
     let (kept, stats, capped) = parse_compounds_csv_capped(&csv(&rows), 2).expect("valid CSV");
     assert_eq!(kept.len(), 2);
     assert!(

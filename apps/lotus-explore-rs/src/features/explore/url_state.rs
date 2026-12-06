@@ -21,6 +21,10 @@ pub struct InitialUrlState {
 
 /// Parse the URL with the clock the adapter owns, keeping the app-facing
 /// signature free of the year argument the core requires.
+#[cfg_attr(
+    all(test, not(target_arch = "wasm32")),
+    expect(dead_code, reason = "called from AppShell startup on wasm32")
+)]
 pub fn parse_criteria_from_params(params: &QueryParams) -> SearchCriteria {
     parse_criteria_with_year(params, crate::clock::current_year())
 }
@@ -60,6 +64,10 @@ pub fn network_query_params(
     )
 }
 
+#[cfg_attr(
+    all(test, not(target_arch = "wasm32")),
+    expect(dead_code, reason = "called from AppShell startup on wasm32")
+)]
 pub fn initial_url_state() -> InitialUrlState {
     let params = read_url_query_params();
     InitialUrlState {

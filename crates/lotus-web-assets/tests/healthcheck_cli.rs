@@ -17,9 +17,7 @@
     reason = "all three binaries in this crate share one dependency list, so this test is linked against the other two's"
 )]
 #![allow(
-    clippy::unwrap_used,
     clippy::expect_used,
-    clippy::panic,
     reason = "a test that fails to bind a loopback port or spawn the binary cannot report anything else"
 )]
 

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `resolve_structure`, in their own file.
 
-#![allow(clippy::expect_used, clippy::unwrap_used)]
+#![allow(clippy::expect_used)]
 // `LotusRepository` is an async-fn-in-trait, so the stub's two required
 // methods must be `async fn`; a canned response has nothing to await, and the
 // lint cannot tell the trait signature apart from a choice in the body.

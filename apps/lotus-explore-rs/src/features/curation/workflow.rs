@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-// The search future is not `Send`: `on_phase` is a closure over a Dioxus
-// `Signal`, which is a `RefCell`. See the full explanation in
-// `features/explore/executor.rs`, which is the same cause reached from here.
+// Awaits `curate_rows`, which drives `?Send` `CurationKnowledgeRepository` futures
+// and WebView `document::eval` calls across `.await`.
 #![expect(
     clippy::future_not_send,
-    reason = "`on_phase` captures a Dioxus `Signal`, which is a `RefCell` and not `Sync`"
+    reason = "awaits curate_rows driving ?Send CurationKnowledgeRepository futures and WebView document::eval calls"
 )]
 
 use crate::curation::curate_rows;

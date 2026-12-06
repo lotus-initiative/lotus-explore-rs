@@ -9,12 +9,7 @@
 
 // The panic lints keep library code from panicking on bad input. A test that
 // fails on a bad fixture is reporting a failure, not panicking on input.
-#![allow(
-    clippy::panic,
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::indexing_slicing
-)]
+#![allow(clippy::panic, clippy::expect_used, clippy::indexing_slicing)]
 
 use super::{
     DEFAULT_WEB_PUBLIC_DIR, asset_prefix, find_wasm_module, insert_after_anchor,

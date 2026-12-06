@@ -10,7 +10,6 @@
 #![allow(
     clippy::expect_used,
     clippy::indexing_slicing,
-    clippy::panic,
     reason = "a test that fails on a bad fixture is reporting, not panicking"
 )]
 use lotus_model::ElementState;
