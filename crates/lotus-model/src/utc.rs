@@ -71,25 +71,28 @@ impl UtcDateTime {
     /// Formats this timestamp as `YYYY-MM-DDTHH:MM:SSZ`.
     #[must_use]
     pub fn format_iso_utc(self) -> String {
+        let year = format_year(self.year);
         format!(
-            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-            self.year, self.month, self.day, self.hour, self.minute, self.second
+            "{year}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
+            self.month, self.day, self.hour, self.minute, self.second
         )
     }
 
     /// Formats this timestamp as `YYYYMMDDTHHMMSSZ` (compact filename stamp).
     #[must_use]
     pub fn format_compact_utc(self) -> String {
+        let year = format_year(self.year);
         format!(
-            "{:04}{:02}{:02}T{:02}{:02}{:02}Z",
-            self.year, self.month, self.day, self.hour, self.minute, self.second
+            "{year}{:02}{:02}T{:02}{:02}{:02}Z",
+            self.month, self.day, self.hour, self.minute, self.second
         )
     }
 
     /// Formats the calendar date as `YYYY-MM-DD`.
     #[must_use]
     pub fn format_date(self) -> String {
-        format!("{:04}-{:02}-{:02}", self.year, self.month, self.day)
+        let year = format_year(self.year);
+        format!("{year}-{:02}-{:02}", self.month, self.day)
     }
 
     /// Parses an RFC 3339 timestamp (`YYYY-MM-DDTHH:MM:SS[.frac](Z|+HH:MM|-HH:MM)`)
@@ -161,6 +164,14 @@ impl UtcDateTime {
 impl fmt::Display for UtcDateTime {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.format_iso_utc())
+    }
+}
+
+fn format_year(year: i32) -> String {
+    if year < 0 {
+        format!("-{:04}", year.unsigned_abs())
+    } else {
+        format!("{year:04}")
     }
 }
 

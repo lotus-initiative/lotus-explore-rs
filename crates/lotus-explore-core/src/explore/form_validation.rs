@@ -24,7 +24,14 @@ pub fn validate_dispatch_criteria(
 ) -> Result<(), ValidationFault> {
     validate_criteria(criteria, year_max).map_err(|err| match err {
         ValidationError::TaxonTooLong { .. } => ValidationFault::TaxonTooLong,
-        ValidationError::StructureTooLong { .. } => ValidationFault::StructureTooLong,
+        ValidationError::StructureTooLong { .. } | ValidationError::FormulaTooLong { .. } => {
+            ValidationFault::StructureTooLong
+        }
+        ValidationError::ReferenceTooLong { .. } | ValidationError::ReferenceNotAIdentifier => {
+            ValidationFault::ReferenceNotAnIdentifier {
+                input: criteria.reference.trim().chars().take(100).collect(),
+            }
+        }
         ValidationError::StructureNotAMolecule => ValidationFault::EmptyInput,
         ValidationError::MassOutOfRange { .. } => ValidationFault::MassOutOfRange,
         ValidationError::MassRangeInverted => ValidationFault::MassRangeInvalid,
@@ -33,9 +40,6 @@ pub fn validate_dispatch_criteria(
         ValidationError::ElementCountTooHigh { .. } => ValidationFault::ElementCountTooHigh,
         ValidationError::ElementRangeInverted { .. } => ValidationFault::ElementRangeInvalid,
         ValidationError::SimilarityThresholdInvalid => ValidationFault::SimilarityThresholdInvalid,
-        ValidationError::ReferenceNotAIdentifier => ValidationFault::ReferenceNotAnIdentifier {
-            input: criteria.reference.trim().to_string(),
-        },
     })
 }
 

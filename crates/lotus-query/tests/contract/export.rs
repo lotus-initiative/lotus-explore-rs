@@ -107,17 +107,17 @@ fn turning_one_off_leaves_the_others_alone() {
     let only_basionym_off =
         Nomenclature::ALL_ON.without(&lotus_model::taxon_nomenclature::BASIONYM);
     let query = compounds_by_taxon_query_with("Q122679", &only_basionym_off);
-    for (property, prefixed) in lotus_model::taxon_nomenclature::BASIONYM.properties() {
-        assert!(!query.contains(prefixed), "{property} is switched off");
+    for property in lotus_model::taxon_nomenclature::BASIONYM.properties() {
+        assert!(!query.contains(property), "{property} is switched off");
     }
     for relation in [
         lotus_model::taxon_nomenclature::ACCEPTED_SYNONYM,
         lotus_model::taxon_nomenclature::PROTONYM,
         lotus_model::taxon_nomenclature::REPLACEMENT,
     ] {
-        for (property, prefixed) in relation.properties() {
+        for property in relation.properties() {
             assert!(
-                query.contains(prefixed),
+                query.contains(property),
                 "{property} survives an unrelated toggle"
             );
         }

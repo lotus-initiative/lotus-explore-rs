@@ -27,27 +27,26 @@ pub fn normalize_qid(value: &str) -> String {
 )]
 pub(crate) fn strip_qid_digits(raw: &str) -> Option<&str> {
     let trimmed = raw.trim();
+    // Drop a `"…"^^<…#integer>` wrapper, then surrounding quotes and angle brackets.
+    let lexical = trimmed
+        .split("^^")
+        .next()
+        .unwrap_or(trimmed)
+        .trim_matches(|c| matches!(c, '"' | '<' | '>'));
     // Both schemes, because Wikidata serves `http` and a mirror or a pasted
     // fixture can carry `https`, and dropping the second would turn a row that
     // used to render into a dropped one.
-    let entity_rest = trimmed
+    let entity_rest = lexical
         .strip_prefix(WIKIDATA_ENTITY_BASE)
-        .or_else(|| trimmed.strip_prefix(WIKIDATA_ENTITY_BASE_HTTPS));
+        .or_else(|| lexical.strip_prefix(WIKIDATA_ENTITY_BASE_HTTPS));
     let had_entity_prefix = entity_rest.is_some();
-    let stripped = entity_rest.unwrap_or(trimmed);
-
-    // Drop a `"…"^^<…#integer>` wrapper, then any remaining quotes.
-    let lexical = stripped
-        .split("^^")
-        .next()
-        .unwrap_or(stripped)
-        .trim_matches('"');
+    let stripped = entity_rest.unwrap_or(lexical);
     // A bare number is how the `xsd:integer(STRAFTER(STR(?c), "Q"))` projection
     // renders, and how some exports write it. Entity URIs still require `Q`/`q`.
     let digits = if had_entity_prefix {
-        lexical.strip_prefix(['Q', 'q'])?
+        stripped.strip_prefix(['Q', 'q'])?
     } else {
-        lexical.strip_prefix(['Q', 'q']).unwrap_or(lexical)
+        stripped.strip_prefix(['Q', 'q']).unwrap_or(stripped)
     };
     (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())).then_some(digits)
 }
@@ -117,13 +116,14 @@ pub fn is_qid(value: &str) -> bool {
 /// capitalised, because taxon names arrive from spreadsheets in both shapes.
 #[must_use]
 pub fn standardize_taxon_name(input: &str) -> String {
-    let replaced = input.replace('_', " ");
-    let mut words = replaced.split_whitespace();
+    let mut words = input
+        .split(|c: char| c.is_whitespace() || c == '_')
+        .filter(|s| !s.is_empty());
     let Some(genus) = words.next() else {
-        return replaced;
+        return String::new();
     };
     let mut chars = genus.chars();
-    let mut out = String::with_capacity(replaced.len());
+    let mut out = String::with_capacity(input.len());
     if let Some(c) = chars.next() {
         out.extend(c.to_uppercase());
         for c in chars {
@@ -161,7 +161,7 @@ pub fn escape_double_quoted(value: &str) -> String {
     reason = "private module cannot use `pub` because workspace denies `unreachable_pub`"
 )]
 pub(crate) fn find_ascii_ci(haystack: &str, needle: &[u8]) -> Option<usize> {
-    if needle.is_empty() {
+    if needle.is_empty() || !needle.is_ascii() {
         return None;
     }
     haystack

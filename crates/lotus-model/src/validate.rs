@@ -7,7 +7,9 @@
 //! without a browser or a process.
 
 use super::criteria::SearchCriteria;
-use super::{MASS_MAX, STRUCTURE_MAX_LEN, TAXON_MAX_LEN, YEAR_MIN};
+use super::{
+    FORMULA_MAX_LEN, MASS_MAX, REFERENCE_MAX_LEN, STRUCTURE_MAX_LEN, TAXON_MAX_LEN, YEAR_MIN,
+};
 use thiserror::Error;
 
 /// A filter that cannot be turned into a query.
@@ -81,6 +83,20 @@ pub enum ValidationError {
          10.1000/xyz"
     )]
     ReferenceNotAIdentifier,
+
+    /// Molecular formula filter exceeds the configured byte limit.
+    #[error("formula is longer than {limit} bytes")]
+    FormulaTooLong {
+        /// Maximum permitted byte length.
+        limit: usize,
+    },
+
+    /// Reference filter exceeds the configured byte limit.
+    #[error("reference is longer than {limit} bytes")]
+    ReferenceTooLong {
+        /// Maximum permitted byte length.
+        limit: usize,
+    },
 }
 
 /// Whether a criteria can be turned into a query, given the year it is bounded
@@ -101,6 +117,12 @@ pub fn validate_criteria(criteria: &SearchCriteria, year_max: u16) -> Result<(),
 
     validate_structure(&criteria.structure)?;
 
+    if criteria.formula_exact.trim().len() > FORMULA_MAX_LEN {
+        return Err(ValidationError::FormulaTooLong {
+            limit: FORMULA_MAX_LEN,
+        });
+    }
+
     // A QID or a DOI: the two shapes every surface accepts. The field reaches the
     // query builder verbatim, and the builder splices it into a `wd:` IRI, so
     // this is the surface where "a reference that is neither" stops being a
@@ -113,6 +135,11 @@ pub fn validate_criteria(criteria: &SearchCriteria, year_max: u16) -> Result<(),
     // that query becomes an IRI no endpoint can answer. That path guards itself
     // and refuses, the same way it refuses an unresolvable taxon name.
     let reference = criteria.reference.trim();
+    if reference.len() > REFERENCE_MAX_LEN {
+        return Err(ValidationError::ReferenceTooLong {
+            limit: REFERENCE_MAX_LEN,
+        });
+    }
     if !reference.is_empty()
         && !super::looks_like_reference_qid(reference)
         && !super::looks_like_doi(reference)

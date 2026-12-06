@@ -200,13 +200,10 @@ pub mod taxon_nomenclature {
     pub const ALL: [Relation; 4] = [ACCEPTED_SYNONYM, BASIONYM, PROTONYM, REPLACEMENT];
 
     impl Relation {
-        /// Both properties, as the `(property, "wdt:P…")` pairs the tests read.
+        /// Both properties (`from_accepted`, `to_accepted`) as prefixed CURIEs.
         #[must_use]
-        pub const fn properties(self) -> [(&'static str, &'static str); 2] {
-            [
-                (self.from_accepted, self.from_accepted),
-                (self.to_accepted, self.to_accepted),
-            ]
+        pub const fn properties(self) -> [&'static str; 2] {
+            [self.from_accepted, self.to_accepted]
         }
     }
 }
@@ -223,6 +220,12 @@ pub(crate) const TAXON_MAX_LEN: usize = 500;
 
 /// Longest structure string accepted, in bytes.
 pub(crate) const STRUCTURE_MAX_LEN: usize = 10_000;
+
+/// Longest molecular formula string accepted, in bytes.
+pub(crate) const FORMULA_MAX_LEN: usize = 200;
+
+/// Longest reference string accepted, in bytes.
+pub(crate) const REFERENCE_MAX_LEN: usize = 500;
 
 #[cfg(test)]
 #[path = "taxon_nomenclature_tests.rs"]

@@ -427,3 +427,30 @@ fn plan_filter_normalizes_unicode_subscripts_in_formula_filter() {
     });
     assert_eq!(plan.surviving_count(&set), 1);
 }
+
+#[test]
+fn contains_folded_matches_word_final_sigma_consistently() {
+    assert!(
+        contains_folded("ΠΑΣ", &folded("ΠΑΣ")),
+        "folded self-match must hold for word-final Greek sigma"
+    );
+}
+
+#[test]
+fn range_accepts_rejects_non_finite_values_and_bounds() {
+    use crate::Range;
+
+    let open = Range {
+        min: None,
+        max: None,
+    };
+    assert!(!open.accepts(Some(f64::NAN)));
+    assert!(!open.accepts(Some(f64::INFINITY)));
+    assert!(!open.accepts(Some(f64::NEG_INFINITY)));
+
+    let nan_bound = Range {
+        min: Some(0.0),
+        max: Some(f64::NAN),
+    };
+    assert!(!nan_bound.accepts(Some(5.0)));
+}

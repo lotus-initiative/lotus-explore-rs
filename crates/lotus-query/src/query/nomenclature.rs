@@ -113,12 +113,12 @@ impl Nomenclature {
     /// case; the dedupe is here so that a relationship added with a property
     /// another one already uses cannot write it into the path twice.
     #[must_use]
-    pub fn properties(&self) -> Vec<(&'static str, &'static str)> {
-        let mut seen: Vec<(&'static str, &'static str)> = Vec::new();
+    pub fn properties(&self) -> Vec<&'static str> {
+        let mut seen: Vec<&'static str> = Vec::new();
         for relation in self.enabled_relations() {
-            for pair in relation.properties() {
-                if !seen.contains(&pair) {
-                    seen.push(pair);
+            for property in relation.properties() {
+                if !seen.contains(&property) {
+                    seen.push(property);
                 }
             }
         }
@@ -182,7 +182,7 @@ fn nomenclature_path(nomenclature: Nomenclature) -> Option<String> {
         return None;
     }
     let mut alternatives: Vec<String> = Vec::with_capacity(props.len() * 2);
-    for &(property, _) in &props {
+    for &property in &props {
         alternatives.push(property.to_string());
     }
     // The inverses are appended afterwards, each with its own `^`.
@@ -191,7 +191,7 @@ fn nomenclature_path(nomenclature: Nomenclature) -> Option<String> {
     // that follows it, so that reads as "inverse of a, or b" and later properties are read
     // forwards only. The expansion still returns rows, so the query looks fine and returns a
     // different set -- the worst shape a query bug can take.
-    for &(property, _) in &props {
+    for &property in &props {
         alternatives.push(format!("^{property}"));
     }
     Some(format!("({})", alternatives.join("|")))

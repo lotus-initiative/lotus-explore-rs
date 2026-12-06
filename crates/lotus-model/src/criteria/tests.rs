@@ -363,3 +363,18 @@ fn non_finite_mass_bound_on_either_side_counts_as_mass_filter() {
     inf_max.mass_max = f64::INFINITY;
     assert!(inf_max.has_mass_filter());
 }
+
+#[test]
+fn for_relation_and_set_for_relation_ignore_invalid_slot() {
+    let invalid = crate::taxon_nomenclature::Relation {
+        id: "unknown",
+        slot: 99,
+        from_accepted: "wdt:P1",
+        to_accepted: "wdt:P2",
+    };
+    assert!(!TaxonNomenclature::ALL_ON.for_relation(&invalid));
+
+    let mut names = TaxonNomenclature::ALL_OFF;
+    names.set_for_relation(&invalid, true);
+    assert_eq!(names, TaxonNomenclature::ALL_OFF);
+}

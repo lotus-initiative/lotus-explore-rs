@@ -173,3 +173,21 @@ fn civil_round_trip_matches_every_leap_and_month_boundary() {
         }
     }
 }
+
+#[test]
+fn negative_years_format_with_minus_and_four_padded_digits() {
+    let dt = UtcDateTime {
+        year: -1,
+        month: 12,
+        day: 31,
+        hour: 23,
+        minute: 59,
+        second: 59,
+    };
+    assert_eq!(dt.format_iso_utc(), "-0001-12-31T23:59:59Z");
+    assert_eq!(dt.format_compact_utc(), "-00011231T235959Z");
+    assert_eq!(dt.format_date(), "-0001-12-31");
+
+    let dt42 = UtcDateTime { year: -42, ..dt };
+    assert_eq!(dt42.format_date(), "-0042-12-31");
+}
