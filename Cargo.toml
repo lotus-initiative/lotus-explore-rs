@@ -105,10 +105,8 @@ indexing_slicing = "deny"
 # Assertions must explain intent; makes test failures self-documenting
 missing_assert_message = "deny"
 panic = "deny"
-# `shadow_unrelated` was tried and dropped: it fires on ordinary test-local
-# shadowing (`let root = ...` in a block that already has a `root`), which is
-# idiomatic rather than defective, and 28 hits is enough noise that the lint
-# would be ignored rather than obeyed.
+# `shadow_unrelated` is omitted because test-local shadowing (`let root = ...`)
+# is idiomatic across test suites and produces excessive false positives.
 todo = "deny"
 # Any unsafe block must come with a justification comment
 undocumented_unsafe_blocks = "deny"
@@ -143,14 +141,10 @@ unused_crate_dependencies = "deny"
 unused_must_use = "deny"
 
 # `unused_assignments`, `unused_imports`, `unused_variables` and
-# `unused_extern_crates` were tried here and removed. All four are in rustc's
-# default `unused` group, so CI's `RUSTFLAGS: "-D warnings"` already fails on
-# them; listing them only moved the failure earlier -- and that is the problem.
-# Mutation testing rewrites a function body and re-runs the tests, so a mutation
-# leaving an unused binding fails to *compile* instead of failing an assertion,
-# and cargo-mutants reports a build failure as unviable. Promoting these lints
-# turned 230 mutants a test would have caught into ones nothing evaluates: 639
-# caught became 407, with no test and no line of code any worse.
+# `unused_extern_crates` are omitted here because `cargo clippy ... -- -D warnings`
+# already denies them, while listing them under `[workspace.lints.rust]`
+# causes `cargo-mutants` (with `cap_lints = true`) to reject valid mutants as
+# unviable compile failures instead of testing them.
 
 [workspace.lints.rustdoc]
 bare_urls = "warn"
@@ -173,31 +167,14 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
-# The shipped wasm bundle and the desktop binary.
+# The shipped wasm bundle and native binaries (`lotus`, `lotus-server`).
 #
-# `opt-level = "z"` and `lto = "fat"` because the payload is downloaded before
-# anything renders, and every byte is a byte the reader waits for. `z` over `s`
-# trades a little speed for size, the right way round for a module this large.
-# `overflow-checks = false` is the one field here that trades correctness for
-# size, and it is deliberate: this is a query client, not a ledger.
+# `opt-level = "z"` and `lto = "fat"` minimize wasm download payload size.
+# `overflow-checks = false` trades runtime overflow trapping for binary size.
 #
-# `strip = "debuginfo"`, not `"symbols"`. This costs about 3 KB of the 475 KB
-# brotli-compressed wasm bundle -- 0.6% -- and it is not optional.
-#
-# `dx build` runs `rustc-objcopy --strip-all` over the linked module *before*
-# wasm-bindgen, because that is how it extracts embedded assets. Since LLVM 23
-# (Rust 1.99) `--strip-all` removes custom sections, and one of them is
-# `__wasm_bindgen_unstable`, which carries the metadata wasm-bindgen needs to
-# generate the JS bindings. Strip it and wasm-bindgen cannot process the module
-# -- reporting `the __wasm_bindgen_unstable custom section is missing, but the
-# module still contains wasm-bindgen shims`. `--strip-debug` leaves custom
-# sections alone, so the module survives; the failure then surfaces much later
-# and misleadingly, as wasm-opt failing to open a `_bg.wasm` that wasm-bindgen
-# never wrote ("Failed opening ...").
-#
-# Verified on both toolchains: `--strip-all` drops the section on 1.99 and keeps
-# it on 1.98.1, which is the whole of the difference between a build that works
-# and one that does not.
+# `strip = "debuginfo"` rather than `"symbols"` preserves the custom
+# `__wasm_bindgen_unstable` section required by `wasm-bindgen` on LLVM 23+
+# (Rust 1.99+) while discarding debug info.
 [profile.release]
 opt-level = "z"
 debug = false
