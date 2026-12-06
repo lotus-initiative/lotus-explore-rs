@@ -4,7 +4,7 @@
 
 use super::Nomenclature;
 use super::filters::sanitize_qid;
-use super::nomenclature::taxon_ancestry_pattern_with_roots;
+use super::nomenclature::taxon_ancestry_pattern;
 use super::prefixes::{COMPOUND_PROPERTIES, PREFIXES, REFERENCE_METADATA, SELECT_CLAUSE};
 
 /// Whether an occurrence statement (`P703`) has to be present.
@@ -24,24 +24,11 @@ pub(super) fn compounds_query_with(
     taxon_qid: Option<(&str, &Nomenclature)>,
     occurrence: Occurrence,
 ) -> String {
-    compounds_query_with_closure(compound_seed, taxon_qid, occurrence, &[])
-}
-
-pub(super) fn compounds_query_with_closure(
-    compound_seed: Option<&[String]>,
-    taxon_qid: Option<(&str, &Nomenclature)>,
-    occurrence: Occurrence,
-    roots: &[String],
-) -> String {
-    let ancestry =
-        taxon_qid
-            .filter(|(qid, _)| *qid != "*")
-            .map_or_else(String::new, |(qid, nomenclature)| {
-                format!(
-                    "\n          {}",
-                    taxon_ancestry_pattern_with_roots(qid, *nomenclature, roots)
-                )
-            });
+    let ancestry = taxon_qid
+        .filter(|(qid, _)| *qid != "*")
+        .map_or_else(String::new, |(qid, nomenclature)| {
+            format!("\n          {}", taxon_ancestry_pattern(qid, *nomenclature))
+        });
 
     // What makes `?c` a chemical entity rather than anything else with a
     // `found in taxon` statement.

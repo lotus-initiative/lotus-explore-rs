@@ -556,3 +556,29 @@ fn a_byte_order_mark_before_the_header_keeps_every_row() {
         .expect("the payload parses");
     assert_eq!(set.row_count(), 1);
 }
+
+#[test]
+fn bom_only_payload_parses_as_empty_result_set() {
+    let (entries, _stats, truncated) =
+        lotus_query::parse_compounds_csv_capped(b"\xEF\xBB\xBF  \n", 10)
+            .expect("BOM-only is empty");
+    assert_eq!(entries, []);
+    assert!(!truncated);
+}
+
+#[test]
+fn invalid_utf8_in_header_or_data_rows_returns_parse_error() {
+    let mut bad_header = CsvColumnarReader::new();
+    assert!(
+        bad_header.feed(b"compound\xFF,taxon\nQ1,Q2\n").is_err(),
+        "invalid UTF-8 in header must error"
+    );
+
+    let mut bad_row = CsvColumnarReader::new();
+    assert!(
+        bad_row
+            .feed(b"compound,compoundLabel\nQ1,bad\xFFlabel\n")
+            .is_err(),
+        "invalid UTF-8 in data row must error"
+    );
+}

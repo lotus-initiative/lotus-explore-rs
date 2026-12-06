@@ -94,9 +94,10 @@ fn payload(rows: usize) -> String {
         if row % 3 == 0 {
             let _ = write!(csv, "{}", 1900 + (row % 120));
         }
+        csv.push(',');
         // A statement on 98.5% of rows, with a random-looking UUID suffix.
         if row % 67 != 33 {
-            let _ = write!(csv, ",Q{compound}-{row:08X}-1111-2222-3333-444455556666");
+            let _ = write!(csv, "Q{compound}-{row:08X}-1111-2222-3333-444455556666");
         }
         csv.push('\n');
     }

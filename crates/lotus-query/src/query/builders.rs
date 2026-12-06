@@ -3,7 +3,7 @@
 //! Top-level public base `SELECT` query builders (non-structure shapes).
 
 use super::Nomenclature;
-use super::builders_body::{Occurrence, compounds_query_with, compounds_query_with_closure};
+use super::builders_body::{Occurrence, compounds_query_with};
 
 /// Every compound the LOTUS projection knows, across all taxa.
 #[must_use]
@@ -52,26 +52,6 @@ pub fn compounds_by_taxon_query_with(taxon_qid: &str, nomenclature: &Nomenclatur
 /// (`docs/SPARQL-VARIANTS.md`); the correctness requirement that both forms return the same
 /// rows is what disqualified the faster interleaved alternative.
 ///
-/// **Pass an empty slice to get the subquery form.** Not a silent fallback for a failed
-/// lookup: an empty `VALUES` list is a valid query matching nothing, so a resolution that
-/// returned nothing must not become an empty answer. Treat "closure is empty" as "resolve
-/// it the other way", which is what passing an empty slice does.
-///
-/// Nothing calls this yet; it exists so adopting it is a one-line change at the call site.
-#[must_use]
-pub fn compounds_by_taxon_query_with_resolved_closure(
-    taxon_qid: &str,
-    nomenclature: &Nomenclature,
-    roots: &[String],
-) -> String {
-    compounds_query_with_closure(
-        None,
-        Some((taxon_qid, nomenclature)),
-        Occurrence::Required,
-        roots,
-    )
-}
-
 /// One compound, by identity, with its occurrences.
 ///
 /// What [`SmilesSearchType::Exact`](lotus_model::SmilesSearchType::Exact) is built on,

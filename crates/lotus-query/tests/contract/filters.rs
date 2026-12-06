@@ -671,28 +671,6 @@ fn lookup_qids_and_closure_roots_reject_sparql_injection() {
         "compound_by_qid_query must collapse invalid QID to wd:Q0:\n{comp_q}"
     );
 
-    let bad_roots = vec![payload.to_string(), "Q42".to_string()];
-    let closure_q = lotus_query::compounds_by_taxon_query_with_resolved_closure(
-        payload,
-        &Nomenclature::ALL_ON,
-        &bad_roots,
-    );
-    assert!(
-        !closure_q.contains("OPTIONAL { ?s") && closure_q.contains("VALUES ?root { wd:Q42 }"),
-        "resolved closure must drop invalid root QIDs and keep valid ones:\n{closure_q}"
-    );
-
-    let all_bad_roots = vec![payload.to_string()];
-    let fallback_q = lotus_query::compounds_by_taxon_query_with_resolved_closure(
-        "Q16521",
-        &Nomenclature::ALL_ON,
-        &all_bad_roots,
-    );
-    assert!(
-        fallback_q.contains("VALUES ?root { wd:Q0 }") && !fallback_q.contains("OPTIONAL { ?s"),
-        "when all supplied closure roots are invalid, fallback to wd:Q0:\n{fallback_q}"
-    );
-
     let seeded = lotus_query::exact_compounds_query(&[payload.to_string()], None);
     assert!(
         seeded.contains("VALUES ?c { wd:Q0 }") && !seeded.contains("OPTIONAL { ?s"),
@@ -718,4 +696,25 @@ fn non_finite_mass_bounds_do_not_inject_invalid_sparql_numbers() {
             "non-finite mass bounds ({min}, {max}) must not emit mass filter: {query}"
         );
     }
+}
+
+#[test]
+fn mass_and_year_filters_emit_separate_lines_and_formula_strips_all_whitespace() {
+    let mut crit = criteria();
+    crit.mass_min = 100.0;
+    crit.mass_max = 500.0;
+    crit.year_min = 2000;
+    crit.year_max = 2020;
+    crit.formula_enabled = true;
+    crit.c_min = 1;
+    crit.c_max = 30;
+    let query = with_filters(&compounds_by_taxon_query("Q16521"), &crit, NOW);
+    assert!(
+        query.contains("500.000000)\nFILTER(BOUND(?ref_date)"),
+        "mass and year filters must be separated by a newline:\n{query}"
+    );
+    assert!(
+        query.contains(r#"BIND(REPLACE(?_formula_raw, "\\s+", "") AS ?_formula_nospace)"#),
+        "formula whitespace normalization must strip \\s+:\n{query}"
+    );
 }

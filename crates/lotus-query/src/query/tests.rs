@@ -27,6 +27,7 @@ fn has_data_row_detects_non_empty_row_after_header() {
     assert!(!has_data_row(b"a,b\n"));
     assert!(!has_data_row(b"a,b\n\n"));
     assert!(!has_data_row(b"a,b\r\n\r\n"));
+    assert!(!has_data_row(b"a,b\n!!!!>># Operation timed out.\n"));
     assert!(has_data_row(b"a,b\n1,2\n"));
     assert!(has_data_row(b"a,b\n\n1,2"));
 }

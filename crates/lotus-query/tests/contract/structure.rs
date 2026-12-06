@@ -313,15 +313,34 @@ fn the_taxon_and_all_compounds_queries_are_unchanged_by_the_exact_seed() {
 }
 
 #[test]
-fn non_finite_similarity_threshold_clamps_to_finite_cutoff() {
-    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+fn non_finite_or_out_of_range_similarity_threshold_clamps_to_default() {
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 0.0, -0.5, 1.5] {
         let query = structure_search_query("CCO", SmilesSearchType::Similarity, bad, None);
         assert!(
             !query.contains("NaN")
                 && !query.contains("\"inf")
                 && !query.contains("\"-inf")
-                && query.contains("sachem:cutoff \"1\"^^xsd:double"),
-            "similarity cutoff for {bad} must clamp to default finite cutoff: {query}"
+                && query.contains(&format!(
+                    "sachem:cutoff \"{}\"^^xsd:double",
+                    lotus_model::DEFAULT_STRUCTURE_THRESHOLD
+                )),
+            "similarity cutoff for {bad} must fall back to default threshold: {query}"
         );
     }
+}
+
+#[test]
+fn molfile_substructure_without_taxon_uses_distinct_sachem_score_vars() {
+    let molfile = "ethanol\n  0  0  0  0  0  0  0  0  0  0999 V2000\nM  END";
+    let query = structure_search_query(molfile, SmilesSearchType::Substructure, 0.8, None);
+    assert_eq!(
+        query.matches("?_sachem_score ]").count(),
+        1,
+        "primary block uses ?_sachem_score once:\n{query}"
+    );
+    assert_eq!(
+        query.matches("?_sachem_score_occ ]").count(),
+        1,
+        "OPTIONAL occurrence block must bind distinct ?_sachem_score_occ:\n{query}"
+    );
 }

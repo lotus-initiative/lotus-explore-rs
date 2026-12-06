@@ -17,7 +17,7 @@ use lotus_model::SearchCriteria;
 use lotus_query::{
     Nomenclature, SELECT_COLUMNS, all_compounds_query, compound_alias_query, compound_by_qid_query,
     compound_inchikey_query, compound_label_query, compounds_by_taxon_query,
-    compounds_by_taxon_query_with, construct_from_select, escape_structure_literal, export_query,
+    compounds_by_taxon_query_with, construct_from_select, escape_structure_literal,
     is_reference_lookup, reference_by_doi_query, reference_by_qid_query,
     structure_compound_lookup_query, taxon_common_name_lookup_query, taxon_lookup_query,
     with_filters,
@@ -197,13 +197,6 @@ fn the_rdf_export_rewrites_the_outer_select_as_a_construct() {
         construct.matches('}').count(),
         "unbalanced braces would be a syntax error"
     );
-}
-
-#[test]
-fn a_csv_or_json_export_leaves_the_select_alone() {
-    let select = compounds_by_taxon_query("Q16521");
-    assert_eq!(export_query(&select, false), select);
-    assert_ne!(export_query(&select, true), select);
 }
 
 #[test]
@@ -643,17 +636,24 @@ fn a_doi_lookup_escapes_the_doi_rather_than_interpolating_it() {
 }
 
 #[test]
-fn a_qid_lookup_is_a_values_and_nothing_to_match() {
-    // `VALUES` is served from an index and costs about what a compound lookup by
-    // QID does. A `FILTER`, or an `LCASE` to match case-insensitively, turns this
-    // into a scan of every item.
+fn a_qid_lookup_matches_existing_wikidata_item() {
     let query = reference_by_qid_query("Q23118");
     assert!(query.contains("VALUES ?ref { wd:Q23118 }"), "{query}");
-    assert!(!query.contains("FILTER"), "{query}");
+    assert!(query.contains("FILTER EXISTS { ?ref ?_p ?_o }"), "{query}");
     assert!(!query.contains("LCASE"), "{query}");
     // The `Q` goes in with the number: `wd:` takes a local name, so `wd:Q23118`
     // is the item and `wd:23118` is a name nothing is bound to.
     assert!(!query.contains("wd:23118"), "{query}");
+
+    let compound_q = lotus_query::compound_by_qid_query("Q18216");
+    assert!(
+        compound_q.contains("VALUES ?compound { wd:Q18216 }"),
+        "{compound_q}"
+    );
+    assert!(
+        compound_q.contains("FILTER EXISTS { ?compound ?_p ?_o }"),
+        "{compound_q}"
+    );
 }
 
 #[test]

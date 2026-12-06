@@ -33,8 +33,11 @@ pub fn parse_compounds_csv_capped(
     bytes: &[u8],
     max_rows: usize,
 ) -> Result<(Vec<CompoundEntry>, DatasetStats, bool), ParseError> {
-    // An empty body is an empty result, not a malformed one.
-    if bytes.iter().all(u8::is_ascii_whitespace) {
+    // An empty or BOM-only body is an empty result, not a malformed one.
+    if super::columns::strip_utf8_bom(bytes)
+        .iter()
+        .all(u8::is_ascii_whitespace)
+    {
         return Ok((Vec::new(), DatasetStats::default(), false));
     }
 
