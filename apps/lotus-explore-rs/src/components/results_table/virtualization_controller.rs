@@ -22,8 +22,22 @@ use web_sys::window;
 pub(super) struct ResultsTableVirtualizationController {
     pub(super) config: VirtualizationConfig,
     pub(super) state: VirtualizationState,
+    #[cfg_attr(
+        all(test, not(target_arch = "wasm32")),
+        expect(
+            dead_code,
+            reason = "read only by wasm32 scroll and row-height measurement hooks"
+        )
+    )]
     row_height_px: Signal<usize>,
     /// Browser-only scroll state, empty on a native render.
+    #[cfg_attr(
+        all(test, not(target_arch = "wasm32")),
+        expect(
+            dead_code,
+            reason = "read only by wasm32 scroll and row-height measurement hooks"
+        )
+    )]
     scroll: ScrollSignals,
 }
 
@@ -204,6 +218,13 @@ pub(super) fn server_viewport_height_px(total_rows: usize, row_height_px: usize)
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
+#[cfg_attr(
+    all(test, not(target_arch = "wasm32")),
+    expect(
+        dead_code,
+        reason = "called only by wasm32 virtualization effect hooks"
+    )
+)]
 #[must_use]
 pub(super) const fn should_reset_first_visible_row(
     total_rows: usize,

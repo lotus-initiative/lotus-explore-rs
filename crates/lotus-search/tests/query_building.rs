@@ -10,7 +10,6 @@
 // The panic lints keep library code free of panics on external input. A test
 // failing on a bad fixture is reporting, not panicking.
 #![allow(unused_crate_dependencies)]
-#![allow(clippy::indexing_slicing)]
 
 use lotus_model::{SearchCriteria, SmilesSearchType, normalize_structure};
 use lotus_search::{ResolvedInputs, SearchRequest, build_execution_query_with};

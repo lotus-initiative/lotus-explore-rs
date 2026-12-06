@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
-#![allow(clippy::manual_string_new)]
 #![allow(clippy::panic)]
 
 use super::controller::SearchTaskController;
@@ -61,7 +60,7 @@ fn validate_search_criteria_accepts_a_search_that_names_nothing() {
     // what makes the answer legible rather than surprising.
     let criteria = SearchCriteria {
         taxon: " ".into(),
-        structure: "".into(),
+        structure: String::new(),
         formula_enabled: false,
         ..SearchCriteria::up_to_year(crate::clock::current_year())
     };
@@ -73,8 +72,8 @@ fn validate_search_criteria_accepts_a_search_that_names_nothing() {
 #[test]
 fn validate_search_criteria_accepts_formula_only_input() {
     let criteria = SearchCriteria {
-        taxon: "".into(),
-        structure: "".into(),
+        taxon: String::new(),
+        structure: String::new(),
         formula_enabled: true,
         ..SearchCriteria::up_to_year(crate::clock::current_year())
     };

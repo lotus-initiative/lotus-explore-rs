@@ -2,12 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `lotus curate`, in their own file.
 
-#![allow(
-    clippy::panic,
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::indexing_slicing
-)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use super::{
     CurateArgs, CuratedReport, convertible_smiles, should_warn_about_unchecked, unchecked_count,

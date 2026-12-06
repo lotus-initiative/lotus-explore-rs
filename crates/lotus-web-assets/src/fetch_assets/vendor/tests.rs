@@ -4,12 +4,7 @@
 //!
 //! The panic lints keep library code from panicking on bad input. A test that
 //! fails on a bad fixture is reporting, not panicking.
-#![allow(
-    clippy::panic,
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::indexing_slicing
-)]
+#![allow(clippy::panic, clippy::indexing_slicing)]
 
 use super::*;
 use crate::test_support::{MockServer, client, err, http_ok, http_status, temp_dir};

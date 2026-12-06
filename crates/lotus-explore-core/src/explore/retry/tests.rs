@@ -2,8 +2,6 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `retry`, in their own file.
 
-#![allow(clippy::panic)]
-
 use super::*;
 use crate::explore::error::{QueryStage, ValidationFault};
 use crate::ports::RepositoryError;

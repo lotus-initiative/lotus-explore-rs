@@ -48,20 +48,14 @@ fn the_fetched_asset_trees_are_not_tracked() -> Result<()> {
 fn the_wrong_directory_asset_tree_is_ignored() -> Result<()> {
     let root = repo_root();
     for candidate in ["public", "public/assets/ketcher", "public/assets/vendor"] {
-        let probe = root.join(candidate);
-        if !probe.exists() {
-            continue;
-        }
         let out = std::process::Command::new("git")
-            .args(["check-ignore", "-q", candidate])
+            .args(["check-ignore", "--no-index", "-q", candidate])
             .current_dir(&root)
             .output()?;
         assert!(
             out.status.success(),
-            "`{candidate}` exists and is not ignored. It was written by \
-         `fetch-assets` running from the workspace root rather than from the \
-         app crate, and committing it would put a third-party tree in the \
-         repository. Add it to the root `.gitignore`."
+            "`{candidate}` must be matched by `.gitignore` so third-party asset trees \
+             generated from the workspace root cannot be committed accidentally"
         );
     }
     Ok(())
@@ -216,7 +210,7 @@ fn security_policy_referenced_by_site_metadata_exists() {
 #[test]
 fn crate_production_lint_allows_carry_a_reason() -> Result<()> {
     let root = repo_root();
-    let mut stack = vec![root.join("crates")];
+    let mut stack = vec![root.join("crates"), root.join("apps")];
     let mut files = Vec::new();
     while let Some(current) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&current) else {
@@ -255,7 +249,7 @@ fn crate_production_lint_allows_carry_a_reason() -> Result<()> {
 
     assert!(
         offenders.is_empty(),
-        "production lint `allow(...)` attributes in crates/ must declare `reason = \"...\"`:\n  {}",
+        "production lint `allow(...)` attributes in crates/ and apps/ must declare `reason = \"...\"`:\n  {}",
         offenders.join("\n  ")
     );
     Ok(())
@@ -284,9 +278,9 @@ fn extract_allow_attributes(src: &str) -> Vec<(usize, String)> {
             }
             continue;
         }
-        // Skip string literals so raw strings in fixtures do not trigger.
-        if b == b'"' {
-            skip_string_literal(bytes, &mut i, &mut line);
+        // Skip string, raw string, and char literals so fixtures/`'"'` do not desync scanning.
+        if let Some(next_i) = skip_literal_if_any(bytes, i, &mut line) {
+            i = next_i;
             continue;
         }
         let is_inner =
@@ -302,8 +296,8 @@ fn extract_allow_attributes(src: &str) -> Vec<(usize, String)> {
                 let Some(&c) = bytes.get(i) else {
                     break;
                 };
-                if c == b'"' {
-                    skip_string_literal(bytes, &mut i, &mut line);
+                if let Some(next_i) = skip_literal_if_any(bytes, i, &mut line) {
+                    i = next_i;
                     continue;
                 }
                 if c == b'[' {
@@ -326,6 +320,83 @@ fn extract_allow_attributes(src: &str) -> Vec<(usize, String)> {
         i += 1;
     }
     out
+}
+
+fn skip_literal_if_any(bytes: &[u8], i: usize, line: &mut usize) -> Option<usize> {
+    let b = *bytes.get(i)?;
+    if b == b'"' {
+        let mut cursor = i;
+        skip_string_literal(bytes, &mut cursor, line);
+        return Some(cursor);
+    }
+    // Byte string `b"..."`
+    if b == b'b' && bytes.get(i + 1) == Some(&b'"') {
+        let is_ident_cont = i > 0
+            && bytes
+                .get(i - 1)
+                .is_some_and(|prev| prev.is_ascii_alphanumeric() || *prev == b'_');
+        if !is_ident_cont {
+            let mut cursor = i + 1;
+            skip_string_literal(bytes, &mut cursor, line);
+            return Some(cursor);
+        }
+    }
+    // Raw strings: `r"..."`, `r#"..."#`, `br#"..."#`
+    let raw_start = if b == b'r' {
+        Some(i + 1)
+    } else if b == b'b' && bytes.get(i + 1) == Some(&b'r') {
+        Some(i + 2)
+    } else {
+        None
+    };
+    if let Some(mut j) = raw_start {
+        let is_ident_cont = i > 0
+            && bytes
+                .get(i - 1)
+                .is_some_and(|prev| prev.is_ascii_alphanumeric() || *prev == b'_');
+        if !is_ident_cont {
+            let mut hashes = 0_usize;
+            while bytes.get(j) == Some(&b'#') {
+                hashes += 1;
+                j += 1;
+            }
+            if bytes.get(j) == Some(&b'"') {
+                j += 1;
+                while let Some(&ch) = bytes.get(j) {
+                    if ch == b'\n' {
+                        *line += 1;
+                    } else if ch == b'"'
+                        && bytes
+                            .get(j + 1..j + 1 + hashes)
+                            .is_some_and(|s| s.iter().all(|c| *c == b'#'))
+                    {
+                        return Some(j + 1 + hashes);
+                    }
+                    j += 1;
+                }
+                return Some(bytes.len());
+            }
+        }
+    }
+    // Char/byte literals (`'"'`, `'['`, `']'`, `'\''`), without swallowing `'static` lifetimes
+    if b == b'\'' {
+        let mut j = i + 1;
+        if bytes.get(j) == Some(&b'\\') {
+            j += 2;
+            while let Some(&ch) = bytes.get(j) {
+                if ch == b'\n' {
+                    break;
+                }
+                if ch == b'\'' {
+                    return Some(j + 1);
+                }
+                j += 1;
+            }
+        } else if bytes.get(j).is_some() && bytes.get(j + 1) == Some(&b'\'') {
+            return Some(j + 2);
+        }
+    }
+    None
 }
 
 fn skip_string_literal(bytes: &[u8], i: &mut usize, line: &mut usize) {

@@ -12,9 +12,6 @@
 // restates the name, which is the thing to avoid.
 #![allow(
     clippy::panic,
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::indexing_slicing,
     clippy::missing_panics_doc,
     clippy::must_use_candidate,
     missing_docs,

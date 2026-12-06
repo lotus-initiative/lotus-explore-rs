@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Unit and SSR accessibility/contract tests for `results_graph` and `/search` bridge.
 
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(clippy::expect_used)]
 
 use super::bridge::{GraphEvent, parse_graph_event};
 use super::canvas_stage::GraphCanvasStage;

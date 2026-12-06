@@ -5,7 +5,7 @@
 //! Both directions matter: a conforming document must produce no issues, and a
 //! document missing a required property must produce the one that is missing.
 
-#![allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use super::*;
 use serde_json::json;

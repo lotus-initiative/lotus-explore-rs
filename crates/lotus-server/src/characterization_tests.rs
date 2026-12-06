@@ -5,7 +5,6 @@
 
 #![allow(
     clippy::expect_used,
-    clippy::unwrap_used,
     reason = "characterization test assertions on router responses"
 )]
 

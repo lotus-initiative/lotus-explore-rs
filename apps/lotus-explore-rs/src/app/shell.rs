@@ -41,6 +41,13 @@ use wasm_bindgen::JsCast;
         reason = "wasm32 arm reads URL query params"
     )
 )]
+#[cfg_attr(
+    all(test, not(target_arch = "wasm32")),
+    expect(
+        dead_code,
+        reason = "called from AppRoot, whose launch entrypoint runs only on wasm32"
+    )
+)]
 fn resolve_startup_dark_mode(
     startup: &crate::features::explore::url_state::InitialUrlState,
 ) -> bool {
@@ -89,6 +96,13 @@ fn resolve_startup_dark_mode(
 /// false for the browser, whose document links the sheet before the wasm module
 /// boots. See `AppStylesheet`.
 #[cfg(not(target_arch = "wasm32"))]
+#[cfg_attr(
+    test,
+    expect(
+        dead_code,
+        reason = "read inside AppRoot, whose launch entrypoint runs only on wasm32"
+    )
+)]
 const LINK_STYLESHEET: bool = true;
 #[cfg(target_arch = "wasm32")]
 const LINK_STYLESHEET: bool = false;

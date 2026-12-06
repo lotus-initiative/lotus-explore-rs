@@ -29,6 +29,10 @@ pub struct ExtractedFile {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum UploadError {
     /// A JS call failed.
+    #[cfg_attr(
+        all(test, not(target_arch = "wasm32")),
+        expect(dead_code, reason = "constructed only by wasm32 JsValue conversion")
+    )]
     #[error("blob read error: {0}")]
     UploadBlob(String),
 
@@ -69,6 +73,7 @@ impl From<wasm_bindgen::JsValue> for UploadError {
 }
 
 /// Chunk size for blob reads.
+#[cfg(target_arch = "wasm32")]
 const CHUNK_SIZE: usize = 16 * 1024 * 1024;
 
 /// Chunked line reader over a blob; yields lines without trailing `\n`/`\r`.

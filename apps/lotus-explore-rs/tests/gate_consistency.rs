@@ -9,7 +9,10 @@
 //! - [`scrapers`] reads repository files. Nothing here asserts anything.
 //! - [`repo_hygiene`] checks repository state the gate can see cheaply.
 
-#![allow(unused_crate_dependencies)] // links the crate's deps without using them
+#![allow(
+    unused_crate_dependencies,
+    reason = "integration test links the app crate dependencies to run repo hygiene checks"
+)]
 
 pub mod gate {
     //! The gate-consistency tests, split by concern.

@@ -15,7 +15,7 @@
 //! cache cannot report.
 #![expect(
     clippy::future_not_send,
-    reason = "the RDKit bridge holds a Dioxus signal across its await; see enrichment.rs"
+    reason = "drives ?Send CurationKnowledgeRepository futures and WebView document::eval calls"
 )]
 
 use super::occurrence_cache::{OccurrenceAskCache, record_pairs_cached, record_triples_cached};

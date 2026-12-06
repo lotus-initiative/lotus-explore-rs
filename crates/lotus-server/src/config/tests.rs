@@ -2,9 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `config`, in their own file.
 
-#![allow(clippy::expect_used)]
-#![allow(clippy::unwrap_used)]
-#![allow(clippy::indexing_slicing)]
+#![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use super::*;
 
