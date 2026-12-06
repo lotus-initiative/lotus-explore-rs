@@ -241,7 +241,7 @@ fn a_truncated_status_line_is_an_error() {
 fn target_defaults_to_port_env_when_cli_port_is_omitted() {
     assert_eq!(
         target_from(std::iter::empty(), Some("9090")),
-        ("127.0.0.1".to_owned(), 9090, "/health".to_owned()),
+        Ok(("127.0.0.1".to_owned(), 9090, "/health".to_owned())),
         "PORT environment variable should override default port 8787"
     );
     assert_eq!(
@@ -249,13 +249,17 @@ fn target_defaults_to_port_env_when_cli_port_is_omitted() {
             ["0.0.0.0".to_owned(), "9191".to_owned()].into_iter(),
             Some("9090")
         ),
-        ("0.0.0.0".to_owned(), 9191, "/health".to_owned()),
+        Ok(("0.0.0.0".to_owned(), 9191, "/health".to_owned())),
         "explicit CLI port should take precedence over PORT env"
     );
+    assert!(
+        target_from(std::iter::empty(), Some("invalid")).is_err(),
+        "unparsable PORT must fail rather than falling back to 8787"
+    );
     assert_eq!(
-        target_from(std::iter::empty(), Some("invalid")),
-        ("127.0.0.1".to_owned(), 8787, "/health".to_owned()),
-        "unparsable PORT should fall back to 8787"
+        target_from(std::iter::empty(), Some("  ")),
+        Ok(("127.0.0.1".to_owned(), 8787, "/health".to_owned())),
+        "blank PORT environment variable should default to 8787"
     );
 }
 
@@ -334,13 +338,15 @@ fn request_sends_formatted_host_header_and_rejects_invalid_inputs() {
     assert_eq!(request(&host, port, "/health").expect("200"), 200);
     let raw_req = server.join().expect("the server thread");
     assert!(
-        raw_req.contains("Host: 127.0.0.1\r\n"),
-        "expected Host header in request, got: {raw_req:?}"
+        raw_req.contains(&format!("Host: 127.0.0.1:{port}\r\n")),
+        "expected Host header with non-80 port in request, got: {raw_req:?}"
     );
 
-    assert_eq!(format_host_header("127.0.0.1"), "127.0.0.1");
-    assert_eq!(format_host_header("::1"), "[::1]");
-    assert_eq!(format_host_header("[::1]"), "[::1]");
+    assert_eq!(format_host_header("127.0.0.1", 80), "127.0.0.1");
+    assert_eq!(format_host_header("127.0.0.1", 8787), "127.0.0.1:8787");
+    assert_eq!(format_host_header("::1", 80), "[::1]");
+    assert_eq!(format_host_header("::1", 8787), "[::1]:8787");
+    assert_eq!(format_host_header("[::1]", 80), "[::1]");
 
     for (bad_host, bad_path) in [
         ("127.0.0.1\r\n", "/health"),
@@ -357,4 +363,13 @@ fn request_sends_formatted_host_header_and_rejects_invalid_inputs() {
             "host={bad_host:?} path={bad_path:?}"
         );
     }
+}
+
+#[test]
+fn read_status_head_ignores_non_utf8_bytes_after_status_line() {
+    let mut reader = ScriptedReader {
+        steps: std::collections::VecDeque::from([Ok(&b"HTTP/1.1 200 OK\r\n\r\n\xff\xfe"[..])]),
+    };
+    let head = read_status_head(&mut reader).expect("status line itself is valid ASCII/UTF-8");
+    assert!(head.starts_with("HTTP/1.1 200 OK"));
 }

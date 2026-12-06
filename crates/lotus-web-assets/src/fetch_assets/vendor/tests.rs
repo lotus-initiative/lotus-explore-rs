@@ -294,3 +294,41 @@ fn vendor_target_from_env_uses_expected_defaults() {
     assert_eq!(target.rdkit_metadata_url, RDKIT_LATEST_METADATA);
     assert_eq!(target.github_base_url, GITHUB_BASE_URL);
 }
+
+#[test]
+fn failed_vendor_refresh_preserves_existing_directory() {
+    let dir = temp_dir("vendor-preserve");
+    let state_path = dir.join("state");
+    let root = dir.join("root");
+    let rdkit_dir = root.join("rdkit");
+    fs::create_dir_all(&rdkit_dir).unwrap_or_else(|e| panic!("create existing dir: {e}"));
+    fs::write(rdkit_dir.join("RDKit_minimal.js"), "old-good")
+        .unwrap_or_else(|e| panic!("write existing: {e}"));
+
+    let asset = VendoredAsset {
+        name: "RDKit",
+        state_key: "rdkit",
+        dir: "rdkit",
+        version: "2".to_owned(),
+        files: vec![(
+            "https://example.invalid/RDKit_minimal.js".to_owned(),
+            "RDKit_minimal.js".to_owned(),
+        )],
+    };
+    let server = MockServer::start(repeated(http_status(500, "Server Error"), 3));
+    let mut state = parse_state("rdkit=1\n");
+
+    let message = err(asset.at(&server.url("/RDKit_minimal.js")).refresh(
+        &client(3000),
+        &root,
+        &mut state,
+        &state_path,
+    ));
+    assert!(message.contains("500"), "got {message}");
+    assert_eq!(
+        fs::read_to_string(rdkit_dir.join("RDKit_minimal.js")).unwrap_or_default(),
+        "old-good",
+        "existing asset tree must remain untouched when replacement download fails"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

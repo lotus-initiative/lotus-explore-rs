@@ -36,11 +36,16 @@ use std::time::Duration;
 /// an unrelated reason.
 const TIMEOUT: Duration = Duration::from_secs(3);
 
-fn format_host_header(host: &str) -> String {
-    if host.contains(':') && !host.starts_with('[') {
+fn format_host_header(host: &str, port: u16) -> String {
+    let bare = if host.contains(':') && !host.starts_with('[') {
         format!("[{host}]")
     } else {
         host.to_owned()
+    };
+    if port == 80 {
+        bare
+    } else {
+        format!("{bare}:{port}")
     }
 }
 
@@ -65,12 +70,22 @@ pub fn request(host: &str, port: u16, path: &str) -> std::io::Result<u16> {
             "invalid host or request path",
         ));
     }
-    let host_header = format_host_header(host);
-    let addr = (host, port)
-        .to_socket_addrs()?
-        .next()
-        .ok_or_else(|| std::io::Error::other("host resolved to no addresses"))?;
-    let mut stream = TcpStream::connect_timeout(&addr, TIMEOUT)?;
+    let host_header = format_host_header(host, port);
+    let addrs = (host, port).to_socket_addrs()?;
+    let mut stream = None;
+    let mut last_err = None;
+    for addr in addrs {
+        match TcpStream::connect_timeout(&addr, TIMEOUT) {
+            Ok(connected) => {
+                stream = Some(connected);
+                break;
+            }
+            Err(err) => last_err = Some(err),
+        }
+    }
+    let mut stream = stream.ok_or_else(|| {
+        last_err.unwrap_or_else(|| std::io::Error::other("host resolved to no addresses"))
+    })?;
     stream.set_read_timeout(Some(TIMEOUT))?;
     stream.set_write_timeout(Some(TIMEOUT))?;
 
@@ -138,7 +153,11 @@ fn read_status_head(reader: &mut impl Read) -> std::io::Result<String> {
             "response header exceeded buffer",
         )
     })?;
-    std::str::from_utf8(bytes)
+    let line_end = bytes
+        .iter()
+        .position(|&b| b == b'\n')
+        .map_or(bytes.len(), |idx| idx + 1);
+    std::str::from_utf8(bytes.get(..line_end).unwrap_or(bytes))
         .map(ToOwned::to_owned)
         .map_err(|_| {
             std::io::Error::new(
@@ -151,16 +170,22 @@ fn read_status_head(reader: &mut impl Read) -> std::io::Result<String> {
 fn target_from(
     mut args: impl Iterator<Item = String>,
     env_port: Option<&str>,
-) -> (String, u16, String) {
+) -> Result<(String, u16, String), String> {
     let host = args.next().unwrap_or_else(|| "127.0.0.1".to_owned());
     let arg_port = args.next();
-    let port: u16 = arg_port
+    let raw_port = arg_port
         .as_deref()
         .or(env_port)
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(8787);
+        .map(str::trim)
+        .filter(|p| !p.is_empty());
+    let port = match raw_port {
+        Some(raw) => raw
+            .parse::<u16>()
+            .map_err(|e| format!("invalid port {raw:?}: {e}"))?,
+        None => 8787,
+    };
     let path = args.next().unwrap_or_else(|| "/health".to_owned());
-    (host, port, path)
+    Ok((host, port, path))
 }
 
 /// `lotus-healthcheck [host] [port] [path]`.
@@ -170,7 +195,11 @@ fn target_from(
 /// cannot drift from what the server was told to listen on.
 fn main() -> ExitCode {
     let env_port = std::env::var("PORT").ok();
-    let (host, port, path) = target_from(std::env::args().skip(1), env_port.as_deref());
+    let Ok((host, port, path)) = target_from(std::env::args().skip(1), env_port.as_deref())
+        .map_err(|err| eprintln!("unhealthy: {err}"))
+    else {
+        return ExitCode::FAILURE;
+    };
 
     probe(&host, port, &path)
 }

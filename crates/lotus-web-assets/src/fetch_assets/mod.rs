@@ -26,6 +26,7 @@ pub mod test_support;
 pub mod vendor;
 
 use reqwest::blocking::Client;
+use std::time::Duration;
 
 /// Which half of asset fetching failed.
 #[derive(Debug)]
@@ -58,13 +59,20 @@ fn run(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let client = Client::builder().build()?;
+    let client = build_http_client()?;
     run(
         &client,
         &vendor::VendorTarget::from_env(),
         &ketcher::KetcherTarget::from_env(),
     )?;
     Ok(())
+}
+
+fn build_http_client() -> Result<Client, reqwest::Error> {
+    Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .timeout(Duration::from_secs(120))
+        .build()
 }
 
 #[cfg(test)]

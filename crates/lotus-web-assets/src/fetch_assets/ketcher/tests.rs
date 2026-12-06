@@ -76,22 +76,23 @@ fn an_archive_entry_cannot_escape_the_target_directory() {
 #[test]
 fn an_escaping_entry_name_is_refused_outright() {
     // The same rule as above, at the point the decision is actually made.
-    assert_eq!(destination_for("standalone/../../etc/passwd", None), None);
+    assert!(destination_for("standalone/../../etc/passwd", None).is_err());
+    assert!(destination_for("/etc/passwd", None).is_err());
     assert_eq!(
-        destination_for("standalone/index.html", None),
+        destination_for("standalone/index.html", None).expect("safe entry"),
         Some("standalone/index.html".to_owned())
     );
     assert_eq!(
-        destination_for("standalone/static/main.js", Some("standalone")),
+        destination_for("standalone/static/main.js", Some("standalone")).expect("safe entry"),
         Some("static/main.js".to_owned())
     );
     assert_eq!(
-        destination_for("__MACOSX/._x", None),
+        destination_for("__MACOSX/._x", None).expect("junk skipped"),
         None,
         "resource forks are not written"
     );
     assert_eq!(
-        destination_for("standalone/closable.abc.js", Some("standalone")),
+        destination_for("standalone/closable.abc.js", Some("standalone")).expect("unused skipped"),
         None,
         "unused entry bundles are not written"
     );
@@ -159,6 +160,11 @@ fn the_summary_reports_what_was_written_and_what_was_left_out() {
     tally.record_skipped(4096);
     let summary = tally.summary(Path::new("out"));
     assert!(summary.contains("skipped 4096 bytes"), "got {summary}");
+    assert_eq!(
+        summary.lines().count(),
+        2,
+        "skipped summary must appear on its own line: {summary:?}"
+    );
     assert!(
         summary.contains("closable/duo/popup"),
         "names what was skipped: {summary}"
@@ -231,8 +237,8 @@ fn an_index_html_naming_another_version_is_replaced() {
         "a body that is not an archive is an error, got {message}"
     );
     assert!(
-        !dir.join("index.html").exists(),
-        "the stale editor was removed rather than kept alongside"
+        dir.join("index.html").is_file(),
+        "atomic staging must preserve the existing editor when a replacement fails"
     );
     let _ = fs::remove_dir_all(&dir);
 }
@@ -361,15 +367,14 @@ fn an_escaping_entry_is_not_written_outside_the_destination() {
     ]);
     let mut archive = ZipArchive::new(Cursor::new(bytes)).expect("the fixture is a zip");
 
-    extract(&mut archive, &dir).unwrap_or_else(|e| panic!("extract: {e}"));
-
+    let failure = err(extract(&mut archive, &dir));
+    assert!(
+        failure.contains("unsafe archive entry path"),
+        "escaping entry must fail loudly: {failure}"
+    );
     assert!(
         !marker.exists(),
         "nothing is written outside the destination"
-    );
-    assert!(
-        dir.join("index.html").is_file(),
-        "the safe entry still lands"
     );
     let _ = fs::remove_dir_all(&dir);
 }
@@ -472,4 +477,14 @@ fn extract_with_limit_allows_exact_limit_and_rejects_one_byte_over() {
         "expected limit error, got: {message}"
     );
     let _ = fs::remove_dir_all(&dir_over);
+}
+
+#[test]
+fn empty_ketcher_url_env_treats_url_as_unset() {
+    assert_eq!(non_empty_setting(Some("  ".to_owned())), None);
+    assert_eq!(non_empty_setting(Some(String::new())), None);
+    assert_eq!(
+        non_empty_setting(Some("https://example.invalid/k.zip".to_owned())),
+        Some("https://example.invalid/k.zip".to_owned())
+    );
 }
