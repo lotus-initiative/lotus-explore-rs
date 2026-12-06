@@ -97,7 +97,7 @@ cmd_shell() {
 }
 
 count_lint_allows() {
-    awk '/^\[(workspace\.)?lints\./{s=1;next} /^\[/{s=0} s && $0 !~ /^[[:space:]]*#/ && /= *"allow"/{c++} END{print c+0}'
+    awk '/^\[(workspace\.)?lints\./{s=1;next} /^\[/{s=0} s && $0 !~ /^[[:space:]]*#/ && /=[[:space:]]*"allow"/{c++} END{print c+0}'
 }
 
 ratchet_old_value() {

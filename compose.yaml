@@ -1,7 +1,7 @@
 # compose.yaml — a local run of the container, and a worked example of the
 # reverse-proxy deployment.
 #
-#   docker compose up --build            # the API and the web client on :8787
+#   docker compose up --build            # the API and the web client on host :8080 (container :8787)
 #   docker compose run --rm cli --help   # the CLI, same image family
 #
 # This is the shape a deployment behind a reverse proxy wants: the container binds
@@ -33,14 +33,9 @@ services:
       PORT: "8787"
       PUBLIC_DIR: "/app/public"
       RUST_LOG: "info"
-    # The container runs as `nonroot` (uid 65532) and is read-only-rootfs-friendly:
-    # the server writes nothing to disk. A writable root is here only so a
-    # developer can bind-mount a file into it without rebuilding.
-    #
-    # For a deployment, set `read_only: true`; nothing in the image needs to
-    # write, so the tmpfs for /tmp is belt-and-braces against a dependency that
-    # does.
-    read_only: false
+    # The container runs as `nonroot` (uid 65532) with a read-only rootfs; `/tmp`
+    # is mounted as tmpfs in case any dependency writes temporary scratch data.
+    read_only: true
     tmpfs:
       - /tmp
     # `cap_drop: ALL` because the server binds an unprivileged port and needs no
@@ -67,9 +62,7 @@ services:
       start_period: 10s
       retries: 3
     restart: unless-stopped
-    # The API is chatty about a query being slow, and a reverse proxy in front will
-    # have its own timeout well below the server's own 45s, so this is set to match
-    # the server rather than to hide it.
+    # Rotate container JSON logs locally so request/query logs cannot fill the disk.
     logging:
       driver: json-file
       options:
@@ -133,12 +126,9 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    # No `entrypoint`: the binary takes subcommands and flags, and an entrypoint
-    # would have to be a shell script to forward them, and there is no shell.
-    # `entrypoint: [""]` unsets the image's, so the arguments after the service
-    # name are the command.
-    entrypoint: [""]
-    command: ["lotus", "--help"]
+    # The `cli` image sets `ENTRYPOINT ["/usr/local/bin/lotus"]`, so subcommands
+    # and flags after `cli` pass straight through to `lotus`.
+    command: ["--help"]
 
 # No `volumes:`. The container serves files baked into the image and fetches
 # nothing at runtime except SPARQL queries, so a bind mount would only be a way to

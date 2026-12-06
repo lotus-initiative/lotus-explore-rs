@@ -134,8 +134,8 @@ jobs:
       - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
         with:
           tool: |
-            cargo-binstall
-            cargo-make
+            cargo-binstall@1.26.2
+            cargo-make@0.37.24
 
       # The ~115 MB asset fetch is the slow part and it is inside the image build, so
       # the timeout is generous by necessity rather than by caution.

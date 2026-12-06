@@ -11,7 +11,7 @@
 # nextest and nextest warns about them as unknown keys: `junit-path`,
 # `no-fail-fast` and `default-test-threads`. The flags are on the `test` and
 # `ci` tasks in `make/*.toml` instead, and the JUnit path is the `junit.path`
-# key below. Verified against cargo-nextest 0.9.146, not assumed.
+# key below. Matches cargo-nextest 0.9.151 pinned in `mk.versions`.
 
 # The everyday loop: stop at the first failure, and do not spend the time a
 # report costs on a run that is already known to be red.

@@ -5,12 +5,8 @@
 # committed files still match: a version bump that forgot to regenerate them
 # publishes a stale citation, and nothing else in the gate would notice.
 #
-# The `cd` in each is load-bearing. `emit-metadata` writes to paths relative to
-# the working directory, and cargo-make runs a task once per member crate with
-# that member as the working directory -- so without it, `metadata-write` writes a
-# second, untracked copy inside `apps/lotus-explore-rs/` and the committed root
-# copies stay stale. It also fails the gate's host-bearers check, which is how it
-# was caught.
+# `cwd = "${REPO_ROOT}"` keeps `emit-metadata` checking/writing the repository
+# root copies rather than per-crate working directories.
 [tasks."metadata"]
 cwd = "${REPO_ROOT}"
 description = "Check the committed codemeta.json and CITATION.cff are up to date."

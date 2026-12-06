@@ -21,9 +21,8 @@ crates/lotus-web-assets/public/
 .vscode/*
 !.vscode/settings.json
 lcov.info
-/mutants.out*/
-.DS_Store
 mutants.out*/
+.DS_Store
 
 # Python bytecode
 __pycache__/

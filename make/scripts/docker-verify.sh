@@ -73,7 +73,12 @@ if [ -n "$port" ]; then
     *) echo "FAIL  GET /health returned '$body'" >&2; fail=1 ;;
   esac
   code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1:$port/" || true)
-  echo "ok    GET / -> $code (the web bundle, or 404 with no PUBLIC_DIR)"
+  if [ "$code" = "200" ]; then
+    echo "ok    GET / -> $code"
+  else
+    echo "FAIL  GET / returned HTTP '$code' (expected 200)" >&2
+    fail=1
+  fi
 else
   echo "FAIL  could not determine the mapped port" >&2
   fail=1

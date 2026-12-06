@@ -1,17 +1,8 @@
-# Task definitions for lotus-explore-rs. Run them with `./mk <task>`.
+# Repository-local cargo-make tasks for lotus-explore-rs (`./mk <task>`).
 #
-# This is the single list of what CI runs. The workflow calls `./mk ci`
-# and nothing else, so a check that is green locally and red in a pipeline, or
-# the reverse, cannot happen by drift: there is one command.
-#
-# `apps/lotus-explore-rs/tests/gate_consistency.rs` holds the local gate, the
-# git hooks and CI to the same set, and fails the build if they disagree.
-#
-# The tasks are split across `make/*.toml` by concern. This file holds the
-# shared configuration and the gate itself.
-#
-# Run `./mk --list-all-steps` for the current list rather than reading
-# this file: it is the one that cannot go stale.
+# Standard CI gates live in `.mk/catalog.sh` + `mk.local` and run in
+# `.github/workflows/ci.yml` (`ci-core`, `mutants-diff`, and `docker`).
+# Run `./mk --list-all-steps` (or `./mk help`) for the active task list.
 
 # The task files, one per concern.
 #
@@ -43,28 +34,10 @@ CARGO_TERM_COLOR = "always"
 REPO_ROOT = "${CARGO_MAKE_WORKSPACE_WORKING_DIRECTORY}"
 CARGO_MAKE_EXTEND_WORKSPACE_MAKEFILE = "true"
 
-# ── The gate ─────────────────────────────────────────────────────────────────
-# `./mk ci` is the rusti-graben standard gate (the `mk` script); it also runs
-# this repository's own gates, listed in `mk.local`. CI runs exactly that.
-
-# The inner loop: `./mk ci` minus its supply-chain checks and the four tasks whose cost is paid whether or not
-# this change touched them. What that leaves out, and why each is not worth a
-# minute of every iteration:
-#
-# - `doc` and the doctests in `test`: rustdoc over the whole workspace, plus every
-#   doctest compiled as its own binary. Slow, and only a doc-comment change can
-#   break them.
-# - `lint-native-builds` and `lint-wasm`: two more full builds of the app crate, for
-#   the `server` feature and for wasm32. A change to the app can
-#   break them, but only if it would also break `check`.
-# - `check-wasm-build`, inside `check-wasm`: a full release `dx build` and
-#   wasm-bindgen run -- the single largest item in the gate, measuring 137 of
-#   `gate`'s 189 seconds, because it links and bundles for release rather than
-#   checking anything.
-#
-# Everything that catches a mistake in the code you just wrote is here, and with a
-# warm `target/` it is seconds. Run `./mk ci` before you push (the pre-push hook
-# does); CI runs the same.
+# ── Inner loop ───────────────────────────────────────────────────────────────
+# `./mk ci` runs the full local gate (including `.mk/catalog.sh` checks and
+# `LOCAL_CI_GATES` from `mk.local`). `gate` omits slow doc/wasm-bundle steps for
+# fast edit-test iteration.
 [tasks."gate"]
 cwd = "${REPO_ROOT}"
 description = "The fast inner loop: everything that can break the change you just made."
@@ -77,12 +50,8 @@ dependencies = [
   "check",
   "lint",
   "test-nextest",
-  # The three wasm *type-checks*, named individually rather than via the `check-wasm`
-  # aggregate. That aggregate also runs `check-wasm-build`, a full release `dx build`
-  # plus wasm-bindgen, which measured 137 of this gate's 189 seconds. It earns its
-  # place -- it is the only thing that sees a bad wasm strip, which `cargo check`
-  # cannot -- but its failure mode is a broken release artefact rather than a mistake
-  # in the code just written, so it stays in `./mk ci` and not in the loop.
+  # Individual `cargo check` targets omit the full `dx build --release` bundle
+  # step (`check-wasm-build`) kept in `./mk ci`.
   "check-wasm-pure",
   "check-wasm-search",
   "check-wasm-app",
@@ -115,7 +84,7 @@ description = "Enforce core crates have no dioxus dependencies (boundary between
 script = '''
 #!/usr/bin/env bash
 set -euo pipefail
-if grep -R -H "dioxus" crates/lotus-explore-core crates/lotus-export crates/lotus-server crates/lotus-model crates/lotus-query crates/lotus-search crates/lotus-jsonld crates/lotus-curation crates/lotus-web-assets 2>/dev/null \
+if grep -R -H "dioxus" crates/lotus-cli crates/lotus-explore-core crates/lotus-export crates/lotus-server crates/lotus-model crates/lotus-query crates/lotus-search crates/lotus-jsonld crates/lotus-curation crates/lotus-web-assets 2>/dev/null \
   | grep -v "/README\.md:" \
   | grep -v "/target/" \
   | awk -F: '{

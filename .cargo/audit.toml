@@ -1,4 +1,3 @@
-# cargo-audit configuration, read by ./mk audit (`--deny warnings`).
-# No ignored advisories remain: desktop WebView and chrono/zenodo-rs were removed.
+# cargo-audit configuration, read by `./mk audit` (`--deny warnings`).
 [advisories]
 ignore = []

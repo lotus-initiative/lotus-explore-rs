@@ -55,13 +55,27 @@ lcov.info
 *.profraw
 *.profdata
 
-# Editorconfig, hook configs and task files. The Dockerfile runs its own
-# commands; a hook configuration is a developer's machine, not an input.
+# Editorconfig, hook configs, task runner files, and root metadata excluded from
+# build contexts so doc/gate/editor edits do not invalidate container layers.
 .editorconfig
 prek.toml
 Makefile.toml
 make/
-.mutable-version
+.mk/
+mk
+mk.local
+mk.versions
+compose.yaml
+CITATION.cff
+codemeta.json
+.echoes.toml
+.refquiem.toml
+.typos.toml
+.tombi.toml
+bacon.toml
+renovate.json
+SECURITY.md
+QUESTIONS.md
 
 # Secrets. Nothing in this repository needs one at build time, so anything
 # matching these patterns is an accident, and an accident that reaches a build

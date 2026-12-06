@@ -9,6 +9,18 @@
     "custom.regex"
   ],
   "minimumReleaseAge": "7 days",
+  "packageRules": [
+    {
+      "description": "dioxus-cli in mk.local must stay pinned in lockstep with dioxus/dioxus-ssr in Cargo.toml and DX_VERSION in Dockerfile",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchPackageNames": [
+        "dioxus-cli"
+      ],
+      "enabled": false
+    }
+  ],
   "customManagers": [
     {
       "description": "Cargo tools pinned in mk.versions and mk.local (crate@version)",

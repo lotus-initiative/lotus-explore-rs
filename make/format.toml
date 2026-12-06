@@ -53,9 +53,8 @@ script = "typos"
 
 # Every `.rs` file must carry both AGPL-3.0-only headers on lines 1 and 2.
 #
-# The `cd` is not defensive: cargo-make runs a task once per workspace member with
-# the working directory set to that member, so a task that does not move to the
-# root is reading a different tree depending on which member invoked it.
+# `cwd = "${REPO_ROOT}"` and `license-headers.sh`'s `git rev-parse --show-toplevel`
+# anchor the check at the repository root regardless of member crate.
 [tasks."license-headers"]
 cwd = "${REPO_ROOT}"
 description = "Check that every .rs file carries both AGPL SPDX headers."
