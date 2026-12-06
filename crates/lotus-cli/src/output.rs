@@ -146,7 +146,6 @@ pub fn write_rows<W: Write>(
     mut out: W,
     result: &SearchResult,
     format: Format,
-    quiet: bool,
 ) -> anyhow::Result<()> {
     match format {
         Format::Table => write_table(&mut out, &result.rows)?,
@@ -158,9 +157,7 @@ pub fn write_rows<W: Write>(
         Format::Rdf => write_rdf(&mut out, result)?,
         Format::Query => writeln!(out, "{}", result.query)?,
     }
-    if !quiet {
-        out.flush()?;
-    }
+    out.flush()?;
     Ok(())
 }
 
@@ -316,7 +313,7 @@ fn write_jsonld_at<W: Write>(
     generated: &str,
 ) -> anyhow::Result<()> {
     let query_hash = hash(&result.query);
-    let result_hash = hash(&serde_json::to_string(&result.rows)?);
+    let result_hash = hash_json(&result.rows)?;
 
     let mut graph = vec![
         lotus_jsonld::result_set_jsonld(&lotus_jsonld::ResultSet {
@@ -356,6 +353,25 @@ fn write_jsonld_at<W: Write>(
 
 fn hash(value: &str) -> String {
     lotus_model::encode_hex_lower(&sha2::Sha256::digest(value.as_bytes()))
+}
+
+struct Sha256Writer(sha2::Sha256);
+
+impl Write for Sha256Writer {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.update(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn hash_json<T: serde::Serialize + ?Sized>(value: &T) -> anyhow::Result<String> {
+    let mut writer = Sha256Writer(sha2::Sha256::new());
+    serde_json::to_writer(&mut writer, value)?;
+    Ok(lotus_model::encode_hex_lower(&writer.0.finalize()))
 }
 
 #[cfg(test)]

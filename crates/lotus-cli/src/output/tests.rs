@@ -278,13 +278,14 @@ impl std::io::Write for FailsToFlush {
     }
 }
 
-const FORMATS: [Format; 7] = [
+const FORMATS: [Format; 8] = [
     Format::Table,
     Format::Tsv,
     Format::Csv,
     Format::Json,
     Format::Jsonl,
     Format::Jsonld,
+    Format::Rdf,
     Format::Query,
 ];
 
@@ -304,7 +305,7 @@ fn every_format_reports_a_failing_writer_instead_of_dropping_it() {
     // produced a truncated file, which is the outcome nobody checks for.
     for format in FORMATS {
         assert!(
-            write_rows(Failing, &result(), format, false).is_err(),
+            write_rows(Failing, &result(), format).is_err(),
             "{format:?} reported success on a closed pipe"
         );
     }
@@ -318,7 +319,7 @@ fn every_format_writes_something_for_a_result_with_a_row() {
     // error check cannot.
     for format in FORMATS {
         let mut out = Vec::new();
-        write_rows(&mut out, &result(), format, false).expect("writing to a Vec");
+        write_rows(&mut out, &result(), format).expect("writing to a Vec");
         let written = String::from_utf8(out).expect("utf-8");
         assert!(!written.trim().is_empty(), "{format:?} wrote nothing");
         if format != Format::Query {
@@ -333,50 +334,20 @@ fn every_format_writes_something_for_a_result_with_a_row() {
 }
 
 #[test]
-fn a_quiet_run_does_not_flush() {
-    // `--quiet` exists so the data goes to a file or a pipe without a summary
-    // being appended. Flushing is part of that: a quiet run that flushed
-    // would still be trying to hand something over, and would fail on a
-    // writer that only fails on flush.
-    let quiet = FailsToFlush(Vec::new());
+fn write_rows_flushes_and_surfaces_flush_errors() {
+    let failing = FailsToFlush(Vec::new());
     assert!(
-        write_rows(quiet, &result(), Format::Csv, true).is_ok(),
-        "a quiet run must not flush"
-    );
-}
-
-#[test]
-fn a_loud_run_flushes_and_reports_that_it_could_not() {
-    // The counterpart: the same writer, not quiet. The output was written and
-    // buffered, and losing it is an error the caller has to hear about.
-    let loud = FailsToFlush(Vec::new());
-    assert!(
-        write_rows(loud, &result(), Format::Csv, false).is_err(),
+        write_rows(failing, &result(), Format::Csv).is_err(),
         "a flush failure has to surface, not vanish into a buffer"
     );
 }
 
 #[test]
-fn a_quiet_run_that_writes_nothing_still_reports_a_write_failure() {
-    // `--quiet` suppresses the flush, not the writing. A quiet run that
-    // swallowed the error would be quiet about failing too.
-    for format in FORMATS {
-        assert!(
-            write_rows(Failing, &result(), format, true).is_err(),
-            "{format:?} swallowed a write failure while quiet"
-        );
-    }
-}
-
-#[test]
-fn a_quiet_run_writes_the_data_and_nothing_else() {
-    // The point of `--quiet`: the rows go out and no summary is appended.
-    let mut out = Vec::new();
-    write_rows(&mut out, &result(), Format::Query, true).expect("quiet");
-    assert_eq!(
-        String::from_utf8(out).expect("utf-8"),
-        "SELECT ?compound WHERE { ?compound wdt:P31 wd:Q11388 . }\n",
-    );
+fn streaming_json_hash_matches_buffered_serde_json_sha256() {
+    let sample = result();
+    let expected = hash(&serde_json::to_string(&sample.rows).expect("serialize rows"));
+    let streamed = hash_json(&sample.rows).expect("stream hash");
+    assert_eq!(streamed, expected);
 }
 
 #[test]

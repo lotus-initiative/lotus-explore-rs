@@ -524,3 +524,58 @@ async fn curate_findings_online_converts_and_looks_up_rows() {
         Some("LFQSCWFLJHTTHZ-UHFFFAOYSA-N")
     );
 }
+
+#[test]
+fn write_report_table_sanitizes_tabs_and_newlines() {
+    let report = super::CuratedReport {
+        rows: vec![lotus_curation::CurationResultRow {
+            input: CurationInputRow {
+                name: "Bad\tName\n# INJECT".into(),
+                smiles: "CCO".into(),
+                taxon: Some("Rosa\rcanina".into()),
+                doi: Some("10.1/a\nb".into()),
+                status: None,
+            },
+            canonical_smiles: Some("CCO".into()),
+            isomeric_smiles: None,
+            inchikey: None,
+            inchi: None,
+            formula: None,
+            exact_mass: None,
+            mass_warning: None,
+            wikidata_qid: Some("Q1\tQ2".into()),
+            status: CurationStatus::NotChecked,
+            note: String::new(),
+            dependency_blocks: Vec::new(),
+            quickstatements: Vec::new(),
+        }],
+        statements: Vec::new(),
+        citation: "https://example.org",
+    };
+    let mut out = Vec::new();
+    super::write_report(&mut out, &report, super::ReportFormat::Table).expect("table writes");
+    let rendered = String::from_utf8(out).expect("utf8");
+    let first_line = rendered.lines().next().expect("row line");
+    assert_eq!(
+        first_line,
+        "Bad Name # INJECT\tRosa canina\t10.1/a b\tQ1 Q2\tnot_checked"
+    );
+    assert_eq!(
+        rendered
+            .lines()
+            .filter(|l| l.starts_with('#'))
+            .collect::<Vec<_>>(),
+        vec!["# cite: https://example.org"]
+    );
+}
+
+#[test]
+fn convertible_smiles_deduplicates_preserving_first_seen_order() {
+    let findings = [
+        finding("  CCO "),
+        finding("CCN"),
+        finding("CCO"),
+        finding(""),
+    ];
+    assert_eq!(super::convertible_smiles(&findings), vec!["CCO", "CCN"]);
+}

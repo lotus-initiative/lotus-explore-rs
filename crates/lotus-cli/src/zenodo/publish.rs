@@ -8,7 +8,9 @@ use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use serde::Serialize;
 
 use super::ZenodoClient;
-use super::client::{ensure_success, parse_action_deposition, parse_json_response};
+use super::client::{
+    ensure_same_origin, ensure_success, parse_action_deposition, parse_json_response,
+};
 use super::record::{DepositMetadata, Deposition, DepositionId, PublishedRecord, UploadFile};
 
 impl ZenodoClient {
@@ -88,6 +90,7 @@ impl ZenodoClient {
     }
 
     async fn get_deposition_by_url(&self, url: &str) -> anyhow::Result<Deposition> {
+        ensure_same_origin(&self.base_url, url)?;
         self.send_with_retries(
             || self.request(Method::GET, url),
             "GET deposition",
@@ -181,8 +184,11 @@ impl ZenodoClient {
     }
 
     async fn upload_file(&self, bucket_url: &str, file: &UploadFile) -> anyhow::Result<()> {
-        let bytes = std::fs::read(&file.path)
-            .with_context(|| format!("read upload file {}", file.path.display()))?;
+        ensure_same_origin(&self.base_url, bucket_url)?;
+        let bytes = bytes::Bytes::from(
+            std::fs::read(&file.path)
+                .with_context(|| format!("read upload file {}", file.path.display()))?,
+        );
         let len = bytes.len();
         let upload_url = format!(
             "{}/{}",

@@ -149,10 +149,11 @@ pub(super) fn unchecked_count(report: &CuratedReport) -> usize {
 /// cannot read, so asking it to convert one spends a request to be told the
 /// thing that was already obvious here.
 pub(super) fn convertible_smiles(findings: &[CurationInputRow]) -> Vec<&str> {
+    let mut seen = std::collections::HashSet::new();
     findings
         .iter()
         .map(|finding| finding.smiles.trim())
-        .filter(|smiles| !smiles.is_empty())
+        .filter(|smiles| !smiles.is_empty() && seen.insert(*smiles))
         .collect()
 }
 

@@ -82,13 +82,7 @@ pub enum ReportFormat {
     Jsonl,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
-pub enum LogLevel {
-    Error,
-    Warn,
-    Info,
-    Debug,
-}
+pub use crate::args::LogLevel;
 
 /// What curation would do to each row.
 #[derive(Debug, Clone, PartialEq)]

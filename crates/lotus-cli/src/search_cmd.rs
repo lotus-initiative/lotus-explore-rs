@@ -13,22 +13,36 @@ use crate::criteria::criteria_from_args;
 use crate::output::write_rows;
 
 pub async fn search(args: SearchArgs) -> anyhow::Result<ExitCode> {
-    if !(0.0..=1.0).contains(&args.threshold) {
-        anyhow::bail!("--threshold {} is outside 0..=1", args.threshold);
-    }
     let clock_year = current_year();
-    let criteria = criteria_from_args(&args, clock_year);
-    lotus_model::validate_criteria(&criteria, clock_year)?;
-
-    let request = lotus_search::SearchRequest::new(criteria.clone(), clock_year)
-        .with_limit(args.limit.unwrap_or(usize::MAX));
+    let (criteria, request) = prepare_search(&args, clock_year)?;
 
     if args.explain {
-        return explain_search_to(&args.taxon, &criteria, &request, io::stdout());
+        return explain_search_to(
+            &args.taxon,
+            &criteria,
+            &request,
+            io::stdout(),
+            &mut io::stderr(),
+        );
     }
 
     let http = lotus_search::reqwest_client::ReqwestClient::new()?;
     search_with(args, &http, io::stdout()).await
+}
+
+fn prepare_search(
+    args: &SearchArgs,
+    clock_year: u16,
+) -> anyhow::Result<(lotus_model::SearchCriteria, lotus_search::SearchRequest)> {
+    if !lotus_model::is_valid_structure_threshold(args.threshold) {
+        anyhow::bail!("--threshold {} must be in (0, 1]", args.threshold);
+    }
+    let criteria = criteria_from_args(args, clock_year);
+    lotus_model::validate_criteria(&criteria, clock_year)?;
+
+    let request = lotus_search::SearchRequest::new(criteria.clone(), clock_year)
+        .with_limit(args.limit.unwrap_or(usize::MAX));
+    Ok((criteria, request))
 }
 
 pub async fn search_with(
@@ -46,18 +60,11 @@ pub async fn search_with_err(
     mut out: impl Write + Send,
     err: &mut (impl Write + Send),
 ) -> anyhow::Result<ExitCode> {
-    if !(0.0..=1.0).contains(&args.threshold) {
-        anyhow::bail!("--threshold {} is outside 0..=1", args.threshold);
-    }
     let clock_year = current_year();
-    let criteria = criteria_from_args(&args, clock_year);
-    lotus_model::validate_criteria(&criteria, clock_year)?;
-
-    let request = lotus_search::SearchRequest::new(criteria.clone(), clock_year)
-        .with_limit(args.limit.unwrap_or(usize::MAX));
+    let (criteria, request) = prepare_search(&args, clock_year)?;
 
     if args.explain {
-        return explain_search_to(&args.taxon, &criteria, &request, out);
+        return explain_search_to(&args.taxon, &criteria, &request, out, err);
     }
 
     if matches!(args.log, LogLevel::Info | LogLevel::Debug) {
@@ -99,7 +106,7 @@ pub async fn search_with_err(
         );
     }
 
-    write_rows(&mut out, &result, args.format, args.explain)?;
+    write_rows(&mut out, &result, args.format)?;
     let _ = err.flush();
     Ok(ExitCode::SUCCESS)
 }
@@ -109,6 +116,7 @@ fn explain_search_to(
     criteria: &lotus_model::SearchCriteria,
     request: &lotus_search::SearchRequest,
     mut out: impl Write,
+    err: &mut impl Write,
 ) -> anyhow::Result<ExitCode> {
     // `--explain` exists to print the query without waiting for an endpoint, so
     // it must not touch the network even to resolve a taxon. That is why the
@@ -149,7 +157,8 @@ fn explain_search_to(
                 .compounds
                 .push(structure.to_ascii_uppercase());
         } else {
-            eprintln!(
+            let _ = writeln!(
+                err,
                 "lotus: this is the query before the structure is resolved. An exact \
                  structure search resolves {structure:?} to a compound first and runs \
                  a query seeded on that compound, so this is not the query that will \
@@ -157,7 +166,8 @@ fn explain_search_to(
             );
         }
     } else if !structure.is_empty() && lotus_model::names_a_compound(&structure) {
-        eprintln!(
+        let _ = writeln!(
+            err,
             "lotus: this is the query before the structure identifier is resolved. A \
              substructure or similarity search resolves {structure:?} to its SMILES \
              first, so this is not the query that will run."

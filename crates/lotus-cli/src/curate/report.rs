@@ -26,10 +26,10 @@ pub(super) fn write_report<W: Write>(
                 writeln!(
                     out,
                     "{}\t{}\t{}\t{}\t{}",
-                    row.input.name,
-                    row.input.taxon.as_deref().unwrap_or("—"),
-                    row.input.doi.as_deref().unwrap_or("—"),
-                    row.wikidata_qid.as_deref().unwrap_or("—"),
+                    sanitize_tsv_cell(&row.input.name),
+                    sanitize_tsv_cell(row.input.taxon.as_deref().unwrap_or("—")),
+                    sanitize_tsv_cell(row.input.doi.as_deref().unwrap_or("—")),
+                    sanitize_tsv_cell(row.wikidata_qid.as_deref().unwrap_or("—")),
                     status_key(&row.status),
                 )?;
             }
