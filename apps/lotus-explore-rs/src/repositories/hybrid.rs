@@ -61,6 +61,11 @@ fn prepare_wdqs_fallback_query(query: &str) -> (&'static str, String) {
     (endpoint, wdqs_query)
 }
 
+#[cfg(test)]
+pub fn seed_wdqs_fallback_for_test(query: &str) {
+    let _ = prepare_wdqs_fallback_query(query);
+}
+
 /// Zero-size, `Copy` production repository.
 /// Holds no state of its own; all configuration is read from environment and
 /// runtime globals (`api_base_url`, `sparql::execute_sparql_body`, etc.).

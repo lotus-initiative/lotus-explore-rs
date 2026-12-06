@@ -153,3 +153,12 @@ fn a_label_less_compound_is_described_by_its_qid() {
 fn no_matches_is_no_resolution() {
     assert_eq!(pick(&[]), None);
 }
+
+#[test]
+fn cache_evicts_when_reaching_capacity() {
+    clear();
+    for i in 0..=MAX_CACHE_ENTRIES {
+        store(&format!("cmp-{i}"), None);
+    }
+    CACHE.with(|c| assert!(c.borrow().len() <= MAX_CACHE_ENTRIES));
+}

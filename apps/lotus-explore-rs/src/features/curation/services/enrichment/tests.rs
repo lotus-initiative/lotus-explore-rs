@@ -302,15 +302,14 @@ fn an_occurrence_waits_for_its_reference_item() {
 }
 
 #[test]
-fn an_unresolved_taxon_still_gets_the_placeholder_statement() {
-    // Nothing to ask Wikidata about, and the dependency block will create the
-    // taxon, so the statement is written now and filled in on the next pass.
+fn an_unresolved_taxon_defers_occurrence_statement() {
     let fixture = Fixture::new();
     let row = fixture.row_with_doi(None, None, None);
 
     assert_eq!(
-        occurrence_for(&row, &NotRecorded).as_deref(),
-        Some("Q1503|P703|[NEW_TAXON_QID]")
+        occurrence_for(&row, &NotRecorded),
+        None,
+        "unresolved taxon defers P703 cleanly instead of emitting [NEW_TAXON_QID]"
     );
 }
 

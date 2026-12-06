@@ -76,3 +76,11 @@ fn the_last_count_is_always_available_even_when_short_of_the_step() {
     assert_eq!(throttle.offer(850), None);
     assert_eq!(throttle.finish(), Some(850));
 }
+
+#[test]
+fn flush_final_reports_trailing_eof_rows_without_duplicates() {
+    let mut throttle = ProgressThrottle::new(1_000);
+    assert_eq!(throttle.offer(0), Some(0));
+    assert_eq!(throttle.flush_final(42), Some(42));
+    assert_eq!(throttle.flush_final(42), None);
+}

@@ -285,3 +285,52 @@ fn a_row_with_nothing_to_ask_is_not_asked_about() {
         );
     }
 }
+
+#[test]
+fn unresolved_doi_row_is_skipped_in_asked_pairs() {
+    let taxa = HashMap::from([("gentiana lutea".to_string(), "Q158572".to_string())]);
+    let rows = [keys(
+        Some("KNOWN"),
+        Some("Gentiana lutea"),
+        Some("10.1000/unresolved-doi"),
+    )];
+    let repo = Counting::knowing(&["KNOWN"]);
+    let cache = Mutex::new(OccurrenceAskCache::default());
+
+    block_on(prefetch_for_keys(
+        &rows,
+        &repo,
+        &taxa,
+        &HashMap::new(),
+        &cache,
+    ))
+    .expect("prefetch succeeds");
+
+    let calls = repo.calls.lock().expect("calls").clone();
+    assert_eq!(
+        calls.as_slice(),
+        &["compound-batch"],
+        "rows with an unresolved DOI must not trigger occurrence pair lookup: {calls:?}"
+    );
+    assert_eq!(
+        crate::features::curation::services::occurrence_cache::cached_answer_count(&cache),
+        0,
+        "unresolved DOI row must not prefill pair cache"
+    );
+}
+
+#[test]
+fn annotate_preserves_curation_error_variant() {
+    assert!(matches!(
+        annotate(&CurationError::Parse("bad json".into()), "lookup"),
+        CurationError::Parse(msg) if msg.contains("lookup: bad json")
+    ));
+    assert!(matches!(
+        annotate(&CurationError::InvalidInput("bad smiles".into()), "lookup"),
+        CurationError::InvalidInput(msg) if msg.contains("lookup: bad smiles")
+    ));
+    assert!(matches!(
+        annotate(&CurationError::MissingTsvColumn("smiles"), "lookup"),
+        CurationError::MissingTsvColumn("smiles")
+    ));
+}

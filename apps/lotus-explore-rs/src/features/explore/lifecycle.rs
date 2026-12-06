@@ -29,7 +29,10 @@ impl SearchLifecycleCoordinator {
         Self { explore }
     }
 
-    pub fn on_phase(&self, phase: QueryPhase) {
+    pub fn on_phase(&self, request_token: u64, phase: QueryPhase) {
+        if is_stale_token(request_token, self.current_token()) {
+            return;
+        }
         dispatch_explore_action(self.explore, ExploreAction::SearchPhaseChanged(phase));
     }
 
@@ -38,7 +41,10 @@ impl SearchLifecycleCoordinator {
     /// Dispatched rather than written into the signal directly, so it goes
     /// through the same reducer as every other update -- including the guards
     /// that make it monotonic and stop it outliving the search.
-    pub fn on_progress(&self, rows: usize) {
+    pub fn on_progress(&self, request_token: u64, rows: usize) {
+        if is_stale_token(request_token, self.current_token()) {
+            return;
+        }
         dispatch_explore_action(self.explore, ExploreAction::SearchProgress { rows });
     }
 

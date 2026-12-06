@@ -90,9 +90,11 @@ pub async fn resolve<R: LotusRepository>(
         ));
     };
 
-    // At most one row can come back -- a QID names one item, and a DOI is unique
-    // in Wikidata -- so the first match is the whole answer.
-    let found = run(&query, repo, metrics).await?.into_iter().next();
+    // Prefer deterministic lowest QID if multiple rows come back for a DOI.
+    let found = run(&query, repo, metrics)
+        .await?
+        .into_iter()
+        .min_by_key(|m| lotus_curation::qid_number(&m.qid));
     match found {
         Some(ReferenceMatch { qid }) => Ok(ReferenceResolution {
             qid: Some(qid),

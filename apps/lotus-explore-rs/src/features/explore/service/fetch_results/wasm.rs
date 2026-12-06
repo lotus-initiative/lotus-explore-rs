@@ -48,7 +48,7 @@ pub(super) async fn fetch_results<R: LotusRepository>(
         let mut progress = |p: lotus_search::StreamProgress| {
             if !processing_emitted && last_bytes > 0 && p.bytes == last_bytes {
                 processing_emitted = true;
-                if let Some(rows) = throttle.finish() {
+                if let Some(rows) = throttle.flush_final(p.rows) {
                     on_progress(rows);
                 }
                 on_processing();

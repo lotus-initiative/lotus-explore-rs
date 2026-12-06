@@ -235,3 +235,13 @@ fn a_transport_failure_is_reported_rather_than_swallowed() {
         "expected Transport, got {outcome:?}"
     );
 }
+
+#[test]
+fn multiple_reference_matches_pick_lowest_qid_deterministically() {
+    let repo = StubRepo::new(vec![Ok(
+        b"ref\nhttp://www.wikidata.org/entity/Q9000\nhttp://www.wikidata.org/entity/Q200\n"
+            .to_vec(),
+    )]);
+    let resolution = resolve_on("10.1000/multi", &repo);
+    assert_eq!(resolution.qid.as_deref(), Some("Q200"));
+}

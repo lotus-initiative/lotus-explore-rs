@@ -129,9 +129,12 @@ pub async fn resolve<R: LotusRepository>(
         }));
     }
 
+    // Sort deterministically by QID number so endpoint order cannot change ties.
+    matches.sort_by_key(|m| lotus_curation::qid_number(&m.qid));
+
     // Homonyms: put the first that has recorded compounds in front, so it is
     // the one picked. A probe that fails decides nothing.
-    let is_homonym = |m: &TaxonMatch| m.name.eq_ignore_ascii_case(&sanitized);
+    let is_homonym = |m: &TaxonMatch| match_selection::eq_casefold(&m.name, &sanitized);
     if matches.iter().filter(|m| is_homonym(m)).count() > 1 {
         let mut with_compounds = None;
         for (index, candidate) in matches.iter().enumerate().filter(|(_, m)| is_homonym(m)) {

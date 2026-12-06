@@ -57,6 +57,8 @@ impl CachedTaxon {
     }
 }
 
+const MAX_CACHE_ENTRIES: usize = 512;
+
 type TaxonCache = HashMap<String, CachedTaxon>;
 
 thread_local! {
@@ -98,7 +100,11 @@ pub fn record_no_scientific_match(name: &str) {
     let key = normalize_key(name);
     if !key.is_empty() {
         NO_SCIENTIFIC.with(|set| {
-            set.borrow_mut().insert(key.into_owned());
+            let mut set = set.borrow_mut();
+            if set.len() >= MAX_CACHE_ENTRIES && !set.contains(key.as_ref()) {
+                set.clear();
+            }
+            set.insert(key.into_owned());
         });
     }
 }
@@ -114,7 +120,11 @@ pub fn record_unresolved(name: &str) {
     let key = normalize_key(name);
     if !key.is_empty() {
         UNRESOLVED.with(|set| {
-            set.borrow_mut().insert(key.into_owned());
+            let mut set = set.borrow_mut();
+            if set.len() >= MAX_CACHE_ENTRIES && !set.contains(key.as_ref()) {
+                set.clear();
+            }
+            set.insert(key.into_owned());
         });
     }
 }
@@ -129,10 +139,19 @@ pub fn store(name: &str, resolution: &CachedTaxon) {
         set.borrow_mut().remove(key.as_ref());
     });
     CACHE.with(|cache| {
-        cache
-            .borrow_mut()
-            .insert(key.into_owned(), resolution.clone());
+        let mut cache = cache.borrow_mut();
+        if cache.len() >= MAX_CACHE_ENTRIES && !cache.contains_key(key.as_ref()) {
+            cache.clear();
+        }
+        cache.insert(key.into_owned(), resolution.clone());
     });
+}
+
+#[cfg(test)]
+pub fn clear() {
+    CACHE.with(|c| c.borrow_mut().clear());
+    NO_SCIENTIFIC.with(|c| c.borrow_mut().clear());
+    UNRESOLVED.with(|c| c.borrow_mut().clear());
 }
 
 #[cfg(test)]

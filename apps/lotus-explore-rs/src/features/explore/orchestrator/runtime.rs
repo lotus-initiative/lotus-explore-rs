@@ -57,6 +57,7 @@ pub fn start_search<R: AppRepository>(
     let request = match prepare_search_request(criteria, command) {
         Ok(request) => request,
         Err(error) => {
+            task_controller.cancel_in_flight();
             dispatch_explore_action(explore, ExploreAction::SearchFailed { error, query: None });
             return;
         }
@@ -103,12 +104,13 @@ async fn execute_search_with_retries<R: AppRepository>(
     coordinator: SearchLifecycleCoordinator,
 ) {
     let mut attempt_count = 0u32;
+    let request_token = request.request_token();
     loop {
         match do_search(
             &request,
             repo.clone(),
-            |phase| coordinator.on_phase(phase),
-            |rows| coordinator.on_progress(rows),
+            |phase| coordinator.on_phase(request_token, phase),
+            |rows| coordinator.on_progress(request_token, rows),
         )
         .await
         {
@@ -196,30 +198,12 @@ fn build_search_succeeded_action(request: &SearchRequest, outcome: SearchOutcome
     }
 }
 
-// Async on both targets for signature parity: WASM awaits a JS timer while
-// the native branch only discards `backoff` (native sleeps happen upstream,
-// in `execute_search_with_retries`).
-#[cfg_attr(
-    not(target_arch = "wasm32"),
-    expect(
-        clippy::unused_async,
-        reason = "async for parity with the wasm32 branch awaiting sleep_wall_clock"
-    )
-)]
 async fn delay_for(backoff: Duration) {
     if backoff.is_zero() {
         return;
     }
 
-    #[cfg(target_arch = "wasm32")]
-    {
-        lotus_search::reqwest_client::sleep_wall_clock(backoff).await;
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let _ = backoff;
-    }
+    lotus_search::reqwest_client::sleep_wall_clock(backoff).await;
 }
 
 #[cfg(test)]

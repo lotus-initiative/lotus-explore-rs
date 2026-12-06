@@ -68,3 +68,21 @@ fn a_stale_completion_does_not_clear_the_current_run() {
             .is_some()
     );
 }
+
+#[test]
+fn cancel_in_flight_clears_active_search() {
+    let controller = SearchTaskController::new();
+    let criteria = SearchCriteria::up_to_year(crate::clock::current_year());
+    assert!(
+        controller
+            .try_begin(&criteria, SearchCommand::Interactive)
+            .is_some()
+    );
+    controller.cancel_in_flight();
+    assert!(
+        controller
+            .try_begin(&criteria, SearchCommand::Interactive)
+            .is_some(),
+        "cancelling in-flight search must clear active state"
+    );
+}

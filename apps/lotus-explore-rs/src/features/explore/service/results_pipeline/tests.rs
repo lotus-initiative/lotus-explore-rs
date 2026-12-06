@@ -206,3 +206,39 @@ fn substructure_smiles_with_wildcard_skips_identity_lookup_and_omits_biota_closu
         assert!(!outcome.query.contains("Q2382443") && !outcome.query.contains("P171*"));
     });
 }
+
+#[test]
+fn download_only_ignores_lookup_wdqs_query_and_rewrites_results_query() {
+    use crate::repositories::hybrid::{reset_wdqs_fallback_flag, seed_wdqs_fallback_for_test};
+
+    reset_wdqs_fallback_flag();
+    seed_wdqs_fallback_for_test(&lotus_query::taxon_lookup_query("Gentiana lutea"));
+
+    futures::executor::block_on(async {
+        let request = SearchRequest::new(
+            SearchCriteria {
+                taxon: "Q158572".to_string(),
+                structure: String::new(),
+                ..SearchCriteria::up_to_year(crate::clock::current_year())
+            },
+            SearchCommand::StartupDownload,
+        );
+        let repo = MockRepository::sparql_error("download-only must not execute results fetch");
+        let mut metrics = SearchMetrics::default();
+
+        let outcome = execute(&request, "", &repo, &mut metrics, |_| {}, |_| {}, true)
+            .await
+            .expect("download-only planning succeeds");
+        assert!(
+            outcome.query.contains("P703"),
+            "download-only must never return a taxon lookup query: {}",
+            outcome.query
+        );
+        assert!(
+            !outcome.query.contains("?taxon ?taxon_name"),
+            "download-only returned lookup query: {}",
+            outcome.query
+        );
+    });
+    reset_wdqs_fallback_flag();
+}
