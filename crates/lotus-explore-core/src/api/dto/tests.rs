@@ -217,3 +217,30 @@ fn row_dto_converts_all_fields_into_compound_entry() {
     assert_eq!(entry.pub_year, Some(2024));
     assert_eq!(entry.statement.as_deref(), Some("S123"));
 }
+
+#[test]
+fn search_request_omits_none_fields_when_serialized() {
+    let criteria = SearchCriteria {
+        taxon: "Gentiana".into(),
+        ..SearchCriteria::up_to_year(YEAR)
+    };
+    let request = SearchRequest::from_criteria(&criteria, 10, false, YEAR);
+    let value = serde_json::to_value(&request).expect("valid JSON");
+    let obj = value.as_object().expect("JSON object");
+    assert_eq!(
+        obj.get("taxon").and_then(serde_json::Value::as_str),
+        Some("Gentiana")
+    );
+    assert!(
+        !obj.contains_key("reference"),
+        "None field must be omitted: {value}"
+    );
+    assert!(
+        !obj.contains_key("structure"),
+        "None field must be omitted: {value}"
+    );
+    assert!(
+        !obj.contains_key("c_min"),
+        "None field must be omitted: {value}"
+    );
+}

@@ -7,23 +7,6 @@ use crate::explore::error::LookupNotice;
 use lotus_model::{ColumnarResultSet, CompoundEntry, SparqlEndpoint};
 use std::sync::Arc;
 
-/// Outcome of a results pipeline execution.
-#[derive(Clone, Debug)]
-pub struct ResultsPipelineOutcome {
-    /// The complete result set.
-    pub set: Arc<ColumnarResultSet>,
-    /// The SPARQL query that produced the result.
-    pub query: String,
-    /// Structured notices gathered while resolving the search.
-    pub warnings: Vec<LookupNotice>,
-    /// Whether the displayed rows are a capped subset of the full result.
-    pub display_capped_rows: bool,
-    /// The endpoint that served the result.
-    pub endpoint: SparqlEndpoint,
-    /// The QID of the resolved taxon, when one was resolved.
-    pub qid: Option<String>,
-}
-
 /// The raw outcome from a completed search execution.
 #[derive(Clone, Debug)]
 pub struct SearchOutcome {
@@ -76,19 +59,6 @@ impl SearchOutcome {
             query: response.query,
             display_capped_rows,
             endpoint: SparqlEndpoint::Qlever,
-        }
-    }
-
-    /// Fold a completed results-pipeline outcome into the shared shape.
-    #[must_use]
-    pub fn from_results_pipeline(outcome: ResultsPipelineOutcome) -> Self {
-        Self {
-            set: outcome.set,
-            qid: outcome.qid,
-            warnings: outcome.warnings,
-            query: outcome.query,
-            display_capped_rows: outcome.display_capped_rows,
-            endpoint: outcome.endpoint,
         }
     }
 }

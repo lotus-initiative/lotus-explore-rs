@@ -79,7 +79,7 @@ pub struct GraphPayload {
     pub top_hubs: Vec<usize>,
 }
 
-/// Complete projected graph used by both the Dioxus Inspector and WebGL2 bridge.
+/// Complete projected graph used by both the UI inspector and WebGL2 bridge.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GraphModel {
     /// Retained vertices.

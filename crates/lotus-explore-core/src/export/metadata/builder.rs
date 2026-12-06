@@ -9,8 +9,8 @@ use super::schema::{
 };
 use super::{APP_NAME, APP_URL, APP_VERSION, MetadataInputs};
 use lotus_jsonld::{
-    CC0_LICENSE_URL, LOTUS_PAPER_TITLE, LOTUS_PAPER_URL, LOTUS_WIKIDATA_URL, Profile, SOFTWARE,
-    edam, result_dataset_url,
+    CC0_LICENSE_URL, LOTUS_PAPER_TITLE, LOTUS_PAPER_URL, LOTUS_WIKIDATA_URL, Profile, edam,
+    result_dataset_url,
 };
 use serde_json::{Map, Value, json};
 
@@ -71,12 +71,7 @@ pub fn build_metadata_json(inp: MetadataInputs<'_>) -> String {
             url: LOTUS_PAPER_URL,
         }],
         distribution: build_distributions(),
-        included_in_data_catalog: json!({
-            "@type": "DataCatalog",
-            "@id": SOFTWARE.url,
-            "name": "LOTUS",
-            "url": SOFTWARE.url,
-        }),
+        included_in_data_catalog: embedded_data_catalog(),
         measurement_technique: "SPARQL 1.1 over the Wikidata graph",
         number_of_records: inp.number_of_records_override,
         variable_measured: MEASURED_VARIABLES,
@@ -350,4 +345,12 @@ fn title_case(s: &str) -> String {
     chars
         .next()
         .map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
+}
+
+fn embedded_data_catalog() -> Value {
+    let mut catalog = lotus_jsonld::data_catalog_jsonld();
+    if let Some(obj) = catalog.as_object_mut() {
+        obj.remove("@context");
+    }
+    catalog
 }

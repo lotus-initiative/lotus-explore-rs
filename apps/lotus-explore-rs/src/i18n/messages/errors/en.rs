@@ -19,6 +19,10 @@ pub fn err_structure_too_long() -> String {
     "Structure input is too long. Please shorten the SMILES/Molfile text.".to_string()
 }
 
+pub fn err_structure_not_a_molecule() -> String {
+    "Structure input is not a valid molecule.".to_string()
+}
+
 pub fn err_mass_out_of_range() -> String {
     "Mass values must be between 0 and 10000.".to_string()
 }

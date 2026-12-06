@@ -81,9 +81,11 @@ impl From<ApiElementState> for ElementState {
 /// "present but empty" differently for the year bounds.
 #[derive(Debug, Serialize)]
 pub struct SearchRequest {
+    #[serde(skip_serializing_if = "Option::is_none")]
     taxon: Option<String>,
     /// A Wikidata QID (e.g. `"Q23118"`). A DOI must be resolved to its QID before
     /// calling the server API.
+    #[serde(skip_serializing_if = "Option::is_none")]
     reference: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     taxon_accepted_synonyms: Option<bool>,
@@ -93,31 +95,57 @@ pub struct SearchRequest {
     taxon_protonyms: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     taxon_replacements: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     structure: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     structure_search: Option<ApiSmilesSearchType>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     structure_threshold: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     mass_min: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     mass_max: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     year_min: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     year_max: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     formula_exact: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     c_min: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     c_max: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     h_min: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     h_max: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     n_min: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     n_max: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     o_min: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     o_max: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     p_min: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     p_max: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     s_min: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     s_max: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     f_state: Option<ApiElementState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     cl_state: Option<ApiElementState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     br_state: Option<ApiElementState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     i_state: Option<ApiElementState>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     limit: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     include_counts: Option<bool>,
 }
 

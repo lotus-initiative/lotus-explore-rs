@@ -27,15 +27,15 @@ pub fn plan_retry(error: &DomainError, attempt_count: u32, max_retries: u32) -> 
     } else {
         max_retries
     };
-    let eligibility = if attempt_count >= effective_max {
+    let eligibility = if !recovery.should_retry {
+        RetryEligibility::Permanent
+    } else if attempt_count >= effective_max {
         RetryEligibility::MaxRetriesExceeded
-    } else if recovery.should_retry {
+    } else {
         RetryEligibility::Retryable {
             backoff_ms: recovery.backoff_ms,
-            next_attempt_number: attempt_count + 1,
+            next_attempt_number: attempt_count.saturating_add(1),
         }
-    } else {
-        RetryEligibility::Permanent
     };
 
     RetryPlan {
