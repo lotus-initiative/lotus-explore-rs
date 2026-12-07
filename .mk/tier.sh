@@ -27,8 +27,8 @@ dispatch_local_override() {
         esac
         if [ "${override%%=*}" = "$target_cmd" ]; then
             echo "($target_cmd: this repository's own task '${override#*=}', see LOCAL_OVERRIDES in mk.local)"
-            cargo_make "${override#*=}" "$@"
-            return 0
+            cargo_make "${override#*=}" "$@" || exit $?
+            exit 0
         fi
     done
     return 1
