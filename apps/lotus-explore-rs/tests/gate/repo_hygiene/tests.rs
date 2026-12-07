@@ -47,7 +47,11 @@ fn the_fetched_asset_trees_are_not_tracked() -> Result<()> {
 #[test]
 fn the_wrong_directory_asset_tree_is_ignored() -> Result<()> {
     let root = repo_root();
-    for candidate in ["public", "public/assets/ketcher", "public/assets/vendor"] {
+    // Trailing slashes tell `git check-ignore --no-index` these paths are
+    // directories even on a clean checkout where `public/` does not exist on
+    // disk; otherwise directory-only `.gitignore` rules (`/public/`) will not
+    // match `"public"`.
+    for candidate in ["public/", "public/assets/ketcher/", "public/assets/vendor/"] {
         let out = std::process::Command::new("git")
             .args(["check-ignore", "--no-index", "-q", candidate])
             .current_dir(&root)
