@@ -15,16 +15,51 @@
   "use strict";
 
   const CITATION_SCRIPT_GLOBAL = "__lotusCitationJs";
+
+  function safeSameOriginPath(candidate, fallbackPath) {
+    try {
+      const resolved = new URL(candidate, window.location.href);
+      if (
+        (resolved.protocol === "http:" || resolved.protocol === "https:") &&
+        resolved.origin === window.location.origin
+      ) {
+        return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+      }
+    } catch (_error) {
+      // Ignore invalid URL and use fallback.
+    }
+    return fallbackPath;
+  }
+
+  function safeSameOriginScriptSrc(candidate, fallbackSrc) {
+    try {
+      const resolved = new URL(candidate, window.location.href);
+      if (
+        (resolved.protocol === "http:" || resolved.protocol === "https:") &&
+        resolved.origin === window.location.origin
+      ) {
+        return resolved.href;
+      }
+    } catch (_error) {
+      // Ignore invalid URL and use fallback.
+    }
+    return fallbackSrc;
+  }
+
   const CITATION_BASE_PATH = (() => {
-    const base =
-      document.documentElement.getAttribute("data-lotus-base-path") || "/";
+    const base = safeSameOriginPath(
+      document.documentElement.getAttribute("data-lotus-base-path") || "/",
+      "/",
+    );
     return base.endsWith("/") ? base : `${base}/`;
   })();
   function citationJsSrc() {
-    return (
-      window[CITATION_SCRIPT_GLOBAL] ||
-      `${CITATION_BASE_PATH}assets/vendor/citation-js/citation.js`
-    );
+    const fallback = `${CITATION_BASE_PATH}assets/vendor/citation-js/citation.js`;
+    const override = window[CITATION_SCRIPT_GLOBAL];
+    if (typeof override === "string" && override.length > 0) {
+      return safeSameOriginScriptSrc(override, fallback);
+    }
+    return fallback;
   }
   const bridge = (window.__lotusCitation = window.__lotusCitation || {});
 
