@@ -46,15 +46,8 @@
     return fallbackSrc;
   }
 
-  const CITATION_BASE_PATH = (() => {
-    const base = safeSameOriginPath(
-      document.documentElement.getAttribute("data-lotus-base-path") || "/",
-      "/",
-    );
-    return base.endsWith("/") ? base : `${base}/`;
-  })();
   function citationJsSrc() {
-    const fallback = `${CITATION_BASE_PATH}assets/vendor/citation-js/citation.js`;
+    const fallback = "/assets/vendor/citation-js/citation.js";
     const override = window[CITATION_SCRIPT_GLOBAL];
     if (typeof override === "string" && override.length > 0) {
       return safeSameOriginScriptSrc(override, fallback);
