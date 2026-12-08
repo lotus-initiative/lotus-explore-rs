@@ -322,7 +322,7 @@ fn statement_id_uuid_round_trips_for_deterministic_uuids() {
             if want_upper {
                 assert!(
                     matches!(parsed, statement_id::ParsedStatement::Uuid(b) if b == bytes),
-                    "uppercase UUID match failed for {input}"
+                    "uppercase UUID match failed"
                 );
                 assert_eq!(
                     StatementId::Uuid(bytes).text(&qid, &empty_fallbacks),
@@ -332,7 +332,7 @@ fn statement_id_uuid_round_trips_for_deterministic_uuids() {
             } else {
                 assert!(
                     matches!(parsed, statement_id::ParsedStatement::UuidLower(b) if b == bytes),
-                    "lowercase UUID match failed for {input}"
+                    "lowercase UUID match failed"
                 );
                 assert_eq!(
                     StatementId::UuidLower(bytes).text(&qid, &empty_fallbacks),
