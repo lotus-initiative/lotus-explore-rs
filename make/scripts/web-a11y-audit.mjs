@@ -230,24 +230,33 @@ function startStaticAndMockServer(distDir) {
 
 async function setupInterception(context) {
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
-    const url = route.request().url();
-    if (url.includes("simolecule.com")) {
+    const rawUrl = route.request().url();
+    let parsed;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      await route.fulfill({ status: 404, contentType: "text/plain", body: "Blocked" });
+      return;
+    }
+
+    const host = parsed.hostname;
+    if (host === "simolecule.com") {
       await route.fulfill({ status: 200, contentType: "image/svg+xml", body: MOL_SVG });
-    } else if (url.includes("simpleanalyticsbadges.com")) {
-      const dark = url.includes("mode=dark");
+    } else if (host === "simpleanalyticsbadges.com") {
+      const dark = parsed.searchParams.get("mode") === "dark";
       await route.fulfill({
         status: 200,
         contentType: "image/svg+xml",
         body: dark ? BADGE_DARK_SVG : BADGE_LIGHT_SVG,
       });
-    } else if (url.includes("queue.simpleanalyticscdn.com")) {
+    } else if (host === "queue.simpleanalyticscdn.com") {
       await route.fulfill({ status: 200, contentType: "image/gif", body: TRANSPARENT_GIF });
     } else if (
-      url.includes("qlever.dev") ||
-      url.includes("query.wikidata.org") ||
-      url.includes("query-next.wikidata.org") ||
-      url.includes("query-scholarly-next.wikidata.org") ||
-      url.includes("idsm.elixir-czech.cz")
+      host === "qlever.dev" ||
+      host === "query.wikidata.org" ||
+      host === "query-next.wikidata.org" ||
+      host === "query-scholarly-next.wikidata.org" ||
+      host === "idsm.elixir-czech.cz"
     ) {
       await route.fulfill({ status: 429, contentType: "text/plain", body: "Simulated 429" });
     } else {
