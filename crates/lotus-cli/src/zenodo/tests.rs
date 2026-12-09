@@ -602,3 +602,51 @@ async fn trimmed_token_is_sent_and_cross_origin_bucket_is_refused() {
         Some("Bearer trimmed-tok")
     );
 }
+
+#[test]
+fn ensure_same_origin_rejects_userinfo_and_each_origin_mismatch_independently() {
+    assert!(
+        ensure_same_origin(
+            "https://zenodo.org/api",
+            "https://zenodo.org:443/api/files/1"
+        )
+        .is_ok(),
+        "matching scheme, host, and default port must be accepted"
+    );
+    assert!(
+        ensure_same_origin(
+            "https://zenodo.org/api",
+            "https://user@zenodo.org/api/files/1"
+        )
+        .is_err(),
+        "username-only userinfo must be rejected"
+    );
+    assert!(
+        ensure_same_origin(
+            "https://zenodo.org/api",
+            "https://:pass@zenodo.org/api/files/1"
+        )
+        .is_err(),
+        "password-only userinfo must be rejected"
+    );
+    assert!(
+        ensure_same_origin(
+            "https://zenodo.org:8443/api",
+            "http://zenodo.org:8443/api/files/1"
+        )
+        .is_err(),
+        "scheme mismatch alone must be rejected"
+    );
+    assert!(
+        ensure_same_origin("https://zenodo.org/api", "https://evil.invalid/api/files/1").is_err(),
+        "host mismatch alone must be rejected"
+    );
+    assert!(
+        ensure_same_origin(
+            "https://zenodo.org/api",
+            "https://zenodo.org:8443/api/files/1"
+        )
+        .is_err(),
+        "port mismatch alone must be rejected"
+    );
+}

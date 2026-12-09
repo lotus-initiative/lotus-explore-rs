@@ -18,7 +18,7 @@ pub use record::{
 };
 
 #[cfg(test)]
-use client::{MAX_TRANSIENT_ATTEMPTS, PRODUCTION_API_URL, SANDBOX_API_URL};
+use client::{MAX_TRANSIENT_ATTEMPTS, PRODUCTION_API_URL, SANDBOX_API_URL, ensure_same_origin};
 #[cfg(test)]
 use publish::parse_record_id_from_url;
 #[cfg(test)]

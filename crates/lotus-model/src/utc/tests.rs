@@ -190,4 +190,11 @@ fn negative_years_format_with_minus_and_four_padded_digits() {
 
     let dt42 = UtcDateTime { year: -42, ..dt };
     assert_eq!(dt42.format_date(), "-0042-12-31");
+
+    let dt0 = UtcDateTime { year: 0, ..dt };
+    assert_eq!(
+        dt0.format_date(),
+        "0000-12-31",
+        "year 0 must not carry a minus sign"
+    );
 }

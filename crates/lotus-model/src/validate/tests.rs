@@ -364,16 +364,43 @@ fn an_absent_reference_validates() {
 #[test]
 fn overlong_formula_and_reference_are_rejected() {
     let mut c = criteria();
-    c.formula_exact = "C".repeat(crate::FORMULA_MAX_LEN + 1);
-    assert!(matches!(
+    c.formula_exact = "C".repeat(crate::FORMULA_MAX_LEN);
+    assert_eq!(
         validate_criteria(&c, 2026),
-        Err(ValidationError::FormulaTooLong { .. })
-    ));
+        Ok(()),
+        "formula at exact byte limit must be accepted"
+    );
+    c.formula_exact = "C".repeat(crate::FORMULA_MAX_LEN + 1);
+    assert!(
+        matches!(
+            validate_criteria(&c, 2026),
+            Err(ValidationError::FormulaTooLong { .. })
+        ),
+        "formula one byte over limit must be rejected"
+    );
 
+    let doi_prefix = "10.1000/";
     let mut r = criteria();
-    r.reference = format!("10.1000/{}", "a".repeat(crate::REFERENCE_MAX_LEN));
-    assert!(matches!(
+    r.reference = format!(
+        "{doi_prefix}{}",
+        "a".repeat(crate::REFERENCE_MAX_LEN - doi_prefix.len())
+    );
+    assert_eq!(
+        r.reference.len(),
+        crate::REFERENCE_MAX_LEN,
+        "boundary DOI must have exact REFERENCE_MAX_LEN bytes"
+    );
+    assert_eq!(
         validate_criteria(&r, 2026),
-        Err(ValidationError::ReferenceTooLong { .. })
-    ));
+        Ok(()),
+        "reference at exact byte limit must be accepted"
+    );
+    r.reference.push('a');
+    assert!(
+        matches!(
+            validate_criteria(&r, 2026),
+            Err(ValidationError::ReferenceTooLong { .. })
+        ),
+        "reference one byte over limit must be rejected"
+    );
 }

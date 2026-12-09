@@ -219,3 +219,15 @@ fn empty_context_and_arrays_of_empty_elements_are_rejected() {
         "array of empty elements must violate required property: {issues:?}"
     );
 }
+
+#[test]
+fn severity_formats_as_canonical_shacl_label() {
+    assert_eq!(Severity::Violation.as_str(), "Violation", "violation label");
+    assert_eq!(Severity::Warning.as_str(), "Warning", "warning label");
+    assert_eq!(
+        Severity::Violation.to_string(),
+        "Violation",
+        "violation Display"
+    );
+    assert_eq!(Severity::Warning.to_string(), "Warning", "warning Display");
+}
