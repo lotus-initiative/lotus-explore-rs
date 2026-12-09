@@ -325,3 +325,19 @@ fn single_char_halogens_and_aromatic_carbon_fragments_stay_structures() {
         );
     }
 }
+
+#[test]
+fn two_char_names_and_alphabet_or_lowercase_exclusions_behave_accurately() {
+    for name in ["Fe", "Zn", "Cu"] {
+        assert!(
+            could_be_a_compound_name(name),
+            "{name:?} is a two-character non-SMILES name and should be accepted"
+        );
+    }
+    for input in ["[Fe]", "c=c", "aspirin.salt", "C-"] {
+        assert!(
+            !could_be_a_compound_name(input),
+            "{input:?} must be rejected by the alphabet/lowercase gate"
+        );
+    }
+}

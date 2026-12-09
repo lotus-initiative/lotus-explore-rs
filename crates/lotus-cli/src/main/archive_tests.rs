@@ -298,6 +298,23 @@ async fn publish_to_zenodo_rejects_missing_source_url_and_duplicate_uploads_offl
         dup_err.to_string().contains("duplicate upload filename"),
         "unexpected error: {dup_err}"
     );
+
+    let direct_err = crate::archive_cmd::publish_to_zenodo(
+        "LOTUS Wikidata SMILES — 2025-01-15",
+        "The LOTUS Initiative",
+        fetched_at,
+        None,
+        std::path::Path::new("one/same"),
+        std::path::Path::new("two/same"),
+        std::path::Path::new("out/SUMS"),
+    )
+    .await
+    .expect_err("publish_to_zenodo must propagate env or upload validation errors offline");
+    assert!(
+        direct_err.to_string().contains("SOURCE_CODE_URL")
+            || direct_err.to_string().contains("duplicate upload filename"),
+        "unexpected offline error: {direct_err}"
+    );
 }
 
 #[test]

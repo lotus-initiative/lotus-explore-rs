@@ -111,6 +111,12 @@ fn every_service_names_itself_and_its_endpoint() {
             name,
             "{service:?} Display must be its provenance name, since that is what it is for"
         );
+        let expected = service.target_from(|var| std::env::var(var).ok());
+        assert_eq!(
+            service.target(),
+            expected,
+            "{service:?} target must delegate to target_from(std::env::var)"
+        );
     }
 
     // Two services sharing a URL would send one service's query to the other,

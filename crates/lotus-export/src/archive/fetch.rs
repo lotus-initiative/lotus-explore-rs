@@ -97,7 +97,6 @@ impl<'a, H: Http + 'a> QleverClient<'a, H> {
             let page = self.fetch_page(base_query, offset).await?;
             let page_len = page.len();
             if prev_full_len == Some(page_len)
-                && page_len > 0
                 && bindings.get(bindings.len().saturating_sub(page_len)..) == Some(page.as_slice())
             {
                 return Err(ArchiveError::Io(std::io::Error::new(

@@ -13,6 +13,7 @@ exclude_globs = ["apps/lotus-explore-rs/**", "crates/lotus-search/src/**/wasm.rs
 # - fetch_assets/mod.rs main, inject_wasm_preload.rs main, lotus-server main/run: thin
 #   process-entrypoint wrappers delegating directly to unit-tested functions.
 # - StderrLogger::log: single-line stderr delegate over tested `format_record`.
+# - log_pump_warn: single-line `log::warn!` delegate over tested `format_pump_warn`.
 # - execute_qlever_csv_bytes: live-HTTP byte wrapper over tested `lotus_search` primitives.
 # - archive_cmd.rs env wrappers: thin `std::env::var` adapters tested via `_from` closures.
 # - RowExporter::next_chunk -> Some(...): infinite iterator loop hitting timeout.
@@ -26,6 +27,7 @@ exclude_re = [
   "lotus-server/src/main.rs:.*replace main -> Result",
   "lotus-server/src/main.rs:.*replace run -> Result",
   "lotus-server/src/logging.rs:.*replace <impl log::Log for StderrLogger>::log with \\(\\)",
+  "lotus-server/src/handlers/export/stream.rs:.*replace log_pump_warn with \\(\\)",
   "execute_qlever_csv_bytes",
   "archive_cmd.rs:.*replace (root_deposition_id|source_code_url_env)",
   "export_rows/mod.rs:.*replace RowExporter<'a>::next_chunk -> Option<String> with Some",

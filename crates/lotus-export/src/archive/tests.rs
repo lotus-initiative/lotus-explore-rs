@@ -420,7 +420,44 @@ async fn pagination_ceiling_stops_infinite_full_pages() {
         .fetch_bindings_bounded(ARCHIVE_SMILES_QUERY, 1, 2)
         .await;
     assert!(
-        matches!(result, Err(ArchiveError::Io(_))),
-        "exceeding max_pages with full pages must fail with ArchiveError::Io"
+        matches!(&result, Err(ArchiveError::Io(err)) if err.to_string().contains("exceeded limit")),
+        "exceeding max_pages with full pages must fail with ArchiveError::Io exceeded limit, got {:?}",
+        result.err()
+    );
+}
+
+#[tokio::test]
+async fn distinct_full_pages_and_matching_trailing_short_page_succeed() {
+    let page1 = smiles_page(&[("Q1", "IK1", "CCO", "canonical")]);
+    let page2 = smiles_page(&[("Q2", "IK2", "CC", "canonical")]);
+    let empty = smiles_page(&[]);
+    let http = Scripted::new(vec![
+        json_reply(200, &page1),
+        json_reply(200, &page2),
+        json_reply(200, &empty),
+    ]);
+    let distinct = QleverClient::new(&http, endpoint())
+        .fetch_bindings_bounded(ARCHIVE_SMILES_QUERY, 1, 3)
+        .await
+        .expect("distinct full pages followed by empty page must succeed");
+    assert_eq!(distinct.len(), 2, "expected 2 bindings from distinct pages");
+
+    let full_two = smiles_page(&[
+        ("Q1", "IK1", "CCO", "canonical"),
+        ("Q2", "IK2", "CC", "canonical"),
+    ]);
+    let short_dup = smiles_page(&[("Q2", "IK2", "CC", "canonical")]);
+    let http_short = Scripted::new(vec![
+        json_reply(200, &full_two),
+        json_reply(200, &short_dup),
+    ]);
+    let with_short_tail = QleverClient::new(&http_short, endpoint())
+        .fetch_bindings_bounded(ARCHIVE_SMILES_QUERY, 2, 3)
+        .await
+        .expect("short trailing page matching prior tail must not be treated as stalled");
+    assert_eq!(
+        with_short_tail.len(),
+        3,
+        "expected 3 bindings when trailing page is shorter than page_size"
     );
 }

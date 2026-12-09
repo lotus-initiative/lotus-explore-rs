@@ -373,3 +373,27 @@ fn parse_tabular_skips_leading_blanks_and_comment_lines_before_header() {
     assert_eq!(rows[0].name, "Ethanol");
     assert_eq!(rows[0].smiles, "CCO");
 }
+
+#[test]
+fn parse_records_limited_respects_row_cap_and_skips_blank_lines() {
+    assert_eq!(
+        parse_records_limited("a,b\nc,d\ne,f\n", ',', Some(1)),
+        vec![vec!["a", "b"]],
+        "cap 1 stops after the first row"
+    );
+    assert_eq!(
+        parse_records_limited("\na,b\nc,d\n", ',', Some(1)),
+        vec![vec!["a", "b"]],
+        "leading blank line does not satisfy cap 1"
+    );
+    assert_eq!(
+        parse_records_limited("a,b\nc,d\ne,f\n", ',', Some(2)),
+        vec![vec!["a", "b"], vec!["c", "d"]],
+        "cap 2 stops after the second row"
+    );
+    assert_eq!(
+        parse_records_limited("a,b\nc,d\n", ',', Some(0)),
+        vec![vec!["a", "b"]],
+        "cap 0 returns after finishing the first line rather than scanning the rest"
+    );
+}
