@@ -235,3 +235,6 @@ async fn read_response_text(response: reqwest::Response) -> Result<String, Fetch
         .await
         .map_err(|err| FetchError::Network(err.to_string()))
 }
+
+#[cfg(test)]
+mod tests;

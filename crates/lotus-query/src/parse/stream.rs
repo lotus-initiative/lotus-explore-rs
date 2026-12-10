@@ -128,9 +128,7 @@ impl CsvColumnarReader {
         }
         self.tail.extend_from_slice(chunk);
         let overflow = self.tail.len().saturating_sub(TAIL_WINDOW);
-        if overflow > 0 {
-            self.tail.drain(..overflow);
-        }
+        self.tail.drain(..overflow);
     }
 
     fn ingest_first_err(&mut self, chunk: Option<&[u8]>) -> Result<bool, ParseError> {

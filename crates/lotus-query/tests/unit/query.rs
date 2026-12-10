@@ -294,3 +294,29 @@ fn plan_base_query_handles_exact_wildcard_reference_and_fallback_modes() {
         "non-exact structure search must ignore exact_compounds and use base_query_for_criteria"
     );
 }
+
+#[test]
+fn formula_filter_folds_unicode_subscripts_to_ascii_digits_in_sparql() {
+    let mut criteria = lotus_model::SearchCriteria::up_to_year(2026);
+    criteria.formula_enabled = true;
+    criteria.c_min = 6;
+    let q = with_filters(&all_compounds_query(), &criteria, 2026);
+    for (sub, digit) in [
+        ('₀', '0'),
+        ('₁', '1'),
+        ('₂', '2'),
+        ('₃', '3'),
+        ('₄', '4'),
+        ('₅', '5'),
+        ('₆', '6'),
+        ('₇', '7'),
+        ('₈', '8'),
+        ('₉', '9'),
+    ] {
+        let needle = format!(", \"{sub}\", \"{digit}\")");
+        assert!(
+            q.contains(&needle),
+            "formula filter must fold subscript {sub} -> {digit}:\n{q}"
+        );
+    }
+}

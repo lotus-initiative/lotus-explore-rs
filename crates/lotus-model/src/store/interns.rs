@@ -102,9 +102,6 @@ pub fn write_qid(numeric: u32, out: &mut [u8; 16]) -> usize {
             break;
         }
     }
-    if value != 0 || count > tail.len() {
-        return 0;
-    }
     for (dst, &digit) in tail.iter_mut().zip(rev.iter().take(count).rev()) {
         *dst = digit;
     }
@@ -130,7 +127,7 @@ pub(super) fn qid_matches_folded(
 }
 
 pub(super) fn parse_numeric_qid(digits: &str) -> Option<u32> {
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+    if !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     digits.parse::<u32>().ok().filter(|&v| v != NO_VALUE)

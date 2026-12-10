@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `search`, in their own file.
 
+#![allow(clippy::expect_used)]
+
 use lotus_model::{SearchCriteria, SmilesSearchType};
 use lotus_search::build_base_query;
 
@@ -132,5 +134,23 @@ fn a_structure_search_with_wildcard_qid_requires_occurrence_without_biota_closur
     assert!(
         !q.contains("Q2382443") && !q.contains("P171*"),
         "wildcard QID must not rewrite to Biota P171* closure:\n{q}"
+    );
+}
+
+#[cfg(feature = "testing")]
+#[tokio::test]
+async fn a_single_taxon_candidate_emits_no_ambiguous_note() {
+    let http = lotus_search::testing::Scripted::new(vec![(
+        200,
+        "taxon,taxon_name,matched_by\nhttp://www.wikidata.org/entity/Q16521,Gentiana lutea,scientific\n",
+    )]);
+    let resolved = lotus_search::resolve_taxon(&http, "Gentiana lutea")
+        .await
+        .expect("single candidate should resolve");
+    assert_eq!(resolved.qid.as_deref(), Some("Q16521"));
+    assert!(
+        resolved.notes.is_empty(),
+        "one candidate must not produce an ambiguity note: {:?}",
+        resolved.notes
     );
 }

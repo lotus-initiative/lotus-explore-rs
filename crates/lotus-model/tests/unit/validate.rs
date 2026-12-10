@@ -246,6 +246,15 @@ fn a_year_range_of_one_value_is_not_inverted() {
 }
 
 #[test]
+fn an_element_min_at_its_ceiling_is_accepted() {
+    let mut c = criteria();
+    c.formula_enabled = true;
+    c.c_min = lotus_model::element_max::C;
+    c.c_max = lotus_model::element_max::C;
+    assert!(validate_criteria(&c, 2026).is_ok());
+}
+
+#[test]
 fn a_similarity_search_with_a_threshold_is_valid() {
     let mut c = criteria();
     c.structure = "CCO".into();

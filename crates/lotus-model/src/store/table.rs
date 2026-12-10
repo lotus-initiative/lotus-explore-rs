@@ -208,3 +208,6 @@ impl ColumnarResultSet {
             .sum()
     }
 }
+
+#[cfg(test)]
+mod tests;

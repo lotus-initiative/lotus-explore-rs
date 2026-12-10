@@ -175,3 +175,6 @@ fn extract_json_str<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     }
     None
 }
+
+#[cfg(test)]
+mod tests;

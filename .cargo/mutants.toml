@@ -20,12 +20,17 @@ exclude_globs = [
 # - log_pump_warn: single-line `log::warn!` delegate over tested `format_pump_warn`.
 # - execute_qlever_csv_bytes: live-HTTP byte wrapper over tested `lotus_search` primitives.
 # - archive_cmd.rs env wrappers: thin `std::env::var` adapters tested via `_from` closures.
-# - RowExporter::next_chunk -> Some(...): infinite iterator loop hitting timeout.
+# - RowExporter::next_chunk -> Some(...) / cursor *= 1: infinite iterator loops hitting timeout.
+# - is_csv_delim -> true: pure fast-path byte scan; byte-by-byte fallback yields identical output.
+# - decode_hex_pair (| vs ^): disjoint 4-bit nibbles (0xF0 and 0x0F), mathematically equivalent.
+# - ChunkCursor::next_slice -> Some(...): infinite empty-chunk loop hitting timeout.
+# - Bitmask::ensure_len (> vs >=): Vec::resize(len, 0) when needed == len is a no-op.
+# - parse_uuid / percent_decode (| vs ^): disjoint 4-bit nibbles (0xF0 and 0x0F), mathematically equivalent.
 exclude_re = [
   "DomainError::memory_limit",
   "MemoryLimit",
   "replace < with <= in preferred_over",
-  "replace build -> Result<reqwest::Client, ClientBuildError> with Ok",
+  "replace init_client -> Result<reqwest::Client, ClientInitError> with Ok",
   "fetch_assets/mod.rs:.*replace main -> Result",
   "inject_wasm_preload.rs:.*replace main -> Result",
   "lotus-server/src/main.rs:.*replace main -> Result",
@@ -35,6 +40,13 @@ exclude_re = [
   "execute_qlever_csv_bytes",
   "archive_cmd.rs:.*replace (root_deposition_id|source_code_url_env)",
   "export/mod.rs:.*replace RowExporter<'a>::next_chunk -> Option<String> with Some",
+  "export/mod.rs:.*replace \\+= with \\*= in RowExporter<'a>::next_chunk",
+  "parse/lex.rs:.*replace is_csv_delim -> bool with true",
+  "testing/mod.rs:.*replace \\| with \\^ in decode_hex_pair",
+  "testing/response.rs:.*replace ChunkCursor::next_slice -> Option<Bytes> with Some",
+  "store/bits.rs:.*replace > with >= in Bitmask::ensure_len",
+  "store/statements.rs:.*replace \\| with \\^ in parse_uuid",
+  "text/codec.rs:.*replace \\| with \\^ in percent_decode",
 ]
 
 # Match the test runner used by CI and `./mk test`.

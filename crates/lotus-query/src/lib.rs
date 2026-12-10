@@ -2,6 +2,10 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 #![doc = include_str!("../README.md")]
 
+// Used by integration tests in `tests/unit/` and `tests/export_fidelity.rs`.
+#[cfg(test)]
+use serde_json as _;
+
 mod bulk;
 mod export;
 mod parse;

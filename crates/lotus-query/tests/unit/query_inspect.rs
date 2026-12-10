@@ -173,3 +173,9 @@ fn needs_split_occurrences_only_for_unconstrained_and_broad_clades() {
         "narrowed Plantae search with mass filter runs in a single POST"
     );
 }
+
+#[test]
+fn strip_limit_preserves_non_whitespace_glued_digits_after_limit() {
+    let glued = "SELECT ?x WHERE { ?x ?p ?o } LIMITx10";
+    assert_eq!(strip_limit_clause(glued), glued);
+}
