@@ -70,7 +70,7 @@ pub async fn resolve_reference<H: Http>(
 /// Resolves a chemical structure, QID, `InChIKey`, or compound name into Wikidata compound QIDs.
 ///
 /// # Errors
-/// Returns [`FetchError`] if an upstream lookup query fails or returns unparseable CSV.
+/// Returns [`FetchError`] if an upstream lookup query fails or returns unparsable CSV.
 pub async fn resolve_structure<H: Http>(
     http: &H,
     input: &str,

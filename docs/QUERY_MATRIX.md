@@ -100,7 +100,7 @@ payload, which belongs to the server rather than to the query.
 Two things follow that are worth a human's attention rather than a change here:
 
 - The **CLI** goes through `lotus-search::search`, which _does_ cap at
-  `DEFAULT_ROW_LIMIT` (500) and sets a `truncated` flag, because it is a library
+  `DEFAULT_ROW_CAP` (500) and sets a `truncated` flag, because it is a library
   default rather than the interactive path. The two front ends therefore have
   genuinely different limits, which is defensible but should be known.
 - An empty taxon therefore really does ask the endpoint for the entire

@@ -55,7 +55,7 @@ the graph evolved.
 computed once beforehand instead of by a subquery at query time.
 
 The closure for this taxon is **two taxa** — `Q21754` and one synonym,
-`Q2102991` — which is what `nomenclature_path` predicts ("a handful of items, not
+`Q2102991` — which is what `build_nomenclature_path` predicts ("a handful of items, not
 a subtree; measured at 1 to 2 hops on every taxon tested").
 
 | Form                     | distinct compounds | **server ms** | wall        |
@@ -104,7 +104,7 @@ has to agree to:
    valid query that returns nothing — a silent wrong answer rather than an error.
    The seed is always in its own closure, so this should not happen, and "should
    not happen" is not a guard.
-3. **Nomenclature off costs nothing** — `nomenclature_path` already returns `None`
+3. **Nomenclature off costs nothing** — `build_nomenclature_path` already returns `None`
    and there is no closure to resolve — so the extra round trip applies only to the
    cases where relationships are enabled.
 4. The query remains **self-contained and pasteable** (the `VALUES` are literal in
@@ -127,7 +127,7 @@ full-graph 15-column CSV export is measured at 2,990,730 rows / ~873 MB in
   is recorded. A blank taxon box asks for the whole graph unless constrained;
   whether to cap it or alter empty-box semantics is tracked in
   [`QUESTIONS.md`](../QUESTIONS.md#oq-1-unconstrained-web-search-policy).
-- On the _library_ path `DEFAULT_ROW_LIMIT` (500) adds a `LIMIT` in the query.
+- On the _library_ path `DEFAULT_ROW_CAP` (500) adds a `LIMIT` in the query.
 
 Trims dropping `rdfs:label`/`FILTER(LANG(…))` and `counts_query` vs full `SELECT`
 are candidates for bounded-taxon profiling and were left unrun once `429` query
@@ -204,7 +204,7 @@ counts (`11,087` on `Q21754`) while merging occurrences differing only by day/mo
 ### Coalescing the two SMILES columns: measured, and rejected
 
 The obvious next move is the pair `compound_smiles_conn` / `compound_smiles_iso`.
-The parser picks the isomeric one when it is there (`stream.rs`, `raw_row`), so
+The parser picks the isomeric one when it is there (`decode.rs`, `build_raw_row`), so
 `compound_smiles_conn` crosses the network and is then discarded on every row that
 also has the other. On the unnarrowed query that is **40 MB of 400 MB, and 27 MB
 of it recoverable**, and it looks like the same kind of free win as `?ref`.

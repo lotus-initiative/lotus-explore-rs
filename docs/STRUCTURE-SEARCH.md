@@ -143,12 +143,12 @@ Measured, not stylistic. QLever will not push a `VALUES` down into both arms of 
 So the two are separate requests, and the label query is a `VALUES` over
 language-tagged literals rather than a filter on lexical forms. A label _is_
 language-tagged, so the tag has to be part of the match rather than discarded from
-it. `COMPOUND_NAME_LANGUAGES` is the resulting list of sixteen tags.
+it. `NAME_LANGUAGES` is the resulting list of sixteen tags.
 
 Because SPARQL literal equality is also case-sensitive (`"comphene"@en` does not
 match `"Comphene"@en` on `Q416775`), `compound_label_query` and
 `compound_alias_query` expand deduplicated casing variants of the input across
-`COMPOUND_NAME_LANGUAGES`: the verbatim input, lowercase, sentence case
+`NAME_LANGUAGES`: the verbatim input, lowercase, sentence case
 (capitalizing the first alphabetic character so stereodescriptors like
 `(+)-camphene` become `(+)-Camphene`), title case (`citric acid` -> `Citric
 Acid`), and hyphen-stem case (`β-carotin` -> `β-Carotin`). Uncased scripts collapse
@@ -214,7 +214,7 @@ so a repeat search says the same thing.
 | Surface | How                                                                                                                                                                                                      |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Model   | `names_a_compound` (the one gate the panel and the resolver share), `could_be_a_compound_name`, `looks_like_inchikey`, `looks_like_a_compound_qid`, `STRUCTURE_INPUT_EXAMPLES`, `SmilesSearchType`       |
-| Query   | `compound_by_qid_query`, `compound_inchikey_query`, `compound_label_query`, `compound_alias_query`, `structure_compound_lookup_query`, `COMPOUND_NAME_LANGUAGES`, `exact_compound_query`                 |
+| Query   | `compound_by_qid_query`, `compound_inchikey_query`, `compound_label_query`, `compound_alias_query`, `structure_compound_lookup_query`, `NAME_LANGUAGES`, `exact_compound_query`                 |
 | Parse   | `parse_compound_lookup_csv`                                                                                                                                                                              |
 | Search  | `resolve_structure::resolve`, called in `build_execution_plan` before the query is built; it returns `ResolvedStructure { compound, structure }`, and `build_sparql_query` picks the route from the mode |
 | Cache   | `structure_cache::CachedCompound`; `Cached::Unresolved` records a remembered miss, and a remembered miss still refuses                                                                                   |

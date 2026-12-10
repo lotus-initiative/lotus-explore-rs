@@ -1062,7 +1062,7 @@ fn surviving_rows_lists_every_surviving_row() {
 /// Ids are **slots** -- positions in a first-seen order -- and
 /// `QidDictionary::get` translates a slot to the numeric QID it stands for. The
 /// taxon filter translates; the compound filter passed the slot straight into
-/// `qid_matches`, so its QID arm tested *which position a compound occupies*.
+/// `qid_matches_folded`, so its QID arm tested *which position a compound occupies*.
 /// Both symptoms are asserted below: a real QID matching nothing, and an
 /// unasked-for compound coming back.
 ///

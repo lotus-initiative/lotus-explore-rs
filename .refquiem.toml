@@ -2,10 +2,17 @@
 # Suppress an intentional mention with `// refquiem: allow(name)` or
 # `<!-- refquiem: allow(name) -->` (unused markers fail the gate).
 
-# Schema.org `"contentUrl"` in `dataset_jsonld` is unrelated to the deleted
-# `metadata::DataDownload` serde rename. Configured here instead of inline
-# markers so `--base` branch runs do not reject it as unused.
-allow = ["contentUrl"]
+# Configured here instead of inline markers so `--base` branch runs do not
+# reject them as unused:
+# - `"contentUrl"`: Schema.org property in `dataset_jsonld`, unrelated to deleted
+#   `metadata::DataDownload` serde rename.
+# - `"QLever"`: QLever SPARQL engine name in prose/UI/docs, unrelated to deleted
+#   `lotus_search::execute::budget::QLever`.
+# - `"ref_date"`: SPARQL variable `?ref_date` / CSV column header, unrelated to
+#   deleted `lotus_query::parse::columns::Columns::ref_date`.
+# - `"turtle"`: CLI `--format` alias and `text/turtle` MIME subtype, unrelated
+#   to deleted `lotus_query::export_rows::turtle`.
+allow = ["contentUrl", "QLever", "ref_date", "turtle"]
 scan-commented-code = true
 
 [changed]
