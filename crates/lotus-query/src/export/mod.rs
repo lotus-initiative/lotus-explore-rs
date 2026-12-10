@@ -15,7 +15,7 @@ use tabular::{row_cells, write_csv_row, write_json_row};
 use triples::{TURTLE_PREAMBLE, write_turtle_row};
 
 const CHUNK_TARGET_BYTES: usize = 64 * 1024;
-const CHUNK_INIT_CAP: usize = CHUNK_TARGET_BYTES + CHUNK_TARGET_BYTES / 8;
+const CHUNK_INIT_CAP: usize = 73_728;
 
 const EXPORT_COLUMNS: [&str; 13] = [
     "compound",

@@ -20,9 +20,7 @@ pub(super) const TURTLE_PREAMBLE: &str = concat!(
 );
 
 fn write_triple(out: &mut String, subj: &str, pred: &str, obj: &str) {
-    if !subj.is_empty() && !obj.is_empty() {
-        let _ = writeln!(out, "{subj} {pred} {obj} .");
-    }
+    let _ = writeln!(out, "{subj} {pred} {obj} .");
 }
 
 fn write_literal_triple(out: &mut String, subj: &str, pred: &str, value: Option<&str>) {

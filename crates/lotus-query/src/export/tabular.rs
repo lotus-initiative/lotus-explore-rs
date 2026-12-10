@@ -22,24 +22,21 @@ pub(super) fn format_mass(value: Option<f64>) -> String {
     }
 }
 
-fn non_blank_qid(value: Option<String>) -> Cow<'static, str> {
-    match value {
-        Some(text) if !text.trim().is_empty() => Cow::Owned(text),
-        _ => Cow::Borrowed(""),
-    }
+fn qid_cell(value: Option<String>) -> Cow<'static, str> {
+    value.map_or(Cow::Borrowed(""), Cow::Owned)
 }
 
 pub(super) fn row_cells(set: &ColumnarResultSet, row: usize) -> [Cow<'_, str>; 13] {
     [
-        non_blank_qid(set.compound_qid_text(row)),
+        qid_cell(set.compound_qid_text(row)),
         Cow::Borrowed(set.compound_label(row).unwrap_or_default()),
         Cow::Borrowed(set.inchikey(row).unwrap_or_default()),
         Cow::Borrowed(set.smiles(row).unwrap_or_default()),
         Cow::Owned(format_mass(set.mass(row))),
         Cow::Borrowed(set.formula(row).unwrap_or_default()),
-        non_blank_qid(set.taxon_qid_text(row)),
+        qid_cell(set.taxon_qid_text(row)),
         Cow::Borrowed(set.taxon_label(row).unwrap_or_default()),
-        non_blank_qid(set.reference_qid_text(row)),
+        qid_cell(set.reference_qid_text(row)),
         Cow::Borrowed(set.reference_title(row).unwrap_or_default()),
         Cow::Borrowed(set.reference_doi(row).unwrap_or_default()),
         Cow::Owned(
@@ -114,3 +111,6 @@ pub(super) fn write_json_row(out: &mut String, row_index: usize, cells: &[Cow<'_
     }
     out.push('}');
 }
+
+#[cfg(test)]
+mod tests;

@@ -290,3 +290,6 @@ fn parse_offset(slice: &[u8]) -> Result<i64, UtcParseError> {
         _ => Err(UtcParseError::new("expected Z or +HH:MM/-HH:MM offset")),
     }
 }
+
+#[cfg(test)]
+mod tests;

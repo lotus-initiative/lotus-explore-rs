@@ -12,7 +12,7 @@ use super::{NO_VALUE, trim_opt};
 #[derive(Debug, Default, Clone)]
 pub struct SparseStrings {
     pool: Vec<Arc<str>>,
-    dedup: FxHashMap<Arc<str>, u32>,
+    pub(super) dedup: FxHashMap<Arc<str>, u32>,
     slot_ids: Vec<u32>,
     frozen: bool,
 }
@@ -129,3 +129,6 @@ impl SparseStrings {
             + self.dedup.len() * (ptr_bytes + std::mem::size_of::<u32>() + 8)
     }
 }
+
+#[cfg(test)]
+mod tests;
