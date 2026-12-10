@@ -116,14 +116,14 @@ Both `lotus_search::build_execution_query_with` and `lotus_explore_core::explore
 
 | Base shape | Builder in `lotus-query` | Inner helper | Occurrence (`p:P703`) |
 | --- | --- | --- | --- |
-| Empty taxon (`""`), no structure | `all_compounds_including_untaxonomised_query` | `optional_compounds_query_body` | `OPTIONAL` |
-| Wildcard taxon (`"*"`), no structure | `all_compounds_query` | `all_required_compounds_query_body` | Required |
-| Named taxon (`Q16521`), no structure | `compounds_by_taxon_query_with` | `taxon_compounds_query_body` | Required |
-| Exact compound seed (`Q18216`), optional taxon | `exact_compounds_query` | `seeded_compounds_core` | `OPTIONAL` without taxon; Required with taxon |
-| Structure search (Substructure / Similarity), no taxon | `structure_search_query_with(..., None, ...)` | `idsm_service_clause` | `OPTIONAL` |
-| Structure search (Substructure / Similarity), with taxon | `structure_search_query_with(..., Some(qid), ...)` | `idsm_service_clause` | Required |
+| Empty taxon (`""`), no structure | `all_compounds_including_untaxonomised_query` | `select.rs` (inline) | `OPTIONAL` |
+| Wildcard taxon (`"*"`), no structure | `all_compounds_query` | `select.rs` (inline) | Required |
+| Named taxon (`Q16521`), no structure | `compounds_by_taxon_query_with` | `taxon_closure_pattern` | Required |
+| Exact compound seed (`Q18216`), optional taxon | `exact_compounds_query` | `SEEDED_OCCURRENCE_CHAIN` | `OPTIONAL` without taxon; Required with taxon |
+| Structure search (Substructure / Similarity), no taxon | `structure_search_query_with(..., None, ...)` | `sachem_service_clause` | `OPTIONAL` |
+| Structure search (Substructure / Similarity), with taxon | `structure_search_query_with(..., Some(qid), ...)` | `sachem_service_clause`, `taxon_closure_pattern` | Required |
 
-Every base query embeds `COMPOUND_PROPERTIES` and `REFERENCE_METADATA` near the outer `WHERE`, and `with_filters(&base, &criteria, year_max)` splices active server-side constraints before the closing `}`. See [`QUERY_MATRIX.md`](QUERY_MATRIX.md).
+Every base query embeds `COMPOUND_PROPS_BLOCK` and `REF_METADATA_BLOCK` near the outer `WHERE`, and `with_filters(&base, &criteria, year_max)` splices active server-side constraints before the closing `}`. See [`QUERY_MATRIX.md`](QUERY_MATRIX.md).
 
 ### Stage 3: Query rewrites and the two execution paths
 
@@ -131,9 +131,9 @@ Every base query embeds `COMPOUND_PROPERTIES` and `REFERENCE_METADATA` near the 
 1. **`occurrences_query(&base)`** — rewrites header to 4 columns (`compound`, `taxon`, `taxon_name`, `ref_qid`) and strips display metadata constants.
 2. **`dictionary_queries(compound_qids, reference_qids)`** — builds `entity_dictionary_query`, `compound_dictionary_query`, and `reference_dictionary_query`.
 3. **`counts_query(&base)`** — strips display metadata and wraps in `COUNT(*)` / `COUNT(DISTINCT ...)`.
-4. **`construct_from_select(&base)` and `wdqs_fallback(&base)`** — builds `CONSTRUCT` graphs for RDF exports or moves `REFERENCE_METADATA` into the scholarly subgraph `SERVICE` clause for WDQS v2 fallback.
+4. **`construct_from_select(&base)` and `wdqs_fallback(&base)`** — builds `CONSTRUCT` graphs for RDF exports or moves `REF_METADATA_BLOCK` into the scholarly subgraph `SERVICE` clause for WDQS v2 fallback.
 
-> **Important invariant:** Because `counts_query` and `occurrences_query` strip `COMPOUND_PROPERTIES` and `REFERENCE_METADATA` by literal substring match, any variable used by a `FILTER` in `with_filters` must be bound outside those two constants (enforced by contract tests in `lotus-query`).
+> **Important invariant:** Because `counts_query` and `occurrences_query` strip `COMPOUND_PROPS_BLOCK` and `REF_METADATA_BLOCK` by literal substring match, any variable used by a `FILTER` in `with_filters` must be bound outside those two constants (enforced by contract tests in `lotus-query`).
 
 ### Stage 4: Streaming fold into `ColumnarResultSet`, table views, and exports
 

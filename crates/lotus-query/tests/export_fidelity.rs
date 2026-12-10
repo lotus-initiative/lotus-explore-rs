@@ -271,7 +271,7 @@ fn the_export_is_identical_at_every_chunk_size() {
 
 /// The truncation check, end to end through the reader.
 ///
-/// `streaming.rs` covers `end_of_input` at splitter level, and `INCOMPLETE_BODY`
+/// `streaming.rs` covers `end_of_input` at splitter level, and `INCOMPLETE_ROW_MSG`
 /// was reachable only from `finish()` with no test calling it that way. It is the
 /// path a cut-off response takes, and it is the one the caller turns into a
 /// refusal to show a partial result -- so a change to the reader that stopped

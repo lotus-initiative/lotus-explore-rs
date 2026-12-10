@@ -336,7 +336,7 @@ fn a_comma_inside_a_value_does_not_shift_the_columns() {
         COLUMNS.len(),
         "a quoted comma must not add a column"
     );
-    // Upper-cased, because that is what the set stores: `lotus_model::identify`
+    // Upper-cased, because that is what the set stores: `lotus_model::normalize_doi`
     // canonicalises a DOI to Wikidata's form, stripping any `doi.org/` prefix and
     // upper-casing the rest. Asserting it here records that the export carries the
     // canonical DOI rather than whatever the endpoint happened to send.
@@ -378,8 +378,9 @@ fn three_rows_of_json_are_separated_and_parse() {
 
 /// The header row is written once, before the data.
 ///
-/// `next_chunk` emits the preamble on the way into the body and guards that with
-/// an `in_body` flag. Dropping the negation of that flag emits the preamble at
+/// `next_chunk` emits the preamble once when transitioning from
+/// `ExportPhase::Preamble` to `ExportPhase::Rows`. Skipping or misordering that
+/// transition emits the preamble at
 /// the wrong moment, which for a small export means no header at all -- and a
 /// CSV whose first line is data reads as a file with a ragged header rather than
 /// as a broken one.
@@ -417,7 +418,7 @@ fn the_preamble_is_written_exactly_once_and_before_the_data() {
 }
 
 /// The Turtle fallback, the absolute-URI reference node, and the empty-object
-/// skip all sat in `push_triples` and `emit` with nothing asserting them.
+/// skip all sat in `write_turtle_row`, `format_iri`, and `write_triple` with nothing asserting them.
 ///
 /// Scoped mutation returned a survivor for each: the fallback arm deleted, the
 /// `http://` test narrowed to `&&`, and the empty-object guard narrowed to `&&`.
@@ -538,9 +539,9 @@ fn chunking_batches_rows_rather_than_emitting_one_chunk_per_row() {
 
 #[test]
 fn the_preamble_is_the_first_chunk_and_appears_once() {
-    // Deleting the `!` from `if !self.in_body` makes the preamble unreachable:
-    // it is only pushed on the transition into the body, and `in_body` starts
-    // false. The output is then rows with no column names, which a CSV reader
+    // Skipping the `ExportPhase::Preamble` step makes the preamble unreachable:
+    // it is only pushed before transitioning `phase` to `ExportPhase::Rows`.
+    // The output is then rows with no column names, which a CSV reader
     // accepts and a person cannot.
     let set = set_of(&[full_row()]);
     let mut exporter = RowExporter::new(ExportFormat::Csv, &set);

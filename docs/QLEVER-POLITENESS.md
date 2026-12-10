@@ -41,7 +41,7 @@ status:
 
 | Layer                                         | Was                                   | Now                                                   |
 | --------------------------------------------- | ------------------------------------- | ----------------------------------------------------- |
-| `execute` immediate retry (`MAX_ATTEMPTS`)    | retried a 429, immediately on wasm    | **not retried**                                       |
+| `execute` immediate retry (`retry_once`)    | retried a 429, immediately on wasm    | **not retried**                                       |
 | WDQS fallback (`is_endpoint_unavailable`)     | did not fire                          | still does not fire                                   |
 | pipeline retry (`retry`) | one whole-pipeline retry, 1 s backoff | **no retry**                                          |
 | UI hint                                       | "wait about a minute and retry"       | "narrow it with a taxon, mass range, year or formula" |

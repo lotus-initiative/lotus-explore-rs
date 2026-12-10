@@ -711,8 +711,8 @@ async fn drain(mut answer: lotus_search::StreamAnswer) -> String {
 /// A failing endpoint is tried again on the streaming path, exactly as on the
 /// buffered one.
 ///
-/// `500` is retryable, so the second attempt happens; `MAX_ATTEMPTS` is two, so
-/// there is no third. The count is what makes this a test of the loop rather than
+/// `500` is retryable, so `retry_once` performs a second attempt and stops before
+/// a third. The count is what makes this a test of the retry helper rather than
 /// of the transport.
 #[tokio::test]
 async fn a_failing_endpoint_is_retried_once_on_the_streaming_path() {
