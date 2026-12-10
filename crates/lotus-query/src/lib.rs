@@ -2,15 +2,12 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 #![doc = include_str!("../README.md")]
 
-mod bulk_export;
-mod error;
+mod bulk;
 mod export;
-mod export_rows;
-pub use export_rows::RowExporter;
 mod parse;
 mod query;
 
-pub use bulk_export::{
+pub use bulk::{
     ARCHIVE_PAGE_SIZE, ARCHIVE_SMILES_QUERY, ARCHIVE_SMILES_WITHOUT_INCHIKEY_QUERY,
     COMPOUND_CXSMILES_QUERY, COMPOUND_INCHIKEY_TAXON_QUERY, COMPOUND_LABEL_QUERY,
     COMPOUND_PARENT_QUERY, COMPOUND_SMARTS_QUERY, COMPOUND_SMILES_CAN_ALL_QUERY,
@@ -19,13 +16,11 @@ pub use bulk_export::{
     REFERENCE_PMID_COMPOUND_TAXON_QUERY, TAXON_NAME_QUERY, TAXON_NCBI_QUERY, TAXON_PARENT_QUERY,
     archive_page, extract_qid,
 };
-pub use error::ParseError;
-pub use export::{ExportFormat, sanitize_download_filename};
-pub use parse::CompoundMatch;
+pub use export::{ExportFormat, RowExporter, sanitize_download_filename};
 pub use parse::{
-    CsvColumnarReader, CsvSplitter, ReferenceMatch, parse_compound_lookup_csv,
-    parse_compounds_columnar, parse_compounds_csv, parse_compounds_csv_capped, parse_counts_csv,
-    parse_reference_lookup_csv, parse_taxon_csv,
+    CompoundMatch, CsvColumnarReader, CsvSplitter, ParseError, ReferenceMatch,
+    parse_compound_lookup_csv, parse_compounds_columnar, parse_compounds_csv,
+    parse_compounds_csv_capped, parse_counts_csv, parse_reference_lookup_csv, parse_taxon_csv,
 };
 pub use query::{
     DICTIONARY_VALUES_LIMIT, FallbackService, Nomenclature, SELECT_COLUMNS,

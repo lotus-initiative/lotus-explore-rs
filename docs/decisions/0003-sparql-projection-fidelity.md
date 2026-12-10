@@ -3,7 +3,7 @@
 ## Context
 
 1. Result queries project both `compound_smiles_conn` (`P233`) and `compound_smiles_iso` (`P2017`). Roughly 67% of rows carry both, and `CsvColumnarReader` prefers `compound_smiles_iso` for display. However, coalescing both columns in SPARQL changes `SELECT DISTINCT` deduplication: on `Q21754`, coalescing collapses `32,160` rows to `31,024`, silently dropping distinct connection-table SMILES variants where `P2017` is absent.
-2. `RowExporter` (`crates/lotus-query/src/export_rows/json.rs`) serializes `ColumnarResultSet` in a SPARQL-Results-JSON-shaped envelope (`{"head":{"vars":[...]},"results":{"bindings":[...]}}`), emitting all binding values as `"type": "literal"` bare strings/QIDs rather than full Wikidata IRIs (`"type": "uri"`), matching existing golden tests and client expectations.
+2. `RowExporter` (`crates/lotus-query/src/export/formats.rs`) serializes `ColumnarResultSet` in a SPARQL-Results-JSON-shaped envelope (`{"head":{"vars":[...]},"results":{"bindings":[...]}}`), emitting all binding values as `"type": "literal"` bare strings/QIDs rather than full Wikidata IRIs (`"type": "uri"`), matching existing golden tests and client expectations.
 
 ## Decision
 

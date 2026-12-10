@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
+//! Transport error types, response media formats, and retry predicates.
+
+use lotus_query::{ExportFormat, ParseError};
+use thiserror::Error;
+
+/// Transport, protocol, or decoding failure for a single HTTP request.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum FetchError {
+    /// Connection, TLS, DNS, or transport-level failure.
+    #[error("network error: {0}")]
+    Network(String),
+
+    /// Endpoint aborted the query after exhausting its execution time budget.
+    #[error(
+        "the query exceeded the endpoint's time limit ({}): {message}",
+        budget.as_deref().unwrap_or("unset")
+    )]
+    TimedOut {
+        /// Requested time budget string, if one was sent.
+        budget: Option<String>,
+        /// Compact diagnostic text returned by the endpoint.
+        message: String,
+    },
+
+    /// Non-2xx HTTP status response.
+    #[error("HTTP {status}: {message}")]
+    Http {
+        /// HTTP status code.
+        status: u16,
+        /// Compact single-line error description.
+        message: String,
+    },
+
+    /// Payload failed UTF-8 or structured response parsing.
+    #[error("could not parse the response: {0}")]
+    Parse(String),
+
+    /// Endpoint answered with an empty body.
+    #[error("the query returned no results")]
+    Empty,
+
+    /// Streamed response ended before completion.
+    #[error("the result set was cut short after {bytes_read} bytes: {reason}")]
+    Truncated {
+        /// Bytes received prior to truncation.
+        bytes_read: u64,
+        /// Cause of premature termination.
+        reason: TruncationReason,
+    },
+}
+
+/// Cause of an incomplete streamed HTTP body.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum TruncationReason {
+    /// No bytes arrived before the stall watchdog expired.
+    #[error("no data arrived within the timeout")]
+    Stalled,
+
+    /// Underlying connection failed mid-stream after yielding bytes.
+    #[error("the connection closed before the query finished")]
+    ClosedEarly,
+}
+
+impl From<ParseError> for FetchError {
+    fn from(err: ParseError) -> Self {
+        Self::Parse(err.message().to_owned())
+    }
+}
+
+impl FetchError {
+    /// Returns `true` for transient failures worth a single retry.
+    #[must_use]
+    pub const fn is_retryable(&self) -> bool {
+        match self {
+            Self::Network(_) => true,
+            Self::Http { status, .. } => is_retryable_status(*status),
+            Self::TimedOut { .. } | Self::Parse(_) | Self::Empty | Self::Truncated { .. } => false,
+        }
+    }
+
+    /// Returns `true` if a streamed response was truncated mid-body.
+    #[must_use]
+    pub const fn is_truncated(&self) -> bool {
+        matches!(self, Self::Truncated { .. })
+    }
+
+    /// Returns `true` when the primary endpoint appears unreachable (network error or HTTP 502).
+    #[must_use]
+    pub const fn is_endpoint_unavailable(&self) -> bool {
+        matches!(self, Self::Network(_) | Self::Http { status: 502, .. })
+    }
+
+    /// Returns `true` if the endpoint cancelled the query due to timeout.
+    #[must_use]
+    pub const fn is_timed_out(&self) -> bool {
+        matches!(self, Self::TimedOut { .. })
+    }
+
+    /// Returns the HTTP status code when applicable; `TimedOut` maps to `429`.
+    #[must_use]
+    pub const fn status(&self) -> Option<u16> {
+        match self {
+            Self::Http { status, .. } => Some(*status),
+            Self::TimedOut { .. } => Some(429),
+            Self::Network(_) | Self::Parse(_) | Self::Empty | Self::Truncated { .. } => None,
+        }
+    }
+}
+
+/// Wire serialization requested via the `Accept` header.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResponseFormat {
+    /// Comma-separated values (`text/csv`).
+    Csv,
+    /// SPARQL JSON results (`application/sparql-results+json`).
+    SparqlJson,
+    /// RDF Turtle (`text/turtle`).
+    Turtle,
+    /// RDF N-Triples (`application/n-triples`).
+    NTriples,
+}
+
+impl ResponseFormat {
+    /// MIME media type for the HTTP `Accept` header.
+    #[must_use]
+    pub const fn accept(self) -> &'static str {
+        match self {
+            Self::Csv => "text/csv",
+            Self::SparqlJson => "application/sparql-results+json",
+            Self::Turtle => "text/turtle",
+            Self::NTriples => "application/n-triples",
+        }
+    }
+
+    /// Corresponding `QLever` `action=` query parameter value, if supported.
+    #[must_use]
+    pub const fn qlever_action(self) -> Option<&'static str> {
+        match self {
+            Self::Csv => Some("csv_export"),
+            Self::SparqlJson => Some("sparql_json_export"),
+            Self::Turtle => Some("turtle_export"),
+            Self::NTriples => None,
+        }
+    }
+}
+
+impl From<ExportFormat> for ResponseFormat {
+    fn from(format: ExportFormat) -> Self {
+        match format {
+            ExportFormat::Csv => Self::Csv,
+            ExportFormat::Json => Self::SparqlJson,
+            ExportFormat::Rdf => Self::Turtle,
+        }
+    }
+}
+
+/// Returns `true` for 5xx status codes; excludes 429 because `QLever` uses 429 for query timeouts.
+#[must_use]
+pub const fn is_retryable_status(status: u16) -> bool {
+    status >= 500
+}
