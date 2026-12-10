@@ -11,7 +11,7 @@ Unresolved product or supply-chain policy decisions are collected here rather th
   3. Interpret an empty taxon box (when no other filters are set) as `*` (compounds with at least one taxon occurrence) or require at least one filter before searching.
 - **Consequences:** Option 1 risks 30 s QLever timeouts (`429`) and multi-hundred-MB payloads (~873 MB CSV) on accidental empty searches; Option 2 makes client-side table counts/filters incomplete relative to the full graph; Option 3 alters the semantic distinction between untaxonomised (`""`) and taxonomised (`"*"`) compounds.
 - **Recommendation:** Require explicit user confirmation (or an explicit `--allow-unbounded` / UI confirmation step) before dispatching an `is_unnarrowed_query` on the web path, keeping `""` semantically distinct from `"*"`.
-- **Affected code path:** `crates/lotus-query/src/query/inspect.rs` (`is_unnarrowed_query`), `crates/lotus-explore-core/src/table_budget.rs`, `crates/lotus-explore-core/src/explore/outcome.rs`, `apps/lotus-explore-rs/src/features/explore/service/fetch_results/no_limit_gate.rs`.
+- **Affected code path:** `crates/lotus-query/src/query/clause.rs` (`is_unnarrowed_query`), `crates/lotus-explore-core/src/table_budget.rs`, `crates/lotus-explore-core/src/explore/outcome.rs`, `apps/lotus-explore-rs/src/features/explore/service/fetch_results/no_limit_gate.rs`.
 
 ## OQ-8: Pinned vs. Floating Frontend Vendor Asset Versions
 

@@ -1,30 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! Reading `QLever`'s CSV into domain types.
-//!
-//! The parsers are deliberately forgiving. `flexible(true)` plus per-field
-//! defaulting means a truncated or oddly-shaped payload degrades to fewer or
-//! emptier columns rather than failing: a search that has already returned
-//! usable rows should not be thrown away because one cell was unparsable.
+//! SPARQL CSV parsers, streaming splitter, and parse error type.
 
-mod columns;
-mod compounds;
-mod counts;
-mod lookups;
+mod batch;
+mod decode;
+mod lex;
 mod stream;
 
-#[cfg(test)]
-mod tests;
-
-pub use compounds::{parse_compounds_csv, parse_compounds_csv_capped};
-pub use counts::parse_counts_csv;
-pub use lookups::{
-    CompoundMatch, ReferenceMatch, parse_compound_lookup_csv, parse_reference_lookup_csv,
-    parse_taxon_csv,
+pub use batch::{
+    CompoundMatch, ReferenceMatch, parse_compound_lookup_csv, parse_compounds_csv,
+    parse_compounds_csv_capped, parse_counts_csv, parse_reference_lookup_csv, parse_taxon_csv,
 };
-pub use stream::{CsvColumnarReader, CsvSplitter, parse_compounds_columnar};
+pub use lex::CsvSplitter;
+pub use stream::{CsvColumnarReader, parse_compounds_columnar};
 
-#[cfg(test)]
-use lotus_model::TaxonNameSource;
+/// Error returned when a response payload cannot be parsed.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("could not parse the response: {0}")]
+pub struct ParseError(String);
 
-use columns::{Columns, normalize_reference_node};
+impl ParseError {
+    /// Creates a `ParseError` from a displayable diagnostic message.
+    pub fn new(message: impl std::fmt::Display) -> Self {
+        Self(message.to_string())
+    }
+
+    /// Returns the underlying diagnostic message without the outer prefix.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.0
+    }
+}

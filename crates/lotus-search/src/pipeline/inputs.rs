@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
+//! Structure, compound, and reference input resolution over SPARQL.
+
+use std::collections::HashSet;
+
+use lotus_model::{
+    SearchCriteria, SmilesSearchType, could_be_a_compound_name, is_qid, looks_like_inchikey,
+    normalize_structure,
+};
+use lotus_query::{
+    CompoundMatch, compound_alias_query, compound_by_qid_query, compound_inchikey_query,
+    compound_label_query, parse_compound_lookup_csv, parse_reference_lookup_csv,
+    reference_by_doi_query, structure_compound_lookup_query,
+};
+
+use crate::transport::{FetchError, Http, ResponseFormat, execute_with_fallback};
+
+use super::model::{ResolvedInputs, StructureResolution};
+
+fn is_identifier_or_compound_name(trimmed: &str) -> bool {
+    is_qid(trimmed) || looks_like_inchikey(trimmed) || could_be_a_compound_name(trimmed)
+}
+
+/// Reports whether [`resolve_inputs`] must issue at least one upstream query for `criteria`.
+#[must_use]
+pub fn inputs_require_lookup(criteria: &SearchCriteria) -> bool {
+    let normalized = normalize_structure(&criteria.structure);
+    let structure = normalized.trim();
+    let structure_lookup = !structure.is_empty()
+        && if criteria.structure_search == SmilesSearchType::Exact {
+            !is_qid(structure)
+        } else {
+            is_identifier_or_compound_name(structure)
+        };
+    let reference = criteria.reference.trim();
+    let reference_lookup = !reference.is_empty() && !is_qid(reference);
+    structure_lookup || reference_lookup
+}
+
+/// Resolves a reference QID or DOI to a Wikidata reference QID.
+///
+/// # Errors
+/// Returns [`FetchError`] on transport failure or [`FetchError::Parse`] if no reference matches.
+pub async fn resolve_reference<H: Http>(
+    http: &H,
+    input: &str,
+) -> Result<Option<String>, FetchError> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if is_qid(trimmed) {
+        return Ok(Some(trimmed.to_ascii_uppercase()));
+    }
+
+    let csv = execute_with_fallback(http, &reference_by_doi_query(trimmed), ResponseFormat::Csv)
+        .await?
+        .text()?;
+    let matches = parse_reference_lookup_csv(csv.as_bytes())
+        .map_err(|err| FetchError::Parse(err.to_string()))?;
+
+    matches
+        .into_iter()
+        .next()
+        .map(|entry| Some(entry.qid))
+        .ok_or_else(|| FetchError::Parse(format!("no reference matched {trimmed:?}")))
+}
+
+/// Resolves a chemical structure, QID, `InChIKey`, or compound name into Wikidata compound QIDs.
+///
+/// # Errors
+/// Returns [`FetchError`] if an upstream lookup query fails or returns unparseable CSV.
+pub async fn resolve_structure<H: Http>(
+    http: &H,
+    input: &str,
+) -> Result<StructureResolution, FetchError> {
+    let normalized = normalize_structure(input);
+    let trimmed = normalized.trim();
+    let mut compounds = Vec::new();
+    let mut canonical = None;
+
+    if is_qid(trimmed) {
+        compounds.push(trimmed.to_ascii_uppercase());
+    } else if looks_like_inchikey(trimmed) {
+        let rows = query_compound_matches(http, &compound_inchikey_query(trimmed)).await?;
+        canonical = first_canonical_smiles(&rows);
+        extend_distinct_qids(&mut compounds, rows);
+    } else if could_be_a_compound_name(trimmed) {
+        let by_label = query_compound_matches(http, &compound_label_query(trimmed)).await?;
+        canonical = first_canonical_smiles(&by_label);
+        extend_distinct_qids(&mut compounds, by_label);
+        if compounds.is_empty() {
+            let by_alias = query_compound_matches(http, &compound_alias_query(trimmed)).await?;
+            canonical = first_canonical_smiles(&by_alias);
+            extend_distinct_qids(&mut compounds, by_alias);
+        }
+    } else {
+        let by_structure =
+            query_compound_matches(http, &structure_compound_lookup_query(&normalized)).await?;
+        extend_distinct_qids(&mut compounds, by_structure);
+    }
+
+    Ok(StructureResolution {
+        compounds,
+        smiles: canonical.unwrap_or_else(|| normalized.clone()),
+        looked_up: normalized,
+    })
+}
+
+/// Resolves structure and reference criteria fields into identifiers ready for query planning.
+///
+/// # Errors
+/// Returns [`FetchError`] on transport errors or when a compound name, `InChIKey`, QID, or DOI
+/// cannot be resolved.
+pub async fn resolve_inputs<H: Http>(
+    http: &H,
+    criteria: &SearchCriteria,
+) -> Result<ResolvedInputs, FetchError> {
+    let mut resolved = ResolvedInputs::default();
+    let normalized = normalize_structure(&criteria.structure);
+    let trimmed = normalized.trim();
+    let is_exact = criteria.structure_search == SmilesSearchType::Exact;
+
+    if !trimmed.is_empty() && (is_exact || is_identifier_or_compound_name(trimmed)) {
+        let found = resolve_structure(http, &normalized).await?;
+        if found.compounds.is_empty()
+            && (looks_like_inchikey(trimmed) || could_be_a_compound_name(trimmed))
+        {
+            return Err(FetchError::Parse(format!(
+                "no compound in Wikidata for '{}'",
+                found.looked_up
+            )));
+        }
+
+        if !is_exact && is_qid(trimmed) {
+            let qid = trimmed.to_ascii_uppercase();
+            let rows = query_compound_matches(http, &compound_by_qid_query(&qid)).await?;
+            let Some(smiles) = first_canonical_smiles(&rows) else {
+                return Err(FetchError::Parse(format!(
+                    "no compound structure in Wikidata for '{qid}'"
+                )));
+            };
+            resolved.smiles = Some(smiles);
+        } else if found.smiles != trimmed {
+            resolved.smiles = Some(found.smiles);
+        }
+        resolved.compounds = found.compounds;
+    }
+
+    resolved.reference_qid = resolve_reference(http, &criteria.reference).await?;
+    Ok(resolved)
+}
+
+async fn query_compound_matches<H: Http>(
+    http: &H,
+    query: &str,
+) -> Result<Vec<CompoundMatch>, FetchError> {
+    let csv = execute_with_fallback(http, query, ResponseFormat::Csv)
+        .await?
+        .text()?;
+    parse_compound_lookup_csv(csv.as_bytes()).map_err(|err| FetchError::Parse(err.to_string()))
+}
+
+fn first_canonical_smiles(matches: &[CompoundMatch]) -> Option<String> {
+    matches
+        .iter()
+        .find_map(|item| (!item.canonical_smiles.is_empty()).then(|| item.canonical_smiles.clone()))
+}
+
+fn extend_distinct_qids(out: &mut Vec<String>, matches: Vec<CompoundMatch>) {
+    let mut seen: HashSet<String> = out.iter().cloned().collect();
+    for item in matches {
+        if seen.insert(item.qid.clone()) {
+            out.push(item.qid);
+        }
+    }
+}

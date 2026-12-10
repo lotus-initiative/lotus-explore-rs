@@ -4,7 +4,11 @@
 # `./mk mutants-ui`.
 # `crates/lotus-search/src/**/wasm.rs` is `#[cfg(target_arch = "wasm32")]`-only
 # and unobservable in host test runs.
-exclude_globs = ["apps/lotus-explore-rs/**", "crates/lotus-search/src/**/wasm.rs"]
+exclude_globs = [
+  "apps/lotus-explore-rs/**",
+  "crates/lotus-search/src/**/wasm.rs",
+  "crates/lotus-search/src/**/wasm/**",
+]
 
 # Mutants excluded from host runs, with justification per entry:
 # - DomainError::memory_limit / MemoryLimit: `#[cfg(target_arch = "wasm32")]`-only arms.
@@ -30,7 +34,7 @@ exclude_re = [
   "lotus-server/src/handlers/export/stream.rs:.*replace log_pump_warn with \\(\\)",
   "execute_qlever_csv_bytes",
   "archive_cmd.rs:.*replace (root_deposition_id|source_code_url_env)",
-  "export_rows/mod.rs:.*replace RowExporter<'a>::next_chunk -> Option<String> with Some",
+  "export/mod.rs:.*replace RowExporter<'a>::next_chunk -> Option<String> with Some",
 ]
 
 # Match the test runner used by CI and `./mk test`.

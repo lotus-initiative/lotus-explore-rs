@@ -40,6 +40,9 @@ fn browser_streaming_and_yield_paths_never_use_zero_delay_set_timeout() {
         app_dir.join("src/repositories/hybrid.rs"),
         app_dir.join("src/upload.rs"),
         app_dir.join("../../crates/lotus-search/src/reqwest_client/wasm.rs"),
+        app_dir.join("../../crates/lotus-search/src/reqwest_client/wasm/clock.rs"),
+        app_dir.join("../../crates/lotus-search/src/reqwest_client/wasm/pacing.rs"),
+        app_dir.join("../../crates/lotus-search/src/reqwest_client/wasm/primitives.rs"),
     ];
     for path in repo_files {
         let source = std::fs::read_to_string(&path).expect("read browser async source");

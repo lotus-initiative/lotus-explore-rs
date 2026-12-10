@@ -54,7 +54,7 @@ One canonical term per concept across crates, CLI flags, UI, and tests:
 1. **Pure crates stay pure (`./mk check-wasm-pure`):**
    `lotus-model`, `lotus-query`, and `lotus-jsonld` have zero HTTP, clock, or async runtime dependencies and compile for `wasm32-unknown-unknown` in isolation. Because pure crates cannot read a clock, `SearchCriteria` has no `Default` — callers supply `year` via `SearchCriteria::up_to_year(year)`.
 2. **Transformation is separate from transport (`./mk check-wasm-search`):**
-   `lotus-query` turns criteria into SPARQL strings and parses CSV bytes into model types. `lotus-search` owns endpoint selection, retry, QLever→WDQS fallback, and resolution over the `Http` trait (tested offline against [`Scripted`](../crates/lotus-search/src/testing.rs)). `[workspace.dependencies]` declares `lotus-search` with `default-features = false` so crates that only need the `Http` trait (`lotus-curation`, `lotus-explore-core`, `lotus-export`) never pull in `reqwest`/`tokio`, while adapter crates opt into `features = ["reqwest"]`.
+   `lotus-query` turns criteria into SPARQL strings and parses CSV bytes into model types. `lotus-search` owns endpoint selection, retry, QLever→WDQS fallback, and resolution over the `Http` trait (tested offline against [`Scripted`](../crates/lotus-search/src/testing/mod.rs)). `[workspace.dependencies]` declares `lotus-search` with `default-features = false` so crates that only need the `Http` trait (`lotus-curation`, `lotus-explore-core`, `lotus-export`) never pull in `reqwest`/`tokio`, while adapter crates opt into `features = ["reqwest"]`.
 3. **Application core contains no UI framework (`./mk boundary`):**
    `lotus-explore-core` (and `lotus-export`, `lotus-server`) must never depend on or reference `dioxus`.
 4. **Error handling strategy:**
@@ -95,12 +95,12 @@ When tracing a search result, count discrepancy, or export bug, follow the four 
 
 ### Stage 1: Input resolution (turning user text into Wikidata QIDs)
 
-- **Taxon (`crates/lotus-query/src/query/lookups_taxon.rs` + `crates/lotus-search/src/search/`):**
+- **Taxon (`crates/lotus-query/src/query/probes.rs` + `crates/lotus-search/src/pipeline/`):**
   - Empty string `""` means *all compounds, including untaxonomised ones*.
   - Wildcard `"*"` means *all compounds with at least one taxon occurrence*.
   - A bare QID (`Q16521`) is used without a network lookup.
   - Otherwise `taxon_lookup_query` checks scientific names (`wdt:P225` exact index match), falling back to `taxon_common_name_lookup_query` (`p:P1843/ps:P1843` scan). See [`TAXON-SEARCH.md`](TAXON-SEARCH.md).
-- **Structure / Compound (`crates/lotus-query/src/query/lookups_compound.rs` + `crates/lotus-search/src/search/`):**
+- **Structure / Compound (`crates/lotus-query/src/query/probes.rs` + `crates/lotus-search/src/pipeline/`):**
   - Dispatched by shape (`lotus-model`):
     1. QID (`Q18216`) -> `compound_by_qid_query` (web app) or direct QID seed (CLI).
     2. InChIKey (`BSYNRYMUTXBXSQ-UHFFFAOYSA-N`) -> `compound_inchikey_query` (`wdt:P235`).
@@ -127,7 +127,7 @@ Every base query embeds `COMPOUND_PROPERTIES` and `REFERENCE_METADATA` near the 
 
 ### Stage 3: Query rewrites and the two execution paths
 
-`lotus-query` provides pure query rewriters and inspection helpers (`crates/lotus-query/src/query/inspect.rs`: `needs_split_occurrences`, `is_unnarrowed_query`, `strip_limit_clause`) on top of any base query:
+`lotus-query` provides pure query rewriters and inspection helpers (`crates/lotus-query/src/query/clause.rs` & `transform.rs`: `needs_split_occurrences`, `is_unnarrowed_query`, `strip_limit_clause`) on top of any base query:
 1. **`occurrences_query(&base)`** — rewrites header to 4 columns (`compound`, `taxon`, `taxon_name`, `ref_qid`) and strips display metadata constants.
 2. **`dictionary_queries(compound_qids, reference_qids)`** — builds `entity_dictionary_query`, `compound_dictionary_query`, and `reference_dictionary_query`.
 3. **`counts_query(&base)`** — strips display metadata and wraps in `COUNT(*)` / `COUNT(DISTINCT ...)`.
@@ -137,10 +137,10 @@ Every base query embeds `COMPOUND_PROPERTIES` and `REFERENCE_METADATA` near the 
 
 ### Stage 4: Streaming fold into `ColumnarResultSet`, table views, and exports
 
-- **`CsvColumnarReader` (`crates/lotus-query/src/parse/stream/`)** ingests either a 4-column occurrence stream + dictionary streams (`search_columnar` / browser path) or a 15-column CSV stream (WDQS fallback / fixtures).
-- **`ColumnarResultSet` (`crates/lotus-model/src/columnar/`)** stores deduplicated per-entity arenas indexed by numeric QIDs plus a flat edge array.
+- **`CsvColumnarReader` (`crates/lotus-query/src/parse/stream.rs`)** ingests either a 4-column occurrence stream + dictionary streams (`search_columnar` / browser path) or a 15-column CSV stream (WDQS fallback / fixtures).
+- **`ColumnarResultSet` (`crates/lotus-model/src/store/`)** stores deduplicated per-entity arenas indexed by numeric QIDs plus a flat edge array.
 - **Client-side filtering, sorting, and graph projection (`crates/lotus-explore-core`)** operate directly on `ColumnarResultSet` indices in memory.
-- **Downloads (`crates/lotus-query/src/export_rows/`)** stream `ColumnarResultSet` rows through `RowExporter` to CSV, SPARQL JSON, or RDF/Turtle.
+- **Downloads (`crates/lotus-query/src/export/`)** stream `ColumnarResultSet` rows through `RowExporter` to CSV, SPARQL JSON, or RDF/Turtle.
 
 ---
 

@@ -12,7 +12,7 @@
 
 use super::{NOTICE_CLAUSE, REASON_CLOSE, REASON_OPEN, Reason, truncation_reason};
 
-/// The sentence `lotus_query::parse::stream::fields::truncated_by_endpoint` writes.
+/// The sentence `lotus_query` writes when a streaming CSV response is truncated.
 fn detail(reason: &str) -> String {
     format!(
         "the endpoint stopped sending before the result was complete, so these rows \
@@ -41,47 +41,23 @@ fn the_clause_this_matches_on_is_the_one_lotus_query_writes() {
             .is_some_and(|rest| rest.starts_with(", so these rows")),
         "the clause must stop at a clause boundary, not mid-phrase: {written:?}"
     );
+    assert_eq!(
+        truncation_reason(&written),
+        Some("Operation timed out"),
+        "the live `lotus-query` truncation error must round-trip through `truncation_reason`"
+    );
 }
 
-/// The truncation sentence as `lotus-query` compiles it.
-///
-/// A test reading a source file is unusual and this is the one place it is right:
-/// `NOTICE_CLAUSE` is a copy of a string inside another crate's private code, and
-/// the alternative is a second hand-maintained copy that nobody notices when the
-/// first moves. If this test ever fails, `lotus-query` reworded the sentence and
-/// this constant has to follow it.
+/// The truncation sentence as `lotus-query` actually emits it at runtime.
 fn lotus_query_truncation_text() -> String {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../crates/lotus-query/src/parse/stream/fields.rs"
-    );
-    let source = std::fs::read_to_string(path).expect("the lotus-query source is readable");
-    let at = source
-        .find("\"the endpoint stopped sending")
-        .expect("lotus-query still writes a truncation sentence");
-    let literal = source
-        .get(at + 1..)
-        .expect("in bounds")
-        .split_once('"')
-        .map_or_else(String::new, |(body, _)| body.to_string());
-
-    // A `\` followed by a newline and indentation is a source-level line
-    // continuation; the compiled string has no break in it, which is what
-    // `NOTICE_CLAUSE` is compared against.
-    let mut out = String::new();
-    let mut rest = literal.as_str();
-    while let Some(mark) = rest.find('\\') {
-        out.push_str(rest.get(..mark).expect("in bounds"));
-        rest = rest
-            .get(mark + 1..)
-            .expect("in bounds")
-            .trim_start_matches([' ', '\t'])
-            .strip_prefix('\n')
-            .expect("a continuation is a backslash, then a newline")
-            .trim_start_matches([' ', '\t']);
-    }
-    out.push_str(rest);
-    out
+    let truncated = b"compound,taxon\n!!!!>>#\nOperation timed out\n";
+    let rendered = lotus_query::parse_compounds_columnar(truncated.as_slice())
+        .expect_err("a stream ending in QLever's truncation marker must fail")
+        .to_string();
+    rendered
+        .strip_prefix("could not parse the response: ")
+        .unwrap_or(&rendered)
+        .to_owned()
 }
 
 #[test]
