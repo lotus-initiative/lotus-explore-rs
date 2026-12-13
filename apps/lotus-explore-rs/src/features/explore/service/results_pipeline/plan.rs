@@ -34,22 +34,21 @@ impl ResultsExecutionPlan {
         &self.execution_query
     }
 
-    pub(super) fn into_download_only_outcome(self) -> SearchOutcome {
-        let query = if is_wdqs_fallback_used() {
+    fn display_query(&self) -> String {
+        if is_wdqs_fallback_used() {
             crate::sparql::wdqs_download_query(&self.execution_query).1
         } else {
             self.execution_query.clone()
-        };
+        }
+    }
+
+    pub(super) fn into_download_only_outcome(self) -> SearchOutcome {
+        let query = self.display_query();
         self.into_outcome(FetchResult::empty(), query)
     }
 
     pub(super) fn into_interactive_outcome(self, fetch_result: FetchResult) -> SearchOutcome {
-        let query = if is_wdqs_fallback_used() {
-            crate::repositories::hybrid::get_wdqs_transformed_query()
-                .unwrap_or_else(|| self.execution_query.clone())
-        } else {
-            self.execution_query.clone()
-        };
+        let query = self.display_query();
         self.into_outcome(fetch_result, query)
     }
 

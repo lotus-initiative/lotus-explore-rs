@@ -94,15 +94,26 @@ fn normalize_export_urls(
     response.csv_url = resolve_api_url(base, &response.csv_url);
     response.json_url = resolve_api_url(base, &response.json_url);
     response.rdf_url = resolve_api_url(base, &response.rdf_url);
-    response.csv_gz_url = response.csv_gz_url.map(|url| resolve_api_url(base, &url));
-    response.json_gz_url = response.json_gz_url.map(|url| resolve_api_url(base, &url));
-    response.rdf_gz_url = response.rdf_gz_url.map(|url| resolve_api_url(base, &url));
+    response.csv_gz_url = resolve_opt_api_url(base, response.csv_gz_url);
+    response.json_gz_url = resolve_opt_api_url(base, response.json_gz_url);
+    response.rdf_gz_url = resolve_opt_api_url(base, response.rdf_gz_url);
     response
+}
+
+#[cfg(target_arch = "wasm32")]
+fn resolve_opt_api_url(base: &str, url: Option<String>) -> Option<String> {
+    url.and_then(|value| {
+        let resolved = resolve_api_url(base, &value);
+        (!resolved.is_empty()).then_some(resolved)
+    })
 }
 
 #[cfg(target_arch = "wasm32")]
 fn resolve_api_url(base: &str, url: &str) -> String {
     let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
     if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
         return trimmed.to_string();
     }

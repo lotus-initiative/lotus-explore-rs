@@ -242,3 +242,49 @@ fn download_only_ignores_lookup_wdqs_query_and_rewrites_results_query() {
     });
     reset_wdqs_fallback_flag();
 }
+
+#[test]
+fn interactive_ignores_lookup_wdqs_query_and_rewrites_results_query() {
+    use crate::repositories::hybrid::{reset_wdqs_fallback_flag, seed_wdqs_fallback_for_test};
+
+    reset_wdqs_fallback_flag();
+
+    futures::executor::block_on(async {
+        let request = SearchRequest::new(
+            SearchCriteria {
+                taxon: "Q158572".to_string(),
+                structure: String::new(),
+                ..SearchCriteria::up_to_year(crate::clock::current_year())
+            },
+            SearchCommand::Interactive,
+        );
+        let repo = MockRepository::sparql_only(
+            b"compound,compoundLabel,taxon,ref_qid\nQ1,Gentiopicroside,Q158572,Q20\n".to_vec(),
+        );
+        let mut metrics = SearchMetrics::default();
+
+        let plan = plan::build_execution_plan(&request, "", &repo, &mut metrics, &|_| {})
+            .await
+            .expect("interactive planning succeeds");
+        seed_wdqs_fallback_for_test(&lotus_query::taxon_lookup_query("Gentiana lutea"));
+        let outcome = plan.into_interactive_outcome(fetch_results::FetchResult::empty());
+        assert!(
+            outcome.query.contains("P703"),
+            "interactive outcome must never return a taxon lookup query: {}",
+            outcome.query
+        );
+        assert!(
+            outcome
+                .query
+                .contains("SERVICE <https://query-scholarly-next.wikidata.org/sparql>"),
+            "interactive outcome must rewrite the results query for WDQS: {}",
+            outcome.query
+        );
+        assert!(
+            !outcome.query.contains("?taxon ?taxon_name"),
+            "interactive outcome returned lookup query: {}",
+            outcome.query
+        );
+    });
+    reset_wdqs_fallback_flag();
+}

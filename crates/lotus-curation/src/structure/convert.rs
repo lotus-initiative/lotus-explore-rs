@@ -166,7 +166,9 @@ async fn convert_rows<H: Http>(
                 inchikey: row_value(keys.get(index), unreadable)?,
                 canonical_smiles,
                 isomeric_smiles,
-                inchi: row_value(inchi.get(index), unreadable)?,
+                inchi: row_value(inchi.get(index), Unreadable::FailsItsRow)
+                    .ok()
+                    .flatten(),
             })
         })
         .collect()

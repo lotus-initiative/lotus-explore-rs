@@ -62,6 +62,20 @@ fn target_download_filename(filename: &str, extension: &str) -> String {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+pub(super) fn trigger_blob_url(url: String, safe_name: &str) -> Result<(), DownloadError> {
+    match click_download_anchor(&url, safe_name, false) {
+        Ok(_) => {
+            schedule_revoke_object_url(url);
+            Ok(())
+        }
+        Err(e) => {
+            let _ = Url::revoke_object_url(&url);
+            Err(DownloadError::Browser(format!("download failed: {e}")))
+        }
+    }
+}
+
 /// Download bytes that arrived in pieces, as `{filename}{extension}` with `mime`.
 ///
 /// The pieces are copied into JavaScript-owned memory as they arrive and the Rust
@@ -101,16 +115,7 @@ pub(super) fn download_byte_chunks_as_blob(
 
     let url = Url::create_object_url_with_blob(&blob)
         .map_err(|e| DownloadError::Browser(format!("failed to create object URL: {e:?}")))?;
-    match click_download_anchor(&url, &safe_name, false) {
-        Ok(_) => {
-            schedule_revoke_object_url(url);
-            Ok(())
-        }
-        Err(e) => {
-            let _ = Url::revoke_object_url(&url);
-            Err(DownloadError::Browser(format!("download failed: {e}")))
-        }
-    }
+    trigger_blob_url(url, &safe_name)
 }
 
 /// Download `content` as `{filename}{extension}` with `mime`.
@@ -126,16 +131,7 @@ pub(super) fn download_text_as_blob(
 ) -> Result<(), DownloadError> {
     let safe_name = target_download_filename(filename, extension);
     let url = blob_url_from_str(content, mime)?;
-    match click_download_anchor(&url, &safe_name, false) {
-        Ok(_) => {
-            schedule_revoke_object_url(url);
-            Ok(())
-        }
-        Err(e) => {
-            let _ = Url::revoke_object_url(&url);
-            Err(DownloadError::Browser(format!("download failed: {e}")))
-        }
-    }
+    trigger_blob_url(url, &safe_name)
 }
 
 /// Triggers a browser download of a URL: a `QLever` export URL, a remote file.
