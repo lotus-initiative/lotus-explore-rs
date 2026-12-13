@@ -53,7 +53,7 @@ Environment variables:
 | `HOST`                 | `0.0.0.0`     | Bind address                                                         |
 | `PORT`                 | `8787`        | Listen port                                                          |
 | `PUBLIC_DIR`           | `/app/public` | Static files directory                                               |
-| `LOTUS_API_BASE`       | _(none)_      | Upstream SPARQL/API base URL                                         |
+| `LOTUS_API_BASE`       | _(none)_      | Optional `lotus-server` HTTP API base URL                            |
 | `APP_ENV`              | `development` | Use `production` with `CORS_ALLOWED_ORIGINS`                         |
 | `CORS_ALLOWED_ORIGINS` | _(none)_      | Comma-separated allowed origins (required when `APP_ENV=production`) |
 
@@ -90,7 +90,8 @@ hot reload, which is why the two are not interchangeable for measurement.
 ## Setup: external assets
 
 `fetch-assets` downloads ~115 MB of Ketcher, RDKit and the Scholia Citation.js
-bundle into `public/assets/vendor`. It must run before serving or deploying:
+bundle into `public/assets/ketcher` (Ketcher) and `public/assets/vendor` (RDKit
+and Citation.js). It must run before serving or deploying:
 
 ```bash
 cd apps/lotus-explore-rs   # from repo root
@@ -122,8 +123,8 @@ and npm are not required.
 
 | Scenario                | `api_base` source                     | API used            |
 | ----------------------- | ------------------------------------- | ------------------- |
-| Codeberg Pages (public) | none                                  | ✗ direct SPARQL     |
-| Local dev               | auto-detected `http://127.0.0.1:8787` | ✓ if server running |
+| GitHub Pages (public)   | none                                  | ✗ direct SPARQL     |
+| Local dev (default)     | none (unless configured)              | ✗ direct SPARQL     |
 | Build-time              | `LOTUS_API_BASE` env var              | ✓                   |
 | Runtime override        | `?api_base=…` query param             | ✓                   |
 
@@ -138,6 +139,7 @@ The client uses typed routes:
 - `/network` --- Network graph
 - `/curation` --- Curation
 - `/draw` --- Structure editor
+- `/faq` --- FAQ and user guide
 
 URL-driven execution and exports:
 

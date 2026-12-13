@@ -18,7 +18,7 @@ One canonical term per concept across crates, CLI flags, UI, and tests:
 | --- | --- | --- |
 | **Compound** | `CompoundEntry`, `compound_qid` | A chemical entity in Wikidata carrying `InChIKey` (`P235`), canonical/isomeric SMILES (`P233`/`P2017`), formula (`P274`), or exact mass (`P2067`). |
 | **Taxon** | `TaxonResolution`, `TaxonNomenclature` | A biological taxon (`Q…`) matched by QID, scientific name (`P225`), or common name (`P1843`), optionally expanded across accepted/basionym/protonym/replacement links. |
-| **Reference** | `reference`, `look_up` | A scholarly article (`Q…` or upper-cased bare DOI via `P356`) grounding a compound–taxon occurrence (`prov:wasDerivedFrom`). |
+| **Reference** | `reference_by_doi_query`, `reference_by_qid_query`, `resolve_reference` | A scholarly article (`Q…` or upper-cased bare DOI via `P356`) grounding a compound–taxon occurrence (`prov:wasDerivedFrom`). |
 | **Occurrence** | `occurrences_query`, `p:P703` | A reified Wikidata statement linking a compound to a reporting taxon (`P703`) and its reference provenance. |
 | **Search criteria** | `SearchCriteria`, `validate_criteria` | Validated filter state (taxon, structure, reference, mass, year, molecular formula, halogens); constructed via `SearchCriteria::up_to_year(year)`. |
 | **Execution query** | `build_execution_query_with`, `with_filters` | The 15-column `SELECT` SPARQL string emitted after input resolution and server-side filter splicing. |
@@ -88,9 +88,9 @@ When tracing a search result, count discrepancy, or export bug, follow the four 
                     │                                   │
                     └─────────────────┬─────────────────┘
                                       ▼
-4. Columnar store & views    CsvColumnarReader ──► ColumnarResultSet (lotus-model::columnar)
+4. Columnar store & views    CsvColumnarReader ──► ColumnarResultSet (crates/lotus-model/src/store/)
                                       ├──► Client filter/sort/virtual table (lotus-explore-core + app)
-                                      └──► RowExporter CSV / SPARQL JSON / RDF Turtle (lotus-query::export_rows)
+                                      └──► RowExporter CSV / SPARQL JSON / RDF Turtle (crates/lotus-query/src/export/)
 ```
 
 ### Stage 1: Input resolution (turning user text into Wikidata QIDs)

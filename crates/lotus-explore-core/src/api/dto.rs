@@ -83,8 +83,7 @@ impl From<ApiElementState> for ElementState {
 pub struct SearchRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     taxon: Option<String>,
-    /// A Wikidata QID (e.g. `"Q23118"`). A DOI must be resolved to its QID before
-    /// calling the server API.
+    /// A Wikidata QID (e.g. `"Q23118"`) or DOI (resolved to its QID by the server).
     #[serde(skip_serializing_if = "Option::is_none")]
     reference: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

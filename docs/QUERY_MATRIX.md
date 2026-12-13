@@ -171,7 +171,7 @@ item, not a taxon, so zero rows is the correct answer and the reconstruction was
 wrong.
 
 The mistake is the one worth recording. `Q16521` was taken from this repository's
-own test fixtures -- `crates/lotus-curation/src/constants.rs` calls it
+own test fixtures -- `crates/lotus-curation/src/wikidata.rs` calls it
 `WD_TAXON_QID`, and `crates/lotus-jsonld` pairs it with a species name in a
 synthetic fixture. **Those are scripted test data, not reference data.** A QID
 that appears in a fixture is not thereby a real taxon, and using one as though it

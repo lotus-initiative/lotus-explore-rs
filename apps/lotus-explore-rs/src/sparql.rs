@@ -7,8 +7,8 @@
 //! retry and fallback logic can be tested against a scripted conversation with
 //! no network. That is the right shape for a library and the wrong shape for an
 //! application, where every call site wants to say "run this on that endpoint"
-//! and not assemble a client first. These wrappers are that sentence, and they
-//! are the only place the app names `reqwest`.
+//! and not assemble a client first. These wrappers are that sentence,
+//! delegating SPARQL transport to `lotus_search::reqwest_client::ReqwestClient`.
 //!
 //! They fail loudly rather than falling back, so choosing to try `WDQS` after a
 //! failure stays the caller's decision. The WDQS helper at the bottom is

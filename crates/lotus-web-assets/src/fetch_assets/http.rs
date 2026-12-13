@@ -44,9 +44,9 @@ pub fn setting(name: &str, default: &str) -> String {
 /// blip, and a build that fails at random is a build people stop reading.
 const ATTEMPTS: u32 = 3;
 
-/// Base wait before the second attempt. Doubled each time, so the three waits are
-/// 1 s, 2 s, 4 s -- long enough for a rate limit to clear, short enough that a
-/// genuinely broken URL fails in under a minute.
+/// Base wait before the second attempt. Doubled each time, so across three
+/// attempts the two waits are 1 s and 2 s -- long enough for a rate limit to
+/// clear, short enough that a genuinely broken URL fails in under a minute.
 ///
 /// A test that makes a request fail needs to sit through that, so under `cfg(test)`
 /// it is short enough to run. The retry *count* is unchanged, so what the tests

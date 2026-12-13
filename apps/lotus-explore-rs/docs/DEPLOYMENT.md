@@ -168,7 +168,7 @@ The three WebMCP audits come back empty or not applicable:
 
 Measured with Lighthouse 13.5.0 against `https://lotus.nprod.net/lotus-explore-rs/`.
 Every form in the client did carry `toolname` and `tooldescription`
-(`search_panel.rs`, `data_curation_page/sections/mod.rs`), so the markup was
+(`search_panel.rs`, `data_curation_page/sections.rs`), so the markup was
 never the problem. The cause is **when** those attributes exist:
 
 - `webmcp.js` (the gatherer) subscribes to CDP `WebMCP.toolsAdded` and reads

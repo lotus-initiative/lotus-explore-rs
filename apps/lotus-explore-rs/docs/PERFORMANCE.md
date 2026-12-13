@@ -205,7 +205,7 @@ Below that, the honest next step is code-splitting or trimming `lotus`, which is
 a project rather than a tweak. There is no further profile dial: `opt-level` is
 at `z`, LTO is fat, codegen units are 1, the panic strategy is already abort,
 and the dev-only crates are already out of the wasm graph (verified, not assumed ---
-`axum`, `utoipa`, `tokio`, `flat2`, `tempfile`,
+`axum`, `utoipa`, `tokio`, `flate2`, `tempfile`,
 `tower-http` and `clap` are all absent, and no TLS stack is
 reachable: `reqwest` on wasm uses the browser `fetch`).
 
@@ -252,10 +252,10 @@ wasted 1.4 MiB fetch.
 
 The optimisation level is declared in three places: `[profile.release]`
 `opt-level` in `Cargo.toml`, `[web.wasm_opt].level` in `Dioxus.toml`, and
-`--rustc-args=-Copt-level=` on every `dx` invocation in the justfile. `dx`
-appends `--rustc-args` last, so the justfile wins and the profile is decorative.
+`--rustc-args=-Copt-level=` on every `dx` invocation in `make/web.toml`. `dx`
+appends `--rustc-args` last, so `make/web.toml` wins and the profile is decorative.
 
-They drifted: the justfile said `s`, the profile said `z`, and every every
+They drifted: `make/web.toml` said `s`, the profile said `z`, and every
 release build shipped a module 185300 raw / 27843 brotli bytes larger than
 intended. CI stayed green, because each file was individually valid and nothing
 compared them. `./mk opt-levels` now runs in `ci` and fails on any disagreement.

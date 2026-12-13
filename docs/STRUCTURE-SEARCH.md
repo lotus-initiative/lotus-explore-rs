@@ -118,10 +118,11 @@ typo refuses in the same way and does not spend a second round trip. That
 consistency is the point: the alternative is a first search that says "not found" and
 a second one that quietly returns a substructure search for the word.
 
-A **structure** never reaches that rule. It is never looked up, so nothing here can
-start failing for input that worked before — the structure service's own rejection
-of an unparsable structure is still the message a reader gets for bad structures,
-which is a message about the structure, which is the right one.
+In `Substructure` or `Similarity` mode, a raw **structure** skips compound identity
+lookup altogether and goes straight to the structure service — so nothing here can
+start failing for input that worked before. In `Exact` mode, an unindexed structure
+simply falls through as unresolved, and the structure service's own rejection of an
+unparsable structure is still the message a reader gets for bad structures.
 
 ## Why the label and alias lookups are two queries
 
