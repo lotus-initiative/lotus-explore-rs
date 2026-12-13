@@ -569,16 +569,60 @@ fn bom_only_payload_parses_as_empty_result_set() {
 #[test]
 fn invalid_utf8_in_header_or_data_rows_returns_parse_error() {
     let mut bad_header = CsvColumnarReader::new();
+    let header_err = bad_header
+        .feed(b"compound\xFF,taxon\nQ1,Q2\n")
+        .expect_err("invalid UTF-8 in header must error");
     assert!(
-        bad_header.feed(b"compound\xFF,taxon\nQ1,Q2\n").is_err(),
-        "invalid UTF-8 in header must error"
+        header_err.to_string().contains("header"),
+        "header UTF-8 error must identify header, got: {header_err}"
     );
 
     let mut bad_row = CsvColumnarReader::new();
+    let row_err = bad_row
+        .feed(b"compound,compoundLabel\nQ1,bad\xFFlabel\n")
+        .expect_err("invalid UTF-8 in data row must error");
     assert!(
-        bad_row
-            .feed(b"compound,compoundLabel\nQ1,bad\xFFlabel\n")
-            .is_err(),
-        "invalid UTF-8 in data row must error"
+        row_err.to_string().contains("payload"),
+        "payload UTF-8 error must identify payload, got: {row_err}"
+    );
+}
+
+#[test]
+fn flush_stream_flushes_trailing_row_without_newline_and_is_idempotent() {
+    let mut reader = CsvColumnarReader::new();
+    reader
+        .feed(b"compound,taxon,taxon_name,ref_qid\n1,10,Plantae,100")
+        .expect("feed occurrence without trailing newline");
+    assert_eq!(
+        reader.row_count(),
+        0,
+        "row without trailing newline stays buffered until flush_stream"
+    );
+
+    reader.flush_stream().expect("flush_stream succeeds");
+    assert_eq!(
+        reader.row_count(),
+        1,
+        "flush_stream must materialize the trailing occurrence row"
+    );
+    assert_eq!(
+        reader.compound_qids().collect::<Vec<_>>(),
+        vec![1],
+        "compound_qids must include the flushed trailing row"
+    );
+    assert_eq!(
+        reader.reference_qids().collect::<Vec<_>>(),
+        vec![100],
+        "reference_qids must include the flushed trailing row"
+    );
+
+    reader
+        .flush_stream()
+        .expect("second flush_stream must be idempotent");
+    let set = reader.finish().expect("finish succeeds after flush_stream");
+    assert_eq!(
+        set.row_count(),
+        1,
+        "finish must retain the single flushed row without duplicating it"
     );
 }

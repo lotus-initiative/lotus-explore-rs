@@ -41,6 +41,7 @@ pub async fn resolve_taxon<H: Http>(http: &H, input: &str) -> Result<TaxonResolu
         candidates =
             fetch_taxon_candidates(http, &taxon_common_name_lookup_query(&looked_up)).await?;
     }
+    let candidates = deduplicate_candidates(candidates, &looked_up);
 
     let Some(mut chosen) = select_taxon_qid(&looked_up, &candidates) else {
         return Err(FetchError::Parse(format!("no taxon matched {trimmed:?}")));
@@ -100,6 +101,21 @@ async fn fetch_taxon_candidates<H: Http>(
         .await?
         .text()?;
     Ok(parse_taxon_csv(csv.as_bytes())?)
+}
+
+fn deduplicate_candidates(candidates: Vec<TaxonMatch>, wanted: &str) -> Vec<TaxonMatch> {
+    let mut deduped: Vec<TaxonMatch> = Vec::with_capacity(candidates.len());
+    for cand in candidates {
+        if let Some(existing) = deduped.iter_mut().find(|seen| seen.qid == cand.qid) {
+            if !existing.name.eq_ignore_ascii_case(wanted) && cand.name.eq_ignore_ascii_case(wanted)
+            {
+                *existing = cand;
+            }
+        } else {
+            deduped.push(cand);
+        }
+    }
+    deduped
 }
 
 fn select_taxon_qid(wanted: &str, candidates: &[TaxonMatch]) -> Option<String> {

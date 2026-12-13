@@ -176,6 +176,16 @@ fn needs_split_occurrences_only_for_unconstrained_and_broad_clades() {
 
 #[test]
 fn strip_limit_preserves_non_whitespace_glued_digits_after_limit() {
-    let glued = "SELECT ?x WHERE { ?x ?p ?o } LIMITx10";
-    assert_eq!(strip_limit_clause(glued), glued);
+    let glued_alpha = "SELECT ?x WHERE { ?x ?p ?o } LIMITx10";
+    assert_eq!(
+        strip_limit_clause(glued_alpha),
+        glued_alpha,
+        "LIMITx10 must remain untouched"
+    );
+    let glued_digits = "SELECT ?x WHERE { ?x ?p ?o } LIMIT10";
+    assert_eq!(
+        strip_limit_clause(glued_digits),
+        glued_digits,
+        "LIMIT10 without whitespace must not be treated as a LIMIT clause"
+    );
 }

@@ -53,6 +53,9 @@ where
     if !reader.needs_enrichment() {
         return Ok(());
     }
+    reader
+        .flush_stream()
+        .map_err(|err| FetchError::Parse(err.to_string()))?;
 
     let compound_qids: Vec<u32> = reader.compound_qids().collect();
     let reference_qids: Vec<u32> = reader.reference_qids().collect();
