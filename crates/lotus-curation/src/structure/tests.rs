@@ -285,11 +285,54 @@ async fn a_missing_inchi_does_not_fail_the_conversion() {
         .await
         .expect("the run continues");
 
-    assert!(structure.is_known());
+    assert!(structure.is_known(), "structure must still be known");
     assert_eq!(
         structure.inchi, None,
         "the InChI is optional, the key is not"
     );
+}
+
+#[tokio::test]
+async fn per_row_or_blank_inchi_failures_degrade_to_none_for_single_and_batch() {
+    let single_err_http = script(vec![
+        (200, batch(&["LFQSCWFLJHTTHZ-UHFFFAOYSA-N"])),
+        (200, batch(&["CCO"])),
+        (
+            200,
+            serde_json::json!([{ "error": "inchi unavailable" }]).to_string(),
+        ),
+    ]);
+    let single = convert_structure(&single_err_http, "CCO")
+        .await
+        .expect("single conversion must ignore per-row inchi error");
+    assert_eq!(
+        single.inchikey.as_deref(),
+        Some("LFQSCWFLJHTTHZ-UHFFFAOYSA-N"),
+        "inchikey must remain intact"
+    );
+    assert_eq!(
+        single.inchi, None,
+        "per-row inchi error must degrade to None"
+    );
+
+    let batch_blank_http = script(vec![
+        (200, batch(&["LFQSCWFLJHTTHZ-UHFFFAOYSA-N", "KEY2"])),
+        (200, batch(&["CCO", "CC"])),
+        (
+            200,
+            serde_json::json!([
+                { "output": "" },
+                { "error": "timeout" }
+            ])
+            .to_string(),
+        ),
+    ]);
+    let rows = convert_structures(&batch_blank_http, &["CCO", "CC"])
+        .await
+        .expect("batch conversion must ignore blank and failed inchi rows");
+    assert_eq!(rows.len(), 2, "both rows must be returned");
+    assert_eq!(rows[0].inchi, None, "blank inchi output degrades to None");
+    assert_eq!(rows[1].inchi, None, "failed inchi row degrades to None");
 }
 
 #[tokio::test]

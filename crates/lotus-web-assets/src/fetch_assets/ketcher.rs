@@ -288,6 +288,23 @@ impl KetcherTarget {
     }
 }
 
+fn has_exact_ketcher_version(html: &str, version: &str) -> bool {
+    let marker = format!("Ketcher v{version}");
+    let mut rest = html;
+    while let Some(pos) = rest.find(&marker) {
+        let after = rest.get(pos + marker.len()..).unwrap_or("");
+        let boundary_ok = after
+            .as_bytes()
+            .first()
+            .is_none_or(|&b| !b.is_ascii_digit() && b != b'.');
+        if boundary_ok {
+            return true;
+        }
+        rest = after;
+    }
+    false
+}
+
 /// Whether the editor already in `target.dir` is the one that was asked for.
 ///
 /// The version is read out of the editor's own `index.html` rather than a
@@ -297,7 +314,10 @@ fn already_present(target: &KetcherTarget, version: &str) -> Result<bool, std::i
     if !index_html.is_file() {
         return Ok(false);
     }
-    Ok(fs::read_to_string(&index_html)?.contains(&format!("Ketcher v{version}")))
+    Ok(has_exact_ketcher_version(
+        &fs::read_to_string(&index_html)?,
+        version,
+    ))
 }
 
 /// Download Ketcher into `target.dir` unless that version is already there.
@@ -340,6 +360,8 @@ fn install<R: io::Read + io::Seek>(
     archive: &mut ZipArchive<R>,
     dir: &Path,
 ) -> Result<Tally, Box<dyn std::error::Error>> {
+    let normalized: std::path::PathBuf = dir.components().collect();
+    let dir = normalized.as_path();
     let mut staging_os = dir.as_os_str().to_os_string();
     staging_os.push(".partial");
     let staging = std::path::PathBuf::from(staging_os);

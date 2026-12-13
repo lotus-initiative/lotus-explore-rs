@@ -318,11 +318,10 @@ impl OpfsSink {
         let url = web_sys::Url::create_object_url_with_blob(&blob)
             .map_err(|error| describe_js_error("preparing the download", &error))?;
 
-        if !super::browser_trigger::download_url(&url, filename) {
+        let safe_name = super::browser_trigger::sanitize_filename(filename);
+        if let Err(err) = super::browser_trigger::trigger_blob_url(url, &safe_name) {
             let _ = remove_entry(&exports, &self.name).await;
-            return Err(DownloadError::Browser(
-                "the browser refused to start the download".into(),
-            ));
+            return Err(err);
         }
 
         PENDING_EXPORT_NAME.with(|slot| *slot.borrow_mut() = Some(self.name.clone()));

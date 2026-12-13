@@ -535,10 +535,68 @@ fn extract_with_limit_allows_exact_limit_and_rejects_one_byte_over() {
 
 #[test]
 fn empty_ketcher_url_env_treats_url_as_unset() {
-    assert_eq!(non_empty_setting(Some("  ".to_owned())), None);
-    assert_eq!(non_empty_setting(Some(String::new())), None);
+    assert_eq!(
+        non_empty_setting(Some("  ".to_owned())),
+        None,
+        "whitespace-only setting is treated as unset"
+    );
+    assert_eq!(
+        non_empty_setting(Some(String::new())),
+        None,
+        "empty setting is treated as unset"
+    );
     assert_eq!(
         non_empty_setting(Some("https://example.invalid/k.zip".to_owned())),
-        Some("https://example.invalid/k.zip".to_owned())
+        Some("https://example.invalid/k.zip".to_owned()),
+        "non-empty URL setting is preserved"
     );
+}
+
+#[test]
+fn already_present_rejects_version_prefix_collisions() {
+    let dir = temp_dir("ketcher-version-boundary");
+    fs::write(dir.join("index.html"), "<title>Ketcher v3.20.0</title>").expect("write index");
+
+    let target_prefix = KetcherTarget {
+        dir: dir.clone(),
+        requested: "3.2".to_owned(),
+        url: None,
+    };
+    assert!(
+        !already_present(&target_prefix, "3.2").expect("check 3.2"),
+        "3.2 must not match Ketcher v3.20.0"
+    );
+    assert!(
+        !already_present(&target_prefix, "3.20").expect("check 3.20"),
+        "3.20 must not match Ketcher v3.20.0"
+    );
+    assert!(
+        already_present(&target_prefix, "3.20.0").expect("check 3.20.0"),
+        "exact version 3.20.0 must match"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn install_handles_trailing_slash_on_fresh_and_existing_target() {
+    let parent = temp_dir("ketcher-trailing-slash");
+    let target = parent.join("ketcher");
+    let with_slash = std::path::PathBuf::from(format!("{}/", target.display()));
+
+    let mut first = ZipArchive::new(Cursor::new(ketcher_style_zip())).expect("zip");
+    install(&mut first, &with_slash).expect("fresh install with trailing slash succeeds");
+    assert!(
+        target.join("index.html").is_file(),
+        "index.html must be extracted into normalized target dir"
+    );
+
+    let mut second = ZipArchive::new(Cursor::new(ketcher_style_zip())).expect("zip");
+    install(&mut second, &with_slash).expect("overwrite install with trailing slash succeeds");
+    assert!(
+        target.join("index.html").is_file(),
+        "index.html must exist after atomic overwrite with trailing slash"
+    );
+
+    let _ = fs::remove_dir_all(&parent);
 }

@@ -16,8 +16,6 @@ thread_local! {
     /// Tracks whether WDQS fallback was used for the current search.
     /// Reset at the start of each search operation.
     static WDQS_FALLBACK_USED: RefCell<bool> = const { RefCell::new(false) };
-    /// Stores the WDQS-transformed query when fallback occurs.
-    static WDQS_TRANSFORMED_QUERY: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 /// Check if WDQS fallback was used in the current operation.
@@ -25,28 +23,13 @@ pub fn is_wdqs_fallback_used() -> bool {
     WDQS_FALLBACK_USED.with(|b| *b.borrow())
 }
 
-/// Get the WDQS-transformed query (if fallback occurred).
-/// Strips any trailing LIMIT clause so the stored query is suitable for
-/// downloads (which should not be capped at the interactive display limit).
-pub fn get_wdqs_transformed_query() -> Option<String> {
-    WDQS_TRANSFORMED_QUERY.with(|b| b.borrow().as_deref().map(lotus_query::strip_limit_clause))
-}
-
 /// Reset the WDQS fallback flag at the start of a new operation.
 pub fn reset_wdqs_fallback_flag() {
     WDQS_FALLBACK_USED.with(|b| *b.borrow_mut() = false);
-    WDQS_TRANSFORMED_QUERY.with(|b| *b.borrow_mut() = None);
 }
 
-/// Mark that WDQS fallback was used and store the transformed query.
-/// Only stores the first transformed query (results query priority over count query).
-fn mark_wdqs_fallback_used(query: String) {
-    // Only store the first transformed query (results query priority over count query)
-    WDQS_TRANSFORMED_QUERY.with(|transformed| {
-        if transformed.borrow().is_none() {
-            *transformed.borrow_mut() = Some(query);
-        }
-    });
+/// Mark that WDQS fallback was used for the current operation.
+fn mark_wdqs_fallback_used() {
     WDQS_FALLBACK_USED.with(|flag| {
         *flag.borrow_mut() = true;
     });
@@ -57,7 +40,7 @@ fn mark_wdqs_fallback_used(query: String) {
 /// fallback" step, shared by the body / tempfile / chunked execution paths.
 fn prepare_wdqs_fallback_query(query: &str) -> (&'static str, String) {
     let (endpoint, wdqs_query) = wdqs_download_query(query);
-    mark_wdqs_fallback_used(wdqs_query.clone());
+    mark_wdqs_fallback_used();
     (endpoint, wdqs_query)
 }
 
@@ -256,6 +239,9 @@ where
     lotus_search::feed_chunks_reporting(&mut reader, &mut chunks, on_progress)
         .await
         .map_err(map_fetch_error)?;
+    reader
+        .flush_stream()
+        .map_err(|e| RepositoryError::parse(e.to_string()))?;
     // Emit a boundary report with unchanged `bytes` so the caller can flush
     // the exact final occurrence count and switch the loading phase before
     // dictionary enrichment starts.
