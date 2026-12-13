@@ -418,7 +418,7 @@ fn the_preamble_is_written_exactly_once_and_before_the_data() {
 }
 
 /// The Turtle fallback, the absolute-URI reference node, and the empty-object
-/// skip all sat in `write_turtle_row`, `format_iri`, and `write_triple` with nothing asserting them.
+/// skip all sat in `write_turtle_row`, `write_iri_into`, and `write_triple` with nothing asserting them.
 ///
 /// Scoped mutation returned a survivor for each: the fallback arm deleted, the
 /// `http://` test narrowed to `&&`, and the empty-object guard narrowed to `&&`.
@@ -707,5 +707,31 @@ fn turtle_export_formats_year_zero_without_negative_sign() {
     assert!(
         rdf.contains("\"0000\"^^xsd:gYear") && !rdf.contains("\"-0000\"^^xsd:gYear"),
         "year zero must format without a minus sign: {rdf}"
+    );
+}
+
+#[test]
+fn for_each_chunk_matches_next_chunk_and_escapes_unicode_with_controls() {
+    let tricky = CompoundEntry {
+        name: arc("Café \"alpha\"\\beta\n\r\t\u{0007}—γ"),
+        ref_title: Some(arc("Study \"1\" & 2\u{001f}")),
+        ..full_row()
+    };
+    let set = set_of(&[tricky, full_row()]);
+
+    for format in [ExportFormat::Csv, ExportFormat::Json, ExportFormat::Rdf] {
+        let via_next = render(format, &set);
+        let mut via_for_each = String::new();
+        RowExporter::new(format, &set).for_each_chunk(|chunk| via_for_each.push_str(chunk));
+        assert_eq!(
+            via_for_each, via_next,
+            "for_each_chunk must match next_chunk byte-for-byte for {format:?}"
+        );
+    }
+
+    let json = render(ExportFormat::Json, &set);
+    assert!(
+        json.contains(r#"Café \"alpha\"\\beta\n\r\t\u0007—γ"#),
+        "JSON literal escaping must preserve multi-byte UTF-8 alongside control escapes: {json}"
     );
 }

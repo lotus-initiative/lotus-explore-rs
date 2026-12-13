@@ -182,9 +182,17 @@ impl ColumnarBuilder {
             self.set.reference_titles.set(slot, Some(title));
         }
         if self.set.reference_dois.get(slot).is_none()
-            && let Some(doi) = trim_opt(row.ref_doi).and_then(crate::normalize_doi)
+            && let Some(raw_doi) = trim_opt(row.ref_doi)
         {
-            self.set.reference_dois.set(slot, Some(&doi));
+            let canonical = crate::strip_doi_prefix(raw_doi).trim();
+            if !canonical.is_empty() {
+                if canonical.bytes().any(|b| b.is_ascii_lowercase()) {
+                    let upper = canonical.to_ascii_uppercase();
+                    self.set.reference_dois.set(slot, Some(&upper));
+                } else {
+                    self.set.reference_dois.set(slot, Some(canonical));
+                }
+            }
         }
         if let Some(year) = row.pub_year
             && let Some(cell) = self.set.reference_years.get_mut(slot)

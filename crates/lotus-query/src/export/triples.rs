@@ -6,7 +6,9 @@ use std::fmt::Write as _;
 
 use lotus_model::{ColumnarResultSet, WIKIDATA_REFERENCE_BASE, WIKIDATA_STATEMENT_BASE};
 
-use super::tabular::{format_mass, write_quoted_literal};
+use super::tabular::{write_finite_mass, write_quoted_literal};
+
+const HEX_UPPER: &[u8; 16] = b"0123456789ABCDEF";
 
 pub(super) const TURTLE_PREAMBLE: &str = concat!(
     "@prefix wd: <http://www.wikidata.org/entity/> .\n",
@@ -18,6 +20,18 @@ pub(super) const TURTLE_PREAMBLE: &str = concat!(
     "@prefix pr: <http://www.wikidata.org/prop/reference/> .\n",
     "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n",
 );
+
+fn wd_curie(qid: u32, buf: &mut [u8; 19]) -> &str {
+    let Some((prefix, rest)) = buf.split_at_mut_checked(3) else {
+        return "";
+    };
+    prefix.copy_from_slice(b"wd:");
+    let Ok(qid_buf) = <&mut [u8; 16]>::try_from(rest) else {
+        return "";
+    };
+    let len = lotus_model::write_qid(qid, qid_buf);
+    std::str::from_utf8(buf.get(..3 + len).unwrap_or_default()).unwrap_or("")
+}
 
 fn write_triple(out: &mut String, subj: &str, pred: &str, obj: &str) {
     let _ = writeln!(out, "{subj} {pred} {obj} .");
@@ -35,92 +49,134 @@ fn write_literal_triple(out: &mut String, subj: &str, pred: &str, value: Option<
     out.push_str(" .\n");
 }
 
-fn format_iri(base: &str, raw: &str) -> String {
+fn write_iri_into(out: &mut String, base: &str, raw: &str) {
+    out.clear();
     let prefix = if raw.starts_with("http://") || raw.starts_with("https://") {
         ""
     } else {
         base
     };
-    let mut iri = String::with_capacity(prefix.len() + raw.len() + 2);
-    iri.push('<');
-    iri.push_str(prefix);
-    for ch in raw.chars() {
+    out.push('<');
+    out.push_str(prefix);
+    let mut plain_start = 0usize;
+    for (idx, ch) in raw.char_indices() {
         if ch <= '\u{20}' || matches!(ch, '<' | '>' | '"' | '{' | '}' | '|' | '^' | '`' | '\\') {
-            let _ = write!(iri, "%{:02X}", u32::from(ch));
-        } else {
-            iri.push(ch);
+            if let Some(plain) = raw.get(plain_start..idx) {
+                out.push_str(plain);
+            }
+            if let Ok(byte) = u8::try_from(u32::from(ch))
+                && let (Some(&hi), Some(&lo)) = (
+                    HEX_UPPER.get(usize::from(byte >> 4)),
+                    HEX_UPPER.get(usize::from(byte & 0x0f)),
+                )
+            {
+                out.push('%');
+                out.push(char::from(hi));
+                out.push(char::from(lo));
+            }
+            plain_start = idx + ch.len_utf8();
         }
     }
-    iri.push('>');
-    iri
+    if let Some(tail) = raw.get(plain_start..) {
+        out.push_str(tail);
+    }
+    out.push('>');
 }
 
-fn trimmed_non_empty(value: Option<String>) -> Option<String> {
-    value.and_then(|s| {
-        let t = s.trim();
-        (!t.is_empty()).then(|| t.to_owned())
-    })
-}
-
-pub(super) fn write_turtle_row(out: &mut String, set: &ColumnarResultSet, row: usize) {
-    let Some(compound) = trimmed_non_empty(set.compound_qid_text(row)) else {
+pub(super) fn write_turtle_row(
+    out: &mut String,
+    set: &ColumnarResultSet,
+    row: usize,
+    stmt_iri: &mut String,
+    ref_node_iri: &mut String,
+) {
+    let Some(compound_id) = set.compound_qid(row) else {
         return;
     };
-    let subj = format!("wd:{compound}");
-    write_literal_triple(out, &subj, "wdt:P235", set.inchikey(row));
+    let mut subj_buf = [0u8; 19];
+    let subj = wd_curie(compound_id, &mut subj_buf);
+
+    write_literal_triple(out, subj, "wdt:P235", set.inchikey(row));
     if let Some(smiles) = set.smiles(row) {
         let pred = if smiles.contains(['@', '/', '\\']) {
             "wdt:P2017"
         } else {
             "wdt:P233"
         };
-        write_literal_triple(out, &subj, pred, Some(smiles));
+        write_literal_triple(out, subj, pred, Some(smiles));
     }
-    let mass_str = format_mass(set.mass(row));
-    if !mass_str.is_empty() {
-        let typed = format!("\"{mass_str}\"^^xsd:decimal");
-        write_triple(out, &subj, "wdt:P2067", &typed);
+    if let Some(mass) = set.mass(row).filter(|m| m.is_finite()) {
+        let _ = write!(out, "{subj} wdt:P2067 \"");
+        write_finite_mass(out, mass);
+        out.push_str("\"^^xsd:decimal .\n");
     }
-    write_literal_triple(out, &subj, "wdt:P274", set.formula(row));
-    write_literal_triple(out, &subj, "rdfs:label", set.compound_label(row));
+    write_literal_triple(out, subj, "wdt:P274", set.formula(row));
+    write_literal_triple(out, subj, "rdfs:label", set.compound_label(row));
 
-    let taxon = trimmed_non_empty(set.taxon_qid_text(row));
-    let stmt_uri =
-        trimmed_non_empty(set.statement_text(row)).map(|s| format_iri(WIKIDATA_STATEMENT_BASE, &s));
-
-    if let Some(taxon_qid) = &taxon {
-        let taxon_curie = format!("wd:{taxon_qid}");
-        if let Some(stmt) = &stmt_uri {
-            write_triple(out, &subj, "p:P703", stmt);
-            write_triple(out, stmt, "ps:P703", &taxon_curie);
+    ref_node_iri.clear();
+    let has_stmt = if set.write_statement(row, ref_node_iri) {
+        let trimmed = ref_node_iri.trim();
+        if trimmed.is_empty() {
+            false
         } else {
-            write_triple(out, &subj, "wdt:P703", &taxon_curie);
+            write_iri_into(stmt_iri, WIKIDATA_STATEMENT_BASE, trimmed);
+            true
         }
-        write_literal_triple(out, &taxon_curie, "wdt:P225", set.taxon_label(row));
+    } else {
+        false
+    };
+
+    if let Some(taxon_id) = set.taxon_qid(row) {
+        let mut taxon_buf = [0u8; 19];
+        let taxon_curie = wd_curie(taxon_id, &mut taxon_buf);
+        if has_stmt {
+            write_triple(out, subj, "p:P703", stmt_iri);
+            write_triple(out, stmt_iri, "ps:P703", taxon_curie);
+        } else {
+            write_triple(out, subj, "wdt:P703", taxon_curie);
+        }
+        write_literal_triple(out, taxon_curie, "wdt:P225", set.taxon_label(row));
     }
 
-    let ref_node = trimmed_non_empty(set.reference_node_text(row))
-        .map(|hash| format_iri(WIKIDATA_REFERENCE_BASE, &hash));
-    let pub_curie = trimmed_non_empty(set.reference_qid_text(row)).map(|q| format!("wd:{q}"));
+    let has_ref_node = set
+        .reference_node(row)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .is_some_and(|hash| {
+            write_iri_into(ref_node_iri, WIKIDATA_REFERENCE_BASE, hash);
+            true
+        });
 
-    if let Some(stmt) = &stmt_uri
-        && let Some(derived) = ref_node.as_deref().or(pub_curie.as_deref())
+    let mut pub_buf = [0u8; 19];
+    let pub_curie = set
+        .reference_qid(row)
+        .map(|ref_id| wd_curie(ref_id, &mut pub_buf));
+
+    if has_stmt
+        && let Some(derived) = if has_ref_node {
+            Some(ref_node_iri.as_str())
+        } else {
+            pub_curie
+        }
     {
-        write_triple(out, stmt, "prov:wasDerivedFrom", derived);
+        write_triple(out, stmt_iri, "prov:wasDerivedFrom", derived);
     }
-    if let (Some(node), Some(pub_uri)) = (&ref_node, &pub_curie) {
-        write_triple(out, node, "pr:P248", pub_uri);
+    if has_ref_node && let Some(pub_uri) = pub_curie {
+        write_triple(out, ref_node_iri, "pr:P248", pub_uri);
     }
-    if let Some(pub_uri) = &pub_curie {
+    if let Some(pub_uri) = pub_curie {
         write_literal_triple(out, pub_uri, "wdt:P1476", set.reference_title(row));
         write_literal_triple(out, pub_uri, "wdt:P356", set.reference_doi(row));
         if let Some(year) = set.pub_year(row) {
-            let year_lit = if year < 0 {
-                format!("\"-{:04}\"^^xsd:gYear", year.unsigned_abs())
+            if year < 0 {
+                let _ = writeln!(
+                    out,
+                    "{pub_uri} wdt:P577 \"-{:04}\"^^xsd:gYear .",
+                    year.unsigned_abs()
+                );
             } else {
-                format!("\"{year:04}\"^^xsd:gYear")
-            };
-            write_triple(out, pub_uri, "wdt:P577", &year_lit);
+                let _ = writeln!(out, "{pub_uri} wdt:P577 \"{year:04}\"^^xsd:gYear .");
+            }
         }
     }
 }
