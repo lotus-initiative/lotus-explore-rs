@@ -56,52 +56,70 @@ pub(super) fn collect_node_stats(
     (stats, counts)
 }
 
+fn select_top_k<T: Ord>(items: &mut Vec<T>, cap: usize) -> bool {
+    let capped = items.len() > cap;
+    if capped {
+        if cap == 0 {
+            items.clear();
+        } else {
+            items.select_nth_unstable(cap);
+            items.truncate(cap);
+            items.sort_unstable();
+        }
+    } else {
+        items.sort_unstable();
+    }
+    capped
+}
+
 pub(super) fn select_scope_keys(
     scope: GraphScope,
     node_stats: &HashMap<NodeKey, NodeStat>,
     edge_map: &HashMap<(NodeKey, NodeKey), EdgeAccum>,
     degree_map: &HashMap<NodeKey, u32>,
 ) -> (Vec<NodeKey>, bool) {
-    let sort_key = |key: NodeKey| {
+    let rank_fields = |key: NodeKey| {
         let deg = degree_map.get(&key).copied().unwrap_or(0);
         let occ = node_stats.get(&key).map_or(0, |s| s.occurrence_count);
-        (Reverse(deg), Reverse(occ), key)
+        (Reverse(deg), Reverse(occ))
     };
 
     match scope {
         GraphScope::Overview { max_nodes } => {
-            let mut ranked: Vec<NodeKey> = degree_map.keys().copied().collect();
-            ranked.sort_unstable_by_key(|&key| sort_key(key));
-            let capped = ranked.len() > max_nodes;
-            ranked.truncate(max_nodes);
-            (ranked, capped)
+            let mut ranked: Vec<(Reverse<u32>, Reverse<u32>, NodeKey)> = degree_map
+                .iter()
+                .map(|(&key, &deg)| {
+                    let occ = node_stats.get(&key).map_or(0, |s| s.occurrence_count);
+                    (Reverse(deg), Reverse(occ), key)
+                })
+                .collect();
+            let capped = select_top_k(&mut ranked, max_nodes);
+            (ranked.into_iter().map(|(_, _, key)| key).collect(), capped)
         }
         GraphScope::Ego {
             center,
             max_neighbors,
         } => {
-            let mut neighbors: Vec<(NodeKey, u32)> = edge_map
+            type EgoNeighborRank = (Reverse<u32>, Reverse<u32>, Reverse<u32>, NodeKey);
+            let mut neighbors: Vec<EgoNeighborRank> = edge_map
                 .iter()
                 .filter_map(|(&(a, b), accum)| {
-                    if a == center {
-                        Some((b, accum.weight()))
+                    let other = if a == center {
+                        b
                     } else if b == center {
-                        Some((a, accum.weight()))
+                        a
                     } else {
-                        None
-                    }
+                        return None;
+                    };
+                    let (deg, occ) = rank_fields(other);
+                    Some((Reverse(accum.weight()), deg, occ, other))
                 })
                 .collect();
-            neighbors.sort_unstable_by_key(|&(other, weight)| {
-                let (deg, occ, key) = sort_key(other);
-                (Reverse(weight), deg, occ, key)
-            });
-            let capped = neighbors.len() > max_neighbors;
-            neighbors.truncate(max_neighbors);
+            let capped = select_top_k(&mut neighbors, max_neighbors);
 
             let mut selected = Vec::with_capacity(neighbors.len().saturating_add(1));
             selected.push(center);
-            selected.extend(neighbors.into_iter().map(|(k, _)| k));
+            selected.extend(neighbors.into_iter().map(|(_, _, _, key)| key));
             (selected, capped)
         }
     }

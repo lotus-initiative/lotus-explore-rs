@@ -92,11 +92,12 @@ pub fn build_graph(
     let total_distinct_edges = edge_map.len();
 
     let (selected_keys, capped) = select_scope_keys(scope, &node_stats, &edge_map, &degree_map);
-    let key_to_idx: HashMap<NodeKey, u32> = selected_keys
-        .iter()
-        .enumerate()
-        .filter_map(|(idx, &key)| u32::try_from(idx).ok().map(|i| (key, i)))
-        .collect();
+    let mut key_to_idx: HashMap<NodeKey, u32> = HashMap::with_capacity(selected_keys.len());
+    for (idx, &key) in selected_keys.iter().enumerate() {
+        if let Ok(i) = u32::try_from(idx) {
+            key_to_idx.insert(key, i);
+        }
+    }
 
     let edges = collect_retained_edges(&edge_map, &key_to_idx);
     let is_ego = matches!(scope, GraphScope::Ego { .. });
