@@ -59,7 +59,7 @@ src/
   state/                Dioxus signal wrappers around application state
   repositories/         Data access layer (`AppRepository` + `HybridRepository` streaming SPARQL CSV / JSON responses and native tempfile spool)
   clock.rs              The one place in the app that reads a wall clock
-  sparql.rs             The app's HTTP layer: the only place that names reqwest
+  sparql.rs             The app's SPARQL HTTP layer (wraps `lotus_search::reqwest_client::ReqwestClient`)
 ```
 
 There are no re-export shims. A call site that needs a domain type writes
@@ -69,7 +69,8 @@ a symbol comes from is visible where it is used.
 
 `sparql.rs` is the layer that turns "run this query on that endpoint" into an
 HTTP request (including streaming CSV responses in the browser via the Fetch
-ReadableStream API), and it is the only place in the app that names `reqwest`.
+ReadableStream API) via `lotus_search::reqwest_client::ReqwestClient`, while
+`api/client.rs` uses `reqwest` directly for the optional `lotus-server` HTTP API.
 
 ## How clicking "Search" works in the web app
 
@@ -98,13 +99,13 @@ When a user submits the search form or loads a shared URL:
    `build_execution_plan` calls
    `lotus_explore_core::explore::service::build_query::build_sparql_query` to
    build the base 15-column SPARQL `SELECT` and executes:
-   - **`SplitStream` on `wasm32` ([`service/fetch_results/wasm.rs`](../src/features/explore/service/fetch_results/wasm.rs)):**
-     rewrites the base query via `lotus_query::occurrences_query` into the slim
-     4-column `(?compound ?taxon ?taxon_name ?r)` query, streams its CSV response
-     chunk-by-chunk into `CsvColumnarReader` while reporting row progress, and
-     then runs `lotus_query::dictionary_queries` in batches to hydrate compound
-     and reference metadata (falling back to the 15-column WDQS query if QLever
-     is unavailable).
+   - **`wasm32` streaming & split-stream fallback ([`service/fetch_results/wasm.rs`](../src/features/explore/service/fetch_results/wasm.rs) & [`repositories/hybrid.rs`](../src/repositories/hybrid.rs)):**
+     `HybridRepository::sparql_columnar` runs the single 15-column query first
+     unless `should_use_split_occurrences(query)` is true (broad queries or a
+     cached broad seed set), falling back to the 4-column
+     `lotus_query::occurrences_query` stream plus batched
+     `lotus_query::dictionary_queries` hydration on timeout or truncation (and
+     falling back to the 15-column WDQS query if QLever is unavailable).
    - **Native spool ([`service/fetch_results/native.rs`](../src/features/explore/service/fetch_results/native.rs)):**
      spools the 15-column CSV response to a temporary file and folds it into a
      `ColumnarResultSet` via `lotus_query::parse_compounds_columnar`.
