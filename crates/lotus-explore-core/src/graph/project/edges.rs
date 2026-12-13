@@ -7,9 +7,48 @@ use std::collections::{HashMap, HashSet};
 use super::super::model::{GraphEdge, GraphProjection, NodeKey, NodeKind};
 
 #[derive(Debug, Default)]
+enum Corroborators {
+    #[default]
+    Empty,
+    One(u32),
+    Two(u32, u32),
+    Many(HashSet<u32>),
+}
+
+impl Corroborators {
+    fn insert(&mut self, id: u32) {
+        match self {
+            Self::Empty => *self = Self::One(id),
+            Self::One(first) => {
+                if *first != id {
+                    *self = Self::Two(*first, id);
+                }
+            }
+            Self::Two(first, second) => {
+                if *first != id && *second != id {
+                    *self = Self::Many(HashSet::from([*first, *second, id]));
+                }
+            }
+            Self::Many(set) => {
+                set.insert(id);
+            }
+        }
+    }
+
+    fn count(&self) -> Option<u32> {
+        match self {
+            Self::Empty => None,
+            Self::One(_) => Some(1),
+            Self::Two(_, _) => Some(2),
+            Self::Many(set) => Some(u32::try_from(set.len()).unwrap_or(u32::MAX)),
+        }
+    }
+}
+
+#[derive(Debug, Default)]
 pub(super) struct EdgeAccum {
     occurrences: u32,
-    corroborators: HashSet<u32>,
+    corroborators: Corroborators,
 }
 
 impl EdgeAccum {
@@ -21,11 +60,7 @@ impl EdgeAccum {
     }
 
     pub(super) fn weight(&self) -> u32 {
-        if self.corroborators.is_empty() {
-            self.occurrences
-        } else {
-            u32::try_from(self.corroborators.len()).unwrap_or(u32::MAX)
-        }
+        self.corroborators.count().unwrap_or(self.occurrences)
     }
 }
 
@@ -118,7 +153,7 @@ fn record_edge(
 pub(super) fn compute_degrees(
     edge_map: &HashMap<(NodeKey, NodeKey), EdgeAccum>,
 ) -> HashMap<NodeKey, u32> {
-    let mut degrees: HashMap<NodeKey, u32> = HashMap::new();
+    let mut degrees: HashMap<NodeKey, u32> = HashMap::with_capacity(edge_map.len().min(4096));
     for &(a, b) in edge_map.keys() {
         *degrees.entry(a).or_insert(0) += 1;
         *degrees.entry(b).or_insert(0) += 1;
