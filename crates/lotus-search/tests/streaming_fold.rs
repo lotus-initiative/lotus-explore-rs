@@ -436,3 +436,59 @@ async fn compound_name_lookup_sends_case_variants_and_inchikey_guard_and_dedups_
         "duplicate compound QIDs must be deduplicated in first-seen order"
     );
 }
+
+#[tokio::test]
+async fn enrich_columnar_reader_flushes_trailing_row_without_newline() {
+    let occ_no_nl = "compound,taxon,taxon_name,ref_qid\n1,10,Plantae,100";
+    let dict_no_nl = "compound,compoundLabel,compound_inchikey,compound_smiles_iso,compound_mass,compound_formula,ref_qid,ref_title,ref_doi,ref_year\n\
+                      1,Aspirin,BSYNRYMUTXBXSQ-UHFFFAOYSA-N,CC(=O)OC1=CC=CC=C1C(=O)O,180.04,C9H8O4,,,,\n\
+                      ,,,,,,100,Aspirin study,10.1000/a,2020";
+
+    let occ_http = Scripted::new(vec![(200, occ_no_nl)]);
+    let mut occ_stream = execute_streaming_with_fallback(&occ_http, QUERY, ResponseFormat::Csv)
+        .await
+        .expect("occurrence stream opens")
+        .chunks;
+
+    let mut reader = lotus_query::CsvColumnarReader::new();
+    lotus_search::feed_chunks_reporting(&mut reader, &mut occ_stream, &mut |_| {})
+        .await
+        .expect("feed occurrence stream");
+
+    let dict_http = Scripted::new(vec![(200, dict_no_nl)]);
+    lotus_search::enrich_columnar_reader(
+        &mut reader,
+        |dict_query| {
+            let http = &dict_http;
+            async move {
+                Ok(
+                    execute_streaming_with_fallback(http, &dict_query, ResponseFormat::Csv)
+                        .await
+                        .expect("dictionary stream opens")
+                        .chunks,
+                )
+            }
+        },
+        &mut |_| {},
+    )
+    .await
+    .expect("enrichment succeeds on non-newline-terminated stream");
+
+    assert_eq!(
+        dict_http.call_count(),
+        1,
+        "dictionary enrichment must still run when occurrence row had no trailing newline"
+    );
+    let set = reader.finish().expect("finish succeeds");
+    assert_eq!(set.row_count(), 1, "single occurrence row must be present");
+    assert_eq!(
+        set.compound_label(0),
+        Some("Aspirin"),
+        "compound label from dictionary enrichment must populate row 0"
+    );
+    assert_eq!(
+        set.reference_title(0),
+        Some("Aspirin study"),
+        "reference title from dictionary enrichment must populate row 0"
+    );
+}

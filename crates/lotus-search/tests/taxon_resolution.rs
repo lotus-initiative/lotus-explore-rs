@@ -304,3 +304,33 @@ async fn a_wildcard_taxon_is_a_query_choice_and_not_a_lookup() {
         resolution.notes
     );
 }
+
+#[tokio::test]
+async fn duplicate_qids_from_multilingual_common_names_are_not_ambiguous() {
+    let empty_sci = "taxon,taxon_name,matched_by\n";
+    let multi_lang_common = lookup_csv(&[
+        ("http://www.wikidata.org/entity/Q34687", "Rose", "common"),
+        ("http://www.wikidata.org/entity/Q34687", "Rose", "common"),
+        ("http://www.wikidata.org/entity/Q34687", "rose", "common"),
+    ]);
+    let http = Scripted::new(vec![(200, empty_sci), (200, &multi_lang_common)]);
+
+    let resolution = resolve_taxon(&http, "Rose")
+        .await
+        .expect("single unique QID across languages resolves");
+    assert_eq!(
+        resolution.qid.as_deref(),
+        Some("Q34687"),
+        "unique QID must be returned"
+    );
+    assert!(
+        resolution.notes.is_empty(),
+        "duplicate rows for one QID must not emit an ambiguity note: {:?}",
+        resolution.notes
+    );
+    assert_eq!(
+        http.call_count(),
+        2,
+        "scientific miss + common hit only; no compound-existence probes for duplicate QIDs"
+    );
+}

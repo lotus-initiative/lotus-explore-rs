@@ -69,20 +69,13 @@ pub(super) struct ColumnarSink {
 
 impl ColumnarSink {
     pub(super) fn ingest(&mut self, record: &[Vec<u8>]) -> Result<(), ParseError> {
-        for field in record {
-            if std::str::from_utf8(field).is_err() {
-                return Err(ParseError::new("invalid UTF-8 in CSV payload"));
-            }
-        }
         if let Some(cols) = self.cols {
-            let row = build_raw_row(record, cols);
-            if self.enrich_only {
-                if !self.builder.enrich(row) {
-                    self.extra.intern_dictionary_row(row);
+            for field in record {
+                if std::str::from_utf8(field).is_err() {
+                    return Err(ParseError::new("invalid UTF-8 in CSV payload"));
                 }
-            } else {
-                self.builder.push(row);
             }
+            self.fold_row(build_raw_row(record, cols));
             return Ok(());
         }
         let mut names = Vec::with_capacity(record.len());
@@ -94,6 +87,16 @@ impl ColumnarSink {
         self.cols = Some(HeaderMap::from_headers(&names));
         self.header = Some(names);
         Ok(())
+    }
+
+    fn fold_row(&mut self, row: RawRow<'_>) {
+        if self.enrich_only {
+            if !self.builder.enrich(row) {
+                self.extra.intern_dictionary_row(row);
+            }
+        } else {
+            self.builder.push(row);
+        }
     }
 
     pub(super) fn verify_header(&self) -> Result<(), ParseError> {

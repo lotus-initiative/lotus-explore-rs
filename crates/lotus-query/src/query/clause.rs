@@ -151,6 +151,9 @@ pub fn strip_limit_clause(query: &str) -> String {
         return query.to_owned();
     }
     let before_num = before_digits.trim_end();
+    if before_num.len() == before_digits.len() {
+        return query.to_owned();
+    }
     let Some(kw_pos) = before_num.len().checked_sub(5) else {
         return query.to_owned();
     };

@@ -93,6 +93,17 @@ impl CsvColumnarReader {
         (!extra.is_empty_dictionaries()).then(|| extra.build())
     }
 
+    /// Flushes any trailing non-newline-terminated CSV record and validates the current stream end.
+    ///
+    /// Idempotent until the next [`Self::feed`] or [`Self::next_enrichment_stream`] call.
+    ///
+    /// # Errors
+    /// Returns `ParseError` if the stream was truncated, ended inside quotes, had invalid UTF-8,
+    /// or lacked a valid header.
+    pub fn flush_stream(&mut self) -> Result<(), ParseError> {
+        self.validate_stream_end()
+    }
+
     /// Closes the current CSV stream and prepares the reader for a dictionary enrichment stream.
     ///
     /// # Errors
