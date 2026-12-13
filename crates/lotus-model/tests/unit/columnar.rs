@@ -291,8 +291,102 @@ fn building_preserves_interned_fields_and_reference_node() {
     let set = builder.build();
 
     let entry = set.entry(0).expect("row 0");
-    assert_eq!(entry.name.as_ref(), "Caffeine");
-    assert_eq!(entry.taxon_name.as_ref(), "Coffea arabica");
-    assert_eq!(entry.ref_doi.as_deref(), Some("10.1000/TEST"));
-    assert_eq!(set.reference_node_text(0).as_deref(), Some("deadbeef"));
+    assert_eq!(entry.name.as_ref(), "Caffeine", "compound name matches");
+    assert_eq!(
+        entry.taxon_name.as_ref(),
+        "Coffea arabica",
+        "taxon name matches"
+    );
+    assert_eq!(
+        entry.ref_doi.as_deref(),
+        Some("10.1000/TEST"),
+        "DOI is uppercased"
+    );
+    assert_eq!(
+        set.reference_node_text(0).as_deref(),
+        Some("deadbeef"),
+        "reference_node_text matches"
+    );
+    assert_eq!(
+        set.reference_node(0),
+        Some("deadbeef"),
+        "borrowed reference_node matches"
+    );
+
+    let mut stmt_buf = String::from("prefix:");
+    assert!(
+        set.write_statement(0, &mut stmt_buf),
+        "write_statement must return true when statement is present"
+    );
+    assert_eq!(
+        stmt_buf, "prefix:custom-fallback-id",
+        "write_statement must append statement text without clearing out"
+    );
+    assert!(
+        !set.write_statement(99, &mut stmt_buf),
+        "out-of-bounds row must return false"
+    );
+}
+
+#[test]
+fn write_statement_formats_uuid_upper_and_lower_and_preserves_already_uppercase_doi() {
+    let mut builder = ColumnarBuilder::new();
+    builder.push(RawRow {
+        compound_qid: "Q42",
+        name: "",
+        inchikey: None,
+        smiles: None,
+        mass: None,
+        formula: None,
+        taxon_qid: "Q10",
+        taxon_name: "",
+        reference_qid: "Q20",
+        reference_node: "",
+        ref_title: None,
+        ref_doi: Some("10.1000/UPPER"),
+        pub_year: None,
+        statement: Some("Q42-01234567-89AB-CDEF-0123-456789ABCDEF"),
+    });
+    builder.push(RawRow {
+        compound_qid: "Q42",
+        name: "",
+        inchikey: None,
+        smiles: None,
+        mass: None,
+        formula: None,
+        taxon_qid: "Q10",
+        taxon_name: "",
+        reference_qid: "Q21",
+        reference_node: "",
+        ref_title: None,
+        ref_doi: Some("https://doi.org/10.1000/LOWER"),
+        pub_year: None,
+        statement: Some("Q42-01234567-89ab-cdef-0123-456789abcdef"),
+    });
+    let set = builder.build();
+
+    let mut upper = String::new();
+    assert!(set.write_statement(0, &mut upper), "upper uuid written");
+    assert_eq!(
+        upper, "Q42-01234567-89AB-CDEF-0123-456789ABCDEF",
+        "uppercase UUID round-trips identically"
+    );
+
+    let mut lower = String::new();
+    assert!(set.write_statement(1, &mut lower), "lower uuid written");
+    assert_eq!(
+        lower, "Q42-01234567-89ab-cdef-0123-456789abcdef",
+        "lowercase UUID round-trips identically"
+    );
+
+    assert_eq!(
+        set.reference_doi(0),
+        Some("10.1000/UPPER"),
+        "already-uppercase DOI is preserved"
+    );
+    assert_eq!(
+        set.reference_doi(1),
+        Some("10.1000/LOWER"),
+        "prefixed DOI strips prefix while preserving uppercase"
+    );
 }

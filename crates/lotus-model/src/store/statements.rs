@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Compact UUID and fallback encoding for Wikidata statement identifiers.
 
-use std::fmt::Write as _;
-
 use crate::WIKIDATA_STATEMENT_BASE;
 
 use super::columns::SparseStrings;
 use super::interns::parse_numeric_qid;
+
+const HEX_UPPER: &[u8; 16] = b"0123456789ABCDEF";
+const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
 
 const WIKIDATA_STATEMENT_BASE_HTTPS: &str = "https://www.wikidata.org/entity/statement/";
 
@@ -31,11 +32,40 @@ impl StatementId {
     pub fn text(&self, compound_qid: &str, fallbacks: &SparseStrings) -> Option<String> {
         match *self {
             Self::Absent => None,
-            Self::Uuid(bytes) => Some(format!("{compound_qid}-{}", format_uuid(&bytes, true))),
-            Self::UuidLower(bytes) => {
-                Some(format!("{compound_qid}-{}", format_uuid(&bytes, false)))
+            Self::Uuid(_) | Self::UuidLower(_) => {
+                let mut out = String::with_capacity(compound_qid.len() + 37);
+                let _ = self.write_to(compound_qid, fallbacks, &mut out);
+                Some(out)
             }
             Self::Other(id) => fallbacks.value(id as usize).map(str::to_owned),
+        }
+    }
+
+    /// Appends the displayable statement identifier text to `out`, returning `true` if present.
+    pub fn write_to(
+        &self,
+        compound_qid: &str,
+        fallbacks: &SparseStrings,
+        out: &mut String,
+    ) -> bool {
+        match *self {
+            Self::Absent => false,
+            Self::Uuid(bytes) => {
+                out.push_str(compound_qid);
+                out.push('-');
+                write_uuid(&bytes, true, out);
+                true
+            }
+            Self::UuidLower(bytes) => {
+                out.push_str(compound_qid);
+                out.push('-');
+                write_uuid(&bytes, false, out);
+                true
+            }
+            Self::Other(id) => fallbacks.value(id as usize).is_some_and(|text| {
+                out.push_str(text);
+                true
+            }),
         }
     }
 }
@@ -71,19 +101,20 @@ fn parse_uuid(text: &str) -> Option<[u8; 16]> {
     Some(bytes)
 }
 
-fn format_uuid(bytes: &[u8; 16], uppercase: bool) -> String {
-    let mut out = String::with_capacity(36);
+fn write_uuid(bytes: &[u8; 16], uppercase: bool, out: &mut String) {
+    let table = if uppercase { HEX_UPPER } else { HEX_LOWER };
     for (idx, &byte) in bytes.iter().enumerate() {
         if matches!(idx, 4 | 6 | 8 | 10) {
             out.push('-');
         }
-        if uppercase {
-            let _ = write!(out, "{byte:02X}");
-        } else {
-            let _ = write!(out, "{byte:02x}");
+        if let (Some(&hi), Some(&lo)) = (
+            table.get(usize::from(byte >> 4)),
+            table.get(usize::from(byte & 0x0f)),
+        ) {
+            out.push(char::from(hi));
+            out.push(char::from(lo));
         }
     }
-    out
 }
 
 pub(super) fn parse_statement_cell(

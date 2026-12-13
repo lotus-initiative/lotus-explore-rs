@@ -11,7 +11,7 @@ use std::fmt::Write as _;
 use lotus_model::ColumnarResultSet;
 
 pub use formats::{ExportFormat, sanitize_download_filename};
-use tabular::{row_cells, write_csv_row, write_json_row};
+use tabular::{write_csv_row, write_json_row};
 use triples::{TURTLE_PREAMBLE, write_turtle_row};
 
 const CHUNK_TARGET_BYTES: usize = 64 * 1024;
@@ -67,14 +67,28 @@ impl<'a> RowExporter<'a> {
 
     /// Produces the next output chunk, or `None` once the complete document has been emitted.
     pub fn next_chunk(&mut self) -> Option<String> {
+        self.fill_next_chunk().then(|| self.drain_chunk())
+    }
+
+    /// Streams every chunk sequentially into `sink`.
+    pub fn for_each_chunk(&mut self, mut sink: impl FnMut(&str)) {
+        while self.fill_next_chunk() {
+            sink(&self.buf);
+            self.buf.clear();
+        }
+    }
+
+    fn fill_next_chunk(&mut self) -> bool {
+        let mut scratch_a = String::new();
+        let mut scratch_b = String::new();
         loop {
             match self.phase {
-                ExportPhase::Done => return None,
+                ExportPhase::Done => return false,
                 ExportPhase::Preamble => {
                     self.phase = ExportPhase::Rows;
                     self.write_preamble();
                     if !self.buf.is_empty() {
-                        return Some(self.drain_chunk());
+                        return true;
                     }
                 }
                 ExportPhase::Rows => {
@@ -83,23 +97,16 @@ impl<'a> RowExporter<'a> {
                             self.buf.push_str("]}}");
                         }
                         self.phase = ExportPhase::Done;
-                        return (!self.buf.is_empty()).then(|| self.drain_chunk());
+                        return !self.buf.is_empty();
                     }
                     let row = self.cursor;
                     self.cursor += 1;
-                    self.write_row(row);
+                    self.write_row(row, &mut scratch_a, &mut scratch_b);
                     if self.buf.len() >= CHUNK_TARGET_BYTES {
-                        return Some(self.drain_chunk());
+                        return true;
                     }
                 }
             }
-        }
-    }
-
-    /// Streams every chunk sequentially into `sink`.
-    pub fn for_each_chunk(&mut self, mut sink: impl FnMut(&str)) {
-        while let Some(chunk) = self.next_chunk() {
-            sink(&chunk);
         }
     }
 
@@ -110,7 +117,12 @@ impl<'a> RowExporter<'a> {
     fn write_preamble(&mut self) {
         match self.format {
             ExportFormat::Csv => {
-                self.buf.push_str(&EXPORT_COLUMNS.join(","));
+                for (idx, col) in EXPORT_COLUMNS.iter().enumerate() {
+                    if idx > 0 {
+                        self.buf.push(',');
+                    }
+                    self.buf.push_str(col);
+                }
                 self.buf.push('\n');
             }
             ExportFormat::Json => {
@@ -127,11 +139,13 @@ impl<'a> RowExporter<'a> {
         }
     }
 
-    fn write_row(&mut self, row: usize) {
+    fn write_row(&mut self, row: usize, scratch_a: &mut String, scratch_b: &mut String) {
         match self.format {
-            ExportFormat::Csv => write_csv_row(&mut self.buf, &row_cells(self.set, row)),
-            ExportFormat::Json => write_json_row(&mut self.buf, row, &row_cells(self.set, row)),
-            ExportFormat::Rdf => write_turtle_row(&mut self.buf, self.set, row),
+            ExportFormat::Csv => write_csv_row(&mut self.buf, self.set, row, scratch_a),
+            ExportFormat::Json => write_json_row(&mut self.buf, row, self.set, row, scratch_a),
+            ExportFormat::Rdf => {
+                write_turtle_row(&mut self.buf, self.set, row, scratch_a, scratch_b);
+            }
         }
     }
 }

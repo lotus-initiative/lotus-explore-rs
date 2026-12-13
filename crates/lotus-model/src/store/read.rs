@@ -8,8 +8,13 @@ use std::sync::Arc;
 use crate::CompoundEntry;
 
 use super::NO_VALUE;
-use super::interns::qid_text;
+use super::interns::{qid_text, write_qid};
 use super::table::ColumnarResultSet;
+
+fn qid_slice(numeric: u32, buf: &mut [u8; 16]) -> &str {
+    let written = write_qid(numeric, buf);
+    std::str::from_utf8(buf.get(..written).unwrap_or_default()).unwrap_or("")
+}
 
 impl ColumnarResultSet {
     /// Numeric compound QID for `row`.
@@ -46,6 +51,12 @@ impl ColumnarResultSet {
     #[must_use]
     pub fn reference_qid_text(&self, row: usize) -> Option<String> {
         self.reference_qid(row).map(qid_text)
+    }
+
+    /// Borrowed reference node hash string for `row`.
+    #[must_use]
+    pub fn reference_node(&self, row: usize) -> Option<&str> {
+        self.reference_node_hashes.get(row)
     }
 
     /// Reference node hash string for `row`.
@@ -130,12 +141,29 @@ impl ColumnarResultSet {
             .get(Self::slot_index(self.taxon_ids.get(row))?)
     }
 
+    /// Appends the reconstructed statement ID text for `row` to `out`, returning `true` if written.
+    pub fn write_statement(&self, row: usize, out: &mut String) -> bool {
+        let Some(&statement) = self.statements.get(row) else {
+            return false;
+        };
+        let Some(compound) = self.compound_qid(row) else {
+            return false;
+        };
+        let mut qid_buf = [0u8; 16];
+        statement.write_to(
+            qid_slice(compound, &mut qid_buf),
+            &self.statement_fallbacks,
+            out,
+        )
+    }
+
     /// Reconstructed statement ID text for `row`.
     #[must_use]
     pub fn statement_text(&self, row: usize) -> Option<String> {
         let statement = *self.statements.get(row)?;
         let compound = self.compound_qid(row)?;
-        statement.text(&qid_text(compound), &self.statement_fallbacks)
+        let mut qid_buf = [0u8; 16];
+        statement.text(qid_slice(compound, &mut qid_buf), &self.statement_fallbacks)
     }
 
     /// Compound mass for dictionary ID `compound_id`, or `None` when absent.
@@ -155,30 +183,31 @@ impl ColumnarResultSet {
         let compound_slot = compound_id as usize;
         let taxon_slot = Self::slot_index(self.taxon_ids.get(row));
         let reference_slot = Self::slot_index(self.reference_ids.get(row));
-        let empty = || Arc::<str>::from("");
+        let empty = Arc::<str>::from("");
+        let qid_arc = |numeric: u32| -> Arc<str> {
+            let mut buf = [0u8; 16];
+            Arc::<str>::from(qid_slice(numeric, &mut buf))
+        };
         Some(CompoundEntry {
-            compound_qid: Arc::<str>::from(self.compound_qid_text(row)?),
+            compound_qid: self.compound_qid(row).map(qid_arc)?,
             name: self
                 .compound_names
                 .get_arc(compound_slot)
-                .unwrap_or_else(empty),
+                .unwrap_or_else(|| Arc::clone(&empty)),
             inchikey: self.compound_inchikeys.get_arc(compound_slot),
             smiles: self.compound_smiles.get_arc(compound_slot),
             mass: self.compound_mass(compound_id),
             formula: self.compound_formulas.get_arc(compound_slot),
             taxon_qid: self
-                .taxon_qid_text(row)
-                .map_or_else(empty, Arc::<str>::from),
+                .taxon_qid(row)
+                .map_or_else(|| Arc::clone(&empty), qid_arc),
             taxon_name: taxon_slot
                 .and_then(|slot| self.taxon_names.get_arc(slot))
-                .unwrap_or_else(empty),
+                .unwrap_or_else(|| Arc::clone(&empty)),
             reference_qid: self
-                .reference_qid_text(row)
-                .map_or_else(empty, Arc::<str>::from),
-            reference_node: self
-                .reference_node_hashes
-                .get_arc(row)
-                .unwrap_or_else(empty),
+                .reference_qid(row)
+                .map_or_else(|| Arc::clone(&empty), qid_arc),
+            reference_node: self.reference_node_hashes.get_arc(row).unwrap_or(empty),
             ref_title: reference_slot.and_then(|slot| self.reference_titles.get_arc(slot)),
             ref_doi: reference_slot.and_then(|slot| self.reference_dois.get_arc(slot)),
             pub_year: self.reference_year(reference_id),
