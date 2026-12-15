@@ -4,7 +4,7 @@
 
 #![allow(clippy::expect_used)]
 
-use super::{build_rdkit_eval_script, parse_rdkit_bridge_outcome};
+use super::{build_rdkit_eval_script, parse_rdkit_bridge_outcome, wait_for_bridge_js};
 use lotus_curation::CurationError;
 
 #[test]
@@ -53,4 +53,31 @@ fn parse_rdkit_bridge_outcome_distinguishes_values_null_and_errors() {
         matches!(missing, CurationError::Http(ref msg) if msg == "rdkit.js convert returned no value"),
         "unexpected error: {missing:?}"
     );
+}
+
+#[test]
+fn eval_script_waits_for_the_bridge_instead_of_checking_it_once() {
+    // Regression for issue #33: the bridge script is inserted at runtime, so a
+    // `curation_run=true` autorun could call in before it had run.
+    let script = build_rdkit_eval_script("convert", "CCO").expect("script encodes");
+    assert!(
+        !script.contains("const bridge = window.__lotusRdkit;"),
+        "the bridge must not be read once, synchronously:\n{script}"
+    );
+    assert!(
+        script.contains(&format!(
+            "const bridge = await {};",
+            wait_for_bridge_js("__lotusRdkit", "convert")
+        )),
+        "expected the bridge to be awaited:\n{script}"
+    );
+}
+
+#[test]
+fn bridge_wait_checks_the_method_and_gives_up_after_a_deadline() {
+    let wait = wait_for_bridge_js("__lotusCitation", "quickStatements");
+    assert!(wait.contains("window.__lotusCitation"));
+    assert!(wait.contains("typeof candidate.quickStatements === 'function'"));
+    assert!(wait.contains("return null;"));
+    assert!(wait.contains("setTimeout"));
 }

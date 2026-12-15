@@ -33,11 +33,15 @@ pub(super) async fn fetch_reference_quickstatements(doi: &str) -> Option<Vec<Str
             return None;
         }
     };
+    // Wait for the bridge script for the same reason as the `RDKit` calls: it is
+    // inserted at runtime, so an autorun can get here before it has run, and
+    // the row would then silently lose its reference statements.
+    let wait = super::http_client::wait_for_bridge_js("__lotusCitation", "quickStatements");
     let script = format!(
         r"(async () => {{
             try {{
-                const bridge = window.__lotusCitation;
-                if (!bridge || typeof bridge.quickStatements !== 'function') {{
+                const bridge = await {wait};
+                if (!bridge) {{
                     dioxus.send({{ lotus_citation_value: null, lotus_citation_error: 'bridge_unavailable' }});
                     return;
                 }}

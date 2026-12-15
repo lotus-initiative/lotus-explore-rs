@@ -44,8 +44,11 @@ pub fn CurationScripts() -> Element {
     // `document::eval` rather than an inline `<script>`. Dioxus renders a
     // `document::Script` from a single text node and rejects anything else, and
     // the text would have to be HTML-escaped, which a script body does not
-    // unescape. Ordering is not a concern: this runs during the render, and the
-    // loader below is `defer`red, so it executes after.
+    // unescape. Ordering is not a concern, but not because of `defer`: Dioxus
+    // inserts the tags below at runtime, which makes them async. The bridge
+    // reads the wasm URL only when `RDKit` is first initialised, and the Rust
+    // callers wait for each bridge global to appear before calling in
+    // (`features::curation::services::http_client::wait_for_bridge_js`).
     use_effect(move || {
         if let Some(wasm) = wasm.as_deref()
             && let Some(script) = window_global_assignment_script(RDKIT_WASM_GLOBAL, wasm)

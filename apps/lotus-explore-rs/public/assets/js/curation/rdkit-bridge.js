@@ -28,10 +28,11 @@
 
   // The loader script is already in the document, so this only has to wait
   // for it to finish defining `initRDKitModule`. Waiting for a global is the
-  // only option left now that this file does not create the tag: a classic
-  // `<script src>` tag with `defer` runs in document order, and the loader is
-  // tagged after this file, so by the time anything calls in, it is either
-  // there or the load genuinely failed.
+  // only option left now that this file does not create the tag. Dioxus
+  // inserts both tags at runtime, and an inserted script is async whatever its
+  // `defer` says, so the loader may run before or after this file: hence the
+  // poll rather than a single check. Rust likewise waits for this file to
+  // define `window.__lotusRdkit` before calling in (`wait_for_bridge_js`).
   function waitForInitRDKitModule(timeoutMs = 20000) {
     const start = Date.now();
     return new Promise((resolve, reject) => {

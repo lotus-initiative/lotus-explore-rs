@@ -25,6 +25,44 @@ use serde_json::Value;
 
 use lotus_curation::CurationError;
 
+/// How long a bridge call waits for the bridge script to define its global.
+///
+/// Matches the bridge's own wait for `initRDKitModule`, so only a script that
+/// genuinely failed to load runs into it.
+const BRIDGE_WAIT_MS: u32 = 20_000;
+
+/// A JS expression that resolves to `window[global]` once it exposes `method`
+/// as a function, or to `null` after [`BRIDGE_WAIT_MS`].
+///
+/// The bridge scripts are added by `document_head::CurationScripts` as
+/// `document::Script` elements. Dioxus inserts those into `<head>` at runtime,
+/// and a script inserted at runtime is async whatever its `defer` says, so
+/// nothing orders it before the first `document::eval`. A curation share link
+/// with `curation_run=true` starts its run from the first effect, and on a warm
+/// cache that regularly beat the bridge: the call found no global and the row
+/// failed with `the RDKit bridge is not loaded`. Waiting here rather than in the
+/// autorun covers every caller, a quick click on "Generate" included.
+///
+/// `global` and `method` are literals at every call site, so they need no
+/// escaping.
+pub(super) fn wait_for_bridge_js(global: &str, method: &str) -> String {
+    format!(
+        r"(async () => {{
+                const deadline = Date.now() + {BRIDGE_WAIT_MS};
+                for (;;) {{
+                    const candidate = window.{global};
+                    if (candidate && typeof candidate.{method} === 'function') {{
+                        return candidate;
+                    }}
+                    if (Date.now() >= deadline) {{
+                        return null;
+                    }}
+                    await new Promise((resolve) => setTimeout(resolve, 25));
+                }}
+            }})()"
+    )
+}
+
 pub(super) fn build_rdkit_eval_script(method: &str, smiles: &str) -> Result<String, CurationError> {
     // The SMILES is user input: raw interpolation would let a quote or a
     // backslash end the literal and change what the script parses as.
@@ -34,11 +72,12 @@ pub(super) fn build_rdkit_eval_script(method: &str, smiles: &str) -> Result<Stri
     // `method` is a literal at every call site, so it is not attacker-controlled
     // and needs no escaping. `dioxus.send` is called on both paths, so the
     // channel always produces exactly one value and `recv` cannot hang.
+    let wait = wait_for_bridge_js("__lotusRdkit", method);
     Ok(format!(
         r#"(async () => {{
             const fail = (message) => dioxus.send({{ lotus_rdkit_error: String(message) }});
             try {{
-                const bridge = window.__lotusRdkit;
+                const bridge = await {wait};
                 if (!bridge) {{
                     fail("the RDKit bridge is not loaded");
                     return;
@@ -67,8 +106,8 @@ pub(super) fn parse_rdkit_bridge_outcome(
         .ok_or_else(|| CurationError::Http(format!("rdkit.js {method} returned no value")))
 }
 
-/// Call a method on the `RDKit` bridge and return its answer, after the bridge
-/// loads `RDKit` internally.
+/// Call a method on the `RDKit` bridge and return its answer, after waiting for
+/// the bridge script to run and for the bridge to load `RDKit` internally.
 ///
 /// # Errors
 /// Returns a message if the bridge is missing, the load failed, the call threw,
