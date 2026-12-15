@@ -32,6 +32,7 @@ pub struct Scripted {
     headers: Arc<Mutex<Vec<Vec<String>>>>,
     raw: Arc<Mutex<Vec<String>>>,
     chunk_size: usize,
+    cooldowns: Option<&'static crate::Cooldowns>,
 }
 
 impl Scripted {
@@ -58,7 +59,18 @@ impl Scripted {
             headers: Arc::new(Mutex::new(Vec::new())),
             raw: Arc::new(Mutex::new(Vec::new())),
             chunk_size: size,
+            cooldowns: None,
         }
+    }
+
+    /// Remembers rate-limit refusals in `cooldowns`, as the real client does.
+    ///
+    /// Off by default, so that one test's scripted 429 cannot change what the
+    /// next test's requests do.
+    #[must_use]
+    pub const fn with_cooldowns(mut self, cooldowns: &'static crate::Cooldowns) -> Self {
+        self.cooldowns = Some(cooldowns);
+        self
     }
 
     /// Replaces remaining scripted replies from `index` onward with repeated copies of
@@ -144,6 +156,10 @@ impl Scripted {
 
 impl Http for Scripted {
     type Response = ScriptedResponse;
+
+    fn cooldowns(&self) -> Option<&'static crate::Cooldowns> {
+        self.cooldowns
+    }
 
     async fn post(
         &self,

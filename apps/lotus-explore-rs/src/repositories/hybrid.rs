@@ -83,7 +83,10 @@ impl LotusRepository for HybridRepository {
     ) -> Result<lotus_search::ResponseBody, RepositoryError> {
         match with_rate_limit_backoff(|| sparql::execute_sparql_body(query)).await {
             Err(err) if err.is_endpoint_unavailable() => {
-                log::warn!("event=qlever_unavailable action=fallback_wdqs_scholarly");
+                log::warn!(
+                    "event=qlever_unavailable action=fallback_wdqs_scholarly reason={}",
+                    fallback_reason(&err)
+                );
                 let (endpoint, wdqs_query) = prepare_wdqs_fallback_query(query);
                 sparql::execute_sparql_body_at(&wdqs_query, endpoint)
                     .await
@@ -122,7 +125,10 @@ impl super::AppRepository for HybridRepository {
     ) -> Result<tempfile::NamedTempFile, RepositoryError> {
         match with_rate_limit_backoff(|| sparql::execute_sparql_tempfile(query)).await {
             Err(err) if err.is_endpoint_unavailable() => {
-                log::warn!("event=qlever_unavailable action=fallback_wdqs_scholarly");
+                log::warn!(
+                    "event=qlever_unavailable action=fallback_wdqs_scholarly reason={}",
+                    fallback_reason(&err)
+                );
                 let (endpoint, wdqs_query) = prepare_wdqs_fallback_query(query);
                 sparql::execute_sparql_tempfile_at(&wdqs_query, endpoint)
                     .await
@@ -146,29 +152,30 @@ fn should_use_split_occurrences(query: &str) -> bool {
     lotus_query::needs_split_occurrences(query) || seeded_broad
 }
 
-/// Backoff delays (in milliseconds) for in-place retries when `qlever.dev`'s
-/// reverse proxy returns `429 Too Many Requests`.
-const RATE_LIMIT_BACKOFFS_MS: &[u32] = &[2_000, 4_000, 6_000];
+/// The longest wait a rate-limit refusal can ask for and still be waited out
+/// in place.
+///
+/// `qlever.dev` refuses a client in two ways: its proxy's short request-rate
+/// throttling, and the per-client budget of query time (600 s per hour), whose
+/// refusal says "Please retry in 757s". The first is worth sitting out; the
+/// second is not, and the search falls back to `WDQS` instead. This used to
+/// retry every 429 three times, 2, 4 and 6 s apart, which spent 12 s and three
+/// more refused requests on a budget that would not come back for minutes.
+const MAX_IN_PLACE_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
-/// True when a `429` came from reverse-proxy request-rate throttling
-/// (`429 Too Many Requests`) rather than a query exceeding its execution budget.
-fn is_rate_limit_refusal(err: &FetchError) -> bool {
-    match err {
-        FetchError::TimedOut { message, .. } => {
-            let lower = message.to_ascii_lowercase();
-            lower.contains("too many") || lower.contains("rate limit")
-        }
-        FetchError::Http {
-            status: 429,
-            message,
-        } => !message.to_ascii_lowercase().contains("timed out"),
-        _ => false,
+/// How long to wait before retrying `err` in place, if it is worth it: a
+/// rate-limit refusal whose own hint is short. A refusal with no hint, or a
+/// long one, goes straight to the fallback; `lotus_search` remembers it, so
+/// `QLever` is not asked again until the hint has passed.
+fn in_place_wait(err: &FetchError) -> Option<std::time::Duration> {
+    if !err.is_rate_limited() {
+        return None;
     }
+    err.retry_after().filter(|wait| *wait <= MAX_IN_PLACE_WAIT)
 }
 
-async fn sleep_ms(ms: u32) {
-    lotus_search::reqwest_client::sleep_wall_clock(std::time::Duration::from_millis(u64::from(ms)))
-        .await;
+async fn sleep_for(wait: std::time::Duration) {
+    lotus_search::reqwest_client::sleep_wall_clock(wait).await;
 }
 
 async fn with_rate_limit_backoff<T, F, Fut>(mut op: F) -> Result<T, FetchError>
@@ -176,16 +183,22 @@ where
     F: FnMut() -> Fut,
     Fut: std::future::Future<Output = Result<T, FetchError>>,
 {
-    for &delay_ms in RATE_LIMIT_BACKOFFS_MS {
-        match op().await {
-            Err(err) if is_rate_limit_refusal(&err) => {
-                log::warn!("event=qlever_rate_limited action=in_place_retry backoff_ms={delay_ms}");
-                sleep_ms(delay_ms).await;
+    match op().await {
+        Err(err) => match in_place_wait(&err) {
+            Some(wait) => {
+                log::warn!(
+                    "event=qlever_rate_limited action=in_place_retry wait_ms={}",
+                    wait.as_millis()
+                );
+                // A little past the hint, so the retry does not land on the
+                // cooldown's last millisecond.
+                sleep_for(wait + std::time::Duration::from_millis(250)).await;
+                op().await
             }
-            result => return result,
-        }
+            None => Err(err),
+        },
+        ok => ok,
     }
-    op().await
 }
 
 fn is_timeout_or_truncation(err: &RepositoryError) -> bool {
@@ -203,7 +216,10 @@ async fn open_chunks_with_wdqs_fallback(
     match with_rate_limit_backoff(|| sparql::execute_sparql_chunks(qlever_query)).await {
         Ok(chunks) => Ok(chunks),
         Err(err) if err.is_endpoint_unavailable() => {
-            log::warn!("event=qlever_unavailable action=fallback_wdqs_scholarly");
+            log::warn!(
+                "event=qlever_unavailable action=fallback_wdqs_scholarly reason={}",
+                fallback_reason(&err)
+            );
             let (endpoint, wdqs_query) = prepare_wdqs_fallback_query(full_query);
             sparql::execute_sparql_chunks_at(&wdqs_query, endpoint, ResponseFormat::Csv)
                 .await
@@ -273,6 +289,15 @@ where
     reader
         .finish()
         .map_err(|e| RepositoryError::parse(e.to_string()))
+}
+
+/// A short tag for why `QLever` was skipped, for the fallback log line.
+const fn fallback_reason(err: &FetchError) -> &'static str {
+    if err.is_rate_limited() {
+        "rate_limited"
+    } else {
+        "unreachable"
+    }
 }
 
 fn map_fetch_error(err: FetchError) -> RepositoryError {
