@@ -145,6 +145,12 @@ pub(super) const fn msg_curation_rate_limited() -> &'static str {
     "Rate limit reached on an upstream metadata service (HTTP 429). Wait about 60s and retry."
 }
 
+pub(super) fn msg_rows_failed(count: usize) -> String {
+    format!(
+        "{count} row(s) could not be curated; see the Status column for the error. The QuickStatements block covers only the other rows."
+    )
+}
+
 pub(super) fn msg_prerequisites_pending(count: usize) -> String {
     format!(
         "{count} row(s) still wait for prerequisite entities. Run prerequisites, create/merge them in Wikidata, then run second pass."

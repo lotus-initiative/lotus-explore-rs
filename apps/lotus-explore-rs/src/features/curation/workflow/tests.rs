@@ -132,3 +132,49 @@ fn apply_second_pass_marks_done_when_dependencies_cleared() {
     );
     assert_eq!(outcome.quickstatements.main.as_ref(), "MAIN-A");
 }
+
+#[test]
+fn failed_rows_replace_the_done_notice() {
+    let mut failed = row("A", "CCO", vec![], vec![]);
+    failed.status = CurationStatus::Error;
+    let message = with_failed_rows(Locale::En, &[failed], msg_done_review_copy(Locale::En));
+    assert_eq!(message, msg_rows_failed(Locale::En, 1));
+}
+
+#[test]
+fn failed_rows_keep_the_prerequisites_notice() {
+    let mut failed = row("A", "CCO", vec![], vec![]);
+    failed.status = CurationStatus::Error;
+    let pending = row("B", "CCC", vec!["DEP-B"], vec![]);
+    let message = with_failed_rows(
+        Locale::En,
+        &[failed, pending],
+        msg_prerequisites_pending(Locale::En, 1),
+    );
+    assert_eq!(
+        message,
+        format!(
+            "{} {}",
+            msg_rows_failed(Locale::En, 1),
+            msg_prerequisites_pending(Locale::En, 1)
+        )
+    );
+}
+
+#[test]
+fn no_failed_rows_leave_the_notice_unchanged() {
+    let ok = row("A", "CCO", vec![], vec!["MAIN-A"]);
+    let message = with_failed_rows(Locale::En, &[ok], msg_done_review_copy(Locale::En));
+    assert_eq!(message, msg_done_review_copy(Locale::En));
+}
+
+#[test]
+fn second_pass_reports_rows_that_failed() {
+    let previous = vec![row("A", "CCO", vec!["DEP-A"], vec![])];
+    let mut updated = row("A", "CCO", vec![], vec![]);
+    updated.status = CurationStatus::Error;
+
+    let outcome = apply_second_pass(Locale::En, &previous, vec![updated]);
+
+    assert_eq!(outcome.status_message, msg_rows_failed(Locale::En, 1));
+}

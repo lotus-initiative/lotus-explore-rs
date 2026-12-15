@@ -150,6 +150,12 @@ pub(super) const fn msg_curation_rate_limited() -> &'static str {
     "Ratenlimit bei einem vorgelagerten Metadatendienst erreicht (HTTP 429). Warten Sie etwa 60 Sekunden und versuchen Sie es erneut."
 }
 
+pub(super) fn msg_rows_failed(count: usize) -> String {
+    format!(
+        "{count} Zeile(n) konnten nicht kuratiert werden; den Fehler zeigt die Spalte Status. Der QuickStatements-Block umfasst nur die übrigen Zeilen."
+    )
+}
+
 pub(super) fn msg_prerequisites_pending(count: usize) -> String {
     format!(
         "{count} Zeile(n) warten noch auf vorausgesetzte Entitäten. Führen Sie die Voraussetzungen aus, erstellen/vereinigen Sie sie in Wikidata und starten Sie dann den zweiten Durchlauf."
