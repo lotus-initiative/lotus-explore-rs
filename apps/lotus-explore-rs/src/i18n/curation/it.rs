@@ -133,6 +133,10 @@ pub(super) fn msg_running_checks() -> String {
     "Esecuzione dei controlli di curazione con RDKit.js e Wikidata...".to_string()
 }
 
+pub(super) fn msg_done_nothing_to_copy() -> String {
+    "Fatto. Wikidata contiene già tutto ciò che dicono queste righe, quindi non ci sono QuickStatements da copiare.".to_string()
+}
+
 pub(super) fn msg_done_review_copy() -> String {
     "Fatto. Controlla le righe generate e copia il blocco QuickStatements.".to_string()
 }

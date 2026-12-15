@@ -107,13 +107,14 @@ fn all_static_curation_labels_are_populated_across_every_locale() {
 
 #[test]
 fn all_formatted_curation_messages_preserve_arguments_in_every_locale() {
-    let no_arg_fns: [DynamicMsg; 6] = [
+    let no_arg_fns: [DynamicMsg; 7] = [
         ("msg_name_smiles_required", msg_name_smiles_required),
         ("msg_duplicate_row_skipped", msg_duplicate_row_skipped),
         ("msg_no_valid_tsv_rows", msg_no_valid_tsv_rows),
         ("msg_add_row_before_generate", msg_add_row_before_generate),
         ("msg_running_checks", msg_running_checks),
         ("msg_done_review_copy", msg_done_review_copy),
+        ("msg_done_nothing_to_copy", msg_done_nothing_to_copy),
     ];
 
     for (name, f) in no_arg_fns {
