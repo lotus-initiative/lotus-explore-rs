@@ -42,3 +42,36 @@ fn a_shorter_hint_does_not_shorten_a_running_cooldown() {
         Some(Duration::from_secs(600))
     );
 }
+
+#[test]
+fn each_service_has_its_own_storage_key() {
+    let keys = [Service::Qlever, Service::Wdqs, Service::Scholarly]
+        .map(|service| storage_key("lotus-explore-rs.cooldown.", service));
+    assert_eq!(
+        keys,
+        [
+            "lotus-explore-rs.cooldown.qlever",
+            "lotus-explore-rs.cooldown.wdqs",
+            "lotus-explore-rs.cooldown.wdqs-scholarly",
+        ]
+    );
+}
+
+#[test]
+fn a_stored_value_is_parsed_and_capped() {
+    assert_eq!(parse_stored("not a number"), None);
+    assert_eq!(parse_stored(""), None);
+    assert_eq!(parse_stored(" 1000 "), Some(1000));
+    let far_future = parse_stored(&u64::MAX.to_string()).unwrap_or_default();
+    let cap = u64::try_from(MAX_COOLDOWN.as_millis()).unwrap_or(u64::MAX);
+    assert!(
+        far_future <= now_ms().saturating_add(cap),
+        "a stored value cannot outlast the cap"
+    );
+}
+
+#[test]
+fn the_shared_set_is_persisted_and_a_plain_set_is_not() {
+    assert!(SHARED.storage_prefix.is_some());
+    assert!(Cooldowns::new().storage_prefix.is_none());
+}
