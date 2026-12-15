@@ -137,6 +137,10 @@ pub(super) fn msg_running_checks() -> String {
     "Curation-Prüfungen mit RDKit.js und Wikidata werden ausgeführt...".to_string()
 }
 
+pub(super) fn msg_done_nothing_to_copy() -> String {
+    "Fertig. Wikidata enthält bereits alles, was diese Zeilen angeben; es gibt keine QuickStatements zum Kopieren.".to_string()
+}
+
 pub(super) fn msg_done_review_copy() -> String {
     "Fertig. Prüfen Sie die erzeugten Zeilen und kopieren Sie den QuickStatements-Block."
         .to_string()

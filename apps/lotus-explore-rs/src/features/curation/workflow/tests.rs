@@ -178,3 +178,27 @@ fn second_pass_reports_rows_that_failed() {
 
     assert_eq!(outcome.status_message, msg_rows_failed(Locale::En, 1));
 }
+
+#[test]
+fn done_says_when_there_is_nothing_to_copy() {
+    assert_eq!(
+        done_message(Locale::En, &QuickStatementsBundle::default()),
+        msg_done_nothing_to_copy(Locale::En)
+    );
+    let bundle = QuickStatementsBundle {
+        dependencies: std::sync::Arc::from(""),
+        main: std::sync::Arc::from("Q1|P235|\"KEY\""),
+    };
+    assert_eq!(
+        done_message(Locale::En, &bundle),
+        msg_done_review_copy(Locale::En)
+    );
+}
+
+#[test]
+fn a_failed_row_replaces_the_nothing_to_copy_notice_too() {
+    let mut failed = row("A", "CCO", vec![], vec![]);
+    failed.status = CurationStatus::Error;
+    let message = with_failed_rows(Locale::En, &[failed], msg_done_nothing_to_copy(Locale::En));
+    assert_eq!(message, msg_rows_failed(Locale::En, 1));
+}

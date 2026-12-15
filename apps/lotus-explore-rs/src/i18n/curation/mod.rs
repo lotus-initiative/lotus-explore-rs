@@ -144,6 +144,7 @@ dispatch!(msg_tsv_missing_column, column: &str -> String);
 dispatch!(msg_add_row_before_generate => String);
 dispatch!(msg_running_checks => String);
 dispatch!(msg_done_review_copy => String);
+dispatch!(msg_done_nothing_to_copy => String);
 dispatch!(msg_prerequisites_pending, count: usize -> String);
 dispatch!(msg_rows_failed, count: usize -> String);
 dispatch!(msg_second_pass_still_pending_count, count: usize -> String);

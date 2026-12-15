@@ -9,8 +9,8 @@
 
 use crate::curation::curate_rows;
 use crate::i18n::{
-    Locale, msg_curation_failed, msg_curation_rate_limited, msg_done_review_copy,
-    msg_prerequisites_pending, msg_rows_failed, msg_second_pass_done,
+    Locale, msg_curation_failed, msg_curation_rate_limited, msg_done_nothing_to_copy,
+    msg_done_review_copy, msg_prerequisites_pending, msg_rows_failed, msg_second_pass_done,
     msg_second_pass_still_pending_count,
 };
 use lotus_curation::{
@@ -59,7 +59,7 @@ pub async fn run_curation(
     let status_message = if pending_count > 0 {
         msg_prerequisites_pending(locale, pending_count)
     } else {
-        msg_done_review_copy(locale)
+        done_message(locale, &quickstatements)
     };
 
     let status_message = with_failed_rows(locale, &curated_rows, status_message);
@@ -70,6 +70,18 @@ pub async fn run_curation(
         quickstatements,
         status_message,
     })
+}
+
+/// "Done", saying whether there is anything to copy.
+///
+/// When every row is already complete on Wikidata the bundle is empty, and
+/// "copy the `QuickStatements` block" pointed at a block that was not there.
+fn done_message(locale: Locale, quickstatements: &QuickStatementsBundle) -> String {
+    if quickstatements.main.trim().is_empty() && quickstatements.dependencies.trim().is_empty() {
+        msg_done_nothing_to_copy(locale)
+    } else {
+        msg_done_review_copy(locale)
+    }
 }
 
 /// Lead the notice with the failed rows, if any.
@@ -88,6 +100,7 @@ fn with_failed_rows(locale: Locale, rows: &[CurationResultRow], status_message: 
     }
     let failed_message = msg_rows_failed(locale, failed);
     let is_plain_done = status_message == msg_done_review_copy(locale)
+        || status_message == msg_done_nothing_to_copy(locale)
         || status_message == msg_second_pass_done(locale);
     if is_plain_done {
         failed_message
