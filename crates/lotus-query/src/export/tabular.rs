@@ -32,16 +32,27 @@ fn write_qid_into(out: &mut String, qid: u32) {
 }
 
 fn write_csv_cell(out: &mut String, cell: &str) {
-    if !cell.contains([',', '"', '\n', '\r']) {
+    let bytes = cell.as_bytes();
+    if !bytes
+        .iter()
+        .any(|&b| matches!(b, b',' | b'"' | b'\n' | b'\r'))
+    {
         out.push_str(cell);
         return;
     }
     out.push('"');
-    for ch in cell.chars() {
-        if ch == '"' {
-            out.push('"');
+    let mut plain_start = 0usize;
+    for (idx, &b) in bytes.iter().enumerate() {
+        if b == b'"' {
+            if let Some(plain) = cell.get(plain_start..idx) {
+                out.push_str(plain);
+            }
+            out.push_str("\"\"");
+            plain_start = idx + 1;
         }
-        out.push(ch);
+    }
+    if let Some(tail) = cell.get(plain_start..) {
+        out.push_str(tail);
     }
     out.push('"');
 }
@@ -93,9 +104,60 @@ pub(super) fn write_csv_row(
     out.push('\n');
 }
 
+const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
+
 pub(super) fn write_quoted_literal(out: &mut String, value: &str) {
+    let bytes = value.as_bytes();
+    let needs_escape = bytes
+        .iter()
+        .any(|&b| b < 0x20 || b == b'"' || b == b'\\' || b == 0x7F || b == 0xC2);
+    if !needs_escape {
+        out.push('"');
+        out.push_str(value);
+        out.push('"');
+        return;
+    }
+
     out.push('"');
     let mut plain_start = 0usize;
+    if !bytes.contains(&0xC2) {
+        for (idx, &b) in bytes.iter().enumerate() {
+            let escaped = match b {
+                b'"' => "\\\"",
+                b'\\' => "\\\\",
+                b'\n' => "\\n",
+                b'\r' => "\\r",
+                b'\t' => "\\t",
+                b if b < 0x20 || b == 0x7F => {
+                    if let Some(plain) = value.get(plain_start..idx) {
+                        out.push_str(plain);
+                    }
+                    out.push_str("\\u00");
+                    if let (Some(&hi), Some(&lo)) = (
+                        HEX_LOWER.get(usize::from(b >> 4)),
+                        HEX_LOWER.get(usize::from(b & 0x0F)),
+                    ) {
+                        out.push(char::from(hi));
+                        out.push(char::from(lo));
+                    }
+                    plain_start = idx + 1;
+                    continue;
+                }
+                _ => continue,
+            };
+            if let Some(plain) = value.get(plain_start..idx) {
+                out.push_str(plain);
+            }
+            out.push_str(escaped);
+            plain_start = idx + 1;
+        }
+        if let Some(tail) = value.get(plain_start..) {
+            out.push_str(tail);
+        }
+        out.push('"');
+        return;
+    }
+
     for (idx, ch) in value.char_indices() {
         let escaped = match ch {
             '"' => "\\\"",
@@ -130,7 +192,9 @@ fn write_json_field_prefix(out: &mut String, emitted: &mut bool, col: &str) {
         out.push(',');
     }
     *emitted = true;
-    let _ = write!(out, "\"{col}\":{{\"type\":\"literal\",\"value\":");
+    out.push('"');
+    out.push_str(col);
+    out.push_str("\":{\"type\":\"literal\",\"value\":");
 }
 
 fn emit_json_str(out: &mut String, emitted: &mut bool, col: &str, value: Option<&str>) {
