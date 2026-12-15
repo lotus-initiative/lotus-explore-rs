@@ -135,6 +135,7 @@ fn all_formatted_curation_messages_preserve_arguments_in_every_locale() {
                 msg_prerequisites_pending(locale, 3),
                 "3",
             ),
+            ("msg_rows_failed", msg_rows_failed(locale, 5), "5"),
             (
                 "msg_second_pass_still_pending_count",
                 msg_second_pass_still_pending_count(locale, 4),

@@ -149,6 +149,12 @@ pub(super) const fn msg_curation_rate_limited() -> &'static str {
     "Limite de débit atteinte sur un service de métadonnées amont (HTTP 429). Attendez environ 60 s puis réessayez."
 }
 
+pub(super) fn msg_rows_failed(count: usize) -> String {
+    format!(
+        "{count} ligne(s) n'ont pas pu être curées ; voir la colonne Statut pour l'erreur. Le bloc QuickStatements ne couvre que les autres lignes."
+    )
+}
+
 pub(super) fn msg_prerequisites_pending(count: usize) -> String {
     format!(
         "{count} ligne(s) attendent encore des entités préalables. Exécutez les prérequis, créez-les ou fusionnez-les dans Wikidata, puis lancez la seconde passe."

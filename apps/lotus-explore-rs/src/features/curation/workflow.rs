@@ -10,7 +10,8 @@
 use crate::curation::curate_rows;
 use crate::i18n::{
     Locale, msg_curation_failed, msg_curation_rate_limited, msg_done_review_copy,
-    msg_prerequisites_pending, msg_second_pass_done, msg_second_pass_still_pending_count,
+    msg_prerequisites_pending, msg_rows_failed, msg_second_pass_done,
+    msg_second_pass_still_pending_count,
 };
 use lotus_curation::{
     CurationError, CurationErrorKind, CurationInputRow, CurationResultRow, CurationStatus,
@@ -61,12 +62,38 @@ pub async fn run_curation(
         msg_done_review_copy(locale)
     };
 
+    let status_message = with_failed_rows(locale, &curated_rows, status_message);
+
     Ok(CurationOutcome {
         awaiting_second_pass: !quickstatements.dependencies.is_empty(),
         result_rows: Arc::from(curated_rows.into_boxed_slice()),
         quickstatements,
         status_message,
     })
+}
+
+/// Lead the notice with the failed rows, if any.
+///
+/// A run that ends with an error row used to report "Done. Review generated
+/// rows..." all the same, which reads as success when nothing was generated
+/// (issue #33). A pending-prerequisites notice is kept after it, since that
+/// still says what to do next; a bare "done" is dropped.
+fn with_failed_rows(locale: Locale, rows: &[CurationResultRow], status_message: String) -> String {
+    let failed = rows
+        .iter()
+        .filter(|row| matches!(row.status, CurationStatus::Error))
+        .count();
+    if failed == 0 {
+        return status_message;
+    }
+    let failed_message = msg_rows_failed(locale, failed);
+    let is_plain_done = status_message == msg_done_review_copy(locale)
+        || status_message == msg_second_pass_done(locale);
+    if is_plain_done {
+        failed_message
+    } else {
+        format!("{failed_message} {status_message}")
+    }
 }
 
 pub fn second_pass_inputs(rows: &[CurationResultRow]) -> Vec<CurationInputRow> {
@@ -107,6 +134,7 @@ pub fn apply_second_pass(
     } else {
         msg_second_pass_done(locale).into()
     };
+    let status_message = with_failed_rows(locale, &merged_rows, status_message);
 
     CurationOutcome {
         result_rows: Arc::from(merged_rows.into_boxed_slice()),

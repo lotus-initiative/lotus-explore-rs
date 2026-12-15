@@ -145,6 +145,7 @@ dispatch!(msg_add_row_before_generate => String);
 dispatch!(msg_running_checks => String);
 dispatch!(msg_done_review_copy => String);
 dispatch!(msg_prerequisites_pending, count: usize -> String);
+dispatch!(msg_rows_failed, count: usize -> String);
 dispatch!(msg_second_pass_still_pending_count, count: usize -> String);
 dispatch!(curation_pending_taxon, taxon: &str -> String);
 dispatch!(curation_pending_reference, doi: &str -> String);

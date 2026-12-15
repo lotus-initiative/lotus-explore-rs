@@ -145,6 +145,12 @@ pub(super) const fn msg_curation_rate_limited() -> &'static str {
     "Limite di richieste raggiunto su un servizio di metadati upstream (HTTP 429). Attendi circa 60 secondi e riprova."
 }
 
+pub(super) fn msg_rows_failed(count: usize) -> String {
+    format!(
+        "Non è stato possibile curare {count} riga(e); vedi la colonna Stato per l'errore. Il blocco QuickStatements copre solo le altre righe."
+    )
+}
+
 pub(super) fn msg_prerequisites_pending(count: usize) -> String {
     format!(
         "{count} riga(e) sono ancora in attesa di entità prerequisito. Esegui i prerequisiti, crea/unisci in Wikidata, poi avvia il secondo passaggio."
