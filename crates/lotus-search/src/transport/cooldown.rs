@@ -14,6 +14,13 @@
 //! until it ends a query for it fails at once, without a request, as the same
 //! `429`. Callers that fall back to `WDQS` on an unavailable `QLever` then go
 //! straight there.
+//!
+//! In a browser the shared set is also written to the tab's `sessionStorage`,
+//! so a reload -- which starts the app afresh -- does not ask a refusing
+//! endpoint once more before falling back. `sessionStorage` is per tab and
+//! cleared when the tab closes, which is the scope the refusal applies to; a
+//! storage that is missing or throws (private mode, a sandboxed frame) just
+//! leaves the cooldown in memory, as on native.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -31,14 +38,27 @@ pub const MAX_COOLDOWN: Duration = Duration::from_mins(15);
 #[derive(Debug, Default)]
 pub struct Cooldowns {
     until_ms: [AtomicU64; 3],
+    /// The `sessionStorage` key prefix, for the set that outlives a reload.
+    storage_prefix: Option<&'static str>,
 }
 
 impl Cooldowns {
-    /// No service cooling down.
+    /// No service cooling down, kept in memory only.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             until_ms: [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)],
+            storage_prefix: None,
+        }
+    }
+
+    /// No service cooling down, also kept in the browser tab's `sessionStorage`
+    /// under keys starting with `prefix` (in memory only off the browser).
+    #[must_use]
+    pub const fn session_persisted(prefix: &'static str) -> Self {
+        Self {
+            until_ms: [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)],
+            storage_prefix: Some(prefix),
         }
     }
 
@@ -59,7 +79,15 @@ impl Cooldowns {
     /// [`Self::remaining`] at an explicit time, for tests.
     #[must_use]
     pub fn remaining_at(&self, service: Service, now_ms: u64) -> Option<Duration> {
-        let until = self.slot(service).load(Ordering::Relaxed);
+        let slot = self.slot(service);
+        if let Some(stored) = self
+            .storage_prefix
+            .and_then(|prefix| storage::read(&storage_key(prefix, service)))
+            .and_then(|raw| parse_stored(&raw))
+        {
+            slot.fetch_max(stored, Ordering::Relaxed);
+        }
+        let until = slot.load(Ordering::Relaxed);
         (until > now_ms).then(|| Duration::from_millis(until - now_ms))
     }
 
@@ -74,13 +102,86 @@ impl Cooldowns {
     pub fn note_refusal_at(&self, service: Service, wait: Option<Duration>, now_ms: u64) {
         let wait = wait.unwrap_or(DEFAULT_COOLDOWN).min(MAX_COOLDOWN);
         let wait_ms = u64::try_from(wait.as_millis()).unwrap_or(u64::MAX);
-        self.slot(service)
-            .fetch_max(now_ms.saturating_add(wait_ms), Ordering::Relaxed);
+        let slot = self.slot(service);
+        slot.fetch_max(now_ms.saturating_add(wait_ms), Ordering::Relaxed);
+        if let Some(prefix) = self.storage_prefix {
+            let until = slot.load(Ordering::Relaxed);
+            storage::write(&storage_key(prefix, service), &until.to_string());
+        }
     }
 }
 
-/// The cooldowns shared by every request this process sends through the real client.
-pub static SHARED: Cooldowns = Cooldowns::new();
+/// The cooldowns shared by every request this process sends through the real
+/// client; in a browser they outlive a reload of the tab.
+pub static SHARED: Cooldowns = Cooldowns::session_persisted("lotus-explore-rs.cooldown.");
+
+/// The storage key for `service` under `prefix`.
+fn storage_key(prefix: &str, service: Service) -> String {
+    let name = match service {
+        Service::Qlever => "qlever",
+        Service::Wdqs => "wdqs",
+        Service::Scholarly => "wdqs-scholarly",
+    };
+    format!("{prefix}{name}")
+}
+
+/// A stored end time, as Unix milliseconds. Anything else -- a value written by
+/// another version, or edited by hand -- is ignored rather than trusted, and the
+/// cap still applies when it is used, so it cannot lock a service out for long.
+fn parse_stored(raw: &str) -> Option<u64> {
+    let until = raw.trim().parse::<u64>().ok()?;
+    let cap = u64::try_from(MAX_COOLDOWN.as_millis()).unwrap_or(u64::MAX);
+    Some(until.min(now_ms().saturating_add(cap)))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+mod storage {
+    pub(super) const fn read(_key: &str) -> Option<String> {
+        None
+    }
+
+    pub(super) const fn write(_key: &str, _value: &str) {}
+}
+
+#[cfg(target_arch = "wasm32")]
+mod storage {
+    //! `window.sessionStorage` through `js_sys::Reflect`, so this crate needs no
+    //! `web-sys`. Every step can fail -- no window in a worker, a storage that
+    //! throws `SecurityError` -- and each failure means "no stored value".
+
+    use js_sys::{Function, Reflect};
+    use wasm_bindgen::{JsCast as _, JsValue};
+
+    fn session_storage() -> Option<JsValue> {
+        let storage = Reflect::get(&js_sys::global(), &JsValue::from_str("sessionStorage")).ok()?;
+        (!storage.is_undefined() && !storage.is_null()).then_some(storage)
+    }
+
+    fn method(storage: &JsValue, name: &str) -> Option<Function> {
+        Reflect::get(storage, &JsValue::from_str(name))
+            .ok()?
+            .dyn_into::<Function>()
+            .ok()
+    }
+
+    pub(super) fn read(key: &str) -> Option<String> {
+        let storage = session_storage()?;
+        method(&storage, "getItem")?
+            .call1(&storage, &JsValue::from_str(key))
+            .ok()?
+            .as_string()
+    }
+
+    pub(super) fn write(key: &str, value: &str) {
+        let Some(storage) = session_storage() else {
+            return;
+        };
+        if let Some(set_item) = method(&storage, "setItem") {
+            // A full or refusing storage leaves the cooldown in memory only.
+            let _ = set_item.call2(&storage, &JsValue::from_str(key), &JsValue::from_str(value));
+        }
+    }
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 fn now_ms() -> u64 {
