@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use lotus_query::{FallbackService, wdqs_fallback};
 
+use super::cooldown::Cooldowns;
 use super::errors::{FetchError, ResponseFormat};
 use super::policy::{
     build_request_headers, encode_sparql_form, is_qlever_endpoint, resolve_query_budget,
@@ -29,8 +30,12 @@ pub async fn execute<H: Http>(
     query: &str,
     format: ResponseFormat,
 ) -> Result<Answer, FetchError> {
+    let cooldowns = http.cooldowns();
+    refuse_while_cooling_down(cooldowns, &endpoint)?;
     let url = endpoint.url().to_owned();
-    let body = retry_once(http, &url, query, format, post_buffered).await?;
+    let body = retry_once(http, &url, query, format, post_buffered)
+        .await
+        .inspect_err(|err| note_refusal(cooldowns, &endpoint, err))?;
     Ok(Answer { endpoint, body })
 }
 
@@ -45,10 +50,46 @@ pub async fn execute_streaming<H: Http>(
     query: &str,
     format: ResponseFormat,
 ) -> Result<StreamAnswer, FetchError> {
+    let cooldowns = http.cooldowns();
+    refuse_while_cooling_down(cooldowns, &endpoint)?;
     let url = endpoint.url().to_owned();
-    let response = retry_once(http, &url, query, format, post_headers).await?;
+    let response = retry_once(http, &url, query, format, post_headers)
+        .await
+        .inspect_err(|err| note_refusal(cooldowns, &endpoint, err))?;
     let chunks = response.into_chunks()?;
     Ok(StreamAnswer { endpoint, chunks })
+}
+
+/// Fail without a request while `endpoint`'s service is cooling down.
+///
+/// The error is the same 429 the endpoint itself sent, hint included, so a
+/// caller handles both alike -- falling back to `WDQS`, or telling the user to
+/// wait -- and the endpoint is not asked again for an answer it already gave.
+fn refuse_while_cooling_down(
+    cooldowns: Option<&Cooldowns>,
+    endpoint: &Endpoint,
+) -> Result<(), FetchError> {
+    let service = endpoint.service();
+    cooldowns
+        .and_then(|c| c.remaining(service))
+        .map_or(Ok(()), |left| {
+            Err(FetchError::Http {
+                status: 429,
+                message: format!(
+                    "{} asked this client to slow down; not sending another query yet (retry in {}s)",
+                    service.name(),
+                    left.as_secs().max(1)
+                ),
+            })
+        })
+}
+
+fn note_refusal(cooldowns: Option<&Cooldowns>, endpoint: &Endpoint, err: &FetchError) {
+    if let Some(cooldowns) = cooldowns
+        && err.is_rate_limited()
+    {
+        cooldowns.note_refusal(endpoint.service(), err.retry_after());
+    }
 }
 
 /// Executes `query` against `QLever`, falling back to WDQS when `QLever` is unreachable.
@@ -177,6 +218,7 @@ async fn post_headers<H: Http>(
     if is_ok_status(status) {
         return Ok(response);
     }
+    let header_hint = response.retry_after();
 
     let raw_error = response.bytes().await.ok();
     let wdqs_timeout = raw_error
@@ -194,6 +236,12 @@ async fn post_headers<H: Http>(
             message,
         });
     }
+    let message = match header_hint {
+        Some(wait) if status == 429 && !message.to_ascii_lowercase().contains("retry in") => {
+            format!("{message} (retry in {}s)", wait.as_secs())
+        }
+        _ => message,
+    };
     Err(FetchError::Http { status, message })
 }
 
@@ -201,9 +249,18 @@ const fn is_ok_status(status: u16) -> bool {
     matches!(status, 200..300)
 }
 
+/// Whether a `QLever` 429 is a refusal of the client rather than a query that
+/// ran out of time.
+///
+/// `QLever` uses 429 for both. The per-client budget refusal reads "...have used
+/// up their budget of 600s of query time per 3600s ... Please retry in 46s";
+/// before "budget" was recognised it was reported as a query timeout, which
+/// neither falls back to `WDQS` nor waits, so a curation run failed outright.
 fn mentions_rate_limit(message: &str) -> bool {
     let lowered = message.to_ascii_lowercase();
-    lowered.contains("too many") || lowered.contains("rate limit")
+    ["too many", "rate limit", "budget", "retry in", "quota"]
+        .iter()
+        .any(|needle| lowered.contains(needle))
 }
 
 fn is_wdqs_timeout_body(status: u16, body: &[u8]) -> bool {

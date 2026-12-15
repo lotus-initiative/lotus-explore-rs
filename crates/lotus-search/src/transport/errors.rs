@@ -86,10 +86,49 @@ impl FetchError {
         matches!(self, Self::Truncated { .. })
     }
 
-    /// Returns `true` when the primary endpoint appears unreachable (network error or HTTP 502).
+    /// Returns `true` when the primary endpoint cannot answer us right now: a
+    /// network error, an HTTP 502, or a rate-limit refusal.
+    ///
+    /// A refusal is included because it is about the client, not the query:
+    /// `QLever` refusing a client that has spent its hourly query-time budget
+    /// says nothing about what `WDQS` would do with the same query, so falling
+    /// back is both the useful answer and the polite one. A query that ran out
+    /// of time is [`Self::TimedOut`] instead, and is not included.
     #[must_use]
     pub const fn is_endpoint_unavailable(&self) -> bool {
-        matches!(self, Self::Network(_) | Self::Http { status: 502, .. })
+        matches!(
+            self,
+            Self::Network(_)
+                | Self::Http {
+                    status: 502 | 429,
+                    ..
+                }
+        )
+    }
+
+    /// Returns `true` when the endpoint refused the request to slow us down.
+    ///
+    /// Only a 429 that was not a query timeout reaches [`Self::Http`]; the
+    /// timeouts become [`Self::TimedOut`] where the response is classified.
+    #[must_use]
+    pub const fn is_rate_limited(&self) -> bool {
+        matches!(self, Self::Http { status: 429, .. })
+    }
+
+    /// How long a rate-limited endpoint asked us to wait, if it said.
+    ///
+    /// Read from the "retry in 46s" that `QLever` writes in its message, or the
+    /// "(retry in 46s)" this crate appends from a `Retry-After` header.
+    #[must_use]
+    pub fn retry_after(&self) -> Option<std::time::Duration> {
+        let Self::Http {
+            status: 429,
+            message,
+        } = self
+        else {
+            return None;
+        };
+        parse_retry_in(message)
     }
 
     /// Returns `true` if the endpoint cancelled the query due to timeout.
@@ -156,8 +195,28 @@ impl From<ExportFormat> for ResponseFormat {
     }
 }
 
+/// The seconds in the first "retry in N" of `message`, case-insensitively.
+fn parse_retry_in(message: &str) -> Option<std::time::Duration> {
+    const NEEDLE: &str = "retry in ";
+    let lowered = message.to_ascii_lowercase();
+    let start = lowered.find(NEEDLE)? + NEEDLE.len();
+    let digits: String = lowered
+        .get(start..)?
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect();
+    digits
+        .parse::<u64>()
+        .ok()
+        .map(std::time::Duration::from_secs)
+}
+
 /// Returns `true` for 5xx status codes; excludes 429 because `QLever` uses 429 for query timeouts.
 #[must_use]
 pub const fn is_retryable_status(status: u16) -> bool {
     status >= 500
 }
+
+#[cfg(test)]
+#[path = "errors/tests.rs"]
+mod tests;

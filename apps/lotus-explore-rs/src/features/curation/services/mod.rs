@@ -61,8 +61,19 @@ where
 
     match result {
         Ok(response) => Ok(response),
+        // A rate-limited QLever counts as unavailable: it is about this client
+        // (QLever's per-client query-time budget), not the query, so WDQS -- the
+        // scholarly subgraph for reference lookups -- can still answer it.
+        // `lotus_search` keeps QLever in cooldown for as long as it asked, so
+        // the rest of the run goes straight to WDQS instead of being refused
+        // once per query.
         Err(error) if error.is_endpoint_unavailable() => {
-            log::warn!("event=curation_sparql phase=fallback reason=qlever_unavailable");
+            let reason = if error.is_rate_limited() {
+                "qlever_rate_limited"
+            } else {
+                "qlever_unavailable"
+            };
+            log::warn!("event=curation_sparql phase=fallback reason={reason}");
             let (endpoint, fallback_query) = wdqs_download_query(query);
             execute(&fallback_query, endpoint, format).await
         }

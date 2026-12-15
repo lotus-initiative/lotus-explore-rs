@@ -48,6 +48,14 @@ fn qlever_unavailability_includes_502_and_network_failures() {
         .is_endpoint_unavailable()
     );
     assert!(!FetchError::Empty.is_endpoint_unavailable());
+    assert!(
+        FetchError::Http {
+            status: 429,
+            message: "Too Many Requests".into()
+        }
+        .is_endpoint_unavailable(),
+        "a rate-limited QLever is skipped for WDQS"
+    );
 }
 
 #[test]
@@ -69,41 +77,43 @@ fn timeout_and_truncation_trigger_split_fallback_but_rate_limit_does_not() {
 }
 
 #[test]
-fn rate_limit_refusal_distinguishes_proxy_429_from_query_timeout() {
-    assert!(
-        is_rate_limit_refusal(&FetchError::TimedOut {
-            budget: Some("30s".into()),
-            message: "429 Too Many Requests".into(),
-        }),
-        "nginx 429 Too Many Requests must be retried in-place with backoff"
+fn only_a_short_rate_limit_hint_is_waited_out_in_place() {
+    let short = FetchError::Http {
+        status: 429,
+        message: "Too Many Requests (retry in 3s)".into(),
+    };
+    assert_eq!(
+        in_place_wait(&short),
+        Some(std::time::Duration::from_secs(3))
     );
-    assert!(
-        is_rate_limit_refusal(&FetchError::Http {
-            status: 429,
-            message: "Too Many Requests".into(),
-        }),
-        "HTTP 429 rate-limit refusal must be retried in-place with backoff"
+
+    let budget_spent = FetchError::Http {
+        status: 429,
+        message: "The query was rejected because the queries from auto-ab0a1bf4 have used up \
+                  their budget of 600s of query time per 3600s. Please retry in 757s"
+            .into(),
+    };
+    assert_eq!(
+        in_place_wait(&budget_spent),
+        None,
+        "a spent budget is not waited for: the search falls back to WDQS"
     );
-    assert!(
-        !is_rate_limit_refusal(&FetchError::TimedOut {
-            budget: Some("30s".into()),
-            message: "Operation timed out. Last operation: Sort on ?r".into(),
-        }),
-        "QLever 30s query timeout must never be retried as a rate limit"
-    );
-    assert!(
-        !is_rate_limit_refusal(&FetchError::TimedOut {
-            budget: None,
-            message: "Query exceeded its deadline.".into(),
-        }),
-        "WDQS v2 504 timeout must never be retried as a rate limit"
-    );
-    assert!(
-        !is_rate_limit_refusal(&FetchError::Http {
-            status: 500,
-            message: "Internal Server Error".into(),
-        }),
-        "non-429 status is not a rate-limit refusal"
+    assert!(budget_spent.is_endpoint_unavailable());
+
+    let no_hint = FetchError::Http {
+        status: 429,
+        message: "Too Many Requests".into(),
+    };
+    assert_eq!(in_place_wait(&no_hint), None);
+
+    let timeout = FetchError::TimedOut {
+        budget: Some("30s".into()),
+        message: "Operation timed out. Last operation: Sort on ?r (retry in 1s)".into(),
+    };
+    assert_eq!(
+        in_place_wait(&timeout),
+        None,
+        "a query that ran out of time is never retried as a rate limit"
     );
 }
 

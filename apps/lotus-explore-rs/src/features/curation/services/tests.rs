@@ -89,3 +89,45 @@ fn qlever_502_falls_back_by_query_kind() {
         assert_eq!(second.0, query);
     }
 }
+
+#[test]
+fn qlever_spent_budget_falls_back_by_query_kind() {
+    // The refusal from the deployed site on 15 December 2026: it used to be
+    // read as a query timeout, which fails the run instead of falling back.
+    let budget_spent = FetchError::Http {
+        status: 429,
+        message: "The query was rejected because the queries from auto-ab0a1bf4 have used up \
+                  their budget of 600s of query time per 3600s. Please retry in 46s"
+            .to_owned(),
+    };
+    for (query, expected_endpoint) in [
+        (
+            "SELECT ?item WHERE { ?item wdt:P235 \"XORQOFPOXJLPPB-CQYSPVIFSA-N\" }",
+            WDQS_WIKIDATA,
+        ),
+        (
+            "SELECT ?ref WHERE { ?ref wdt:P356 \"10.1/x\" }",
+            WDQS_SCHOLARLY,
+        ),
+    ] {
+        let (calls, result) = run_with_mock(query, Err(budget_spent.clone()));
+
+        assert!(result.is_ok(), "{query}: {result:?}");
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls.first().expect("QLever call").1, QLEVER_WIKIDATA);
+        assert_eq!(calls.get(1).expect("fallback call").1, expected_endpoint);
+    }
+}
+
+#[test]
+fn a_qlever_query_timeout_still_does_not_fall_back() {
+    let (calls, result) = run_with_mock(
+        "SELECT ?item WHERE { ?item wdt:P31 wd:Q16521 }",
+        Err(FetchError::TimedOut {
+            budget: Some("30s".to_owned()),
+            message: "Operation timed out".to_owned(),
+        }),
+    );
+    assert!(matches!(result, Err(FetchError::TimedOut { .. })));
+    assert_eq!(calls.len(), 1, "the same expensive query is not sent twice");
+}

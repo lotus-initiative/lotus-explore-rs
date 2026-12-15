@@ -3,7 +3,7 @@
 //! The public-API tests for `execute`, restored from `src/execute/tests.rs`.
 
 use lotus_search::testing::Scripted;
-use lotus_search::{Endpoint, FetchError, ResponseFormat, Service, execute};
+use lotus_search::{Endpoint, FetchError, ResponseFormat, Service, execute, execute_with_fallback};
 
 const QLEVER_WIKIDATA: &str = "https://qlever.dev/api/wikidata";
 const WDQS_WIKIDATA: &str = "https://query-next.wikidata.org/sparql";
@@ -153,7 +153,7 @@ fn a_reference_lookup_falls_back_to_the_scholarly_subgraph_and_not_the_main_endp
 }
 
 #[test]
-fn an_endpoint_unavailable_is_exactly_network_or_502() {
+fn an_endpoint_unavailable_is_exactly_network_502_or_a_rate_limit() {
     assert!(FetchError::Network("connection refused".into()).is_endpoint_unavailable());
     assert!(
         FetchError::Http {
@@ -162,12 +162,17 @@ fn an_endpoint_unavailable_is_exactly_network_or_502() {
         }
         .is_endpoint_unavailable()
     );
-
-    for not_unavailable in [
+    // A 429 that reaches `Http` is a refusal of the client (QLever's spent
+    // query-time budget, WDQS's rate limit); query timeouts are `TimedOut`.
+    assert!(
         FetchError::Http {
             status: 429,
-            message: "timeout".into(),
-        },
+            message: "Please retry in 46s".into()
+        }
+        .is_endpoint_unavailable()
+    );
+
+    for not_unavailable in [
         FetchError::Http {
             status: 400,
             message: "syntax error".into(),
@@ -374,5 +379,99 @@ async fn qlever_429_distinguishes_query_timeout_from_proxy_rate_limit() {
     assert!(
         matches!(result, Err(FetchError::TimedOut { .. })),
         "QLever 429 query timeout must remain FetchError::TimedOut: {result:?}"
+    );
+}
+
+const BUDGET_SPENT: &str = r#"{"exception":"The query was rejected because the queries from auto-ab0a1bf4 have used up their budget of 600s of query time per 3600s (see the runtime parameters `client-query-time-long-budget` and `client-query-time-long-window`). Please retry in 46s"}"#;
+
+/// The refusal the deployed curation page got on 15 December 2026. It used to
+/// be read as a query timeout, so the run failed instead of falling back.
+#[tokio::test]
+async fn a_spent_qlever_budget_is_a_rate_limit_not_a_timeout() {
+    let http = Scripted::new(vec![(429, BUDGET_SPENT)]);
+    let result = execute(
+        &http,
+        Endpoint::new(Service::Qlever),
+        "SELECT ?x WHERE { ?x ?p ?o }",
+        ResponseFormat::Csv,
+    )
+    .await;
+    assert!(
+        result.as_ref().is_err_and(FetchError::is_rate_limited),
+        "a refusal, not a timeout: {result:?}"
+    );
+    assert_eq!(
+        result.err().and_then(|err| err.retry_after()),
+        Some(std::time::Duration::from_secs(46))
+    );
+    assert_eq!(http.call_count(), 1, "a refusal is not retried at once");
+}
+
+#[tokio::test]
+async fn a_spent_qlever_budget_falls_back_to_wdqs_and_qlever_is_left_alone() {
+    static COOLDOWNS: lotus_search::Cooldowns = lotus_search::Cooldowns::new();
+    let http = Scripted::new(vec![(429, BUDGET_SPENT), (200, "x\n1\n"), (200, "x\n2\n")])
+        .with_cooldowns(&COOLDOWNS);
+    let query = "SELECT ?x WHERE { ?x wdt:P31 wd:Q11173 }";
+
+    let answer = execute_with_fallback(&http, query, ResponseFormat::Csv).await;
+    assert!(answer.is_ok(), "WDQS answers: {answer:?}");
+    let answer = execute_with_fallback(&http, query, ResponseFormat::Csv).await;
+    assert!(answer.is_ok(), "WDQS answers again: {answer:?}");
+
+    let endpoints = http.endpoints();
+    assert_eq!(
+        endpoints,
+        vec![
+            Service::Qlever.url().to_owned(),
+            Service::Wdqs.url().to_owned(),
+            Service::Wdqs.url().to_owned(),
+        ],
+        "the second query must not ask QLever again while it is cooling down"
+    );
+    assert!(COOLDOWNS.remaining(Service::Qlever).is_some());
+    assert!(COOLDOWNS.remaining(Service::Wdqs).is_none());
+}
+
+#[tokio::test]
+async fn a_reference_lookup_falls_back_to_the_scholarly_subgraph() {
+    static COOLDOWNS: lotus_search::Cooldowns = lotus_search::Cooldowns::new();
+    let http =
+        Scripted::new(vec![(429, BUDGET_SPENT), (200, "ref\n1\n")]).with_cooldowns(&COOLDOWNS);
+    let query = lotus_query::reference_by_doi_query("10.1000/xyz");
+
+    let answer = execute_with_fallback(&http, &query, ResponseFormat::Csv).await;
+    assert!(answer.is_ok(), "the scholarly subgraph answers: {answer:?}");
+
+    assert_eq!(
+        http.endpoints().last().map(String::as_str),
+        Some(Service::Scholarly.url())
+    );
+}
+
+#[tokio::test]
+async fn a_rate_limited_wdqs_is_not_asked_again_while_it_cools_down() {
+    static COOLDOWNS: lotus_search::Cooldowns = lotus_search::Cooldowns::new();
+    let http = Scripted::new(vec![(429, "Too Many Requests"), (200, "never sent")])
+        .with_cooldowns(&COOLDOWNS);
+    let query = "SELECT ?x WHERE { ?x ?p ?o }";
+
+    for _ in 0..3 {
+        let result = execute(
+            &http,
+            Endpoint::new(Service::Wdqs),
+            query,
+            ResponseFormat::Csv,
+        )
+        .await;
+        assert!(
+            result.as_ref().is_err_and(FetchError::is_rate_limited),
+            "refused, then cooling down: {result:?}"
+        );
+    }
+    assert_eq!(http.call_count(), 1, "only the first query reached WDQS");
+    assert!(
+        COOLDOWNS.remaining(Service::Scholarly).is_none(),
+        "the scholarly subgraph has its own limit"
     );
 }

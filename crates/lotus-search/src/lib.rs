@@ -26,10 +26,10 @@ pub use pipeline::{
     resolve_reference, resolve_structure, resolve_taxon, search, search_columnar,
 };
 pub use transport::{
-    Answer, BodyChunks, ChunkFuture, ChunkedBody, Endpoint, FetchError, Http, HttpResponse,
-    ResponseBody, ResponseFormat, Service, StreamAnswer, TruncationReason, execute,
-    execute_streaming, execute_streaming_with_fallback, execute_with_fallback, fetch_url,
-    is_retryable_status,
+    Answer, BodyChunks, ChunkFuture, ChunkedBody, Cooldowns, DEFAULT_COOLDOWN, Endpoint,
+    FetchError, Http, HttpResponse, MAX_COOLDOWN, ResponseBody, ResponseFormat, SHARED_COOLDOWNS,
+    Service, StreamAnswer, TruncationReason, execute, execute_streaming,
+    execute_streaming_with_fallback, execute_with_fallback, fetch_url, is_retryable_status,
 };
 
 #[cfg(feature = "reqwest")]

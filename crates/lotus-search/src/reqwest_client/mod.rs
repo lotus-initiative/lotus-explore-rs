@@ -62,6 +62,10 @@ impl ReqwestClient {
 impl Http for ReqwestClient {
     type Response = reqwest::Response;
 
+    fn cooldowns(&self) -> Option<&'static crate::Cooldowns> {
+        Some(&crate::SHARED_COOLDOWNS)
+    }
+
     async fn post(
         &self,
         endpoint: &str,
@@ -109,6 +113,19 @@ impl Http for ReqwestClient {
 impl HttpResponse for reqwest::Response {
     fn status(&self) -> u16 {
         self.status().as_u16()
+    }
+
+    fn retry_after(&self) -> Option<Duration> {
+        // Only the delta-seconds form; an HTTP date is rare here and the body's
+        // own hint, or the default cooldown, covers it.
+        self.headers()
+            .get(reqwest::header::RETRY_AFTER)?
+            .to_str()
+            .ok()?
+            .trim()
+            .parse::<u64>()
+            .ok()
+            .map(Duration::from_secs)
     }
 
     async fn bytes(self) -> Result<ResponseBody, FetchError> {

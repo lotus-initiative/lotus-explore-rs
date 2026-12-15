@@ -7,6 +7,7 @@ use std::pin::Pin;
 
 use bytes::Bytes;
 
+use super::cooldown::Cooldowns;
 use super::errors::FetchError;
 
 /// Unparsed HTTP response payload.
@@ -40,6 +41,14 @@ pub type ChunkedBody = Box<dyn BodyChunks>;
 pub trait HttpResponse {
     /// HTTP response status code.
     fn status(&self) -> u16;
+
+    /// The `Retry-After` header, when the server sent one as a number of seconds.
+    ///
+    /// In a browser this is only readable if the endpoint exposes the header to
+    /// scripts; the body's own hint is used otherwise.
+    fn retry_after(&self) -> Option<std::time::Duration> {
+        None
+    }
 
     /// Consumes the response and reads the full body as bytes.
     fn bytes(self) -> impl Future<Output = Result<ResponseBody, FetchError>>;
@@ -76,6 +85,15 @@ pub trait HttpResponse {
 pub trait Http: Clone + Send + Sync + 'static {
     /// Response handle yielded by this transport.
     type Response: HttpResponse;
+
+    /// Where this transport remembers which services asked it to slow down.
+    ///
+    /// `None` (the default) keeps no memory, which is what a test double wants
+    /// unless a test is about the cooldown itself; the real client shares one
+    /// process-wide set, see [`crate::SHARED_COOLDOWNS`].
+    fn cooldowns(&self) -> Option<&'static Cooldowns> {
+        None
+    }
 
     /// Sends a form-encoded POST request with an `Accept` header.
     fn post(
