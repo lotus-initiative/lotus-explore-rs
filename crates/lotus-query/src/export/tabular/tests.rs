@@ -75,7 +75,7 @@ fn a_json_row_carries_its_statement() {
     let mut out = String::new();
     write_json_row(&mut out, 0, &set, 0, &mut String::new());
     let statement = set.statement_text(0).unwrap_or_default();
-    assert!(!statement.is_empty());
+    assert_ne!(statement, "");
     assert!(
         out.ends_with(&format!(
             ",\"statement\":{{\"type\":\"literal\",\"value\":\"{statement}\"}}}}"
