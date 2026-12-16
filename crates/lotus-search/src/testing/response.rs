@@ -3,6 +3,7 @@
 //! Canned chunked HTTP response handle for scripted transport tests.
 
 use std::num::NonZeroUsize;
+use std::time::Duration;
 
 use bytes::Bytes;
 
@@ -13,6 +14,7 @@ use crate::{BodyChunks, ChunkFuture, ChunkedBody, FetchError, HttpResponse, Resp
 pub struct ScriptedResponse {
     status: u16,
     stream: ChunkCursor,
+    retry_after: Option<Duration>,
 }
 
 impl ScriptedResponse {
@@ -20,13 +22,23 @@ impl ScriptedResponse {
         Self {
             status,
             stream: ChunkCursor::new(body, chunk_size),
+            retry_after: None,
         }
+    }
+
+    pub(super) const fn with_retry_after(mut self, wait: Option<Duration>) -> Self {
+        self.retry_after = wait;
+        self
     }
 }
 
 impl HttpResponse for ScriptedResponse {
     fn status(&self) -> u16 {
         self.status
+    }
+
+    fn retry_after(&self) -> Option<Duration> {
+        self.retry_after
     }
 
     async fn bytes(self) -> Result<ResponseBody, FetchError> {

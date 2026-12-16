@@ -75,3 +75,15 @@ fn the_shared_set_is_persisted_and_a_plain_set_is_not() {
     assert!(SHARED.storage_prefix.is_some());
     assert!(Cooldowns::new().storage_prefix.is_none());
 }
+
+#[test]
+fn the_clock_reads_wall_time_in_milliseconds() {
+    // 2020-09-13, well before this code existed.
+    assert!(now_ms() > 1_600_000_000_000);
+    let wall = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
+        });
+    assert!(now_ms().abs_diff(wall) < 60_000);
+}

@@ -183,3 +183,44 @@ async fn a_body_that_goes_quiet_past_the_idle_deadline_fails() {
     assert!(outcome.is_err());
     server.abort();
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+const REFUSED_WITH_HINT: &[&str] =
+    &["HTTP/1.1 429 Too Many Requests\r\nRetry-After: 7\r\nContent-Length: 0\r\n\r\n"];
+
+#[cfg(not(target_arch = "wasm32"))]
+const REFUSED_WITHOUT_HINT: &[&str] =
+    &["HTTP/1.1 429 Too Many Requests\r\nContent-Length: 0\r\n\r\n"];
+
+#[cfg(not(target_arch = "wasm32"))]
+async fn retry_after_of(parts: &'static [&'static str]) -> Option<Duration> {
+    let (url, server) = serve_paced(parts, Duration::ZERO).await;
+    let client = idle_bounded_client(Duration::from_secs(5));
+    let response = client
+        .post(&url, "text/csv", "query=ASK%7B%7D".to_owned())
+        .await
+        .expect("a response");
+    assert_eq!(HttpResponse::status(&response), 429);
+    let hint = HttpResponse::retry_after(&response);
+    drop(response);
+    server.await.expect("server finished");
+    hint
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[tokio::test]
+async fn a_retry_after_header_in_seconds_is_read_and_its_absence_is_none() {
+    assert_eq!(
+        retry_after_of(REFUSED_WITH_HINT).await,
+        Some(Duration::from_secs(7))
+    );
+    assert_eq!(retry_after_of(REFUSED_WITHOUT_HINT).await, None);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn the_real_client_shares_the_process_wide_cooldowns() {
+    let client = idle_bounded_client(Duration::from_secs(5));
+    let shared: &'static crate::Cooldowns = &crate::SHARED_COOLDOWNS;
+    assert!(client.cooldowns().is_some_and(|c| std::ptr::eq(c, shared)));
+}
