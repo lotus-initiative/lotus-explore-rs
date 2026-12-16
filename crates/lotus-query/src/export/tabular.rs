@@ -108,9 +108,10 @@ const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
 
 pub(super) fn write_quoted_literal(out: &mut String, value: &str) {
     let bytes = value.as_bytes();
+    // `0xC2` leads every U+0080..=U+00BF char, the C1 controls among them.
     let needs_escape = bytes
         .iter()
-        .any(|&b| b < 0x20 || b == b'"' || b == b'\\' || b == 0x7F || b == 0xC2);
+        .any(|&b| matches!(b, 0x00..=0x1F | b'"' | b'\\' | 0x7F | 0xC2));
     if !needs_escape {
         out.push('"');
         out.push_str(value);
@@ -249,7 +250,8 @@ pub(super) fn write_json_row(
         let _ = write!(out, "\"{year}\"}}");
     }
     scratch.clear();
-    if set.write_statement(row, scratch) && !scratch.is_empty() {
+    // An empty statement is skipped by `emit_json_str` itself.
+    if set.write_statement(row, scratch) {
         emit_json_str(out, &mut emitted, "statement", Some(scratch.as_str()));
     }
     out.push('}');

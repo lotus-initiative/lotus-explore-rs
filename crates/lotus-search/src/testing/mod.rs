@@ -11,6 +11,7 @@ mod response;
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 pub use response::ScriptedResponse;
 
@@ -33,6 +34,7 @@ pub struct Scripted {
     raw: Arc<Mutex<Vec<String>>>,
     chunk_size: usize,
     cooldowns: Option<&'static crate::Cooldowns>,
+    retry_after: Option<Duration>,
 }
 
 impl Scripted {
@@ -60,6 +62,7 @@ impl Scripted {
             raw: Arc::new(Mutex::new(Vec::new())),
             chunk_size: size,
             cooldowns: None,
+            retry_after: None,
         }
     }
 
@@ -70,6 +73,13 @@ impl Scripted {
     #[must_use]
     pub const fn with_cooldowns(mut self, cooldowns: &'static crate::Cooldowns) -> Self {
         self.cooldowns = Some(cooldowns);
+        self
+    }
+
+    /// Sends a `Retry-After` header of `wait` with every reply.
+    #[must_use]
+    pub const fn with_retry_after(mut self, wait: Duration) -> Self {
+        self.retry_after = Some(wait);
         self
     }
 
@@ -146,11 +156,10 @@ impl Scripted {
         if reply.status == 0 {
             return Err(FetchError::Network("connection refused".into()));
         }
-        Ok(ScriptedResponse::new(
-            reply.status,
-            &reply.body,
-            self.chunk_size,
-        ))
+        Ok(
+            ScriptedResponse::new(reply.status, &reply.body, self.chunk_size)
+                .with_retry_after(self.retry_after),
+        )
     }
 }
 

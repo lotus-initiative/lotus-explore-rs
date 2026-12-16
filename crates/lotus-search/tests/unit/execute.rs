@@ -475,3 +475,60 @@ async fn a_rate_limited_wdqs_is_not_asked_again_while_it_cools_down() {
         "the scholarly subgraph has its own limit"
     );
 }
+
+async fn wdqs_error_with_retry_after(status: u16, body: &str) -> FetchError {
+    let http = Scripted::new(vec![(status, body), (status, body)])
+        .with_retry_after(std::time::Duration::from_secs(7));
+    match execute(
+        &http,
+        Endpoint::new(Service::Wdqs),
+        "SELECT ?x WHERE { ?x ?p ?o }",
+        ResponseFormat::Csv,
+    )
+    .await
+    {
+        Err(err) => err,
+        Ok(_) => FetchError::Empty,
+    }
+}
+
+/// A `Retry-After` header on a 429 whose body names no wait is carried into
+/// the message, so the cooldown and the user both see the server's hint.
+#[tokio::test]
+async fn a_retry_after_header_on_a_429_becomes_the_hint() {
+    let err = wdqs_error_with_retry_after(429, "Too Many Requests").await;
+    assert_eq!(
+        err,
+        FetchError::Http {
+            status: 429,
+            message: "Too Many Requests (retry in 7s)".into(),
+        }
+    );
+    assert_eq!(err.retry_after(), Some(std::time::Duration::from_secs(7)));
+}
+
+/// The body's own hint wins: the header is not appended a second time.
+#[tokio::test]
+async fn a_429_body_that_already_names_a_wait_keeps_its_own_hint() {
+    let err = wdqs_error_with_retry_after(429, "Please retry in 46s").await;
+    assert_eq!(
+        err,
+        FetchError::Http {
+            status: 429,
+            message: "Please retry in 46s".into(),
+        }
+    );
+}
+
+/// Only a 429 carries the header into the message; other errors are left as sent.
+#[tokio::test]
+async fn a_retry_after_header_on_another_status_is_not_a_hint() {
+    let err = wdqs_error_with_retry_after(400, "syntax error").await;
+    assert_eq!(
+        err,
+        FetchError::Http {
+            status: 400,
+            message: "syntax error".into(),
+        }
+    );
+}

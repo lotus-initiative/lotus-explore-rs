@@ -25,7 +25,10 @@ impl Corroborators {
                 }
             }
             Self::Two(first, second) => {
-                if *first != id && *second != id {
+                // One test rather than `!=` twice: with `&&` turned into `||` a
+                // repeated id would also move to `Many`, holding the same two ids,
+                // so that mutant could never be told apart from the real code.
+                if ![*first, *second].contains(&id) {
                     *self = Self::Many(HashSet::from([*first, *second, id]));
                 }
             }

@@ -57,3 +57,19 @@ fn edge_accum_tracks_occurrences_and_inline_corroborators_across_thresholds() {
         "transition to HashSet tracks 3+ distinct corroborators accurately"
     );
 }
+
+#[test]
+fn a_third_distinct_corroborator_straight_after_two_counts_as_three() {
+    let mut accum = EdgeAccum::default();
+    accum.record(Some(10));
+    accum.record(Some(20));
+    accum.record(Some(30));
+    assert_eq!(accum.weight(), 3);
+
+    let mut repeated = EdgeAccum::default();
+    repeated.record(Some(10));
+    repeated.record(Some(20));
+    repeated.record(Some(20));
+    repeated.record(Some(10));
+    assert_eq!(repeated.weight(), 2, "repeats of the first two add nothing");
+}

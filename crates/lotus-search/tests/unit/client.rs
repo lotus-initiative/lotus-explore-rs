@@ -153,3 +153,14 @@ async fn the_default_post_form_ignores_the_headers_it_is_given() {
         Err(error) => panic!("the default delegates to post, and post succeeds: {error:?}"),
     }
 }
+
+/// A transport that does not override `cooldowns` keeps no memory of refusals,
+/// and a response that does not override `retry_after` names no wait.
+///
+/// A third-party transport must not silently share a process-wide cooldown set
+/// it never asked for: one refusal would then hold back every request it sends.
+#[test]
+fn a_transport_keeps_no_cooldowns_and_names_no_wait_unless_it_overrides() {
+    assert!(Minimal.cooldowns().is_none());
+    assert_eq!(Opaque { body: Vec::new() }.retry_after(), None);
+}

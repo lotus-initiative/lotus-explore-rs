@@ -125,3 +125,7 @@ fn select_taxon_qid(wanted: &str, candidates: &[TaxonMatch]) -> Option<String> {
         .or_else(|| candidates.first())
         .map(|cand| cand.qid.clone())
 }
+
+#[cfg(test)]
+#[path = "taxon/tests.rs"]
+mod tests;
