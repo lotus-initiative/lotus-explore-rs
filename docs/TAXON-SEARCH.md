@@ -98,6 +98,10 @@ a slower way to learn the same thing.
 
 ### What each lookup costs, measured
 
+Hand-timed against QLever; the date, taxa and repeat count were not recorded
+(the figures predate the repository history, which begins 2026-12-16), so treat
+them as order-of-magnitude only.
+
 | Lookup                | Shape                               | Rows scanned | Time (QLever) |
 | --------------------- | ----------------------------------- | ------------ | ------------- |
 | scientific name       | `VALUES` + `wdt:P225`               | indexed      | ~0.3s         |
