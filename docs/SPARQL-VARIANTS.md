@@ -70,9 +70,11 @@ are not stable (see Step 1), so that agreement was never evidence. What the
 inlining actually buys is the server time: **4,860 ms against 9,716 ms**, on the
 compounds, which are stable.
 
-**This is the answer to the question: the inlined form returns the same distinct
-counts and runs in half the time.** 50% off the endpoint's compute, 32% off wall
-clock including result transfer.
+**This is the answer to the question, for one taxon on one day: on `Q21754`
+on 2026-10-04 (single hand-timed run per form), the inlined form returned the
+same distinct counts in half the server time.** 50% off the endpoint's compute,
+32% off wall clock including result transfer. Other taxa were not timed, and the
+figures will drift as the graph changes.
 
 The saving is far larger on the full query (4,856 ms) than on the bare `COUNT`
 (528 ms), which is the interesting part. Removing a join _early_ in a query that
