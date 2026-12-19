@@ -24,6 +24,10 @@ lotus-model = { workspace = true, features = ["diagnostics", "testing"] }
 # Only the export tests, which parse what the exporter wrote rather than
 # string-matching it: a string match would pass on output that is not valid JSON.
 serde_json = { workspace = true }
+# A SPARQL 1.1 grammar, so tests check that every query this crate builds and
+# rewrites parses, rather than that it contains the expected text. Test-only:
+# it adds nothing to the wasm bundle (see ADR 0004).
+spargebra = { version = "0.4.9", default-features = false }
 
 [lints]
 workspace = true
