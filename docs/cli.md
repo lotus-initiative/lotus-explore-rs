@@ -108,7 +108,8 @@ Any of the formula filters turns the formula section on by itself: typing
 ### Output
 
 `--format` takes `table`, `tsv`, `csv`, `json`, `jsonl`, `jsonld`, `ttl`
-(alias for the canonical "rdf" value, also spelled `turtle`), or `query`.
+(alias for the canonical "rdf" value, also spelled `turtle`), `candidates`, or
+`query`.
 
 Data goes to stdout and diagnostics to stderr, so redirection captures the data
 and nothing else:
@@ -125,6 +126,11 @@ lotus search --taxon Q21754 --format jsonl | jq -r .name
   when they contain the separator.
 - `json` is one object with the query, the rows, the counts and a `truncated`
   flag. `jsonl` is one row per line, for streaming.
+- `candidates` is a CSV for annotating mass spectra: one row per compound, with
+  how many taxa and references in the result report it, its monoisotopic mass
+  (`P2067`) and an `mz [M+H]+`, `mz [M+Na]+`, … column for each supported ion.
+  Search a taxon, get the m/z of everything it is reported to contain:
+  `lotus search --taxon Q21754 --format candidates > candidates.csv`.
 - `jsonld` is Bioschemas JSON-LD: a `Dataset` for the result set, the LOTUS
   source, and a `MolecularEntity` per compound. See
   [`lotus-jsonld`](../crates/lotus-jsonld).
