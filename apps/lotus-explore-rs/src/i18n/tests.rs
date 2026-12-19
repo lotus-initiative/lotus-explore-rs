@@ -296,6 +296,7 @@ const ALL_TEXT_KEYS: &[TextKey] = &[
     TextKey::NoResults,
     TextKey::DisplayCappedHint,
     TextKey::ResetSearchFilters,
+    TextKey::WholeGraphSearchWarning,
     TextKey::FilterColumn,
     TextKey::FilterTextPlaceholder,
     TextKey::FilterShowing,
@@ -532,6 +533,7 @@ const fn assert_exhaustive_text_key(key: TextKey) -> TextKey {
         | TextKey::NoResults
         | TextKey::DisplayCappedHint
         | TextKey::ResetSearchFilters
+        | TextKey::WholeGraphSearchWarning
         | TextKey::FilterColumn
         | TextKey::FilterTextPlaceholder
         | TextKey::FilterShowing

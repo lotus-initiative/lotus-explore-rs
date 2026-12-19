@@ -139,6 +139,9 @@ pub const fn fr_t(key: TextKey) -> &'static str {
         TextKey::YearTo => "À",
         TextKey::RunSearch => "Lancer la recherche",
         TextKey::ResetSearchFilters => "Réinitialiser les filtres",
+        TextKey::WholeGraphSearchWarning => {
+            "Rien ne restreint cette recherche : elle demande tout le graphe LOTUS, soit environ 670 000 lignes, plusieurs minutes et une grande part du temps de requête horaire que QLever accorde à chaque visiteur. Ajoutez un taxon ou un autre filtre, ou cliquez à nouveau sur Rechercher pour tout récupérer."
+        }
         TextKey::KetcherSummary => "Éditeur de structure (Ketcher)",
         TextKey::KetcherHintA => {
             "Besoin de dessiner une structure ou d'en trouver une ? Ouvrez l'onglet "

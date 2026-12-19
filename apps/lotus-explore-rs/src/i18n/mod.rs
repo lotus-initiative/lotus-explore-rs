@@ -245,6 +245,7 @@ pub enum TextKey {
     /// the rows already fetched, this one changes what will be asked for. Clearing the
     /// latter without saying so is a filter that appears not to work.
     ResetSearchFilters,
+    WholeGraphSearchWarning,
     // Column filters
     FilterColumn,
     FilterTextPlaceholder,

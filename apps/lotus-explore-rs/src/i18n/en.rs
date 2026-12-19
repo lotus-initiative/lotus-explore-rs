@@ -129,6 +129,9 @@ pub const fn en_t(key: TextKey) -> &'static str {
         TextKey::YearTo => "To",
         TextKey::RunSearch => "Run search",
         TextKey::ResetSearchFilters => "Reset filters",
+        TextKey::WholeGraphSearchWarning => {
+            "Nothing narrows this search, so it asks for the whole LOTUS graph: about 670,000 rows, several minutes, and a large share of the hourly query time QLever allows each visitor. Add a taxon or another filter, or press Search again to fetch everything."
+        }
         TextKey::KetcherSummary => "Structure editor (Ketcher)",
         TextKey::KetcherHintA => "Need to draw or look up a structure? Open the ",
         TextKey::KetcherHintB => " tab, then copy with ",
