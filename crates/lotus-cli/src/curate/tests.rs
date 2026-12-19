@@ -208,6 +208,7 @@ async fn an_input_with_no_usable_rows_fails_rather_than_reporting_nothing() {
     std::fs::write(&input, "name\tsmiles\ttaxon\tdoi\n").expect("the fixture is writable");
 
     let args = CurateArgs {
+        ledger: None,
         input: Some(input.display().to_string()),
         offline: true,
         quiet: true,
@@ -232,6 +233,7 @@ async fn an_input_with_no_usable_rows_fails_rather_than_reporting_nothing() {
 #[tokio::test]
 async fn a_missing_input_file_names_the_path_it_could_not_read() {
     let args = CurateArgs {
+        ledger: None,
         input: Some("lotus-nonexistent-input.tsv".to_string()),
         offline: true,
         quiet: true,
@@ -439,6 +441,7 @@ async fn curate_run_writes_output_file_atomically_in_nested_dir() {
         .expect("fixture writable");
 
     let args = CurateArgs {
+        ledger: None,
         input: Some(input.display().to_string()),
         offline: true,
         quiet: true,
@@ -472,6 +475,7 @@ async fn curate_run_with_err_respects_log_and_quiet_combinations() {
     ] {
         let output = dir.path().join(format!("out-{log:?}-{quiet}.txt"));
         let args = CurateArgs {
+            ledger: None,
             input: Some(input.display().to_string()),
             offline: true,
             quiet,
@@ -610,4 +614,50 @@ async fn a_compound_live_wikidata_already_has_is_not_created_again() {
     assert_eq!(result.wikidata_qid.as_deref(), Some("Q42001"));
     let joined = super::collect_report_statements(&[result]).join("\n");
     assert!(!joined.contains("CREATE"), "{joined}");
+}
+
+#[test]
+fn a_second_run_with_the_ledger_does_not_create_the_same_item() {
+    let input = CurationInputRow {
+        name: "Ethanol".into(),
+        smiles: "CCO".into(),
+        taxon: None,
+        doi: None,
+        status: None,
+    };
+    let converted = lotus_curation::ConvertedStructure {
+        inchikey: Some("LFQSCWFLJHTTHZ-UHFFFAOYSA-N".into()),
+        canonical_smiles: Some("CCO".into()),
+        ..lotus_curation::ConvertedStructure::default()
+    };
+    let report = || {
+        let row = lotus_curation::to_result_row(
+            &input,
+            &converted,
+            &lotus_curation::WikidataLookup::default(),
+        );
+        let statements = super::collect_report_statements(std::slice::from_ref(&row));
+        CuratedReport {
+            rows: vec![row],
+            statements,
+            citation: "",
+        }
+    };
+    let dir = tempfile::TempDir::new().expect("tempdir");
+    let path = dir.path().join("ledger.json");
+
+    let mut first = report();
+    let ledger = super::apply_ledger(&path, &mut first, false).expect("an absent ledger is empty");
+    assert!(first.statements.join("\n").contains("CREATE"));
+    std::fs::write(&path, ledger.to_json()).expect("the ledger is written");
+
+    let mut second = report();
+    super::apply_ledger(&path, &mut second, false).expect("the ledger reads back");
+    assert_eq!(second.rows[0].status, CurationStatus::PendingDependencies);
+    assert_eq!(second.statements, Vec::<String>::new());
+    assert!(
+        second.rows[0].note.contains("earlier batch"),
+        "{}",
+        second.rows[0].note
+    );
 }

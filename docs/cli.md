@@ -242,6 +242,17 @@ curation again later. If the live check cannot run (rate limit, network), the
 `CREATE` is kept and the row's note says to confirm the item is absent before
 submitting.
 
+Neither the index nor the search knows about a batch that was generated but
+not submitted yet. `--ledger FILE` remembers, per InChIKey, taxon name and DOI,
+which run first emitted a `CREATE`; a later run with the same file holds such a
+row back as `pending_dependencies` instead of creating the item twice. The file
+is JSON: delete an entry when its batch was discarded rather than submitted.
+An `--offline` run reads the ledger but does not record its drafts.
+
+```bash
+lotus curate findings.tsv --ledger curation-ledger.json
+```
+
 Because matching is on the InChIKey rather than the SMILES, a compound written
 `CCO` in one row and `OCC` in another is one compound, not two.
 

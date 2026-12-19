@@ -17,6 +17,7 @@
 mod error;
 mod input;
 mod knowledge;
+mod ledger;
 mod quickstatements;
 mod resolution;
 mod row;
@@ -31,6 +32,7 @@ pub use knowledge::{
     check_live, is_revised_row, items_in_search_answer, live_items, look_up, revised_row_statement,
     statement_search_url, to_result_row,
 };
+pub use ledger::{CreationLedger, creation_keys};
 pub use quickstatements::{
     QS_REF_INFERRED_FROM_SMILES, build_quickstatements_bundle, escape_quickstatements,
     merge_new_compound_creates, qs_canonical_smiles_statement, qs_inchi_statement,
