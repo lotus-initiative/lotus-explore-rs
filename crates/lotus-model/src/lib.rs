@@ -28,10 +28,10 @@ pub use store::{
 pub use text::{
     Formula, FormulaQuery, REFERENCE_INPUT_EXAMPLES, STRUCTURE_INPUT_EXAMPLES, StructureKind,
     classify_structure, could_be_a_compound_name, encode_hex_lower, escape_double_quoted, is_qid,
-    looks_like_a_compound_qid, looks_like_doi, looks_like_inchikey, looks_like_reference_qid,
-    names_a_compound, non_empty, normalize_doi, normalize_formula_subscripts, normalize_qid,
-    normalize_structure, parse_formula, percent_decode, percent_encode, push_hex_lower,
-    standardize_taxon_name, strip_doi_prefix,
+    looks_like_a_compound_qid, looks_like_doi, looks_like_inchikey, looks_like_inchikey_skeleton,
+    looks_like_reference_qid, names_a_compound, non_empty, normalize_doi,
+    normalize_formula_subscripts, normalize_qid, normalize_structure, parse_formula,
+    percent_decode, percent_encode, push_hex_lower, standardize_taxon_name, strip_doi_prefix,
 };
 
 /// HTTP base URI for Wikidata entities.

@@ -573,6 +573,28 @@ async fn an_inchikey_in_the_structure_box_is_looked_up_by_inchikey() {
     }
 }
 
+/// The first block of an `InChIKey` names a 2D structure: every stereoisomer of it.
+#[tokio::test]
+async fn an_inchikey_first_block_finds_every_stereoisomer() {
+    const STEREOISOMERS: &str = "compound_qid,compound_label,canonical_smiles,matched_by\n\
+         7,L-form,CC(N)C(=O)O,inchikey_skeleton\n\
+         8,D-form,CC(N)C(=O)O,inchikey_skeleton\n";
+    let http = Scripted::new(vec![(200, STEREOISOMERS)]);
+
+    let resolved = lotus_search::resolve_structure(&http, "QNAYBMKLOCPYGJ")
+        .await
+        .expect("a first block resolves");
+
+    assert_eq!(resolved.compounds, vec!["Q7".to_string(), "Q8".to_string()]);
+    let queries = http.queries();
+    assert_eq!(queries.len(), 1);
+    assert!(
+        queries[0].contains(r#"STRSTARTS(STR(?name), "QNAYBMKLOCPYGJ-")"#),
+        "the block is matched as a prefix ending at its hyphen, but sent: {}",
+        queries[0]
+    );
+}
+
 #[tokio::test]
 async fn a_similarity_search_on_a_resolved_compound_sends_its_smiles_to_sachem() {
     let http = Scripted::new(vec![(200, LOOKUP_CSV), (200, ROWS_CSV), (200, COUNTS_CSV)]);

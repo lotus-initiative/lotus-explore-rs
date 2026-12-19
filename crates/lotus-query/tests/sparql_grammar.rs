@@ -12,8 +12,9 @@
 
 use lotus_model::SearchCriteria;
 use lotus_query::{
-    compounds_by_taxon_query, counts_query, entity_dictionary_query, occurrences_query,
-    reference_by_doi_query, reference_dictionary_query, wdqs_fallback, with_filters,
+    compound_inchikey_query, compound_inchikey_skeleton_query, compounds_by_taxon_query,
+    counts_query, entity_dictionary_query, occurrences_query, reference_by_doi_query,
+    reference_dictionary_query, wdqs_fallback, with_filters,
 };
 
 fn assert_parses(label: &str, query: &str) {
@@ -42,6 +43,14 @@ fn queries() -> Vec<(&'static str, String)> {
         ("reference dictionary", reference_dictionary_query(&[1, 2])),
         ("entity dictionary", entity_dictionary_query(&[1, 2], &[3])),
         ("DOI lookup", reference_by_doi_query("10.1000/xyz")),
+        (
+            "InChIKey lookup",
+            compound_inchikey_query("BSYNRYMUTXBXSQ-UHFFFAOYSA-N"),
+        ),
+        (
+            "InChIKey skeleton lookup",
+            compound_inchikey_skeleton_query("BSYNRYMUTXBXSQ"),
+        ),
     ]
 }
 
