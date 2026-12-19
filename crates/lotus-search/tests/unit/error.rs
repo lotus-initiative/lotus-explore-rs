@@ -303,3 +303,44 @@ fn each_predicate_picks_out_its_own_variant_and_no_other() {
         ]
     );
 }
+
+#[test]
+fn only_a_short_rate_limit_hint_is_waited_out_in_place() {
+    use lotus_search::{FetchError, in_place_wait};
+    use std::time::Duration;
+
+    let short = FetchError::Http {
+        status: 429,
+        message: "Too Many Requests (retry in 3s)".into(),
+    };
+    assert_eq!(in_place_wait(&short), Some(Duration::from_secs(3)));
+
+    let budget_spent = FetchError::Http {
+        status: 429,
+        message: "The query was rejected because the queries from auto-ab0a1bf4 have used up \
+                  their budget of 600s of query time per 3600s. Please retry in 757s"
+            .into(),
+    };
+    assert_eq!(
+        in_place_wait(&budget_spent),
+        None,
+        "a spent budget is not waited for: the search falls back to WDQS"
+    );
+    assert!(budget_spent.is_endpoint_unavailable());
+
+    let no_hint = FetchError::Http {
+        status: 429,
+        message: "Too Many Requests".into(),
+    };
+    assert_eq!(in_place_wait(&no_hint), None);
+
+    let timeout = FetchError::TimedOut {
+        budget: Some("30s".into()),
+        message: "Operation timed out. Last operation: Sort on ?r (retry in 1s)".into(),
+    };
+    assert_eq!(
+        in_place_wait(&timeout),
+        None,
+        "a query that ran out of time is never retried as a rate limit"
+    );
+}

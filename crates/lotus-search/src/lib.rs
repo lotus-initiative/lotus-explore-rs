@@ -19,11 +19,13 @@ mod pipeline;
 mod transport;
 
 pub use pipeline::{
-    ColumnarSearchResult, ResolvedInputs, SearchError, SearchRequest, SearchResult, StreamProgress,
-    StructureResolution, TaxonNote, TaxonResolution, build_base_query, build_execution_query,
-    build_execution_query_with, columnar_from_chunks, columnar_from_chunks_reporting, counts,
-    enrich_columnar_reader, feed_chunks_reporting, inputs_require_lookup, resolve_inputs,
-    resolve_reference, resolve_structure, resolve_taxon, search, search_columnar,
+    ColumnarSearchResult, MAX_IN_PLACE_WAIT, ResolvedInputs, SearchError, SearchRequest,
+    SearchResult, SplitHooks, StreamProgress, StreamedColumnar, StructureResolution, TaxonNote,
+    TaxonResolution, build_base_query, build_execution_query, build_execution_query_with,
+    columnar_from_chunks, columnar_from_chunks_reporting, counts, enrich_columnar_reader,
+    fallback_target, feed_chunks_reporting, in_place_wait, inputs_require_lookup, resolve_inputs,
+    resolve_reference, resolve_structure, resolve_taxon, retry_rate_limited_in_place, search,
+    search_columnar, stream_columnar,
 };
 pub use transport::{
     Answer, BodyChunks, ChunkFuture, ChunkedBody, Cooldowns, DEFAULT_COOLDOWN, Endpoint,
