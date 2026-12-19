@@ -461,3 +461,35 @@ fn strip_stereo_marks_removes_cxsmiles_extension_and_stereo() {
     assert_eq!(strip_stereo_marks("C[C@H](O)C"), "CC(O)C");
     assert_eq!(strip_stereo_marks("|raw|"), "|raw|");
 }
+
+#[test]
+fn a_charged_or_deprotonated_species_gets_its_own_formula() {
+    // Choline: a permanent cation.
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/C5H14NO/c1-6(2,3)4-5-7/h7H,4-5H2,1-3H3/q+1")
+            .as_deref(),
+        Some("C5H14NO⁺")
+    );
+    // Acetylsalicylate: the neutral layer minus one proton.
+    assert_eq!(
+        extract_formula_from_inchi(
+            "InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)/p-1"
+        )
+        .as_deref(),
+        Some("C9H7O4⁻")
+    );
+    // Ammonium: protonated, no carbon, so hydrogen sorts alphabetically.
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/H3N/h1H3/p+1").as_deref(),
+        Some("H4N⁺")
+    );
+    // A dication keeps its digit in superscript through the P274 rewrite.
+    let formula = extract_formula_from_inchi("InChI=1S/C10H16N2/c1/q+2").expect("parses");
+    assert_eq!(normalize_formula_for_wikidata(&formula), "C₁₀H₁₆N₂²⁺");
+    // A salt is left as its layer.
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/C2H4O2.Na/c1-2(3)4;/h1H3,(H,3,4);/q;+1/p-1")
+            .as_deref(),
+        Some("C2H4O2.Na")
+    );
+}
