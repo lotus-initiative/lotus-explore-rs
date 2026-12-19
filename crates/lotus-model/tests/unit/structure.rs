@@ -344,6 +344,9 @@ fn the_first_block_of_an_inchikey_names_a_two_d_structure() {
         "bsynrymutxbxsq",
         "BSYNRYMUTXBXS1",
     ] {
-        assert!(!looks_like_inchikey_skeleton(not_a_block), "{not_a_block:?}");
+        assert!(
+            !looks_like_inchikey_skeleton(not_a_block),
+            "{not_a_block:?}"
+        );
     }
 }
