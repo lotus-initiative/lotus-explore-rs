@@ -217,9 +217,12 @@ const fn utf8_width(lead: u8) -> usize {
 /// and the scholarly endpoint holds nothing else. A reference can be either: an
 /// article, or a book, a database, a thesis. Each property is therefore asked of
 /// the main graph locally and of the scholarly graph by federation, and the two
-/// are merged with `COALESCE`. Asking only the scholarly graph, as this used to,
-/// dropped the title, DOI and date of every reference that is not an article,
-/// and with them every row a year filter had to keep.
+/// are merged with `COALESCE`.
+///
+/// The federation is itself `OPTIONAL`. `WDQS` joins a bare `SERVICE` as an
+/// inner join, so a reference the scholarly graph does not hold lost its whole
+/// row, not just its metadata (checked live, 2026-12-19: a book in `VALUES ?r`
+/// came back only once the `SERVICE` was wrapped).
 fn federated_reference_metadata(
     subject: &str,
     indent: &str,
@@ -232,14 +235,14 @@ fn federated_reference_metadata(
             "OPTIONAL {{ {subject} wdt:{property} ?_{var}_main . }}\n{indent}"
         );
     }
-    let _ = writeln!(out, "SERVICE <{WDQS_SCHOLARLY}> {{");
+    let _ = writeln!(out, "OPTIONAL {{ SERVICE <{WDQS_SCHOLARLY}> {{");
     for (property, var) in properties {
         let _ = writeln!(
             out,
             "{indent}  OPTIONAL {{ {subject} wdt:{property} ?_{var}_sch . }}"
         );
     }
-    let _ = write!(out, "{indent}}}");
+    let _ = write!(out, "{indent}}} }}");
     for (_, var) in properties {
         let _ = write!(
             out,

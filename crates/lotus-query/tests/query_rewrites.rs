@@ -283,7 +283,8 @@ fn wdqs_fallback_federates_year_rebind_in_counts_and_occurrences_queries() {
         // year FILTER that follows still drops a reference with none.
         for needle in [
             "OPTIONAL { ?_year_ref wdt:P577 ?_ref_date_main . }".to_owned(),
-            format!("SERVICE <{}> {{", lotus_model::WDQS_SCHOLARLY),
+            // Optional itself: a bare SERVICE is an inner join on WDQS.
+            format!("OPTIONAL {{ SERVICE <{}> {{", lotus_model::WDQS_SCHOLARLY),
             "OPTIONAL { ?_year_ref wdt:P577 ?_ref_date_sch . }".to_owned(),
             "BIND(COALESCE(?_ref_date_main, ?_ref_date_sch) AS ?ref_date)".to_owned(),
         ] {
