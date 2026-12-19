@@ -5,11 +5,11 @@
 use super::SECONDARY_BUTTON_CLASS;
 use crate::components::copy_button::CopyButton;
 use crate::components::ui::{button::Button, section_heading::SectionHeading};
-use crate::features::curation::services::quickstatements::build_qs_dev_link;
+use crate::features::curation::services::quickstatements::build_qs_link;
 use crate::i18n::{
-    Locale, button_second_pass, curation_qs_dev_label, curation_qs_dev_main_hint,
-    curation_qs_dev_prereq_hint, heading_quickstatements, heading_quickstatements_dependencies,
-    msg_delay_advice, msg_two_step_hint,
+    Locale, button_second_pass, curation_qs_label, curation_qs_main_hint, curation_qs_prereq_hint,
+    heading_quickstatements, heading_quickstatements_dependencies, msg_delay_advice,
+    msg_two_step_hint,
 };
 use dioxus::prelude::*;
 use lotus_curation::QuickStatementsBundle;
@@ -29,8 +29,8 @@ pub fn QuickStatementsCard(
         return rsx! {};
     }
 
-    let qs_dependency_link = build_qs_dev_link(&qs_ref.dependencies);
-    let qs_main_link = build_qs_dev_link(&qs_ref.main);
+    let qs_dependency_link = build_qs_link(&qs_ref.dependencies);
+    let qs_main_link = build_qs_link(&qs_ref.main);
 
     rsx! {
         div { class: "flex flex-col gap-4 rounded-xl",
@@ -43,9 +43,9 @@ pub fn QuickStatementsCard(
                         target: "_blank",
                         rel: "noopener noreferrer",
                         class: "inline-flex min-h-[44px] items-center font-medium text-accent underline",
-                        "{curation_qs_dev_label(locale)}"
+                        "{curation_qs_label(locale)}"
                     }
-                    " - {curation_qs_dev_prereq_hint(locale)}"
+                    " - {curation_qs_prereq_hint(locale)}"
                 }
                 div { class: "flex flex-wrap items-center justify-between gap-2.5",
                     SectionHeading { text: heading_quickstatements_dependencies(locale).to_string() }
@@ -78,9 +78,9 @@ pub fn QuickStatementsCard(
                         target: "_blank",
                         rel: "noopener noreferrer",
                         class: "inline-flex min-h-[44px] items-center font-medium text-accent underline",
-                        "{curation_qs_dev_label(locale)}"
+                        "{curation_qs_label(locale)}"
                     }
-                    " - {curation_qs_dev_main_hint(locale)}"
+                    " - {curation_qs_main_hint(locale)}"
                 }
                 div { class: "flex flex-wrap items-center justify-between gap-2.5",
                     SectionHeading { text: heading_quickstatements(locale).to_string() }
