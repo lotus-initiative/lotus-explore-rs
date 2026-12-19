@@ -16,12 +16,27 @@ use super::shared::{
 };
 use super::taxon::{Nomenclature, taxon_closure_pattern};
 
-fn sachem_service_clause(
-    structure: &str,
-    search: SmilesSearchType,
-    threshold: f64,
-    score_var: &str,
-) -> String {
+/// The matching rules of a substructure search, stated in full so a SMILES and
+/// a molfile are matched by the same rules.
+///
+/// These are IDSM's own defaults for `sachem:substructureSearch` (charges as
+/// typed or any, isotopes, radicals, stereo and tautomers ignored), except two:
+/// aromaticity is detected only when the input carries none, so a molfile's own
+/// aromatic bonds are kept, and the per-molecule matching work is capped so one
+/// pathological candidate cannot hold the search to the endpoint's time limit.
+const SUBSTRUCTURE_OPTIONS: &str = concat!(
+    "        sachem:searchMode sachem:substructureSearch;\n",
+    "        sachem:chargeMode sachem:defaultChargeAsAny;\n",
+    "        sachem:isotopeMode sachem:ignoreIsotopes;\n",
+    "        sachem:aromaticityMode sachem:aromaticityDetectIfMissing;\n",
+    "        sachem:stereoMode sachem:ignoreStereo;\n",
+    "        sachem:tautomerMode sachem:ignoreTautomers;\n",
+    "        sachem:radicalMode sachem:ignoreSpinMultiplicity;\n",
+    "        sachem:topn \"-1\"^^xsd:integer;\n",
+    "        sachem:internalMatchingLimit \"1000000\"^^xsd:integer\n",
+);
+
+fn sachem_service_clause(structure: &str, search: SmilesSearchType, threshold: f64) -> String {
     let literal = escape_structure_literal(structure);
     let multiline = literal.starts_with("'''");
     match search {
@@ -36,36 +51,32 @@ fn sachem_service_clause(
             ),
             literal = literal,
         ),
+        // A molfile goes to the scored procedure, a SMILES to the plain one;
+        // both get the same matching rules.
         SmilesSearchType::Substructure if multiline => format!(
             concat!(
                 "SERVICE idsm:wikidata {{\n",
-                "    [ sachem:compound ?c; sachem:score {score_var} ]\n",
+                "    [ sachem:compound ?c; sachem:score ?_sachem_score ]\n",
                 "      sachem:scoredSubstructureSearch [\n",
                 "        sachem:query {literal};\n",
-                "        sachem:searchMode sachem:substructureSearch;\n",
-                "        sachem:chargeMode sachem:defaultChargeAsAny;\n",
-                "        sachem:isotopeMode sachem:ignoreIsotopes;\n",
-                "        sachem:aromaticityMode sachem:aromaticityDetectIfMissing;\n",
-                "        sachem:stereoMode sachem:ignoreStereo;\n",
-                "        sachem:tautomerMode sachem:ignoreTautomers;\n",
-                "        sachem:radicalMode sachem:ignoreSpinMultiplicity;\n",
-                "        sachem:topn \"-1\"^^xsd:integer;\n",
-                "        sachem:internalMatchingLimit \"1000000\"^^xsd:integer\n",
+                "{options}",
                 "      ].\n",
                 "  }}",
             ),
-            score_var = score_var,
             literal = literal,
+            options = SUBSTRUCTURE_OPTIONS,
         ),
         SmilesSearchType::Substructure => format!(
             concat!(
                 "SERVICE idsm:wikidata {{\n",
                 "    ?c sachem:substructureSearch [\n",
-                "      sachem:query {literal}\n",
-                "    ].\n",
+                "        sachem:query {literal};\n",
+                "{options}",
+                "      ].\n",
                 "  }}",
             ),
             literal = literal,
+            options = SUBSTRUCTURE_OPTIONS,
         ),
         SmilesSearchType::Similarity => {
             let cutoff = if is_valid_structure_threshold(threshold) {
@@ -115,18 +126,28 @@ pub fn structure_search_query_with(
     taxon_qid: Option<&str>,
     nomenclature: &Nomenclature,
 ) -> String {
-    let outer_svc = sachem_service_clause(structure, search, threshold, "?_sachem_score");
-    let occ_svc = sachem_service_clause(structure, search, threshold, "?_sachem_score_occ");
+    // The service is called once, in a sub-select every other pattern joins
+    // against: the structure service is the slow part of the query.
+    let hits = format!(
+        concat!(
+            "{{\n",
+            "    SELECT DISTINCT ?c\n",
+            "    WHERE {{\n",
+            "      {svc}\n",
+            "    }}\n",
+            "  }}",
+        ),
+        svc = sachem_service_clause(structure, search, threshold),
+    );
 
     let body = taxon_qid.map_or_else(
         || {
             format!(
                 concat!(
-                    "\n  {outer_svc}\n\n",
+                    "\n  {hits}\n\n",
                     "  ?c wdt:P235 ?compound_inchikey .\n\n",
                     "  OPTIONAL {{\n",
                     "    ?c p:P703 ?statement_id .\n",
-                    "    {occ_svc}\n",
                     "    ?statement_id ps:P703 ?t ;\n",
                     "                  wikibase:rank ?_stmt_rank ;\n",
                     "                  prov:wasDerivedFrom ?ref_node .\n",
@@ -137,8 +158,7 @@ pub fn structure_search_query_with(
                     "  {ref_meta}\n",
                     "  {props}\n",
                 ),
-                outer_svc = outer_svc,
-                occ_svc = occ_svc,
+                hits = hits,
                 ref_meta = REF_METADATA_BLOCK,
                 props = COMPOUND_PROPS_BLOCK,
             )
@@ -162,12 +182,7 @@ pub fn structure_search_query_with(
             };
             format!(
                 concat!(
-                    "\n  {{\n",
-                    "    SELECT DISTINCT ?c\n",
-                    "    WHERE {{\n",
-                    "      {outer_svc}\n",
-                    "    }}\n",
-                    "  }}\n\n",
+                    "\n  {hits}\n\n",
                     "  ?c wdt:P235 ?compound_inchikey .\n",
                     "  ?c p:P703 ?statement_id .\n",
                     "  ?statement_id ps:P703 ?t ;\n",
@@ -179,7 +194,7 @@ pub fn structure_search_query_with(
                     "  {ref_meta}\n",
                     "  {props}\n",
                 ),
-                outer_svc = outer_svc,
+                hits = hits,
                 taxon_sub = taxon_sub,
                 ref_meta = REF_METADATA_BLOCK,
                 props = COMPOUND_PROPS_BLOCK,
