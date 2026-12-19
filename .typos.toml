@@ -5,6 +5,9 @@ extend-exclude = [
   "target/",
   "**/public/assets/",
   "**/i18n/**",
+  # NPClassifier's ontology, vendored verbatim: its names must match what the
+  # classifier writes, typos included ("acid-tpye").
+  "crates/lotus-export/data/npclassifier-hierarchy.tsv",
 ]
 
 [default]
