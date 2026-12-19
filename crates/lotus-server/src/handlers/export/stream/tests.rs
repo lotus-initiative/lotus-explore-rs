@@ -294,6 +294,72 @@ impl lotus_search::Http for HangingHttp {
     }
 }
 
+/// An upstream that never stops and never stalls: one row every `every`.
+struct DrippingUpstream {
+    every: std::time::Duration,
+    sent_header: bool,
+}
+
+impl HttpResponse for DrippingUpstream {
+    fn status(&self) -> u16 {
+        200
+    }
+
+    async fn bytes(self) -> Result<ResponseBody, FetchError> {
+        Ok(ResponseBody::new())
+    }
+
+    async fn text(self) -> Result<String, FetchError> {
+        Ok(String::new())
+    }
+
+    async fn chunk(&mut self) -> Result<Option<ResponseBody>, FetchError> {
+        tokio::time::sleep(self.every).await;
+        let piece: &[u8] = if self.sent_header {
+            b"Q1,Q2\n"
+        } else {
+            self.sent_header = true;
+            b"compound,taxon\n"
+        };
+        Ok(Some(ResponseBody::from(piece.to_vec())))
+    }
+}
+
+#[tokio::test]
+async fn an_export_that_never_finishes_ends_in_an_error_at_its_deadline() {
+    let (tx, mut rx) = tokio::sync::mpsc::channel(1024);
+    let pump = pump_export_with_limit(
+        DrippingUpstream {
+            every: std::time::Duration::from_millis(5),
+            sent_header: false,
+        },
+        tx,
+        ExportFormat::Csv,
+        false,
+        // Each chunk arrives well inside this, so only the deadline can stop it.
+        std::time::Duration::from_secs(5),
+        std::time::Duration::from_millis(150),
+        MAX_BUFFERED_EXPORT_BYTES,
+    );
+    let drain = async {
+        let mut items = Vec::new();
+        while let Some(item) = rx.recv().await {
+            items.push(item);
+        }
+        items
+    };
+    let ((), items) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(pump, drain)
+    })
+    .await
+    .expect("the deadline, not this guard, must end the export");
+    assert!(
+        items.last().is_some_and(Result::is_err),
+        "a stream cut off by the deadline must end in an error, got {} items",
+        items.len()
+    );
+}
+
 struct SlowChunkUpstream {
     delay: std::time::Duration,
 }
@@ -715,6 +781,7 @@ async fn buffered_export_aborts_when_raw_csv_exceeds_limit() {
         ExportFormat::Json,
         false,
         std::time::Duration::from_secs(5),
+        std::time::Duration::from_secs(60),
         32,
     );
     let drain = async {

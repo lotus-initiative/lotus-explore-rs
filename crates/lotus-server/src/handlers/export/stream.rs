@@ -29,6 +29,14 @@ use crate::{
 // 64 MiB expressed directly in bytes so constant arithmetic cannot drift under mutation tests.
 const MAX_BUFFERED_EXPORT_BYTES: usize = 67_108_864;
 
+/// The longest one export may stream for, start to end.
+///
+/// The per-chunk timeout only catches an upstream that stops; one that drips a
+/// byte every few seconds would otherwise hold a connection, an upstream permit
+/// and a share of `QLever`'s per-client budget for as long as it liked. The
+/// whole graph as CSV takes well under this on a working connection.
+const MAX_EXPORT_DURATION: std::time::Duration = std::time::Duration::from_secs(600);
+
 /// Stream a cached query export in CSV, JSON, or RDF/Turtle (`GET /v1/export-file/{cache_key}/{format}`).
 ///
 /// # Errors
@@ -267,6 +275,7 @@ async fn pump_export<H>(
         format,
         compress,
         chunk_timeout,
+        MAX_EXPORT_DURATION,
         MAX_BUFFERED_EXPORT_BYTES,
     )
     .await;
@@ -278,6 +287,7 @@ async fn pump_export_with_limit<H>(
     format: ExportFormat,
     compress: bool,
     chunk_timeout: std::time::Duration,
+    max_duration: std::time::Duration,
     max_buffered_bytes: usize,
 ) where
     H: lotus_search::HttpResponse + Send + 'static,
@@ -292,12 +302,23 @@ async fn pump_export_with_limit<H>(
     // apparently complete file. The last window of bytes is held back and
     // checked before it is released.
     let mut held_tail: Vec<u8> = Vec::new();
+    let deadline = tokio::time::sleep(max_duration);
+    tokio::pin!(deadline);
 
     loop {
         tokio::select! {
             biased;
             () = tx.closed() => {
                 aborted = true;
+                break;
+            }
+            () = &mut deadline => {
+                log_pump_warn(
+                    format,
+                    "export_deadline_exceeded",
+                    &format!("export ran past {}s", max_duration.as_secs()),
+                );
+                failed = true;
                 break;
             }
             chunk = timeout(chunk_timeout, response.chunk()) => match chunk {
@@ -365,28 +386,38 @@ async fn pump_export_with_limit<H>(
     }
 
     if let (false, Some(reader)) = (failed, reader) {
-        match reader.finish() {
-            Ok(set) => {
-                let mut exporter = RowExporter::new(format, &set);
-                while let Some(chunk) = exporter.next_chunk() {
-                    match push_and_handle(&tx, &mut encoder, chunk.as_bytes(), format).await {
-                        PumpOutcome::Continue => {}
-                        PumpOutcome::Aborted => return,
-                        PumpOutcome::Failed => {
-                            failed = true;
-                            break;
-                        }
-                    }
-                }
-            }
-            Err(e) => {
-                log_pump_warn(format, "parse_failed", &e);
-                failed = true;
-            }
+        match emit_buffered(reader, &tx, &mut encoder, format).await {
+            PumpOutcome::Continue => {}
+            PumpOutcome::Aborted => return,
+            PumpOutcome::Failed => failed = true,
         }
     }
 
     finish_pump(&tx, encoder, format, failed).await;
+}
+
+/// Render a buffered (JSON or Turtle) export from the rows read, and send it.
+async fn emit_buffered(
+    reader: CsvColumnarReader,
+    tx: &tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+    encoder: &mut Option<GzEncoder<Vec<u8>>>,
+    format: ExportFormat,
+) -> PumpOutcome {
+    let set = match reader.finish() {
+        Ok(set) => set,
+        Err(e) => {
+            log_pump_warn(format, "parse_failed", &e);
+            return PumpOutcome::Failed;
+        }
+    };
+    let mut exporter = RowExporter::new(format, &set);
+    while let Some(chunk) = exporter.next_chunk() {
+        match push_and_handle(tx, encoder, chunk.as_bytes(), format).await {
+            PumpOutcome::Continue => {}
+            other => return other,
+        }
+    }
+    PumpOutcome::Continue
 }
 
 /// Forwards `chunk` of an unparsed CSV export, holding back the last
