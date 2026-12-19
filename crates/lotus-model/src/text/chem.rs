@@ -151,9 +151,10 @@ pub fn could_be_a_compound_name(text: &str) -> bool {
     true
 }
 
-/// Checks whether `text` (after trimming) is the first block of an `InChIKey`
-/// alone: 14 uppercase ASCII letters, the hash of the 2D skeleton that every
-/// stereoisomer and isotopologue of a molecule shares.
+/// Checks whether `text` (after trimming) is the first block of an `InChIKey` alone.
+///
+/// That is 14 uppercase ASCII letters, the hash of the 2D skeleton that every
+/// stereoisomer, isotopologue and protonation state of a molecule shares.
 #[must_use]
 pub fn looks_like_inchikey_skeleton(text: &str) -> bool {
     let trimmed = text.trim();

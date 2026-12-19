@@ -85,7 +85,8 @@ pub struct DatasetStats {
 }
 
 /// The first block of an `InChIKey`: the hash of its connectivity, which is the
-/// same for every stereoisomer and isotopologue of one 2D structure.
+/// same for every stereoisomer, isotopologue and protonation state of one 2D
+/// structure.
 #[must_use]
 pub fn inchikey_skeleton(inchikey: &str) -> Option<&str> {
     let block = inchikey.trim().split('-').next()?;

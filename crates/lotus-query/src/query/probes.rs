@@ -145,8 +145,11 @@ pub fn compound_inchikey_query(inchikey: &str) -> String {
     )
 }
 
-/// Builds a lookup of every compound whose `InChIKey` starts with `skeleton`,
-/// the first block: all stereoisomers and isotopologues of one 2D structure.
+/// Builds a lookup of every compound whose `InChIKey` starts with `skeleton`.
+///
+/// `skeleton` is the first block of an `InChIKey`, so the lookup returns every
+/// stereoisomer, isotopologue and protonation state of one 2D structure. For
+/// aspirin that is the acid, its anion, and its deuterated and ¹³C-labelled forms.
 ///
 /// The match keeps the trailing `-`, so a block can only match a first block.
 #[must_use]

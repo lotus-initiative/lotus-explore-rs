@@ -98,8 +98,10 @@ equality on a value that is unique in practice, against a name lookup's `VALUES`
 over sixteen language tags and casing variants plus a fallback query behind it.
 
 The first block of an `InChIKey` hashes the 2D skeleton alone, so it is shared
-by every stereoisomer and isotopologue of one molecule. Typed on its own it
-finds all of them in one query, a prefix match that keeps the trailing hyphen so
+by every stereoisomer, isotopologue and protonation state of one molecule.
+Typed on its own it finds all of them in one query (for aspirin's
+`BSYNRYMUTXBXSQ` on WDQS, 2026-12-19: the acid, acetylsalicylate, and three
+labelled forms, in 1.9 s), a prefix match that keeps the trailing hyphen so
 it can only match a first block. It is the "same 2D structure" search that an
 exact search on a full key or a stereo SMILES deliberately is not.
 
