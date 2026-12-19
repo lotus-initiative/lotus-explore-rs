@@ -354,12 +354,17 @@ table currently being fetched. The count is not a percentage of rows or an
 estimate of time remaining. Redirected output stays quiet until the final
 summary.
 
-The two files are:
+The files are:
 
 | File | Contents |
 | ---- | -------- |
 | `frozen.csv` | One row per compound–taxon–reference association |
 | `frozen_metadata.csv` | Export metadata: version, generated timestamp, source endpoint, row counts |
+| `frozen.manifest.json` | Provenance for citing the export: when, which endpoint, the tool version, the SHA-256 of each query, the counts, and the SHA-256 of each file |
+| `frozen.SHA256SUMS` | Checksums of the three files above; `sha256sum -c frozen.SHA256SUMS` verifies them |
+
+The rows are what the endpoint's index held when the export ran, and the index
+trails Wikidata; the manifest records the time so a citation can say so.
 
 Memory: the four SPARQL entity tables (`compound_taxon_reference`, `compounds`,
 `taxa`, `references`) are fetched and indexed in memory during the join, while
