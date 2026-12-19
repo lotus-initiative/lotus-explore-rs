@@ -136,6 +136,12 @@ lotus search --taxon Q21754 --format jsonl | jq -r .name
   `statement prov:wasDerivedFrom reference-node`, `reference-node pr:P248
 publication` -- so a consumer that parses an endpoint export parses this one.
   A triple whose value is absent is omitted rather than emitted as `[]`.
+  Every `wdt:` value is one Wikidata holds: a formula is written with
+  Wikidata's subscripts (`C₁₅H₁₀O₇`), and a SMILES goes under `P2017` when it
+  carries stereo or isotope labels, else under `P233`. The publication year is
+  all a search keeps of `P577`, which Wikidata stores as a full date, so it is
+  written as `lotus:publicationYear` (`https://lotus-initiative.github.io/lotus-explore-rs/ns#`)
+  rather than as a `P577` value Wikidata does not hold.
 - `query` prints the SPARQL and no rows.
 
 ### Looking at the query without running it
