@@ -2,11 +2,13 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Core LOTUS domain types, criteria, validation, and endpoints.
 
+mod adduct;
 mod checks;
 mod records;
 mod request;
 mod vocab;
 
+pub use adduct::{ADDUCTS, Adduct};
 pub use checks::{ValidationError, validate_criteria};
 pub use records::{
     CompoundEntry, DatasetStats, Rows, TaxonMatch, TaxonNameSource, inchikey_skeleton,

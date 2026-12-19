@@ -199,6 +199,11 @@ const ALL_TEXT_KEYS: &[TextKey] = &[
     TextKey::CopyShareableLink,
     TextKey::Unique,
     TextKey::TwoDStructures,
+    TextKey::MassFromMz,
+    TextKey::MassMzValue,
+    TextKey::MassMzIon,
+    TextKey::MassMzPpm,
+    TextKey::MassMzApply,
     TextKey::LoadingTitle,
     TextKey::LoadingHint,
     TextKey::LoadingResolvingTaxon,
@@ -437,6 +442,11 @@ const fn assert_exhaustive_text_key(key: TextKey) -> TextKey {
         | TextKey::CopyShareableLink
         | TextKey::Unique
         | TextKey::TwoDStructures
+        | TextKey::MassFromMz
+        | TextKey::MassMzValue
+        | TextKey::MassMzIon
+        | TextKey::MassMzPpm
+        | TextKey::MassMzApply
         | TextKey::LoadingTitle
         | TextKey::LoadingHint
         | TextKey::LoadingResolvingTaxon

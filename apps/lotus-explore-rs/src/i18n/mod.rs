@@ -122,6 +122,11 @@ pub enum TextKey {
     CopyShareableLink,
     Unique,
     TwoDStructures,
+    MassFromMz,
+    MassMzValue,
+    MassMzIon,
+    MassMzPpm,
+    MassMzApply,
     // Loading/welcome
     LoadingTitle,
     LoadingHint,

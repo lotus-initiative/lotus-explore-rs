@@ -60,6 +60,7 @@ for the test that runs every example in this file.
 | `--structure-search`                                                           | `exact` (default), `substructure` or `similarity`                           |
 | `--threshold`                                                                  | Tanimoto cutoff for a similarity search, in (0, 1], scored by the IDSM service |
 | `--mass-min`, `--mass-max`                                                     | Molecular mass range, in daltons                                            |
+| `--mz`, `--adduct`, `--ppm`                                                    | A measured m/z, its ion (`[M+H]+` by default) and accuracy (5 ppm by default), searched as the neutral monoisotopic mass it came from |
 | `--year-min`, `--year-max`                                                     | Publication year range                                                      |
 | `--formula`                                                                    | Exact molecular formula; subscripts are accepted                            |
 | `--limit`                                                                      | How many rows to return. The counts still describe the whole set            |
@@ -90,6 +91,12 @@ resolves compound names, InChIKeys, Wikidata QIDs, and exact SMILES/molfiles to
 their Wikidata compound QIDs before running the occurrence query (`--explain`
 stays offline and leaves non-QID inputs unresolved, printing a note on stderr).
 See [STRUCTURE-SEARCH.md](STRUCTURE-SEARCH.md) for the resolution routes.
+
+`--mz` turns a peak into a mass search: `--mz 181.0495 --adduct "[M+H]+" --ppm 5`
+searches compounds whose monoisotopic mass (`P2067`, which Wikidata stores as
+the monoisotopic value) is within 5 ppm of the molecule that ion came from.
+The ions known are `[M+H]+`, `[M+Na]+`, `[M+K]+`, `[M+NH4]+`, `[M+H-H2O]+`,
+`[M+2H]2+`, `[2M+H]+`, `[M]+`, `[M-H]-`, `[M+Cl]-`, `[M+HCOO]-` and `[2M-H]-`.
 
 An element range is written `MIN..MAX`, and either end may be omitted:
 `--carbon ..20` is at most 20 carbons, `--carbon 5..` is at least 5. A bare
