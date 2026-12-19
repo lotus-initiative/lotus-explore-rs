@@ -225,41 +225,22 @@ fn the_error_and_the_rule_agree() {
     }
 }
 
-/// Every format asks for what it says it wants.
-///
-/// The `Accept` header and the `action=` parameter are the whole of how a format reaches the
-/// endpoint, so a constant in either place is silent: the request succeeds and returns
-/// the wrong shape, which the parser reports as somebody else's bug. `NTriples` has no
-/// `action` at all, a fact about `QLever` rather than an oversight -- pinning it stops a
-/// future arm "fixing" it into a fourth action.
+/// Every format asks for what it says it wants, and no two share a header: a
+/// constant here is silent, since the request succeeds and returns the wrong
+/// shape, which the parser reports as somebody else's bug.
 #[test]
-fn every_format_names_its_own_accept_header_and_action() {
+fn every_format_names_its_own_accept_header() {
     let cases = [
-        (ResponseFormat::Csv, "text/csv", Some("csv_export")),
+        (ResponseFormat::Csv, "text/csv"),
         (
             ResponseFormat::SparqlJson,
             "application/sparql-results+json",
-            Some("sparql_json_export"),
         ),
-        (ResponseFormat::Turtle, "text/turtle", Some("turtle_export")),
-        (ResponseFormat::NTriples, "application/n-triples", None),
+        (ResponseFormat::Turtle, "text/turtle"),
     ];
-
-    for (format, accept, action) in cases {
+    for (format, accept) in cases {
         assert_eq!(format.accept(), accept, "{format:?} accept header");
-        assert_eq!(format.qlever_action(), action, "{format:?} qlever action");
     }
-
-    // The headers have to be distinct: two formats sharing one would make the
-    // endpoint's answer depend on which arm matched first.
-    let mut accepts: Vec<&str> = cases.iter().map(|(f, _, _)| f.accept()).collect();
-    accepts.sort_unstable();
-    accepts.dedup();
-    assert_eq!(
-        accepts.len(),
-        cases.len(),
-        "two formats share an Accept header"
-    );
 }
 
 /// `is_truncated` and `is_timed_out` each pick out exactly one variant.

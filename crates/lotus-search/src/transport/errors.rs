@@ -161,8 +161,6 @@ pub enum ResponseFormat {
     SparqlJson,
     /// RDF Turtle (`text/turtle`).
     Turtle,
-    /// RDF N-Triples (`application/n-triples`).
-    NTriples,
 }
 
 impl ResponseFormat {
@@ -173,18 +171,6 @@ impl ResponseFormat {
             Self::Csv => "text/csv",
             Self::SparqlJson => "application/sparql-results+json",
             Self::Turtle => "text/turtle",
-            Self::NTriples => "application/n-triples",
-        }
-    }
-
-    /// Corresponding `QLever` `action=` query parameter value, if supported.
-    #[must_use]
-    pub const fn qlever_action(self) -> Option<&'static str> {
-        match self {
-            Self::Csv => Some("csv_export"),
-            Self::SparqlJson => Some("sparql_json_export"),
-            Self::Turtle => Some("turtle_export"),
-            Self::NTriples => None,
         }
     }
 }

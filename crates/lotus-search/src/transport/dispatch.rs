@@ -138,27 +138,6 @@ pub async fn execute_streaming_with_fallback<H: Http>(
     with_wdqs_fallback(http, query, format, execute_streaming).await
 }
 
-/// Fetches an arbitrary URL via GET without retries.
-///
-/// # Errors
-/// Returns [`FetchError`] on transport failure or any non-2xx HTTP status.
-pub async fn fetch_url<H: Http>(
-    http: &H,
-    url: &str,
-    format: ResponseFormat,
-) -> Result<Vec<u8>, FetchError> {
-    let response = http.get(url, format.accept()).await?;
-    let status = response.status();
-    let payload = response.bytes().await?;
-    if !is_ok_status(status) {
-        return Err(FetchError::Http {
-            status,
-            message: summarize_error_body(&payload),
-        });
-    }
-    Ok(payload.to_vec())
-}
-
 async fn retry_once<H, T, Op>(
     http: &H,
     url: &str,
