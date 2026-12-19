@@ -1432,6 +1432,7 @@ fn resolve_count_stats_propagates_errors_only_when_capped() {
         n_references: 1,
         n_entries: 3,
         n_entries_unique: 3,
+        n_skeletons: 0,
     };
 
     let uncapped = resolve_count_stats(false, sample.clone(), Err(ApiError::timed_out("timeout")))

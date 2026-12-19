@@ -76,6 +76,20 @@ pub struct DatasetStats {
     pub n_entries: usize,
     /// Distinct `(compound_qid, taxon_qid, reference_qid)` triples with non-empty compound QID.
     pub n_entries_unique: usize,
+    /// Distinct 2D structures: compounds counted by the first block of their
+    /// `InChIKey`, so stereoisomers of one skeleton count once. Compounds with no
+    /// `InChIKey` are not counted. `0` when not known, as for counts an endpoint
+    /// aggregated without seeing the keys.
+    #[serde(default)]
+    pub n_skeletons: usize,
+}
+
+/// The first block of an `InChIKey`: the hash of its connectivity, which is the
+/// same for every stereoisomer and isotopologue of one 2D structure.
+#[must_use]
+pub fn inchikey_skeleton(inchikey: &str) -> Option<&str> {
+    let block = inchikey.trim().split('-').next()?;
+    (block.len() == 14 && block.bytes().all(|b| b.is_ascii_uppercase())).then_some(block)
 }
 
 impl DatasetStats {
@@ -88,8 +102,14 @@ impl DatasetStats {
         let mut references = FxHashSet::with_capacity_and_hasher(entity_cap, FxBuildHasher);
         let mut triples =
             FxHashSet::with_capacity_and_hasher(entries.len().min(65_536), FxBuildHasher);
+        let mut skeletons = FxHashSet::with_capacity_and_hasher(entity_cap, FxBuildHasher);
 
         for row in entries {
+            if !row.compound_qid.is_empty()
+                && let Some(skeleton) = row.inchikey.as_deref().and_then(inchikey_skeleton)
+            {
+                skeletons.insert(skeleton);
+            }
             let taxon = row.taxon_qid.as_ref();
             if !taxon.is_empty() {
                 taxa.insert(taxon);
@@ -111,6 +131,7 @@ impl DatasetStats {
             n_references: references.len(),
             n_entries: entries.len(),
             n_entries_unique: triples.len(),
+            n_skeletons: skeletons.len(),
         }
     }
 }

@@ -198,6 +198,7 @@ const ALL_TEXT_KEYS: &[TextKey] = &[
     TextKey::CopyFullResultHash,
     TextKey::CopyShareableLink,
     TextKey::Unique,
+    TextKey::TwoDStructures,
     TextKey::LoadingTitle,
     TextKey::LoadingHint,
     TextKey::LoadingResolvingTaxon,
@@ -435,6 +436,7 @@ const fn assert_exhaustive_text_key(key: TextKey) -> TextKey {
         | TextKey::CopyFullResultHash
         | TextKey::CopyShareableLink
         | TextKey::Unique
+        | TextKey::TwoDStructures
         | TextKey::LoadingTitle
         | TextKey::LoadingHint
         | TextKey::LoadingResolvingTaxon

@@ -1373,3 +1373,37 @@ fn builder_enrichment_and_seeding_populate_all_dictionary_fields() {
     assert_eq!(set.reference_doi(1), Some("10.1000/TWO"));
     assert_eq!(set.pub_year(1), Some(2021));
 }
+
+#[test]
+fn stereoisomers_count_once_as_a_two_d_structure() {
+    // Two stereoisomers share their first InChIKey block; a third compound has
+    // its own; a fourth has no InChIKey and is not counted.
+    let mut a = entry("Q1", "Q10", "Q100");
+    a.inchikey = Some(arc("VGONTNSXDCQUGY-RRKCRQDMSA-N"));
+    let mut b = entry("Q2", "Q10", "Q100");
+    b.inchikey = Some(arc("VGONTNSXDCQUGY-UHFFFAOYSA-N"));
+    let mut c = entry("Q3", "Q10", "Q100");
+    c.inchikey = Some(arc("LFQSCWFLJHTTHZ-UHFFFAOYSA-N"));
+    let mut d = entry("Q4", "Q10", "Q100");
+    d.inchikey = None;
+    let entries = [a, b, c, d];
+
+    let set = ColumnarResultSet::from_entries(&entries);
+    assert_eq!(set.stats().n_compounds, 4);
+    assert_eq!(set.stats().n_skeletons, 2);
+    assert_eq!(
+        lotus_model::DatasetStats::from_entries(&entries).n_skeletons,
+        2,
+        "the row path and the columnar path agree"
+    );
+}
+
+#[test]
+fn only_a_well_formed_first_block_is_a_skeleton() {
+    assert_eq!(
+        lotus_model::inchikey_skeleton("VGONTNSXDCQUGY-RRKCRQDMSA-N"),
+        Some("VGONTNSXDCQUGY")
+    );
+    assert_eq!(lotus_model::inchikey_skeleton("not-a-key"), None);
+    assert_eq!(lotus_model::inchikey_skeleton(""), None);
+}

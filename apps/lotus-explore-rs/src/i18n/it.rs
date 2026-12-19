@@ -49,6 +49,7 @@ pub const fn it_t(key: TextKey) -> &'static str {
         TextKey::CopyFullResultHash => "Copia hash completo del risultato (SHA-256)",
         TextKey::CopyShareableLink => "Copia link condivisibile",
         TextKey::Unique => "Uniche",
+        TextKey::TwoDStructures => "strutture 2D",
         TextKey::LoadingTitle => "Interrogazione di Wikidata tramite QLever...",
         TextKey::LoadingHint => "Un elevato numero di risultati può richiedere alcuni secondi.",
         TextKey::LoadingResolvingStructure => "Risoluzione della struttura...",

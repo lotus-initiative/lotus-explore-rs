@@ -19,7 +19,7 @@ pub use domain::{
     CompoundEntry, DEFAULT_STRUCTURE_THRESHOLD, DatasetStats, ElementState, IDSM_SACHEM_ENDPOINT,
     QLEVER_WIKIDATA, Rows, SearchCriteria, SmilesSearchType, SparqlEndpoint, TaxonMatch,
     TaxonNameSource, TaxonNomenclature, ValidationError, WDQS_SCHOLARLY, WDQS_WIKIDATA,
-    is_valid_structure_threshold, validate_criteria,
+    inchikey_skeleton, is_valid_structure_threshold, validate_criteria,
 };
 pub use store::{
     Bitmask, ColumnarBuilder, ColumnarResultSet, FilterPlan, FilterSpec, NO_VALUE, QidDictionary,

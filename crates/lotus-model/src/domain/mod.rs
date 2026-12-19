@@ -8,7 +8,9 @@ mod request;
 mod vocab;
 
 pub use checks::{ValidationError, validate_criteria};
-pub use records::{CompoundEntry, DatasetStats, Rows, TaxonMatch, TaxonNameSource};
+pub use records::{
+    CompoundEntry, DatasetStats, Rows, TaxonMatch, TaxonNameSource, inchikey_skeleton,
+};
 pub use request::{SearchCriteria, TaxonNomenclature};
 pub use vocab::{
     DEFAULT_STRUCTURE_THRESHOLD, ElementState, IDSM_SACHEM_ENDPOINT, QLEVER_WIKIDATA,

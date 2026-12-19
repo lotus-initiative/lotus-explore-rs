@@ -49,6 +49,7 @@ pub const fn en_t(key: TextKey) -> &'static str {
         TextKey::CopyFullResultHash => "Copy full result hash (SHA-256)",
         TextKey::CopyShareableLink => "Copy shareable link",
         TextKey::Unique => "Unique",
+        TextKey::TwoDStructures => "2D structures",
         TextKey::LoadingTitle => "Querying Wikidata via QLever...",
         TextKey::LoadingHint => "Large result sets may take several seconds.",
         TextKey::LoadingResolvingStructure => "Resolving structure...",

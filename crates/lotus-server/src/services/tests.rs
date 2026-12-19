@@ -25,6 +25,7 @@ fn sample_stats() -> DatasetStats {
         n_references: 1,
         n_entries: 1,
         n_entries_unique: 1,
+        n_skeletons: 0,
     }
 }
 
@@ -36,6 +37,7 @@ fn resolve_count_stats_falls_back_only_when_uncapped() {
         n_references: 8,
         n_entries: 12,
         n_entries_unique: 11,
+        n_skeletons: 0,
     };
     let ok = resolve_count_stats(true, sample_stats(), Ok(exact)).expect("Ok stats pass through");
     assert_eq!(ok.n_entries, 12, "Ok stats must override fallback");

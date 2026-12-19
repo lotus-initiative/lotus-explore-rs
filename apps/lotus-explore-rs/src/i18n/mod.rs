@@ -121,6 +121,7 @@ pub enum TextKey {
     CopyFullResultHash,
     CopyShareableLink,
     Unique,
+    TwoDStructures,
     // Loading/welcome
     LoadingTitle,
     LoadingHint,

@@ -51,6 +51,7 @@ pub const fn fr_t(key: TextKey) -> &'static str {
         TextKey::CopyFullResultHash => "Copier le hash complet du résultat (SHA-256)",
         TextKey::CopyShareableLink => "Copier le lien à partager",
         TextKey::Unique => "Uniques",
+        TextKey::TwoDStructures => "structures 2D",
         TextKey::LoadingTitle => "Interrogation de Wikidata via QLever...",
         TextKey::LoadingHint => "Les grands jeux de résultats peuvent prendre du temps.",
         TextKey::LoadingResolvingStructure => "Résolution de la structure...",

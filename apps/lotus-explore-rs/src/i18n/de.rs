@@ -49,6 +49,7 @@ pub const fn de_t(key: TextKey) -> &'static str {
         TextKey::CopyFullResultHash => "Vollständigen Ergebnis-Hash kopieren (SHA-256)",
         TextKey::CopyShareableLink => "Freigabelink kopieren",
         TextKey::Unique => "eindeutige",
+        TextKey::TwoDStructures => "2D-Strukturen",
         TextKey::LoadingTitle => "Wikidata wird über QLever abgefragt...",
         TextKey::LoadingHint => "Große Ergebnismengen können einige Sekunden dauern.",
         TextKey::LoadingResolvingStructure => "Struktur wird aufgelöst...",
