@@ -1152,87 +1152,87 @@ fn filtering_by_qid_is_correct_in_either_interning_order() {
     }
 }
 
-/// A second value for the same entity is dropped, on purpose.
+/// A second value for the same entity is dropped, and which one survives does
+/// not depend on row order.
 ///
-/// The store keeps **one value per entity**, filled by the first row that mentions
-/// it, and ignores later values even when they differ. That was once documented as
-/// an invariant of the data ("the query asks for the property the same way each
-/// time"); it is a decision about what a cell can hold, and the graph disagrees
-/// often enough to record: on `Q21754`, 1,850 of 32,160 rows carry a reference
-/// title differing from the first row for that reference, 1,315 an `InChIKey`, 1,142
-/// a connection-table SMILES.
+/// The store keeps **one value per entity**. The graph disagrees often enough to
+/// matter: on `Q21754`, 1,850 of 32,160 rows carry a reference title differing
+/// from another row's for that reference, 1,315 an `InChIKey`, 1,142 a
+/// connection-table SMILES. The value kept used to be the first row's, and row
+/// order is whatever the endpoint chose that day, so the same search could show a
+/// different title tomorrow. The rule is now order-independent: the least
+/// string, the smallest mass, the earliest year.
 ///
 /// Three separable things are pinned, each a different mistake:
 ///
 /// - the **rows** survive, so a disagreeing value never merges or drops a row;
-/// - the **first** value wins, which is the rule;
-/// - the second value is **unreachable**, which is the cost, and is why this is
-///   not merely a tie-break.
+/// - the kept value is the **same in either order**, and is the least;
+/// - the other value is **unreachable**, which is the cost of one value per cell.
 #[test]
-fn a_second_value_for_the_same_entity_is_dropped_and_that_is_deliberate() {
+fn a_second_value_for_the_same_entity_is_dropped_whatever_the_row_order() {
     let mut first = entry("Q1", "Q2", "Q3");
     first.ref_title = Some(arc("Determination of phenolic acids"));
     first.inchikey = Some(arc("FIRSTKEY-AAAAAA-BBBBBBBB"));
-    first.mass = Some(154.027);
+    first.mass = Some(155.042);
 
     let mut second = entry("Q1", "Q9", "Q3");
     second.ref_title = Some(arc("Bestimmung von Phenolsäuren"));
     second.inchikey = Some(arc("SECONDKEY-CCCCCC-DDDDDDDD"));
-    second.mass = Some(155.042);
+    second.mass = Some(154.027);
 
-    let set = ColumnarResultSet::from_entries(&[first, second]);
+    let forward = ColumnarResultSet::from_entries(&[first.clone(), second.clone()]);
+    let backward = ColumnarResultSet::from_entries(&[second, first]);
 
-    assert_eq!(
-        set.row_count(),
-        2,
-        "a disagreeing value must not merge the rows"
-    );
-    assert_eq!(
-        set.stats().n_references,
-        1,
-        "both rows cite the same reference"
-    );
-
-    for row in 0..2 {
+    for (label, set) in [("forward", &forward), ("backward", &backward)] {
         assert_eq!(
-            set.reference_title(row),
-            Some("Determination of phenolic acids"),
-            "row {row} should read the first title for the shared reference"
+            set.row_count(),
+            2,
+            "{label}: a disagreeing value must not merge the rows"
         );
         assert_eq!(
-            set.inchikey(row),
-            Some("FIRSTKEY-AAAAAA-BBBBBBBB"),
-            "row {row} should read the first InChIKey for the shared compound"
+            set.stats().n_references,
+            1,
+            "{label}: both rows cite one reference"
         );
-        assert_eq!(
-            set.mass(row),
-            Some(154.027),
-            "row {row} should read the first mass for the shared compound"
+        for row in 0..2 {
+            assert_eq!(
+                set.reference_title(row),
+                Some("Bestimmung von Phenolsäuren"),
+                "{label} row {row}: the least title"
+            );
+            assert_eq!(
+                set.inchikey(row),
+                Some("FIRSTKEY-AAAAAA-BBBBBBBB"),
+                "{label} row {row}: the least InChIKey"
+            );
+            assert_eq!(
+                set.mass(row),
+                Some(154.027),
+                "{label} row {row}: the smallest mass"
+            );
+        }
+
+        // The lossiness, stated as an assertion. If a future change makes these
+        // reachable -- by storing a list per slot -- this fails, which is the
+        // point: the table, the exports and the row model would all have to grow
+        // a value they do not have today.
+        let everything: String = (0..set.row_count())
+            .filter_map(|row| set.entry(row))
+            .flat_map(|entry| {
+                [
+                    entry.ref_title.as_deref().map(ToOwned::to_owned),
+                    entry.inchikey.as_deref().map(ToOwned::to_owned),
+                ]
+            })
+            .flatten()
+            .collect::<Vec<String>>()
+            .join("|");
+        assert!(
+            !everything.contains("SECONDKEY") && !everything.contains("Determination"),
+            "{label}: the other values are reachable, so this no longer describes the \
+             store: {everything}"
         );
     }
-
-    // The lossiness, stated as an assertion. If a future change makes these
-    // reachable -- by storing a list per slot and indexing into it -- this fails,
-    // which is the point: the table's columns, the exports and the row model would
-    // all have to grow a value they do not have today.
-    // Collected as owned strings because `entry` hands back borrows of itself, so
-    // the array cannot outlive the closure's value.
-    let everything: String = (0..set.row_count())
-        .filter_map(|row| set.entry(row))
-        .flat_map(|entry| {
-            [
-                entry.ref_title.as_deref().map(ToOwned::to_owned),
-                entry.inchikey.as_deref().map(ToOwned::to_owned),
-            ]
-        })
-        .flatten()
-        .collect::<Vec<String>>()
-        .join("|");
-    assert!(
-        !everything.contains("SECONDKEY") && !everything.contains("Phenolsäuren"),
-        "the second values are reachable, so this no longer describes the store: \
-         {everything}"
-    );
 }
 
 #[test]

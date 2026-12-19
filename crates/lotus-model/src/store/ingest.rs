@@ -90,7 +90,7 @@ impl ColumnarBuilder {
         let taxon_id = intern_raw_qid(&mut self.set.taxa, row.taxon_qid).map_or(NO_VALUE, |id| {
             self.set
                 .taxon_names
-                .set(id as usize, crate::non_empty(row.taxon_name));
+                .set_least(id as usize, crate::non_empty(row.taxon_name));
             id
         });
         let reference_id =
@@ -128,7 +128,7 @@ impl ColumnarBuilder {
         if let Some(slot) = taxon_slot {
             self.set
                 .taxon_names
-                .set(slot, crate::non_empty(row.taxon_name));
+                .set_least(slot, crate::non_empty(row.taxon_name));
         }
         let reference_slot = lookup_raw_slot(&self.set.references, row.reference_qid);
         if let Some(slot) = reference_slot {
@@ -149,54 +149,53 @@ impl ColumnarBuilder {
         }
     }
 
+    /// Every property is folded order-independently — the least string, the
+    /// smallest mass, the earliest year — so the same rows in another order give
+    /// the same set. See [`SparseStrings::set_least`](super::columns::SparseStrings::set_least).
     pub(super) fn fill_compound(&mut self, slot: usize, row: RawRow<'_>) {
-        if let Some(name) = crate::non_empty(row.name) {
-            self.set.compound_names.set(slot, Some(name));
-        }
-        if let Some(key) = trim_opt(row.inchikey) {
-            self.set.compound_inchikeys.set(slot, Some(key));
-        }
-        if let Some(smiles) = trim_opt(row.smiles) {
-            self.set.compound_smiles.set(slot, Some(smiles));
-        }
+        self.set
+            .compound_names
+            .set_least(slot, crate::non_empty(row.name));
+        self.set
+            .compound_inchikeys
+            .set_least(slot, trim_opt(row.inchikey));
+        self.set
+            .compound_smiles
+            .set_least(slot, trim_opt(row.smiles));
         if let Some(mass) = row.mass.filter(|m| m.is_finite())
             && let Some(cell) = self.set.compound_masses.get_mut(slot)
-            && cell.is_nan()
+            && (cell.is_nan() || mass < *cell)
         {
             *cell = mass;
         }
-        if self.set.compound_formulas.get(slot).is_none()
-            && let Some(formula) = trim_opt(row.formula)
-        {
+        if let Some(formula) = trim_opt(row.formula) {
             if formula.is_ascii() {
-                self.set.compound_formulas.set(slot, Some(formula));
+                self.set.compound_formulas.set_least(slot, Some(formula));
             } else {
                 let normalized = crate::normalize_formula_subscripts(formula);
-                self.set.compound_formulas.set(slot, Some(&normalized));
+                self.set
+                    .compound_formulas
+                    .set_least(slot, Some(&normalized));
             }
         }
     }
 
     pub(super) fn fill_reference(&mut self, slot: usize, row: RawRow<'_>) {
-        if let Some(title) = trim_opt(row.ref_title) {
-            self.set.reference_titles.set(slot, Some(title));
-        }
-        if self.set.reference_dois.get(slot).is_none()
-            && let Some(raw_doi) = trim_opt(row.ref_doi)
-        {
+        self.set
+            .reference_titles
+            .set_least(slot, trim_opt(row.ref_title));
+        if let Some(raw_doi) = trim_opt(row.ref_doi) {
             let canonical = crate::strip_doi_prefix(raw_doi).trim();
-            if !canonical.is_empty() {
-                if canonical.bytes().any(|b| b.is_ascii_lowercase()) {
-                    let upper = canonical.to_ascii_uppercase();
-                    self.set.reference_dois.set(slot, Some(&upper));
-                } else {
-                    self.set.reference_dois.set(slot, Some(canonical));
-                }
+            if canonical.bytes().any(|b| b.is_ascii_lowercase()) {
+                let upper = canonical.to_ascii_uppercase();
+                self.set.reference_dois.set_least(slot, Some(&upper));
+            } else {
+                self.set.reference_dois.set_least(slot, Some(canonical));
             }
         }
         if let Some(year) = row.pub_year
             && let Some(cell) = self.set.reference_years.get_mut(slot)
-            && cell.is_none()
+            && cell.is_none_or(|current| year < current)
         {
             *cell = Some(year);
         }
