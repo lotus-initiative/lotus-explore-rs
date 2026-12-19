@@ -27,8 +27,9 @@ mod wikidata_query;
 pub use error::{CurationError, CurationErrorKind};
 pub use input::{parse_tabular, row_uniqueness_key};
 pub use knowledge::{
-    REVISED_ROW_NOTE, StructureKey, WikidataLookup, is_revised_row, look_up, revised_row_statement,
-    to_result_row,
+    LiveAnswer, LiveCheck, REVISED_ROW_NOTE, StructureKey, WIKIDATA_ACTION_API, WikidataLookup,
+    check_live, is_revised_row, items_in_search_answer, live_items, look_up, revised_row_statement,
+    statement_search_url, to_result_row,
 };
 pub use quickstatements::{
     QS_REF_INFERRED_FROM_SMILES, build_quickstatements_bundle, escape_quickstatements,

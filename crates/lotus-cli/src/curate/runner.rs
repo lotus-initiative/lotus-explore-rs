@@ -21,7 +21,17 @@ pub(super) async fn curate_row<H: lotus_search::Http>(
     converted: &lotus_curation::ConvertedStructure,
 ) -> lotus_curation::CurationResultRow {
     match lotus_curation::look_up(http, finding, converted).await {
-        Ok(lookup) => lotus_curation::to_result_row(finding, converted, &lookup),
+        Ok(lookup) if lotus_curation::is_revised_row(finding) => {
+            lotus_curation::to_result_row(finding, converted, &lookup)
+        }
+        Ok(mut lookup) => {
+            // The lookups read a query index that trails Wikidata, so anything
+            // they did not find is asked of live Wikidata before it is created.
+            let live = lotus_curation::check_live(http, finding, converted, &mut lookup).await;
+            let mut result = lotus_curation::to_result_row(finding, converted, &lookup);
+            live.apply(&mut result);
+            result
+        }
         Err(err) => {
             let mut result = lotus_curation::to_result_row(
                 finding,

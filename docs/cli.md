@@ -232,6 +232,16 @@ A row is reported as one of:
 not, and a network failure that read as "absent" would put a duplicate of a
 compound that has been in Wikidata for years into every run.
 
+The lookups read a query index, which trails Wikidata: an item the previous
+batch created can be missing from it. So before anything is created, live
+Wikidata is asked through its search API (`haswbstatement:P235=…`, `P225=…` and
+`P356=…`). A taxon or reference found there is linked instead of created. A
+compound found there is reported as `pending_dependencies` with its QID and no
+statements, because what it lacks cannot be read until the index has it; run
+curation again later. If the live check cannot run (rate limit, network), the
+`CREATE` is kept and the row's note says to confirm the item is absent before
+submitting.
+
 Because matching is on the InChIKey rather than the SMILES, a compound written
 `CCO` in one row and `OCC` in another is one compound, not two.
 

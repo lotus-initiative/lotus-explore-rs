@@ -579,3 +579,35 @@ fn convertible_smiles_deduplicates_preserving_first_seen_order() {
     ];
     assert_eq!(super::convertible_smiles(&findings), vec!["CCO", "CCN"]);
 }
+
+#[tokio::test]
+async fn a_compound_live_wikidata_already_has_is_not_created_again() {
+    // Three empty index lookups, then live Wikidata: the InChIKey is there,
+    // the taxon and the DOI are not.
+    let empty = r#"{"results":{"bindings":[]}}"#;
+    let http = lotus_search::testing::Scripted::new(vec![
+        (200, empty),
+        (200, empty),
+        (200, empty),
+        (200, r#"{"query":{"search":[{"ns":0,"title":"Q42001"}]}}"#),
+        (200, r#"{"query":{"search":[]}}"#),
+        (200, r#"{"query":{"search":[]}}"#),
+    ]);
+    let converted = lotus_curation::ConvertedStructure {
+        inchikey: Some("LFQSCWFLJHTTHZ-UHFFFAOYSA-N".into()),
+        canonical_smiles: Some("CCO".into()),
+        ..lotus_curation::ConvertedStructure::default()
+    };
+    let input = CurationInputRow {
+        name: "Ethanol".into(),
+        smiles: "CCO".into(),
+        taxon: Some("Gentiana lutea".into()),
+        doi: Some("10.1000/abc".into()),
+        status: None,
+    };
+
+    let result = super::curate_row(&http, &input, &converted).await;
+    assert_eq!(result.wikidata_qid.as_deref(), Some("Q42001"));
+    let joined = super::collect_report_statements(&[result]).join("\n");
+    assert!(!joined.contains("CREATE"), "{joined}");
+}

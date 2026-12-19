@@ -236,6 +236,14 @@ macro_rules! repository_answering {
             ) -> BoxedFuture<'_, Result<HashSet<(String, String, String)>, CurationError>> {
                 Box::pin(async { Ok(HashSet::new()) })
             }
+
+            fn live_items(
+                &self,
+                _property: &str,
+                _value: &str,
+            ) -> BoxedFuture<'_, lotus_curation::LiveAnswer> {
+                Box::pin(async { lotus_curation::LiveAnswer::Absent })
+            }
         }
     };
 }
@@ -506,6 +514,14 @@ impl CurationKnowledgeRepository for FailingRepo {
     ) -> BoxedFuture<'_, Result<HashSet<(String, String, String)>, CurationError>> {
         Box::pin(async { Ok(HashSet::new()) })
     }
+
+    fn live_items(
+        &self,
+        _property: &str,
+        _value: &str,
+    ) -> BoxedFuture<'_, lotus_curation::LiveAnswer> {
+        Box::pin(async { lotus_curation::LiveAnswer::Absent })
+    }
 }
 
 #[test]
@@ -552,5 +568,102 @@ fn dependency_and_occurrence_errors_propagate_and_mass_warning_is_preserved() {
         created.mass_warning.as_deref(),
         Some("Mass unavailable - kekulize error"),
         "mass resolution warning must survive new-compound row construction"
+    );
+}
+
+/// A repository whose index knows the taxon but not the reference, while live
+/// Wikidata already has the reference.
+struct ReferenceOnlyLive;
+
+impl CurationKnowledgeRepository for ReferenceOnlyLive {
+    fn resolve_or_create_taxon(
+        &self,
+        _name: &str,
+        _pre_resolved_qid: Option<&str>,
+    ) -> BoxedFuture<'_, ResolveTaxonResult> {
+        Box::pin(async { Ok((Some("Q16521".to_owned()), Vec::new())) })
+    }
+    fn compound_has_taxon_with_ref(
+        &self,
+        _compound: &str,
+        _taxon: &str,
+        _reference: &str,
+    ) -> BoxedFuture<'_, Result<bool, CurationError>> {
+        Box::pin(async { Ok(false) })
+    }
+    fn compound_has_taxon(
+        &self,
+        _compound: &str,
+        _taxon: &str,
+    ) -> BoxedFuture<'_, Result<bool, CurationError>> {
+        Box::pin(async { Ok(false) })
+    }
+    fn resolve_taxon_qids_batch(
+        &self,
+        _names: &[String],
+    ) -> BoxedFuture<'_, Result<HashMap<String, String>, CurationError>> {
+        Box::pin(async { Ok(HashMap::new()) })
+    }
+    fn resolve_reference_qids_batch(
+        &self,
+        _dois: &[String],
+    ) -> BoxedFuture<'_, Result<HashMap<String, String>, CurationError>> {
+        Box::pin(async { Ok(HashMap::new()) })
+    }
+    fn fetch_compounds_by_inchikeys(
+        &self,
+        _keys: &[String],
+    ) -> BoxedFuture<'_, Result<HashMap<String, WikidataCompound>, CurationError>> {
+        Box::pin(async { Ok(HashMap::new()) })
+    }
+    fn existing_occurrences(
+        &self,
+        _pairs: &[(String, String)],
+    ) -> BoxedFuture<'_, Result<HashSet<(String, String)>, CurationError>> {
+        Box::pin(async { Ok(HashSet::new()) })
+    }
+    fn existing_occurrences_with_ref(
+        &self,
+        _triples: &[(String, String, String)],
+    ) -> BoxedFuture<'_, Result<HashSet<(String, String, String)>, CurationError>> {
+        Box::pin(async { Ok(HashSet::new()) })
+    }
+    fn live_items(
+        &self,
+        property: &str,
+        _value: &str,
+    ) -> BoxedFuture<'_, lotus_curation::LiveAnswer> {
+        let answer = if property == lotus_curation::property::DOI {
+            lotus_curation::LiveAnswer::Present(vec!["Q77".to_owned()])
+        } else {
+            lotus_curation::LiveAnswer::Absent
+        };
+        Box::pin(async move { answer })
+    }
+}
+
+#[test]
+fn a_reference_live_wikidata_already_has_is_linked_not_created() {
+    let mut fixture = Fixture::new();
+    fixture.input.taxon = Some("Gentiana lutea".to_owned());
+    let empty_map = Map::new();
+
+    let resolution = block_on(resolve_row_dependencies(
+        Locale::En,
+        &fixture.input,
+        Some("10.1000/XYZ"),
+        &ReferenceOnlyLive,
+        &empty_map,
+        &empty_map,
+    ));
+    let Ok(Some(resolution)) = resolution else {
+        unreachable!("the dependencies resolve and the row names a taxon: {resolution:?}");
+    };
+
+    assert_eq!(resolution.reference_qid.as_deref(), Some("Q77"));
+    assert!(
+        resolution.dependency_blocks.is_empty(),
+        "{:?}",
+        resolution.dependency_blocks
     );
 }

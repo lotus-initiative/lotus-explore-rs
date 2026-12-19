@@ -41,8 +41,22 @@ pub async fn resolve_row_dependencies(
         .await?;
     let (ref_qid_opt, ref_new_qs) = match normalized_doi {
         Some(doi) => {
-            let prefetched_ref_qid = prefetched_references.get(doi).map(String::as_str);
-            resolve_or_create_reference(doi, prefetched_ref_qid).await
+            let mut prefetched_ref_qid = prefetched_references.get(doi).cloned();
+            // The index trails Wikidata: a reference created by the previous
+            // batch is linked, not created again.
+            let mut live = lotus_curation::LiveCheck::default();
+            if prefetched_ref_qid.is_none() {
+                let answer = repository
+                    .live_items(lotus_curation::property::DOI, doi)
+                    .await;
+                prefetched_ref_qid = live.record(answer, "DOI");
+            }
+            let (qid, mut lines) =
+                resolve_or_create_reference(doi, prefetched_ref_qid.as_deref()).await;
+            if !lines.is_empty() {
+                lines.splice(0..0, live.notes.iter().map(|note| format!("## {note}")));
+            }
+            (qid, lines)
         }
         None => (None, Vec::new()),
     };
