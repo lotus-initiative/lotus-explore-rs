@@ -61,7 +61,9 @@ carnosol SMILES returns stereoisomers of carnosol alongside it. The interface
 says so on the mode's label, and the similarity cutoff names its measure
 (Tanimoto) and the service (IDSM). Matching a structure on its `InChIKey` instead
 needs an `InChIKey` computed from the input; structure-to-identity lookup
-uses IDSM fingerprint similarity at threshold `1.0`.
+uses IDSM fingerprint similarity at a fixed cutoff of `1`. That cutoff is not the
+similarity mode's: similarity defaults to `DEFAULT_STRUCTURE_THRESHOLD` (`0.85`),
+because at `1.0` a similarity search returned no more than an exact one.
 
 ## The four lookups
 
