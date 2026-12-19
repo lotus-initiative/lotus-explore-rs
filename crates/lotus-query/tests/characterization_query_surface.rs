@@ -234,3 +234,29 @@ fn row_exporter_formats_are_stable() {
         "Turtle export triples changed: {ttl}"
     );
 }
+
+#[test]
+fn an_exact_formula_is_compared_in_hill_form_whatever_order_it_was_typed_in() {
+    let exact = |typed: &str| {
+        let criteria = SearchCriteria {
+            formula_enabled: true,
+            formula_exact: typed.into(),
+            ..SearchCriteria::up_to_year(YEAR)
+        };
+        with_filters(&all_compounds_query(), &criteria, YEAR)
+    };
+
+    for typed in ["HOCH2CH3", "C2H5OH", "C₂H₆O", "c2h6o"] {
+        let filtered = exact(typed);
+        let hill = filtered.contains("FILTER(?_formula_norm = \"C2H6O\")");
+        if typed == "c2h6o" {
+            assert!(!hill, "lower case is not a formula and is passed as typed");
+        } else {
+            assert!(hill, "{typed:?} must be compared as C2H6O: {filtered}");
+        }
+    }
+    assert!(
+        exact("C5H6N⁺").contains("FILTER(?_formula_norm = \"C5H6N⁺\")"),
+        "a charged formula keeps the superscript charge Wikidata writes"
+    );
+}
