@@ -133,19 +133,87 @@ pub fn construct_from_select(select: &str) -> String {
 }
 
 /// Returns `true` for bare DOI reference lookup queries routed directly to `WDQS_SCHOLARLY`.
+///
+/// The keywords are looked for in the query *structure* only: the contents of
+/// string literals are masked first. A DOI is upper-cased into the query, so
+/// `10.1109/SERVICES.2008.31` carries the word `SERVICE`, and reading the raw
+/// text sent that lookup to the main graph, where articles no longer live.
 #[must_use]
 pub fn is_reference_lookup(query: &str) -> bool {
-    (query.contains("SELECT ?ref WHERE {") || query.contains("SELECT ?lookup ?ref WHERE {"))
-        && query.contains("wdt:P356")
-        && !query.contains("SERVICE")
-        && !query.contains("OPTIONAL")
+    let structure = mask_string_literals(query);
+    (structure.contains("SELECT ?ref WHERE {") || structure.contains("SELECT ?lookup ?ref WHERE {"))
+        && structure.contains("wdt:P356")
+        && !structure.contains("SERVICE")
+        && !structure.contains("OPTIONAL")
 }
 
 fn is_values_ref_dict(query: &str) -> bool {
-    query.contains("VALUES ?r {")
-        && !query.contains("VALUES ?c {")
-        && !query.contains("p:P703")
-        && !query.contains("SERVICE")
+    let structure = mask_string_literals(query);
+    structure.contains("VALUES ?r {")
+        && !structure.contains("VALUES ?c {")
+        && !structure.contains("p:P703")
+        && !structure.contains("SERVICE")
+}
+
+/// Returns `query` with the contents of every string literal replaced by spaces.
+///
+/// Handles the four SPARQL literal forms (`"…"`, `'…'`, `"""…"""`, `'''…'''`) and
+/// backslash escapes inside them, and leaves IRIs, comments and keywords alone.
+/// Comments are not recognised, which is safe for the queries this crate builds:
+/// they carry none.
+fn mask_string_literals(query: &str) -> String {
+    let bytes = query.as_bytes();
+    let mut out = String::with_capacity(query.len());
+    let mut i = 0;
+    while let Some(&b) = bytes.get(i) {
+        if b == b'"' || b == b'\'' {
+            let long = bytes.get(i + 1) == Some(&b) && bytes.get(i + 2) == Some(&b);
+            let delim = if long { 3 } else { 1 };
+            out.extend(std::iter::repeat_n(char::from(b), delim));
+            i += delim;
+            loop {
+                let Some(&c) = bytes.get(i) else {
+                    return out;
+                };
+                if c == b'\\' {
+                    let width = if bytes.get(i + 1).is_some() { 2 } else { 1 };
+                    out.extend(std::iter::repeat_n(' ', width));
+                    i += width;
+                    continue;
+                }
+                let closes = c == b
+                    && (!long || (bytes.get(i + 1) == Some(&b) && bytes.get(i + 2) == Some(&b)));
+                if closes {
+                    out.extend(std::iter::repeat_n(char::from(b), delim));
+                    i += delim;
+                    break;
+                }
+                if !long && (c == b'\n' || c == b'\r') {
+                    break;
+                }
+                // Keep one output byte per input byte; a multi-byte UTF-8 char
+                // becomes as many spaces as it has bytes.
+                out.push(if c == b'\n' { '\n' } else { ' ' });
+                i += 1;
+            }
+        } else {
+            let len = utf8_width(b);
+            if let Some(chunk) = query.get(i..i + len) {
+                out.push_str(chunk);
+            }
+            i += len;
+        }
+    }
+    out
+}
+
+const fn utf8_width(lead: u8) -> usize {
+    match lead {
+        0xF0..=0xFF => 4,
+        0xE0..=0xEF => 3,
+        0xC0..=0xDF => 2,
+        _ => 1,
+    }
 }
 
 /// Routes `query` to `WDQS` (`Main` or `Scholarly`), wrapping reference `OPTIONAL`s in scholarly

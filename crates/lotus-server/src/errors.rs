@@ -7,6 +7,11 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 /// JSON error envelope returned for failed API requests.
+/// `Retry-After` sent for an upstream refusal that named no wait.
+const DEFAULT_RATE_LIMIT_RETRY_SECS: u64 = 30;
+/// The longest `Retry-After` passed on, matching the transport's cooldown cap.
+const MAX_RATE_LIMIT_RETRY_SECS: u64 = 900;
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ErrorResponse {
     pub error: String,
@@ -82,6 +87,23 @@ impl ApiError {
             err @ lotus_search::FetchError::TimedOut { .. } => {
                 Self::timed_out(format!("{context}: {err}"))
             }
+            err if err.is_rate_limited() => {
+                // A 429 refusal (or a local cooldown standing in for one) is
+                // about this client, so tell the caller when to come back
+                // instead of reporting a broken gateway.
+                let wait = err
+                    .retry_after()
+                    .map_or(DEFAULT_RATE_LIMIT_RETRY_SECS, |d| {
+                        d.as_secs().clamp(1, MAX_RATE_LIMIT_RETRY_SECS)
+                    });
+                Self::upstream_overloaded(format!("{context}: {err}"), wait)
+            }
+            err @ lotus_search::FetchError::Http {
+                status: 503 | 504, ..
+            } => Self::upstream_overloaded(
+                format!("{context}: {err}"),
+                DEFAULT_RATE_LIMIT_RETRY_SECS,
+            ),
             other => Self::upstream(format!("{context}: {other}")),
         }
     }

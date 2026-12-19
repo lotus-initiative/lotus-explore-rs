@@ -181,6 +181,20 @@ impl CsvColumnarReader {
     }
 }
 
+/// How many trailing bytes of a response can hold the truncation notice.
+///
+/// A caller that forwards a response unparsed holds back this many bytes and
+/// checks them with [`truncation_notice`] before releasing them.
+pub const TRUNCATION_TAIL_WINDOW: usize = TAIL_WINDOW;
+
+/// Returns the endpoint's reason if `tail` (the last bytes of a response body)
+/// carries `QLever`'s truncation notice, which it appends to a `200` when the
+/// query's time budget runs out mid-transfer.
+#[must_use]
+pub fn truncation_notice(tail: &[u8]) -> Option<&'static str> {
+    detect_truncation_notice(tail)
+}
+
 fn detect_truncation_notice(tail: &[u8]) -> Option<&'static str> {
     let pos = tail
         .windows(TRUNCATION_MARKER.len())

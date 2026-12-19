@@ -11,7 +11,9 @@ use axum::{
     response::Response,
 };
 use flate2::{Compression, write::GzEncoder};
-use lotus_query::{CsvColumnarReader, ExportFormat, RowExporter};
+use lotus_query::{
+    CsvColumnarReader, ExportFormat, RowExporter, TRUNCATION_TAIL_WINDOW, truncation_notice,
+};
 use lotus_search::HttpResponse as _;
 use tokio::time::timeout;
 
@@ -110,19 +112,18 @@ where
     )
     .await?;
     let endpoint = lotus_search::Endpoint::new(lotus_search::Service::Qlever);
-    let form_body = format!(
-        "query={}&action={}",
-        lotus_model::percent_encode(&cached.query),
-        ExportFormat::Csv.qlever_action(),
-    );
     let http = open_http()
         .map_err(|e| ApiError::upstream(format!("could not open the export client: {e}")))?;
+    // The request goes through the transport policy every other query uses:
+    // the endpoint's time budget, `api-user-agent`, the operator's bearer token
+    // (the export is the one workload that needs it), and the shared cooldown.
     let response = timeout(
         state.request_timeout,
-        http.post(
-            endpoint.url(),
-            lotus_search::ResponseFormat::Csv.accept(),
-            form_body,
+        lotus_search::open_response(
+            &http,
+            endpoint,
+            &cached.query,
+            lotus_search::ResponseFormat::Csv,
         ),
     )
     .await
@@ -286,6 +287,11 @@ async fn pump_export_with_limit<H>(
     let mut buffered_bytes = 0usize;
     let mut failed = false;
     let mut aborted = false;
+    // CSV goes to the client unparsed, so the truncation notice `QLever`
+    // appends to a `200` would otherwise reach the user as the last line of an
+    // apparently complete file. The last window of bytes is held back and
+    // checked before it is released.
+    let mut held_tail: Vec<u8> = Vec::new();
 
     loop {
         tokio::select! {
@@ -315,7 +321,7 @@ async fn pump_export_with_limit<H>(
                             break;
                         }
                     }
-                    None => match push_and_handle(&tx, &mut encoder, &chunk, format).await {
+                    None => match forward_holding_tail(&tx, &mut encoder, &mut held_tail, &chunk, format).await {
                         PumpOutcome::Continue => {}
                         PumpOutcome::Aborted => {
                             aborted = true;
@@ -350,6 +356,14 @@ async fn pump_export_with_limit<H>(
         return;
     }
 
+    if !failed && reader.is_none() {
+        match release_held_tail(&tx, &mut encoder, &held_tail, format).await {
+            PumpOutcome::Continue => {}
+            PumpOutcome::Aborted => return,
+            PumpOutcome::Failed => failed = true,
+        }
+    }
+
     if let (false, Some(reader)) = (failed, reader) {
         match reader.finish() {
             Ok(set) => {
@@ -373,6 +387,39 @@ async fn pump_export_with_limit<H>(
     }
 
     finish_pump(&tx, encoder, format, failed).await;
+}
+
+/// Forwards `chunk` of an unparsed CSV export, holding back the last
+/// [`TRUNCATION_TAIL_WINDOW`] bytes so the end of the body can be checked.
+async fn forward_holding_tail(
+    tx: &tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+    encoder: &mut Option<GzEncoder<Vec<u8>>>,
+    held_tail: &mut Vec<u8>,
+    chunk: &[u8],
+    format: ExportFormat,
+) -> PumpOutcome {
+    held_tail.extend_from_slice(chunk);
+    let releasable = held_tail.len().saturating_sub(TRUNCATION_TAIL_WINDOW);
+    if releasable == 0 {
+        return PumpOutcome::Continue;
+    }
+    let release: Vec<u8> = held_tail.drain(..releasable).collect();
+    push_and_handle(tx, encoder, &release, format).await
+}
+
+/// Releases the held-back end of an unparsed CSV export, or fails the export
+/// when it carries the endpoint's truncation notice.
+async fn release_held_tail(
+    tx: &tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+    encoder: &mut Option<GzEncoder<Vec<u8>>>,
+    held_tail: &[u8],
+    format: ExportFormat,
+) -> PumpOutcome {
+    if let Some(reason) = truncation_notice(held_tail) {
+        log_pump_warn(format, "upstream_truncated", &reason);
+        return PumpOutcome::Failed;
+    }
+    push_and_handle(tx, encoder, held_tail, format).await
 }
 
 async fn push_chunk(

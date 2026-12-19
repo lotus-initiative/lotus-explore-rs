@@ -102,6 +102,56 @@ impl HttpResponse for CompleteUpstream {
 }
 
 #[tokio::test]
+async fn a_csv_export_that_qlever_truncated_ends_in_an_error() {
+    // QLever answers `200`, sends part of the rows, then appends its notice.
+    // Forwarded unparsed, that used to arrive as a complete-looking file.
+    let header_and_rows: &'static str = Box::leak(
+        std::iter::once("compound,taxon\n".to_owned())
+            .chain((0..400).map(|i| format!("Q{i},Q{}\n", i + 1)))
+            .collect::<String>()
+            .into_boxed_str(),
+    );
+    for compress in [false, true] {
+        let (tx, mut rx) = tokio::sync::mpsc::channel(64);
+        let upstream = CompleteUpstream {
+            pieces: [
+                header_and_rows,
+                "Q9,Q1",
+                "\n!!!!>>#\nOperation timed out.\n",
+            ]
+            .into(),
+        };
+        pump_export(
+            upstream,
+            tx,
+            ExportFormat::Csv,
+            compress,
+            std::time::Duration::from_secs(5),
+        )
+        .await;
+        let mut sent = Vec::new();
+        while let Some(item) = rx.recv().await {
+            sent.push(item);
+        }
+        assert!(
+            sent.last().is_some_and(Result::is_err),
+            "compress={compress}: a truncated CSV export must end in a stream error"
+        );
+        let forwarded: Vec<u8> = sent
+            .iter()
+            .filter_map(|item| item.as_ref().ok())
+            .flat_map(|chunk| chunk.iter().copied())
+            .collect();
+        if !compress {
+            assert!(
+                !forwarded.windows(7).any(|w| w == b"!!!!>>#"),
+                "the truncation notice must not be forwarded as data"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn complete_upstream_flushes_csv_json_and_gzip_trailers() {
     for (format, compress) in [
         (ExportFormat::Csv, false),
@@ -425,7 +475,8 @@ async fn export_file_with_maps_upstream_errors() {
         "k1".into(),
         "csv".into(),
         ExportFileQuery { filename: None },
-        || Ok(lotus_search::testing::Scripted::new(vec![(0, "")])),
+        // Twice: a network error is retried once under the transport policy.
+        || Ok(lotus_search::testing::Scripted::new(vec![(0, ""), (0, "")])),
         spawn_scripted_pump,
     )
     .await
@@ -440,7 +491,13 @@ async fn export_file_with_maps_upstream_errors() {
         "k1".into(),
         "csv".into(),
         ExportFileQuery { filename: None },
-        || Ok(lotus_search::testing::Scripted::new(vec![(503, "busy")])),
+        // Twice: a 503 is retried once under the transport policy.
+        || {
+            Ok(lotus_search::testing::Scripted::new(vec![
+                (503, "busy"),
+                (503, "busy"),
+            ]))
+        },
         spawn_scripted_pump,
     )
     .await

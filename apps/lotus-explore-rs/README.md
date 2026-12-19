@@ -126,9 +126,12 @@ and npm are not required.
 | GitHub Pages (public)   | none                                  | ✗ direct SPARQL     |
 | Local dev (default)     | none (unless configured)              | ✗ direct SPARQL     |
 | Build-time              | `LOTUS_API_BASE` env var              | ✓                   |
-| Runtime override        | `?api_base=…` query param             | ✓                   |
+| Runtime override        | `?api_base=…` query param, loopback hosts only | ✓          |
 
-`api_base` must identify the LOTUS REST API; QLever/Wikidata SPARQL URLs are
+`api_base` must identify the LOTUS REST API. The runtime `?api_base=` override is
+honoured only for `localhost`, `127.x.x.x` and `[::1]`, so a link cannot point the
+published site at a third-party data source; a remote API is set at build time with
+`LOTUS_API_BASE`; QLever/Wikidata SPARQL URLs are
 ignored and the explorer uses its direct SPARQL path instead.
 
 ## URL automation

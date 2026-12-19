@@ -87,7 +87,11 @@ impl FetchError {
     }
 
     /// Returns `true` when the primary endpoint cannot answer us right now: a
-    /// network error, an HTTP 502, or a rate-limit refusal.
+    /// network error, an HTTP 502, 503 or 504 from a gateway in front of it, or
+    /// a rate-limit refusal. A 503/504 is what a reverse proxy answers while the
+    /// engine behind it restarts or swaps its index, and the other endpoint can
+    /// still answer; a `WDQS` query timeout arrives as a 504 too, but it is
+    /// classified as [`Self::TimedOut`] before it gets here.
     ///
     /// A refusal is included because it is about the client, not the query:
     /// `QLever` refusing a client that has spent its hourly query-time budget
@@ -100,7 +104,7 @@ impl FetchError {
             self,
             Self::Network(_)
                 | Self::Http {
-                    status: 502 | 429,
+                    status: 502..=504 | 429,
                     ..
                 }
         )

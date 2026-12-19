@@ -15,12 +15,12 @@
 use lotus_model::ElementState;
 use lotus_model::SearchCriteria;
 use lotus_query::{
-    Nomenclature, SELECT_COLUMNS, all_compounds_query, compound_alias_query, compound_by_qid_query,
-    compound_inchikey_query, compound_label_query, compounds_by_taxon_query,
+    FallbackService, Nomenclature, SELECT_COLUMNS, all_compounds_query, compound_alias_query,
+    compound_by_qid_query, compound_inchikey_query, compound_label_query, compounds_by_taxon_query,
     compounds_by_taxon_query_with, construct_from_select, escape_structure_literal,
     is_reference_lookup, reference_by_doi_query, reference_by_qid_query,
     structure_compound_lookup_query, taxon_common_name_lookup_query, taxon_lookup_query,
-    with_filters,
+    wdqs_fallback, with_filters,
 };
 
 use super::common::{NOW, carbon_ranged_filter, criteria, group_at, subquery_depth};
@@ -679,6 +679,28 @@ fn a_doi_lookup_is_recognised_but_a_qid_lookup_is_not() {
         "10.1002/andp.18280880206"
     )));
     assert!(!is_reference_lookup(&reference_by_qid_query("Q23118")));
+}
+
+#[test]
+fn a_doi_that_spells_a_keyword_is_still_a_doi_lookup() {
+    // DOIs are upper-cased into the query, and `SERVICES`, `OPTIONAL…` are
+    // real DOI fragments. The keywords are structure; a literal is data.
+    for doi in [
+        "10.1109/SERVICES.2008.31",
+        "10.1000/optional-steps",
+        "10.1000/a\"b SERVICE",
+    ] {
+        let query = reference_by_doi_query(doi);
+        assert!(
+            is_reference_lookup(&query),
+            "the DOI lookup for {doi} must route to the scholarly graph"
+        );
+        assert_eq!(
+            wdqs_fallback(&query).0,
+            FallbackService::Scholarly,
+            "the fallback route for {doi} must be the scholarly graph"
+        );
+    }
 }
 
 #[test]

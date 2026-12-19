@@ -30,6 +30,7 @@ pub use transport::{
     FetchError, Http, HttpResponse, MAX_COOLDOWN, ResponseBody, ResponseFormat, SHARED_COOLDOWNS,
     Service, StreamAnswer, TruncationReason, execute, execute_streaming,
     execute_streaming_with_fallback, execute_with_fallback, fetch_url, is_retryable_status,
+    open_response,
 };
 
 #[cfg(feature = "reqwest")]

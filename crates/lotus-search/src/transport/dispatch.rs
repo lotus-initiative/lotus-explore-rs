@@ -3,7 +3,6 @@
 //! SPARQL request dispatch with single retry and WDQS fallback.
 
 use std::ops::AsyncFn;
-#[cfg(not(target_arch = "wasm32"))]
 use std::time::Duration;
 
 use lotus_query::{FallbackService, wdqs_fallback};
@@ -17,7 +16,6 @@ use super::policy::{
 use super::target::{Answer, Endpoint, Service, StreamAnswer};
 use super::traits::{Http, HttpResponse};
 
-#[cfg(not(target_arch = "wasm32"))]
 const RETRY_DELAY: Duration = Duration::from_millis(400);
 
 /// Executes `query` against `endpoint`, retrying once on transient failures.
@@ -58,6 +56,30 @@ pub async fn execute_streaming<H: Http>(
         .inspect_err(|err| note_refusal(cooldowns, &endpoint, err))?;
     let chunks = response.into_chunks()?;
     Ok(StreamAnswer { endpoint, chunks })
+}
+
+/// Sends `query` to `endpoint` under the full request policy and returns the
+/// response with its body unread, for a caller that streams the body itself.
+///
+/// The policy is the one every other entry point applies: the endpoint's time
+/// budget, the `api-user-agent` and bearer headers, the cooldown check before
+/// sending and the cooldown record after a refusal, one retry on a transient
+/// failure, and the timeout/rate-limit classification of an error status.
+///
+/// # Errors
+/// Returns [`FetchError`] on network failure, non-2xx status, or a cooldown.
+pub async fn open_response<H: Http>(
+    http: &H,
+    endpoint: Endpoint,
+    query: &str,
+    format: ResponseFormat,
+) -> Result<H::Response, FetchError> {
+    let cooldowns = http.cooldowns();
+    refuse_while_cooling_down(cooldowns, &endpoint)?;
+    let url = endpoint.url().to_owned();
+    retry_once(http, &url, query, format, post_headers)
+        .await
+        .inspect_err(|err| note_refusal(cooldowns, &endpoint, err))
 }
 
 /// Fail without a request while `endpoint`'s service is cooling down.
@@ -154,7 +176,7 @@ where
             #[cfg(not(target_arch = "wasm32"))]
             pause_before_retry(RETRY_DELAY).await;
             #[cfg(target_arch = "wasm32")]
-            crate::execute::wasm::pause_before_retry().await;
+            crate::execute::wasm::pause_before_retry(RETRY_DELAY).await;
             op(http, url, query, format).await
         }
         result => result,

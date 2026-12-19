@@ -23,8 +23,9 @@ pub use bulk::{
 pub use export::{ExportFormat, RowExporter, sanitize_download_filename};
 pub use parse::{
     CompoundMatch, CsvColumnarReader, CsvSplitter, ParseError, ReferenceMatch,
-    parse_compound_lookup_csv, parse_compounds_columnar, parse_compounds_csv,
-    parse_compounds_csv_capped, parse_counts_csv, parse_reference_lookup_csv, parse_taxon_csv,
+    TRUNCATION_TAIL_WINDOW, parse_compound_lookup_csv, parse_compounds_columnar,
+    parse_compounds_csv, parse_compounds_csv_capped, parse_counts_csv, parse_reference_lookup_csv,
+    parse_taxon_csv, truncation_notice,
 };
 pub use query::{
     DICTIONARY_VALUES_LIMIT, FallbackService, Nomenclature, SELECT_COLUMNS,

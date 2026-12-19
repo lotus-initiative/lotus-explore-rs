@@ -113,6 +113,18 @@ fn only_a_gateway_error_means_the_endpoint_is_gone() {
         .is_endpoint_unavailable()
     );
     assert!(FetchError::Network("refused".into()).is_endpoint_unavailable());
+    // A 503 or 504 is what a proxy answers while the engine behind it restarts
+    // or swaps its index: the other endpoint can still answer.
+    for status in [503, 504] {
+        assert!(
+            FetchError::Http {
+                status,
+                message: String::new()
+            }
+            .is_endpoint_unavailable(),
+            "a gateway {status} must fall back"
+        );
+    }
     assert!(
         !FetchError::Http {
             status: 500,
