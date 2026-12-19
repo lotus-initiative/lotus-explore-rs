@@ -60,6 +60,7 @@ skip = [
   { crate = "crypto-common", reason = "dioxus-router-macro (sha2 0.10) vs workspace sha2 0.11" },
   { crate = "digest", reason = "dioxus-router-macro (sha2 0.10) vs workspace sha2 0.11" },
   { crate = "getrandom", reason = "dioxus-devtools/tungstenite (0.3) vs reqwest/tempfile/tower-http/zip (0.4)" },
+  { crate = "rand_core", reason = "dioxus-devtools/tungstenite rand 0.9 (0.9) vs spargebra/oxrdf rand 0.10 (0.10); spargebra is a test-only dev-dependency of lotus-query" },
   { crate = "rustc-hash", reason = "sledgehammer_utils (dioxus-web 1.x) vs dioxus-core/workspace (2.x)" },
   { crate = "sha2", reason = "dioxus-router-macro (0.10) vs workspace sha2 (0.11)" },
   { crate = "syn", reason = "proc-macro ecosystem split (syn 2 vs wasm-bindgen/icu syn 3)" },
