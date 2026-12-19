@@ -34,6 +34,7 @@ pub use quickstatements::{
     QS_REF_INFERRED_FROM_SMILES, build_quickstatements_bundle, escape_quickstatements,
     merge_new_compound_creates, qs_canonical_smiles_statement, qs_inchi_statement,
     qs_inchikey_statement, qs_isomeric_smiles_statement, qs_mass_statement, qs_statement_with_refs,
+    quickstatements_v1,
 };
 pub use resolution::{DependencyResolution, MassResolution, WikidataCompound};
 pub use row::{CurationInputRow, CurationResultRow, CurationStatus, QuickStatementsBundle};

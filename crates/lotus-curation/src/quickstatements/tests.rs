@@ -104,6 +104,30 @@ fn deduplicates_dependencies_and_joins_sections() {
     assert_eq!(bundle.main.as_ref(), "MAIN-1A\nMAIN-1B\n\nMAIN-2");
 }
 
+/// The bundle is what gets pasted into `QuickStatements` V1, which has no `#`
+/// comment lines: a heading pasted as-is is a malformed command.
+#[test]
+fn the_bundle_is_plain_v1_commands() {
+    let mut row = new_compound(
+        "Ethanol",
+        "KEY",
+        &["## Ethanol\nCREATE\n  LAST|Len|\"Ethanol\"\n  LAST|P703|Q1|S248|Q9"],
+    );
+    row.dependency_blocks = vec!["## Q1 — taxon\nCREATE\n  LAST|Len|\"Q1\"".into()];
+    let bundle = build_quickstatements_bundle(&[row]);
+
+    assert_eq!(
+        bundle.main.as_ref(),
+        "CREATE\nLAST|Len|\"Ethanol\"\nLAST|P703|Q1|S248|Q9"
+    );
+    assert_eq!(bundle.dependencies.as_ref(), "CREATE\nLAST|Len|\"Q1\"");
+    for text in [bundle.main.as_ref(), bundle.dependencies.as_ref()] {
+        for line in text.lines() {
+            assert!(!line.starts_with('#') && !line.starts_with(' '), "{line:?}");
+        }
+    }
+}
+
 fn new_compound(name: &str, inchikey: &str, quickstatements: &[&str]) -> CurationResultRow {
     CurationResultRow {
         input: CurationInputRow {

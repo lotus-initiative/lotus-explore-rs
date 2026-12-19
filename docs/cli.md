@@ -246,7 +246,7 @@ guessed at.
 
 `--offline` makes no requests at all and reports every row as `not_checked`
 (except rows with `status = revised`, which are marked `existing_updates` with a
-manual-review comment and no `CREATE` block):
+manual-review status and no `CREATE` block):
 
 ```bash
 lotus curate findings.tsv --offline
@@ -258,6 +258,10 @@ is a draft. The occurrence and the reference are left out, and the row's note
 says so: `P703` and `P248` take Wikidata items, and offline the taxon and the DOI
 are never resolved to one. Rows with `status = revised` suppress item creation
 and omit `CREATE` blocks cleanly offline as well.
+
+The statements are plain QuickStatements V1 commands, one per line, ready to
+paste: V1 has no `#` comment lines, so the per-row headings a draft carries
+are left out, and the table above the statements says which row is which.
 
 **Nothing is submitted to Wikidata, and there is no flag that would.** The
 output is QuickStatements for a person to read and submit, and the command says

@@ -232,20 +232,21 @@ pub(super) async fn curate_findings_online(
 
 /// Collect deduplicated statements across `rows`, emitting all dependency blocks
 /// before all main statements so prerequisites are created first.
+///
+/// Each block is cleaned to plain `QuickStatements` V1 commands, so the output
+/// pastes as-is: the `## name` headings the rows carry are not V1 syntax.
 pub(super) fn collect_report_statements(rows: &[lotus_curation::CurationResultRow]) -> Vec<String> {
     let mut statements = Vec::new();
     let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
-    for row in rows {
-        for block in &row.dependency_blocks {
-            if seen.insert(block.as_str()) {
-                statements.push(block.clone());
-            }
-        }
-    }
-    for row in rows {
-        for block in &row.quickstatements {
-            if seen.insert(block.as_str()) {
-                statements.push(block.clone());
+    let blocks = rows
+        .iter()
+        .flat_map(|row| &row.dependency_blocks)
+        .chain(rows.iter().flat_map(|row| &row.quickstatements));
+    for block in blocks {
+        if seen.insert(block.as_str()) {
+            let commands = lotus_curation::quickstatements_v1(block);
+            if !commands.is_empty() {
+                statements.push(commands);
             }
         }
     }
