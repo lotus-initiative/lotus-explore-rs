@@ -270,6 +270,8 @@ pub struct KetcherTarget {
     pub requested: String,
     /// The archive URL, or `None` to derive it from the resolved version.
     pub url: Option<String>,
+    /// Fetch a version, or an archive URL, that is not pinned, unverified.
+    pub allow_unpinned: bool,
 }
 
 fn non_empty_setting(value: Option<String>) -> Option<String> {
@@ -282,8 +284,9 @@ impl KetcherTarget {
     pub fn from_env() -> Self {
         Self {
             dir: std::path::PathBuf::from(setting("KETCHER_DIR", DEFAULT_DIR)),
-            requested: setting("KETCHER_VERSION", "latest"),
+            requested: setting("KETCHER_VERSION", super::pins::KETCHER_VERSION),
             url: non_empty_setting(std::env::var("KETCHER_URL").ok()),
+            allow_unpinned: super::pins::allow_unpinned_from_env(),
         }
     }
 }
@@ -332,6 +335,29 @@ pub fn fetch_ketcher(
     target: &KetcherTarget,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let version = resolve_tagged_version(client, KETCHER_LATEST_URL, &target.requested)?;
+    super::pins::require_pinned(
+        "Ketcher",
+        &version,
+        super::pins::KETCHER_VERSION,
+        target.allow_unpinned,
+    )?;
+    // A custom archive URL is not the reviewed release, so it is never checked
+    // against the release digest; only an unpinned run may use one.
+    let expected = match &target.url {
+        None if version == super::pins::KETCHER_VERSION => Some(super::pins::KETCHER_ZIP_SHA256),
+        None => None,
+        Some(url) if target.allow_unpinned => {
+            println!("! Ketcher archive {url} is not the pinned release; fetching it unverified");
+            None
+        }
+        Some(url) => {
+            return Err(format!(
+                "KETCHER_URL={url} is not the pinned release; unset it, or set \
+                 LOTUS_ALLOW_UNPINNED_ASSETS=1 for a local experiment"
+            )
+            .into());
+        }
+    };
     if already_present(target, &version)? {
         println!(
             "✓ Ketcher v{version} already present in {}",
@@ -348,6 +374,7 @@ pub fn fetch_ketcher(
     let max_zip = usize::try_from(MAX_EXTRACTED_BYTES).unwrap_or(usize::MAX);
     let bytes = super::http::get_bytes_capped(client, &url, max_zip)?;
     println!("  downloaded {} bytes", bytes.len());
+    super::pins::verify(&url, &bytes, expected)?;
 
     let mut archive = ZipArchive::new(Cursor::new(bytes))?;
     let tally = install(&mut archive, &target.dir)?;

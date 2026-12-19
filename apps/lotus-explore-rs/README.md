@@ -98,9 +98,13 @@ cd apps/lotus-explore-rs   # from repo root
 cargo run -p lotus-web-assets --bin fetch-assets
 ```
 
-It defaults to the latest Ketcher and RDKit releases and Scholia's `main`
-branch; override with `KETCHER_VERSION`, `RDKIT_VERSION` and `CITATION_JS_REF`
-for a reproducible or mirror-based build. The curation bridges load the files on
+It fetches the versions pinned in
+`crates/lotus-web-assets/src/fetch_assets/pins.rs` and refuses any executable
+file whose SHA-256 differs from the pinned digest. `KETCHER_VERSION`,
+`RDKIT_VERSION`, `CITATION_JS_REF` and `KETCHER_URL` select another version or
+mirror only together with `LOTUS_ALLOW_UNPINNED_ASSETS=1`, which fetches it
+unverified and is meant for trying an upgrade locally; to upgrade, change the pin
+and its digests in one commit. The curation bridges load the files on
 demand. The static `index.html` owns early metadata, CSS and boot
 discovery; `document_head::CurationScripts` adds the route-specific bridges.
 

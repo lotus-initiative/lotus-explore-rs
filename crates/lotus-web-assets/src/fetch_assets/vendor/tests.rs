@@ -293,6 +293,60 @@ fn vendor_target_from_env_uses_expected_defaults() {
     let target = VendorTarget::from_env();
     assert_eq!(target.rdkit_metadata_url, RDKIT_LATEST_METADATA);
     assert_eq!(target.github_base_url, GITHUB_BASE_URL);
+    if std::env::var_os("RDKIT_VERSION").is_none() {
+        assert_eq!(target.rdkit_requested, pins::RDKIT_VERSION);
+    }
+    if std::env::var_os("CITATION_JS_REF").is_none() {
+        assert_eq!(target.citation_requested, pins::SCHOLIA_COMMIT);
+    }
+}
+
+#[test]
+fn an_unpinned_rdkit_is_refused_before_anything_is_downloaded() {
+    let dir = temp_dir("vendor-unpinned");
+    let server = MockServer::start(vec![]);
+    let target = VendorTarget {
+        root: dir.join("root"),
+        state_path: dir.join("state"),
+        rdkit_metadata_url: server.url("/meta"),
+        github_base_url: server.url(""),
+        rdkit_requested: "2000.1.1".to_owned(),
+        citation_requested: pins::SCHOLIA_COMMIT.to_owned(),
+        allow_unpinned: false,
+    };
+    let message = err(fetch_curation_assets(&client(300), &target));
+    assert!(message.contains("not the pinned version"), "got {message}");
+    assert!(!dir.join("root").exists(), "nothing is written");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_pinned_file_whose_bytes_differ_is_not_installed() {
+    let dir = temp_dir("vendor-tampered");
+    let root = dir.join("root");
+    let state_path = dir.join("state");
+    let asset = VendoredAsset {
+        name: "RDKit",
+        state_key: "rdkit",
+        dir: "rdkit",
+        version: pins::RDKIT_VERSION.to_owned(),
+        files: vec![(
+            "https://example.invalid/RDKit_minimal.js".to_owned(),
+            "RDKit_minimal.js".to_owned(),
+        )],
+    };
+    let server = MockServer::start(vec![http_ok("alert('not rdkit')")]);
+    let mut state = parse_state("");
+    let message = err(asset.at(&server.url("/RDKit_minimal.js")).refresh(
+        &client(3000),
+        &root,
+        &mut state,
+        &state_path,
+    ));
+    assert!(message.contains("pinned digest"), "got {message}");
+    assert!(!root.join("rdkit/RDKit_minimal.js").exists());
+    assert!(!state_path.exists(), "a refused file records no version");
+    let _ = fs::remove_dir_all(&dir);
 }
 
 #[test]
