@@ -357,6 +357,42 @@ fn a_formula_filter_is_searched_on_its_own_column() {
 }
 
 #[test]
+fn a_formula_filter_compares_element_counts_not_text() {
+    let mut glucose = entry("Q1", "Q2", "Q3");
+    glucose.formula = Some(arc("C₆H₁₂O₆"));
+    let mut longer = entry("Q4", "Q5", "Q6");
+    longer.formula = Some(arc("C16H12O6"));
+    let set = ColumnarResultSet::from_entries(&[glucose, longer]);
+
+    for (input, survivors) in [
+        ("C6H12O6", 1),
+        ("C6H", 0),
+        ("C6", 1),
+        ("H12O6", 2),
+        ("C16", 1),
+    ] {
+        let plan = set.plan_filter(&lotus_model::FilterSpec {
+            formula: input.to_string(),
+            ..Default::default()
+        });
+        assert_eq!(plan.surviving_count(&set), survivors, "filter {input:?}");
+    }
+}
+
+#[test]
+fn formulas_sort_by_element_counts_not_as_text() {
+    let mut ten = entry("Q1", "Q2", "Q3");
+    ten.formula = Some(arc("C10H16"));
+    let mut nine = entry("Q4", "Q5", "Q6");
+    nine.formula = Some(arc("C9H8O4"));
+    let mut odd = entry("Q7", "Q8", "Q9");
+    odd.formula = Some(arc("not a formula"));
+    let set = ColumnarResultSet::from_entries(&[odd, ten, nine]);
+
+    assert_eq!(set.sort_by_formula().as_ref(), &[2, 1, 0]);
+}
+
+#[test]
 fn a_reference_filter_searches_title_and_doi() {
     let set = ColumnarResultSet::from_entries(&[entry("Q1", "Q2", "Q3")]);
 

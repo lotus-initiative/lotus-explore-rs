@@ -11,6 +11,9 @@ extend-exclude = [
 extend-ignore-re = [
   # Git commit hashes cited in backticks (e.g. `a1b2c3d`).
   "`[0-9a-f]{7,40}`",
+  # The periodic table in the formula parser: two-letter element symbols
+  # such as `Ba` and `Nd` are not misspellings.
+  "(?s)const ELEMENTS: \\[&str; 118\\] = \\[.*?\\];",
 ]
 
 [default.extend-words]
