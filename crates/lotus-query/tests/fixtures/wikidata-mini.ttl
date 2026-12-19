@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
+#
+# A dozen Wikidata items in Wikidata's own RDF shape, built so that every
+# rule a LOTUS query has to get right has one case that passes it and one
+# that does not. The expected answers are written next to the data in
+# `tests/fixture_answers.rs`.
+#
+# Taxa
+#   Q158572  Gentiana lutea              the taxon searched
+#   Q90001   G. lutea subsp. lutea       a descendant (P171), so included
+#   Q90002   Gentiana major              a synonym of the taxon (P1420), so included
+#   Q90003   Gentiana punctata           unrelated, so excluded
+#
+# Compounds and their P703 statements
+#   Q10001   S1 -> Q158572, two references (R1 article 2001, R1b book 1995)
+#   Q10002   S2 -> Q90001,  R2 book 1995
+#   Q10003   S3 -> Q90002,  R3 article 2001
+#   Q10004   S4 -> Q158572, deprecated rank             excluded
+#   Q10005   S5 -> Q158572, no reference at all         excluded
+#   Q10006   S6 -> Q90003,  unrelated taxon             excluded
+#   Q10007   S7 -> Q158572, reference with no P248      excluded
+#
+# References
+#   Q20001   a scholarly article: title, DOI, date 2001
+#   Q20002   a book: title and date 1995, no DOI
+
+@prefix wd: <http://www.wikidata.org/entity/> .
+@prefix wdt: <http://www.wikidata.org/prop/direct/> .
+@prefix p: <http://www.wikidata.org/prop/> .
+@prefix ps: <http://www.wikidata.org/prop/statement/> .
+@prefix pr: <http://www.wikidata.org/prop/reference/> .
+@prefix wds: <http://www.wikidata.org/entity/statement/> .
+@prefix wdref: <http://www.wikidata.org/reference/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix wikibase: <http://wikiba.se/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# --- Taxa -------------------------------------------------------------------
+
+wd:Q158572 wdt:P225 "Gentiana lutea" ;
+    wdt:P1420 wd:Q90002 .
+wd:Q90001 wdt:P225 "Gentiana lutea subsp. lutea" ;
+    wdt:P171 wd:Q158572 .
+wd:Q90002 wdt:P225 "Gentiana major" .
+wd:Q90003 wdt:P225 "Gentiana punctata" .
+
+# --- Compounds --------------------------------------------------------------
+
+wd:Q10001 rdfs:label "amarogentin"@en ;
+    wdt:P235 "AMAROGENTINAAA-UHFFFAOYSA-N" ;
+    wdt:P274 "C₂₉H₃₀O₁₃" ;
+    wdt:P2067 "586.168641"^^xsd:decimal ;
+    p:P703 wds:S1 .
+wds:S1 ps:P703 wd:Q158572 ;
+    wikibase:rank wikibase:NormalRank ;
+    prov:wasDerivedFrom wdref:R1, wdref:R1b .
+
+wd:Q10002 rdfs:label "gentiopicroside"@en ;
+    wdt:P235 "GENTIOPICROSID-UHFFFAOYSA-N" ;
+    wdt:P274 "C₁₆H₂₀O₉" ;
+    wdt:P2067 "356.110732"^^xsd:decimal ;
+    p:P703 wds:S2 .
+wds:S2 ps:P703 wd:Q90001 ;
+    wikibase:rank wikibase:PreferredRank ;
+    prov:wasDerivedFrom wdref:R2 .
+
+wd:Q10003 rdfs:label "swertiamarin"@en ;
+    wdt:P235 "SWERTIAMARINAA-UHFFFAOYSA-N" ;
+    wdt:P274 "C₁₆H₂₂O₁₀" ;
+    p:P703 wds:S3 .
+wds:S3 ps:P703 wd:Q90002 ;
+    wikibase:rank wikibase:NormalRank ;
+    prov:wasDerivedFrom wdref:R3 .
+
+wd:Q10004 wdt:P235 "DEPRECATEDAAAA-UHFFFAOYSA-N" ;
+    p:P703 wds:S4 .
+wds:S4 ps:P703 wd:Q158572 ;
+    wikibase:rank wikibase:DeprecatedRank ;
+    prov:wasDerivedFrom wdref:R3 .
+
+wd:Q10005 wdt:P235 "UNREFERENCEDAA-UHFFFAOYSA-N" ;
+    p:P703 wds:S5 .
+wds:S5 ps:P703 wd:Q158572 ;
+    wikibase:rank wikibase:NormalRank .
+
+wd:Q10006 wdt:P235 "UNRELATEDTAXON-UHFFFAOYSA-N" ;
+    p:P703 wds:S6 .
+wds:S6 ps:P703 wd:Q90003 ;
+    wikibase:rank wikibase:NormalRank ;
+    prov:wasDerivedFrom wdref:R3 .
+
+wd:Q10007 wdt:P235 "URLONLYREFAAAA-UHFFFAOYSA-N" ;
+    p:P703 wds:S7 .
+wds:S7 ps:P703 wd:Q158572 ;
+    wikibase:rank wikibase:NormalRank ;
+    prov:wasDerivedFrom wdref:R7 .
+
+# --- Reference nodes ----------------------------------------------------------
+
+wdref:R1 pr:P248 wd:Q20001 .
+wdref:R1b pr:P248 wd:Q20002 .
+wdref:R2 pr:P248 wd:Q20002 .
+wdref:R3 pr:P248 wd:Q20001 .
+wdref:R7 pr:P854 <https://example.org/a-web-page> .
+
+# --- Reference metadata -------------------------------------------------------
+#
+# The book's metadata is in the main graph. The article's is in the
+# scholarly graph, `wikidata-mini-scholarly.ttl`: QLever holds both, and the
+# WDQS fallback has to reach the second through a SERVICE call.
+
+wd:Q20002 wdt:P1476 "Flora of the Alps"@en ;
+    wdt:P577 "1995-01-01T00:00:00Z"^^xsd:dateTime .

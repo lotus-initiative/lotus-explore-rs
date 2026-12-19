@@ -28,6 +28,8 @@ serde_json = { workspace = true }
 # rewrites parses, rather than that it contains the expected text. Test-only:
 # it adds nothing to the wasm bundle (see ADR 0004).
 spargebra = { version = "0.4.9", default-features = false }
+oxigraph = { version = "0.5.14", default-features = false }
+oxiri = "0.2.11"
 
 [lints]
 workspace = true
