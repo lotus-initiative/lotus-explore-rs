@@ -121,6 +121,12 @@ pub enum TextKey {
     CopyFullResultHash,
     CopyShareableLink,
     Unique,
+    TwoDStructures,
+    MassFromMz,
+    MassMzValue,
+    MassMzIon,
+    MassMzPpm,
+    MassMzApply,
     // Loading/welcome
     LoadingTitle,
     LoadingHint,
@@ -245,6 +251,7 @@ pub enum TextKey {
     /// the rows already fetched, this one changes what will be asked for. Clearing the
     /// latter without saying so is a filter that appears not to work.
     ResetSearchFilters,
+    WholeGraphSearchWarning,
     // Column filters
     FilterColumn,
     FilterTextPlaceholder,

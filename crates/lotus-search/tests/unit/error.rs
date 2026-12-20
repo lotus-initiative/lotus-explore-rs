@@ -113,6 +113,18 @@ fn only_a_gateway_error_means_the_endpoint_is_gone() {
         .is_endpoint_unavailable()
     );
     assert!(FetchError::Network("refused".into()).is_endpoint_unavailable());
+    // A 503 or 504 is what a proxy answers while the engine behind it restarts
+    // or swaps its index: the other endpoint can still answer.
+    for status in [503, 504] {
+        assert!(
+            FetchError::Http {
+                status,
+                message: String::new()
+            }
+            .is_endpoint_unavailable(),
+            "a gateway {status} must fall back"
+        );
+    }
     assert!(
         !FetchError::Http {
             status: 500,
@@ -213,41 +225,22 @@ fn the_error_and_the_rule_agree() {
     }
 }
 
-/// Every format asks for what it says it wants.
-///
-/// The `Accept` header and the `action=` parameter are the whole of how a format reaches the
-/// endpoint, so a constant in either place is silent: the request succeeds and returns
-/// the wrong shape, which the parser reports as somebody else's bug. `NTriples` has no
-/// `action` at all, a fact about `QLever` rather than an oversight -- pinning it stops a
-/// future arm "fixing" it into a fourth action.
+/// Every format asks for what it says it wants, and no two share a header: a
+/// constant here is silent, since the request succeeds and returns the wrong
+/// shape, which the parser reports as somebody else's bug.
 #[test]
-fn every_format_names_its_own_accept_header_and_action() {
+fn every_format_names_its_own_accept_header() {
     let cases = [
-        (ResponseFormat::Csv, "text/csv", Some("csv_export")),
+        (ResponseFormat::Csv, "text/csv"),
         (
             ResponseFormat::SparqlJson,
             "application/sparql-results+json",
-            Some("sparql_json_export"),
         ),
-        (ResponseFormat::Turtle, "text/turtle", Some("turtle_export")),
-        (ResponseFormat::NTriples, "application/n-triples", None),
+        (ResponseFormat::Turtle, "text/turtle"),
     ];
-
-    for (format, accept, action) in cases {
+    for (format, accept) in cases {
         assert_eq!(format.accept(), accept, "{format:?} accept header");
-        assert_eq!(format.qlever_action(), action, "{format:?} qlever action");
     }
-
-    // The headers have to be distinct: two formats sharing one would make the
-    // endpoint's answer depend on which arm matched first.
-    let mut accepts: Vec<&str> = cases.iter().map(|(f, _, _)| f.accept()).collect();
-    accepts.sort_unstable();
-    accepts.dedup();
-    assert_eq!(
-        accepts.len(),
-        cases.len(),
-        "two formats share an Accept header"
-    );
 }
 
 /// `is_truncated` and `is_timed_out` each pick out exactly one variant.
@@ -289,5 +282,46 @@ fn each_predicate_picks_out_its_own_variant_and_no_other() {
             (false, false),
             (true, false),
         ]
+    );
+}
+
+#[test]
+fn only_a_short_rate_limit_hint_is_waited_out_in_place() {
+    use lotus_search::{FetchError, in_place_wait};
+    use std::time::Duration;
+
+    let short = FetchError::Http {
+        status: 429,
+        message: "Too Many Requests (retry in 3s)".into(),
+    };
+    assert_eq!(in_place_wait(&short), Some(Duration::from_secs(3)));
+
+    let budget_spent = FetchError::Http {
+        status: 429,
+        message: "The query was rejected because the queries from auto-ab0a1bf4 have used up \
+                  their budget of 600s of query time per 3600s. Please retry in 757s"
+            .into(),
+    };
+    assert_eq!(
+        in_place_wait(&budget_spent),
+        None,
+        "a spent budget is not waited for: the search falls back to WDQS"
+    );
+    assert!(budget_spent.is_endpoint_unavailable());
+
+    let no_hint = FetchError::Http {
+        status: 429,
+        message: "Too Many Requests".into(),
+    };
+    assert_eq!(in_place_wait(&no_hint), None);
+
+    let timeout = FetchError::TimedOut {
+        budget: Some("30s".into()),
+        message: "Operation timed out. Last operation: Sort on ?r (retry in 1s)".into(),
+    };
+    assert_eq!(
+        in_place_wait(&timeout),
+        None,
+        "a query that ran out of time is never retried as a rate limit"
     );
 }

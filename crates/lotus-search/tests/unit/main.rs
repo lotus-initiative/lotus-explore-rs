@@ -10,4 +10,6 @@ mod reqwest_client;
 mod result;
 mod search;
 #[cfg(feature = "testing")]
+mod stream;
+#[cfg(feature = "testing")]
 mod testing;

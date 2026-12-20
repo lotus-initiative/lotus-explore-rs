@@ -159,15 +159,31 @@ fn wdqs_fallback_routes_doi_lookups_to_scholarly_and_rewrites_main_reference_met
         rewritten_main.contains("BIND(COALESCE(?r, wd:Q0) AS ?_ref_source)"),
         "fallback must keep coalesce guard before scholarly SERVICE: {rewritten_main}"
     );
-    assert!(
-        rewritten_main.contains("?_ref_source wdt:P1476 ?ref_title."),
-        "fallback scholarly SERVICE must query ?_ref_source rather than raw ?r: {rewritten_main}"
-    );
+    for (property, var) in [
+        ("P1476", "ref_title"),
+        ("P356", "ref_doi"),
+        ("P577", "ref_date"),
+    ] {
+        assert!(
+            rewritten_main.contains(&format!("?_ref_source wdt:{property} ?_{var}_main ."))
+                && rewritten_main.contains(&format!("?_ref_source wdt:{property} ?_{var}_sch ."))
+                && rewritten_main.contains(&format!(
+                    "BIND(COALESCE(?_{var}_main, ?_{var}_sch) AS ?{var})"
+                )),
+            "{var} is read from the main graph and the scholarly one, and merged: {rewritten_main}"
+        );
+    }
 
+    // A reference dictionary may hold books and databases as well as articles,
+    // so it goes to the main endpoint and federates, rather than to the
+    // scholarly endpoint alone.
     let ref_dict_small = reference_dictionary_query(&[1, 2]);
     let (svc, rewritten) = wdqs_fallback(&ref_dict_small);
-    assert_eq!(svc, FallbackService::Scholarly);
-    assert_eq!(rewritten, ref_dict_small);
+    assert_eq!(svc, FallbackService::Main);
+    assert!(
+        rewritten.contains("BIND(COALESCE(?_ref_title_main, ?_ref_title_sch) AS ?ref_title)"),
+        "{rewritten}"
+    );
 
     let combined = entity_dictionary_query(&[1], &[2]);
     let (svc, rewritten) = wdqs_fallback(&combined);
@@ -263,13 +279,23 @@ fn wdqs_fallback_federates_year_rebind_in_counts_and_occurrences_queries() {
     let filtered = with_filters(&base, &lotus_model::SearchCriteria::up_to_year(2020), 2026);
     for derived in [counts_query(&filtered), occurrences_query(&filtered)] {
         let (_service, rewritten) = wdqs_fallback(&derived);
-        let expected_service = format!(
-            "SERVICE <{}> {{\n  ?_year_ref wdt:P577 ?ref_date .\n}}",
-            lotus_model::WDQS_SCHOLARLY
-        );
+        // Optional on both graphs and merged, so a book's date survives; the
+        // year FILTER that follows still drops a reference with none.
+        for needle in [
+            "OPTIONAL { ?_year_ref wdt:P577 ?_ref_date_main . }".to_owned(),
+            // Optional itself: a bare SERVICE is an inner join on WDQS.
+            format!("OPTIONAL {{ SERVICE <{}> {{", lotus_model::WDQS_SCHOLARLY),
+            "OPTIONAL { ?_year_ref wdt:P577 ?_ref_date_sch . }".to_owned(),
+            "BIND(COALESCE(?_ref_date_main, ?_ref_date_sch) AS ?ref_date)".to_owned(),
+        ] {
+            assert!(
+                rewritten.contains(&needle),
+                "year rebind must read both graphs: missing {needle}\n{rewritten}"
+            );
+        }
         assert!(
-            rewritten.contains(&expected_service),
-            "year rebind triple must be federated in WDQS fallback:\n{rewritten}"
+            !rewritten.contains("?_year_ref wdt:P577 ?ref_date ."),
+            "the scholarly-only inner join is gone:\n{rewritten}"
         );
     }
 }

@@ -49,6 +49,12 @@ pub const fn it_t(key: TextKey) -> &'static str {
         TextKey::CopyFullResultHash => "Copia hash completo del risultato (SHA-256)",
         TextKey::CopyShareableLink => "Copia link condivisibile",
         TextKey::Unique => "Uniche",
+        TextKey::TwoDStructures => "strutture 2D",
+        TextKey::MassFromMz => "Da un m/z misurato",
+        TextKey::MassMzValue => "m/z",
+        TextKey::MassMzIon => "Ione",
+        TextKey::MassMzPpm => "ppm",
+        TextKey::MassMzApply => "Imposta intervallo di massa",
         TextKey::LoadingTitle => "Interrogazione di Wikidata tramite QLever...",
         TextKey::LoadingHint => "Un elevato numero di risultati può richiedere alcuni secondi.",
         TextKey::LoadingResolvingStructure => "Risoluzione della struttura...",
@@ -137,6 +143,9 @@ pub const fn it_t(key: TextKey) -> &'static str {
         TextKey::YearTo => "A",
         TextKey::RunSearch => "Avvia ricerca",
         TextKey::ResetSearchFilters => "Reimposta i filtri",
+        TextKey::WholeGraphSearchWarning => {
+            "Nulla restringe questa ricerca, che chiede quindi l'intero grafo LOTUS: circa 670 000 righe, diversi minuti e gran parte del tempo di interrogazione orario che QLever concede a ogni visitatore. Aggiungi un taxon o un altro filtro, oppure premi di nuovo Cerca per scaricare tutto."
+        }
         TextKey::KetcherSummary => "Editor di strutture (Ketcher)",
         TextKey::KetcherHintA => "Devi disegnare o cercare una struttura? Apri la scheda ",
         TextKey::KetcherHintB => " e poi copia con ",

@@ -173,8 +173,22 @@ pub fn fetch_file(
     url: &str,
     destination: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    fetch_file_verified(client, url, destination, None)
+}
+
+/// [`fetch_file`], refusing to write a body whose SHA-256 is not `expected`.
+///
+/// # Errors
+/// As [`fetch_file`], and a digest mismatch, in which case nothing is written.
+pub fn fetch_file_verified(
+    client: &Client,
+    url: &str,
+    destination: &Path,
+    expected: Option<&str>,
+) -> Result<(), Box<dyn std::error::Error>> {
     println!("Downloading {url} ...");
     let bytes = get_bytes_capped(client, url, MAX_ASSET_BYTES)?;
+    super::pins::verify(url, &bytes, expected)?;
     if let Some(parent) = destination.parent() {
         fs::create_dir_all(parent)?;
     }

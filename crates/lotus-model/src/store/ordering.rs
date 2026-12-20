@@ -32,12 +32,19 @@ impl ColumnarResultSet {
     }
 
     /// Row indices sorted ascending by molecular formula (`None` first, ties by row index).
+    ///
+    /// Formulas compare element by element in Hill order (`C6H12O6` before
+    /// `C10H16`); text that does not parse as a formula sorts after them.
     #[must_use]
     pub fn sort_by_formula(&self) -> Arc<[u32]> {
         rank_counting_sort(
             &self.compound_ids,
             self.compounds.len(),
-            |slot| self.compound_formulas.get(slot),
+            |slot| {
+                self.compound_formulas
+                    .get(slot)
+                    .map(|text| crate::parse_formula(text).ok_or(text))
+            },
             Ord::cmp,
         )
     }

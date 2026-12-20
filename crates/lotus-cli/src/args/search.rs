@@ -58,6 +58,19 @@ pub struct SearchArgs {
     #[arg(long, default_value_t = lotus_model::MASS_MAX)]
     pub mass_max: f64,
 
+    /// A measured m/z: search the neutral monoisotopic mass of the molecule
+    /// this ion came from, within `--ppm`, instead of a mass range.
+    #[arg(long, value_name = "M/Z", conflicts_with_all = ["mass_min", "mass_max"])]
+    pub mz: Option<f64>,
+
+    /// The ion `--mz` was measured as, e.g. `[M+H]+`, `[M+Na]+`, `[M-H]-`.
+    #[arg(long, value_parser = parse_adduct, default_value = "[M+H]+", requires = "mz")]
+    pub adduct: lotus_model::Adduct,
+
+    /// Mass accuracy of `--mz`, in parts per million.
+    #[arg(long, default_value_t = 5.0, requires = "mz")]
+    pub ppm: f64,
+
     /// Restrict to compounds a reference reports. A DOI (`10.1021/JF60160A010`)
     /// or a Wikidata QID; both are resolved before the search runs, the same way
     /// the browser resolves them.
@@ -118,6 +131,13 @@ pub struct SearchArgs {
     /// Log to stderr: error, warn, info, debug.
     #[arg(long, value_enum, default_value_t = LogLevel::Error)]
     pub log: LogLevel,
+}
+
+fn parse_adduct(value: &str) -> Result<lotus_model::Adduct, String> {
+    lotus_model::Adduct::named(value).ok_or_else(|| {
+        let known: Vec<&str> = lotus_model::ADDUCTS.iter().map(|a| a.name).collect();
+        format!("unknown ion {value:?}; one of {}", known.join(", "))
+    })
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]

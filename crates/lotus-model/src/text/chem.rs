@@ -151,13 +151,25 @@ pub fn could_be_a_compound_name(text: &str) -> bool {
     true
 }
 
-/// Returns `true` when structure-field input names a Wikidata compound (QID, `InChIKey`, or name).
+/// Checks whether `text` (after trimming) is the first block of an `InChIKey` alone.
+///
+/// That is 14 uppercase ASCII letters, the hash of the 2D skeleton that every
+/// stereoisomer, isotopologue and protonation state of a molecule shares.
+#[must_use]
+pub fn looks_like_inchikey_skeleton(text: &str) -> bool {
+    let trimmed = text.trim();
+    trimmed.len() == 14 && trimmed.bytes().all(|b| b.is_ascii_uppercase())
+}
+
+/// Returns `true` when structure-field input names a Wikidata compound (QID, `InChIKey`, the
+/// first block of one, or a name).
 #[must_use]
 pub fn names_a_compound(text: &str) -> bool {
     let trimmed = text.trim();
     !trimmed.is_empty()
         && (looks_like_a_compound_qid(trimmed)
             || looks_like_inchikey(trimmed)
+            || looks_like_inchikey_skeleton(trimmed)
             || could_be_a_compound_name(trimmed))
 }
 

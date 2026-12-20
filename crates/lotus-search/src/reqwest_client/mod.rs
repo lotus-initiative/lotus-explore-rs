@@ -66,6 +66,11 @@ impl Http for ReqwestClient {
         Some(&crate::SHARED_COOLDOWNS)
     }
 
+    async fn pause(&self, duration: Duration) -> bool {
+        sleep_wall_clock(duration).await;
+        true
+    }
+
     async fn post(
         &self,
         endpoint: &str,

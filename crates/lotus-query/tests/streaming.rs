@@ -626,3 +626,17 @@ fn flush_stream_flushes_trailing_row_without_newline_and_is_idempotent() {
         "finish must retain the single flushed row without duplicating it"
     );
 }
+
+/// The public check a caller runs on the tail it held back.
+#[test]
+fn the_held_back_tail_names_the_endpoint_reason() {
+    assert_eq!(lotus_query::truncation_notice(b"Q1,a\n"), None);
+    assert_eq!(
+        lotus_query::truncation_notice(b"Q1,a\n!!!!>>#\nOperation timed out.\n"),
+        Some("Operation timed out")
+    );
+    assert_eq!(
+        lotus_query::truncation_notice(b"Q1,a\n!!!!>>#\nsomething else\n"),
+        Some("the endpoint truncated the response")
+    );
+}

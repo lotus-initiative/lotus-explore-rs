@@ -20,6 +20,16 @@
 /// disagree about what a large export is.
 pub const API_MAX_ROWS: usize = 1_000_000;
 
+/// The most rows one `/v1/search` JSON response may carry.
+///
+/// A search response is materialised in memory several times over (the
+/// upstream body, the columnar set, the row DTOs, the JSON text, the response
+/// cache) before the first byte goes out, so a million rows there cost the
+/// server most of a gigabyte per request. Bulk callers use the streamed
+/// `/v1/export-file` path, which holds only a chunk at a time and keeps
+/// [`API_MAX_ROWS`] as its ceiling.
+pub const API_MAX_SEARCH_ROWS: usize = 50_000;
+
 #[cfg(test)]
 #[path = "table_budget/tests.rs"]
 mod tests;

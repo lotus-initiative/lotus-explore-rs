@@ -153,7 +153,7 @@ fn a_reference_lookup_falls_back_to_the_scholarly_subgraph_and_not_the_main_endp
 }
 
 #[test]
-fn an_endpoint_unavailable_is_exactly_network_502_or_a_rate_limit() {
+fn an_endpoint_unavailable_is_exactly_network_a_gateway_status_or_a_rate_limit() {
     assert!(FetchError::Network("connection refused".into()).is_endpoint_unavailable());
     assert!(
         FetchError::Http {
@@ -172,14 +172,24 @@ fn an_endpoint_unavailable_is_exactly_network_502_or_a_rate_limit() {
         .is_endpoint_unavailable()
     );
 
+    // A proxy answering 503/504 while the engine restarts or swaps its index:
+    // the other endpoint can still answer.
+    assert!(
+        FetchError::Http {
+            status: 503,
+            message: "maintenance".into()
+        }
+        .is_endpoint_unavailable()
+    );
+
     for not_unavailable in [
         FetchError::Http {
             status: 400,
             message: "syntax error".into(),
         },
         FetchError::Http {
-            status: 503,
-            message: "maintenance".into(),
+            status: 500,
+            message: "internal error".into(),
         },
         FetchError::TimedOut {
             budget: Some("60s".into()),

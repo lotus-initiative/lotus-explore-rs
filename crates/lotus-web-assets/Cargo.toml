@@ -43,6 +43,7 @@ path = "src/healthcheck.rs"
 # the one thing it does need, which is a TLS backend.
 reqwest = { workspace = true, features = ["default-tls", "blocking", "gzip"] }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 zip = { workspace = true }
 
 [lints]

@@ -6,6 +6,8 @@ use lotus_model::WDQS_SCHOLARLY;
 
 use super::shared::{REF_METADATA_BLOCK, fold_subscripts_sparql};
 
+use std::fmt::Write as _;
+
 const YEAR_REBIND_TRIPLE: &str = "?_year_ref wdt:P577 ?ref_date .";
 
 const BROAD_CLADE_QIDS: [&str; 63] = [
@@ -133,23 +135,116 @@ pub fn construct_from_select(select: &str) -> String {
 }
 
 /// Returns `true` for bare DOI reference lookup queries routed directly to `WDQS_SCHOLARLY`.
+///
+/// The keywords are looked for in the query *structure* only: the contents of
+/// string literals are masked first. A DOI is upper-cased into the query, so
+/// `10.1109/SERVICES.2008.31` carries the word `SERVICE`, and reading the raw
+/// text sent that lookup to the main graph, where articles no longer live.
 #[must_use]
 pub fn is_reference_lookup(query: &str) -> bool {
-    (query.contains("SELECT ?ref WHERE {") || query.contains("SELECT ?lookup ?ref WHERE {"))
-        && query.contains("wdt:P356")
-        && !query.contains("SERVICE")
-        && !query.contains("OPTIONAL")
+    let structure = mask_string_literals(query);
+    (structure.contains("SELECT ?ref WHERE {") || structure.contains("SELECT ?lookup ?ref WHERE {"))
+        && structure.contains("wdt:P356")
+        && !structure.contains("SERVICE")
+        && !structure.contains("OPTIONAL")
 }
 
-fn is_values_ref_dict(query: &str) -> bool {
-    query.contains("VALUES ?r {")
-        && !query.contains("VALUES ?c {")
-        && !query.contains("p:P703")
-        && !query.contains("SERVICE")
+/// Returns `query` with the contents of every string literal replaced by spaces.
+///
+/// Handles the four SPARQL literal forms (`"…"`, `'…'`, `"""…"""`, `'''…'''`) and
+/// backslash escapes inside them, and leaves IRIs, comments and keywords alone.
+/// Comments are not recognised, which is safe for the queries this crate builds:
+/// they carry none.
+fn mask_string_literals(query: &str) -> String {
+    let mut out: Vec<u8> = Vec::with_capacity(query.len());
+    let mut rest = query.as_bytes();
+    while let Some(&b) = rest.first() {
+        if b != b'"' && b != b'\'' {
+            out.push(b);
+            rest = rest.get(1..).unwrap_or_default();
+            continue;
+        }
+        let long = rest.starts_with(&[b, b, b]);
+        let delim: &[u8] = if long { &[b, b, b] } else { &[b] };
+        out.extend_from_slice(delim);
+        rest = rest.get(delim.len()..).unwrap_or_default();
+        while let Some(&c) = rest.first() {
+            if c == b'\\' {
+                // The backslash and the byte it escapes.
+                let escape = rest.get(..2).unwrap_or(rest);
+                out.extend(escape.iter().map(|_| b' '));
+                rest = rest.get(escape.len()..).unwrap_or_default();
+                continue;
+            }
+            if rest.starts_with(delim) {
+                out.extend_from_slice(delim);
+                rest = rest.get(delim.len()..).unwrap_or_default();
+                break;
+            }
+            if !long && (c == b'\n' || c == b'\r') {
+                break;
+            }
+            // One output byte per input byte: a multi-byte UTF-8 char becomes
+            // as many spaces as it has bytes.
+            out.push(if c == b'\n' { b'\n' } else { b' ' });
+            rest = rest.get(1..).unwrap_or_default();
+        }
+    }
+    // Only whole characters inside literals are replaced with ASCII, so the
+    // bytes stay UTF-8; the input itself is the fallback if they ever did not.
+    String::from_utf8(out).unwrap_or_else(|_| query.to_owned())
 }
 
-/// Routes `query` to `WDQS` (`Main` or `Scholarly`), wrapping reference `OPTIONAL`s in scholarly
-/// federation.
+/// Reference metadata for `subject` read from both halves of the split
+/// Wikidata graph, at `indent`.
+///
+/// Since the 2025 graph split, `WDQS` main no longer holds scholarly articles
+/// and the scholarly endpoint holds nothing else. A reference can be either: an
+/// article, or a book, a database, a thesis. Each property is therefore asked of
+/// the main graph locally and of the scholarly graph by federation, and the two
+/// are merged with `COALESCE`.
+///
+/// The federation is itself `OPTIONAL`. `WDQS` joins a bare `SERVICE` as an
+/// inner join, so a reference the scholarly graph does not hold lost its whole
+/// row, not just its metadata (checked live, 2026-12-19: a book in `VALUES ?r`
+/// came back only once the `SERVICE` was wrapped).
+fn federated_reference_metadata(
+    subject: &str,
+    indent: &str,
+    properties: &[(&str, &str)],
+) -> String {
+    let mut out = String::new();
+    for (property, var) in properties {
+        let _ = write!(
+            out,
+            "OPTIONAL {{ {subject} wdt:{property} ?_{var}_main . }}\n{indent}"
+        );
+    }
+    let _ = writeln!(out, "OPTIONAL {{ SERVICE <{WDQS_SCHOLARLY}> {{");
+    for (property, var) in properties {
+        let _ = writeln!(
+            out,
+            "{indent}  OPTIONAL {{ {subject} wdt:{property} ?_{var}_sch . }}"
+        );
+    }
+    let _ = write!(out, "{indent}}} }}");
+    for (_, var) in properties {
+        let _ = write!(
+            out,
+            "\n{indent}BIND(COALESCE(?_{var}_main, ?_{var}_sch) AS ?{var})"
+        );
+    }
+    out
+}
+
+const REFERENCE_PROPERTIES: [(&str, &str); 3] = [
+    ("P1476", "ref_title"),
+    ("P356", "ref_doi"),
+    ("P577", "ref_date"),
+];
+
+/// Routes `query` to `WDQS`: a DOI lookup to the scholarly endpoint, anything
+/// else to the main one with reference metadata read from both graphs.
 #[must_use]
 pub fn wdqs_fallback(query: &str) -> (FallbackService, String) {
     const DICT_REF_2: &str = concat!(
@@ -163,42 +258,17 @@ pub fn wdqs_fallback(query: &str) -> (FallbackService, String) {
         "    OPTIONAL { ?r wdt:P577 ?ref_date . }",
     );
 
-    if is_reference_lookup(query) || is_values_ref_dict(query) {
+    if is_reference_lookup(query) {
         return (FallbackService::Scholarly, query.to_owned());
     }
 
     let fed_ref_meta = format!(
-        concat!(
-            "\n  BIND(COALESCE(?r, wd:Q0) AS ?_ref_source)\n",
-            "  SERVICE <{scholarly}> {{\n",
-            "    OPTIONAL {{ ?_ref_source wdt:P1476 ?ref_title. }}\n",
-            "    OPTIONAL {{ ?_ref_source wdt:P356 ?ref_doi. }}\n",
-            "    OPTIONAL {{ ?_ref_source wdt:P577 ?ref_date. }}\n",
-            "  }}\n",
-        ),
-        scholarly = WDQS_SCHOLARLY,
+        "\n  BIND(COALESCE(?r, wd:Q0) AS ?_ref_source)\n  {}\n",
+        federated_reference_metadata("?_ref_source", "  ", &REFERENCE_PROPERTIES)
     );
-    let fed_dict_2 = format!(
-        concat!(
-            "SERVICE <{scholarly}> {{\n",
-            "    OPTIONAL {{ ?r wdt:P1476 ?ref_title . }}\n",
-            "    OPTIONAL {{ ?r wdt:P356 ?ref_doi . }}\n",
-            "    OPTIONAL {{ ?r wdt:P577 ?ref_date . }}\n",
-            "  }}",
-        ),
-        scholarly = WDQS_SCHOLARLY,
-    );
-    let fed_dict_4 = format!(
-        concat!(
-            "SERVICE <{scholarly}> {{\n",
-            "      OPTIONAL {{ ?r wdt:P1476 ?ref_title . }}\n",
-            "      OPTIONAL {{ ?r wdt:P356 ?ref_doi . }}\n",
-            "      OPTIONAL {{ ?r wdt:P577 ?ref_date . }}\n",
-            "    }}",
-        ),
-        scholarly = WDQS_SCHOLARLY,
-    );
-    let fed_year = format!("SERVICE <{WDQS_SCHOLARLY}> {{\n  {YEAR_REBIND_TRIPLE}\n}}");
+    let fed_dict_2 = federated_reference_metadata("?r", "  ", &REFERENCE_PROPERTIES);
+    let fed_dict_4 = federated_reference_metadata("?r", "    ", &REFERENCE_PROPERTIES);
+    let fed_year = federated_reference_metadata("?_year_ref", "", &[("P577", "ref_date")]);
 
     let rewritten = query
         .replace(REF_METADATA_BLOCK, &fed_ref_meta)
@@ -261,3 +331,7 @@ pub fn needs_split_occurrences(query: &str) -> bool {
         .iter()
         .any(|qid| contains_taxon_qid(query, qid))
 }
+
+#[cfg(test)]
+#[path = "transform/tests.rs"]
+mod tests;

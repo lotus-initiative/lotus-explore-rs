@@ -145,6 +145,34 @@ pub fn compound_inchikey_query(inchikey: &str) -> String {
     )
 }
 
+/// Builds a lookup of every compound whose `InChIKey` starts with `skeleton`.
+///
+/// `skeleton` is the first block of an `InChIKey`, so the lookup returns every
+/// stereoisomer, isotopologue and protonation state of one 2D structure. For
+/// aspirin that is the acid, its anion, and its deuterated and ¹³C-labelled forms.
+///
+/// The match keeps the trailing `-`, so a block can only match a first block.
+#[must_use]
+pub fn compound_inchikey_skeleton_query(skeleton: &str) -> String {
+    let escaped = escape_sparql_string(&skeleton.trim().to_ascii_uppercase());
+    format!(
+        concat!(
+            "{prefixes}\n",
+            "SELECT (xsd:integer(STRAFTER(STR(?compound), \"Q\")) AS ?compound_qid) ",
+            "?compound_label ?canonical_smiles ?matched_by\n",
+            "WHERE {{\n",
+            "  ?compound wdt:P235 ?name .\n",
+            "  FILTER(STRSTARTS(STR(?name), \"{escaped}-\"))\n",
+            "{props}\n",
+            "  BIND(\"inchikey_skeleton\" AS ?matched_by)\n",
+            "}}",
+        ),
+        prefixes = CORE_PREFIXES,
+        escaped = escaped,
+        props = LOOKUP_COMPOUND_PROPS,
+    )
+}
+
 /// Builds an IDSM/Sachem exact-structure (cutoff 1.0) compound lookup query capped at 5 results.
 #[must_use]
 pub fn structure_compound_lookup_query(structure: &str) -> String {

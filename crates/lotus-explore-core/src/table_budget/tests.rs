@@ -17,7 +17,7 @@ fn the_export_ceiling_is_not_a_rendering_limit() {
 
 #[test]
 fn the_export_ceiling_is_large_enough_to_be_usable() {
-    // The whole graph is about three million rows and the widest interactive
+    // The whole graph is about 0.67 million rows (2026-12) and the widest interactive
     // search is bounded by whatever the endpoint will answer, not by this. A
     // bulk caller asking for a genus should not be told "no" by a number that
     // was once tuned to a screen.
@@ -27,5 +27,13 @@ fn the_export_ceiling_is_large_enough_to_be_usable() {
     const _: () = assert!(
         API_MAX_ROWS >= 1_000_000,
         "the export ceiling has collapsed below what a bulk caller needs"
+    );
+}
+
+#[test]
+fn a_search_response_is_bounded_well_below_the_export_ceiling() {
+    const _: () = assert!(
+        API_MAX_SEARCH_ROWS > 0 && API_MAX_SEARCH_ROWS * 10 <= API_MAX_ROWS,
+        "buffered search responses must stay an order of magnitude below the streamed export"
     );
 }

@@ -4,16 +4,18 @@
 
 mod chem;
 mod codec;
+mod formula;
 mod normalize;
 
 use crate::{WIKIDATA_ENTITY_BASE, WIKIDATA_ENTITY_BASE_HTTPS};
 
 pub use chem::{
     REFERENCE_INPUT_EXAMPLES, STRUCTURE_INPUT_EXAMPLES, StructureKind, classify_structure,
-    could_be_a_compound_name, looks_like_a_compound_qid, looks_like_inchikey, names_a_compound,
-    normalize_structure,
+    could_be_a_compound_name, looks_like_a_compound_qid, looks_like_inchikey,
+    looks_like_inchikey_skeleton, names_a_compound, normalize_structure,
 };
 pub use codec::{encode_hex_lower, percent_decode, percent_encode, push_hex_lower};
+pub use formula::{Formula, FormulaQuery, parse_formula};
 pub use normalize::{
     escape_double_quoted, is_qid, looks_like_doi, looks_like_reference_qid, non_empty,
     normalize_doi, normalize_formula_subscripts, normalize_qid, standardize_taxon_name,

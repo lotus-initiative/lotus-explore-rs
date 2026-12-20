@@ -14,7 +14,8 @@ use std::path::{Path, PathBuf};
 
 use reqwest::blocking::Client;
 
-use super::http::{fetch_file, resolve_github_ref, resolve_metadata_version, setting};
+use super::http::{fetch_file_verified, resolve_github_ref, resolve_metadata_version, setting};
+use super::pins;
 
 const DEFAULT_CURATION_DIR: &str = "public/assets/vendor";
 const DEFAULT_CURATION_STATE: &str = "target/lotus-assets-state";
@@ -134,7 +135,10 @@ impl VendoredAsset {
             self.dir
         );
         for (url, relative_path) in &self.files {
-            if let Err(err) = fetch_file(client, url, &staging.join(relative_path)) {
+            let expected = pins::vendored_digest(self.state_key, &self.version, relative_path);
+            if let Err(err) =
+                fetch_file_verified(client, url, &staging.join(relative_path), expected)
+            {
                 let _ = fs::remove_dir_all(&staging);
                 return Err(err);
             }
@@ -250,10 +254,17 @@ pub struct VendorTarget {
     pub root: PathBuf,
     /// State file recording the cached versions.
     pub state_path: PathBuf,
-    /// Metadata endpoint for resolving `@rdkit/rdkit@latest`.
+    /// Metadata endpoint for resolving `@rdkit/rdkit@latest`, which is only
+    /// consulted when `RDKIT_VERSION=latest` and unpinned assets are allowed.
     pub rdkit_metadata_url: String,
     /// Base URL for resolving GitHub refs.
     pub github_base_url: String,
+    /// The `RDKit` version wanted, or `latest`.
+    pub rdkit_requested: String,
+    /// The Scholia branch, tag or commit wanted.
+    pub citation_requested: String,
+    /// Fetch a version that is not pinned, unverified.
+    pub allow_unpinned: bool,
 }
 
 impl VendorTarget {
@@ -265,12 +276,15 @@ impl VendorTarget {
             state_path: PathBuf::from(setting("CURATION_ASSET_STATE", DEFAULT_CURATION_STATE)),
             rdkit_metadata_url: RDKIT_LATEST_METADATA.to_owned(),
             github_base_url: GITHUB_BASE_URL.to_owned(),
+            rdkit_requested: setting("RDKIT_VERSION", pins::RDKIT_VERSION),
+            citation_requested: setting("CITATION_JS_REF", pins::SCHOLIA_COMMIT),
+            allow_unpinned: pins::allow_unpinned_from_env(),
         }
     }
 }
 
-/// Fetch `RDKit` and Citation.js unless they are already cached at the current
-/// version.
+/// Fetch `RDKit` and Citation.js unless they are already cached at the pinned
+/// version, verifying each executable file against its pinned SHA-256.
 ///
 /// # Errors
 /// Returns the first version-resolution, transport or filesystem failure.
@@ -278,16 +292,25 @@ pub fn fetch_curation_assets(
     client: &Client,
     target: &VendorTarget,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let rdkit_version = resolve_metadata_version(
-        client,
-        &target.rdkit_metadata_url,
-        &setting("RDKIT_VERSION", "latest"),
+    let rdkit_version =
+        resolve_metadata_version(client, &target.rdkit_metadata_url, &target.rdkit_requested)?;
+    pins::require_pinned(
+        "RDKit",
+        &rdkit_version,
+        pins::RDKIT_VERSION,
+        target.allow_unpinned,
     )?;
     let citation_commit = resolve_github_ref(
         client,
         &target.github_base_url,
         SCHOLIA_REPO,
-        &setting("CITATION_JS_REF", "main"),
+        &target.citation_requested,
+    )?;
+    pins::require_pinned(
+        "Scholia Citation.js",
+        &citation_commit,
+        pins::SCHOLIA_COMMIT,
+        target.allow_unpinned,
     )?;
     let mut state = fs::read_to_string(&target.state_path)
         .map_or_else(|_| BTreeMap::new(), |raw| parse_state(&raw));

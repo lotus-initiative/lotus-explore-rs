@@ -43,11 +43,13 @@ pub(super) fn next_first_visible_row(
     scroll_top_px: usize,
     row_height_px: usize,
     total_rows: usize,
+    viewport_px: usize,
 ) -> usize {
     if row_height_px == 0 {
         return 0;
     }
-    (scroll_top_px / row_height_px).min(total_rows)
+    crate::hooks::use_virtualization::ScrollGeometry::new(total_rows, row_height_px, viewport_px)
+        .row_at(scroll_top_px)
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -229,7 +231,7 @@ pub(super) fn schedule_virtual_scroll_frame(
         fired_in_cb.set(true);
         let top = usize::try_from(div_for_raf.scroll_top().max(0)).unwrap_or(0);
         let height = usize::try_from(div_for_raf.client_height().max(0)).unwrap_or(0);
-        let next_first = next_first_visible_row(top, row_height_px, total_rows);
+        let next_first = next_first_visible_row(top, row_height_px, total_rows, height);
         try_write_if_changed(first_visible_row_sig, next_first);
         if height > 0 {
             try_write_if_changed(viewport_height_px_sig, height);

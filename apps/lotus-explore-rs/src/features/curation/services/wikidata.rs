@@ -224,6 +224,14 @@ fn qid_of(value: &str) -> Option<String> {
     extract_qid_from_uri(value).map(str::to_string)
 }
 
+/// Ask live Wikidata which items have `property` = `value`.
+pub async fn live_items(property: &str, value: &str) -> lotus_curation::LiveAnswer {
+    match lotus_search::reqwest_client::ReqwestClient::new() {
+        Ok(http) => lotus_curation::live_items(&http, property, value).await,
+        Err(e) => lotus_curation::LiveAnswer::Unknown(e.to_string()),
+    }
+}
+
 /// Returns `(Option<QID>, Vec<creation_QS_lines>)`.
 /// If the taxon exists, returns `(Some(qid), [])`. Otherwise, returns `(None, minimal_CREATE_QS)`.
 pub async fn resolve_or_create_taxon(
@@ -245,14 +253,16 @@ pub async fn resolve_or_create_taxon(
     if let Some(qid) = resolve_taxon_qid(trimmed).await? {
         return Ok((Some(qid), Vec::new()));
     }
-    let qs = vec![
-        "## -- Step: create missing taxon --".into(),
-        "CREATE".into(),
-        format!("LAST|Len|\"{}\"", escape_quickstatements(&canonical)),
-        format!("LAST|P31|{WD_TAXON_QID}"),
-        format!("LAST|P225|\"{}\"", escape_quickstatements(&canonical)),
-    ];
-    Ok((None, qs))
+    Ok((
+        None,
+        vec![
+            "## -- Step: create missing taxon --".into(),
+            "CREATE".into(),
+            format!("LAST|Len|\"{}\"", escape_quickstatements(&canonical)),
+            format!("LAST|P31|{WD_TAXON_QID}"),
+            format!("LAST|P225|\"{}\"", escape_quickstatements(&canonical)),
+        ],
+    ))
 }
 
 pub async fn resolve_reference_qids_batch<'a>(

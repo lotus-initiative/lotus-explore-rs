@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 // No `future_not_send` suppression needed: `curate_rows` takes a callback
 // returning a generic `Fut` with no `!Send` captures in this module itself
-// (unlike sibling modules driving `?Send` `CurationKnowledgeRepository` or
+// (unlike sibling modules driving the non-`Send` futures of `CurationKnowledgeRepository` or
 // WebView `document::eval` calls).
 
 use crate::i18n::Locale;

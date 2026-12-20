@@ -104,8 +104,9 @@ Two things follow that are worth a human's attention rather than a change here:
   default rather than the interactive path. The two front ends therefore have
   genuinely different limits, which is defensible but should be known.
 - An empty taxon therefore really does ask the endpoint for the entire
-  projection — measured elsewhere in this repo at 2,990,730 rows and ~873 MB of
-  CSV (`2026-10` full-graph snapshot). The FAQ entry `empty-taxon-box` documents this cost;
+  projection — 674,505 statement × reference edges counted on QLever on
+  2026-12-19, and more rows than that where multi-valued properties multiply
+  them. The FAQ entry `empty-taxon-box` documents this cost;
   whether to cap empty searches or alter their semantics is tracked in
   [`QUESTIONS.md`](../QUESTIONS.md#oq-1-unconstrained-web-search-policy).
 

@@ -133,10 +133,14 @@ pub fn StatBar() -> Element {
                     }
                 }
             }
+            // Stereoisomers are separate Wikidata items, so "compounds" overstates
+            // how many distinct structures a result holds by about half on the
+            // whole graph. The 2D count beside it says how many skeletons.
             StatBadge {
                 value: stats.n_compounds,
-                secondary_value: None,
-                secondary_label: None,
+                secondary_value: (stats.n_skeletons > 0 && stats.n_skeletons != stats.n_compounds)
+                    .then_some(stats.n_skeletons),
+                secondary_label: Some(t(locale, TextKey::TwoDStructures)),
                 noun: CountNoun::Compound,
                 plus: false,
                 stripe: StatStripe::Compound,

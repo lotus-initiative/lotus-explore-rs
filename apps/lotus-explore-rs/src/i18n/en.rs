@@ -49,6 +49,12 @@ pub const fn en_t(key: TextKey) -> &'static str {
         TextKey::CopyFullResultHash => "Copy full result hash (SHA-256)",
         TextKey::CopyShareableLink => "Copy shareable link",
         TextKey::Unique => "Unique",
+        TextKey::TwoDStructures => "2D structures",
+        TextKey::MassFromMz => "From a measured m/z",
+        TextKey::MassMzValue => "m/z",
+        TextKey::MassMzIon => "Ion",
+        TextKey::MassMzPpm => "ppm",
+        TextKey::MassMzApply => "Set mass range",
         TextKey::LoadingTitle => "Querying Wikidata via QLever...",
         TextKey::LoadingHint => "Large result sets may take several seconds.",
         TextKey::LoadingResolvingStructure => "Resolving structure...",
@@ -129,6 +135,9 @@ pub const fn en_t(key: TextKey) -> &'static str {
         TextKey::YearTo => "To",
         TextKey::RunSearch => "Run search",
         TextKey::ResetSearchFilters => "Reset filters",
+        TextKey::WholeGraphSearchWarning => {
+            "Nothing narrows this search, so it asks for the whole LOTUS graph: about 670,000 rows, several minutes, and a large share of the hourly query time QLever allows each visitor. Add a taxon or another filter, or press Search again to fetch everything."
+        }
         TextKey::KetcherSummary => "Structure editor (Ketcher)",
         TextKey::KetcherHintA => "Need to draw or look up a structure? Open the ",
         TextKey::KetcherHintB => " tab, then copy with ",

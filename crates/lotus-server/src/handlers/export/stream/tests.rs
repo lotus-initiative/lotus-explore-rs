@@ -102,6 +102,56 @@ impl HttpResponse for CompleteUpstream {
 }
 
 #[tokio::test]
+async fn a_csv_export_that_qlever_truncated_ends_in_an_error() {
+    // QLever answers `200`, sends part of the rows, then appends its notice.
+    // Forwarded unparsed, that used to arrive as a complete-looking file.
+    let header_and_rows: &'static str = Box::leak(
+        std::iter::once("compound,taxon\n".to_owned())
+            .chain((0..400).map(|i| format!("Q{i},Q{}\n", i + 1)))
+            .collect::<String>()
+            .into_boxed_str(),
+    );
+    for compress in [false, true] {
+        let (tx, mut rx) = tokio::sync::mpsc::channel(64);
+        let upstream = CompleteUpstream {
+            pieces: [
+                header_and_rows,
+                "Q9,Q1",
+                "\n!!!!>>#\nOperation timed out.\n",
+            ]
+            .into(),
+        };
+        pump_export(
+            upstream,
+            tx,
+            ExportFormat::Csv,
+            compress,
+            std::time::Duration::from_secs(5),
+        )
+        .await;
+        let mut sent = Vec::new();
+        while let Some(item) = rx.recv().await {
+            sent.push(item);
+        }
+        assert!(
+            sent.last().is_some_and(Result::is_err),
+            "compress={compress}: a truncated CSV export must end in a stream error"
+        );
+        let forwarded: Vec<u8> = sent
+            .iter()
+            .filter_map(|item| item.as_ref().ok())
+            .flat_map(|chunk| chunk.iter().copied())
+            .collect();
+        if !compress {
+            assert!(
+                !forwarded.windows(7).any(|w| w == b"!!!!>>#"),
+                "the truncation notice must not be forwarded as data"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn complete_upstream_flushes_csv_json_and_gzip_trailers() {
     for (format, compress) in [
         (ExportFormat::Csv, false),
@@ -242,6 +292,72 @@ impl lotus_search::Http for HangingHttp {
     async fn get(&self, _url: &str, _accept: &str) -> Result<Self::Response, FetchError> {
         std::future::pending().await
     }
+}
+
+/// An upstream that never stops and never stalls: one row every `every`.
+struct DrippingUpstream {
+    every: std::time::Duration,
+    sent_header: bool,
+}
+
+impl HttpResponse for DrippingUpstream {
+    fn status(&self) -> u16 {
+        200
+    }
+
+    async fn bytes(self) -> Result<ResponseBody, FetchError> {
+        Ok(ResponseBody::new())
+    }
+
+    async fn text(self) -> Result<String, FetchError> {
+        Ok(String::new())
+    }
+
+    async fn chunk(&mut self) -> Result<Option<ResponseBody>, FetchError> {
+        tokio::time::sleep(self.every).await;
+        let piece: &[u8] = if self.sent_header {
+            b"Q1,Q2\n"
+        } else {
+            self.sent_header = true;
+            b"compound,taxon\n"
+        };
+        Ok(Some(ResponseBody::from(piece.to_vec())))
+    }
+}
+
+#[tokio::test]
+async fn an_export_that_never_finishes_ends_in_an_error_at_its_deadline() {
+    let (tx, mut rx) = tokio::sync::mpsc::channel(1024);
+    let pump = pump_export_with_limit(
+        DrippingUpstream {
+            every: std::time::Duration::from_millis(5),
+            sent_header: false,
+        },
+        tx,
+        ExportFormat::Csv,
+        false,
+        // Each chunk arrives well inside this, so only the deadline can stop it.
+        std::time::Duration::from_secs(5),
+        std::time::Duration::from_millis(150),
+        MAX_BUFFERED_EXPORT_BYTES,
+    );
+    let drain = async {
+        let mut items = Vec::new();
+        while let Some(item) = rx.recv().await {
+            items.push(item);
+        }
+        items
+    };
+    let ((), items) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(pump, drain)
+    })
+    .await
+    .expect("the deadline, not this guard, must end the export");
+    assert!(
+        items.last().is_some_and(Result::is_err),
+        "a stream cut off by the deadline must end in an error, got {} items",
+        items.len()
+    );
 }
 
 struct SlowChunkUpstream {
@@ -425,7 +541,8 @@ async fn export_file_with_maps_upstream_errors() {
         "k1".into(),
         "csv".into(),
         ExportFileQuery { filename: None },
-        || Ok(lotus_search::testing::Scripted::new(vec![(0, "")])),
+        // Twice: a network error is retried once under the transport policy.
+        || Ok(lotus_search::testing::Scripted::new(vec![(0, ""), (0, "")])),
         spawn_scripted_pump,
     )
     .await
@@ -440,7 +557,13 @@ async fn export_file_with_maps_upstream_errors() {
         "k1".into(),
         "csv".into(),
         ExportFileQuery { filename: None },
-        || Ok(lotus_search::testing::Scripted::new(vec![(503, "busy")])),
+        // Twice: a 503 is retried once under the transport policy.
+        || {
+            Ok(lotus_search::testing::Scripted::new(vec![
+                (503, "busy"),
+                (503, "busy"),
+            ]))
+        },
         spawn_scripted_pump,
     )
     .await
@@ -658,6 +781,7 @@ async fn buffered_export_aborts_when_raw_csv_exceeds_limit() {
         ExportFormat::Json,
         false,
         std::time::Duration::from_secs(5),
+        std::time::Duration::from_secs(60),
         32,
     );
     let drain = async {
@@ -673,4 +797,44 @@ async fn buffered_export_aborts_when_raw_csv_exceeds_limit() {
         "oversized buffered export must terminate with error, got {} items",
         items.len()
     );
+}
+
+/// A failed CSV export keeps its held-back end: the client gets the error,
+/// not the last bytes of a body that never completed.
+#[tokio::test]
+async fn a_failed_csv_export_does_not_release_its_held_tail() {
+    let sent = run(ExportFormat::Csv, false).await;
+    let delivered: usize = sent
+        .iter()
+        .filter_map(|item| item.as_ref().ok())
+        .map(Bytes::len)
+        .sum();
+    assert_eq!(delivered, 0, "{sent:?}");
+}
+
+/// Only what lies before the last window is forwarded; the window waits.
+#[tokio::test]
+async fn forwarding_holds_back_exactly_the_tail_window() {
+    let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+    let mut encoder = None;
+    let mut held = Vec::new();
+
+    let small = vec![b'a'; 5];
+    let outcome =
+        forward_holding_tail(&tx, &mut encoder, &mut held, &small, ExportFormat::Csv).await;
+    assert!(matches!(outcome, PumpOutcome::Continue));
+    assert!(
+        rx.try_recv().is_err(),
+        "nothing leaves while it all fits the window"
+    );
+
+    let big = vec![b'b'; TRUNCATION_TAIL_WINDOW + 10];
+    let outcome = forward_holding_tail(&tx, &mut encoder, &mut held, &big, ExportFormat::Csv).await;
+    assert!(matches!(outcome, PumpOutcome::Continue));
+    let released = rx
+        .try_recv()
+        .expect("the bytes before the window")
+        .expect("not an error");
+    assert_eq!(released.len(), 15);
+    assert_eq!(held.len(), TRUNCATION_TAIL_WINDOW);
 }

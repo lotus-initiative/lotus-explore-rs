@@ -24,11 +24,12 @@ exclude_globs = [
 #   chunk loops that buffer without bound, so they exhaust runner memory before the timeout.
 # - is_csv_delim -> true: pure fast-path byte scan; byte-by-byte fallback yields identical output.
 # - decode_hex_pair (| vs ^): disjoint 4-bit nibbles (0xF0 and 0x0F), mathematically equivalent.
-# - ChunkCursor::next_slice -> Some(...): infinite empty-chunk loop hitting timeout.
+# - ChunkCursor::next_slice -> Some(...) / next_or_cut -> Ok(Some(...)): infinite empty-chunk loop hitting timeout.
 # - Bitmask::ensure_len (> vs >=): Vec::resize(len, 0) when needed == len is a no-op.
 # - cooldown.rs storage::read -> Some(...): the native stub has no storage; any string it
 #   could return ("" or "xyzzy") is rejected by `parse_stored`, exactly like `None`.
 # - parse_uuid / percent_decode (| vs ^): disjoint 4-bit nibbles (0xF0 and 0x0F), mathematically equivalent.
+# - pins.rs allow_unpinned_from_env: thin `std::env::var` adapter over tested `allow_unpinned_from`.
 exclude_re = [
   "DomainError::memory_limit",
   "MemoryLimit",
@@ -49,9 +50,11 @@ exclude_re = [
   "parse/lex.rs:.*replace is_csv_delim -> bool with true",
   "testing/mod.rs:.*replace \\| with \\^ in decode_hex_pair",
   "testing/response.rs:.*replace ChunkCursor::next_slice -> Option<Bytes> with Some",
+  "testing/response.rs:.*replace ChunkCursor::next_or_cut -> Result<Option<Bytes>, FetchError> with Ok\\(Some",
   "store/bits.rs:.*replace > with >= in Bitmask::ensure_len",
   "store/statements.rs:.*replace \\| with \\^ in parse_uuid",
   "text/codec.rs:.*replace \\| with \\^ in percent_decode",
+  "fetch_assets/pins.rs:.*replace allow_unpinned_from_env -> bool",
 ]
 
 # Match the test runner used by CI and `./mk test`.

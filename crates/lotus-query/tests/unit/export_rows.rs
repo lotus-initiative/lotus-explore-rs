@@ -116,8 +116,12 @@ fn turtle_carries_the_reified_statement_and_the_reference_node() {
         "the title belongs on the publication: {ttl}"
     );
     assert!(
-        ttl.contains("wdt:P577"),
+        ttl.contains("wd:Q100000001 lotus:publicationYear"),
         "the publication year is lost: {ttl}"
+    );
+    assert!(
+        !ttl.contains("wdt:P577"),
+        "a year is not a P577 value, which Wikidata stores as a full date: {ttl}"
     );
 }
 

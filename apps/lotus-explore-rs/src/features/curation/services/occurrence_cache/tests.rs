@@ -92,6 +92,14 @@ impl CurationKnowledgeRepository for MockRepo {
     ) -> BoxedFuture<'_, Result<HashSet<(String, String, String)>, CurationError>> {
         Box::pin(async { Ok(HashSet::new()) })
     }
+
+    fn live_items(
+        &self,
+        _property: &str,
+        _value: &str,
+    ) -> BoxedFuture<'_, lotus_curation::LiveAnswer> {
+        Box::pin(async { lotus_curation::LiveAnswer::Absent })
+    }
 }
 
 #[test]

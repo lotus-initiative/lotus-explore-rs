@@ -109,9 +109,10 @@ pub trait LotusRepository: Clone + 'static {
     ///
     /// The interactive path: unlike [`Self::sparql_body`] it never assembles the
     /// body. A result set too large for memory cannot be fetched by a method that
-    /// holds it in memory first, and the widest search measures 2,990,730 edges
-    /// at the 314 B/row a real export averages — about 940 MB of decompressed
-    /// CSV — against a 200 MB budget.
+    /// holds it in memory first. The widest search is the whole graph: 674,505
+    /// statement-reference edges (`QLever`, 2026-12-19), more rows once
+    /// multi-valued properties multiply them, at the 314 B/row a real export
+    /// averages — over 200 MB of decompressed CSV, against a 200 MB budget.
     ///
     /// `query` must be the *unlimited* query: a `LIMIT` here puts the old
     /// truncation back server-side, where nothing downstream could undo it.

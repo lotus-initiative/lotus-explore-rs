@@ -448,6 +448,10 @@ fn inspector_renders_selected_compound_cdk_depict_and_cap_and_ego_controls() {
     );
     assert!(html_overview.contains("https://www.simolecule.com/cdkdepict/depict/cow/svg?smi="));
     assert!(html_overview.contains("annotate=cip"));
+    assert!(
+        html_overview.contains(r#"referrerpolicy="no-referrer""#),
+        "the depiction host must not learn the search from the Referer"
+    );
     assert!(html_overview.contains(t(Locale::En, TextKey::CopySmiles)));
     assert!(!html_overview.contains(r#"title="Copy SMILES""#));
     assert!(!html_overview.contains(r#"aria-label="Copy SMILES""#));

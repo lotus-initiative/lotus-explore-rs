@@ -15,6 +15,9 @@
 
 mod index;
 mod join;
+mod snapshot;
+
+pub use snapshot::{EXPORT_QUERIES, SnapshotFile, sha256_hex, sha256sums, snapshot_manifest};
 
 use std::collections::HashMap;
 use std::sync::Arc;

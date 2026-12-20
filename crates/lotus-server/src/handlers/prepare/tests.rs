@@ -152,8 +152,8 @@ async fn prepare_search_and_export_clamp_limits_and_bypass_permits_for_cached_or
         .expect("wildcard request must bypass permit");
     assert_eq!(
         prepared_max.limit,
-        lotus_explore_core::table_budget::API_MAX_ROWS,
-        "excessive limit must clamp to API_MAX_ROWS"
+        lotus_explore_core::table_budget::API_MAX_SEARCH_ROWS,
+        "excessive limit must clamp to API_MAX_SEARCH_ROWS"
     );
     assert!(
         prepared_max.include_counts,

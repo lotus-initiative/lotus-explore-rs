@@ -197,6 +197,48 @@ fn target_for(dir: &std::path::Path, url: String) -> KetcherTarget {
         dir: dir.to_owned(),
         requested: "9.9.9".to_owned(),
         url: Some(url),
+        allow_unpinned: true,
+    }
+}
+
+#[test]
+fn an_unpinned_version_is_refused_before_anything_is_downloaded() {
+    let dir = temp_dir("ketcher-unpinned");
+    // No responses queued: a download attempt would fail with a transport error,
+    // not the pin error asserted below.
+    let server = MockServer::start(vec![]);
+    let target = KetcherTarget {
+        allow_unpinned: false,
+        ..target_for(&dir, server.url("/ketcher.zip"))
+    };
+    let message = err(fetch_ketcher(&client(300), &target));
+    assert!(message.contains("not the pinned version"), "got {message}");
+    assert!(!dir.join("index.html").exists());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_custom_archive_url_at_the_pinned_version_still_needs_the_opt_in() {
+    let dir = temp_dir("ketcher-custom-url");
+    let server = MockServer::start(vec![]);
+    let target = KetcherTarget {
+        requested: super::super::pins::KETCHER_VERSION.to_owned(),
+        allow_unpinned: false,
+        ..target_for(&dir, server.url("/ketcher.zip"))
+    };
+    let message = err(fetch_ketcher(&client(300), &target));
+    assert!(message.contains("KETCHER_URL"), "got {message}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn ketcher_defaults_to_the_pinned_release() {
+    // Run without KETCHER_VERSION in the environment, as CI does.
+    if std::env::var_os("KETCHER_VERSION").is_none() {
+        assert_eq!(
+            KetcherTarget::from_env().requested,
+            super::super::pins::KETCHER_VERSION
+        );
     }
 }
 
@@ -561,6 +603,7 @@ fn already_present_rejects_version_prefix_collisions() {
         dir: dir.clone(),
         requested: "3.2".to_owned(),
         url: None,
+        allow_unpinned: false,
     };
     assert!(
         !already_present(&target_prefix, "3.2").expect("check 3.2"),
@@ -599,4 +642,24 @@ fn install_handles_trailing_slash_on_fresh_and_existing_target() {
     );
 
     let _ = fs::remove_dir_all(&parent);
+}
+
+#[test]
+fn only_the_pinned_release_from_its_own_url_is_checked_against_the_digest() {
+    use super::super::pins::{KETCHER_VERSION, KETCHER_ZIP_SHA256};
+    assert_eq!(
+        expected_ketcher_digest(KETCHER_VERSION, None, false),
+        Ok(Some(KETCHER_ZIP_SHA256))
+    );
+    assert_eq!(expected_ketcher_digest("0.0.1", None, true), Ok(None));
+    assert_eq!(
+        expected_ketcher_digest(KETCHER_VERSION, Some("https://example.org/k.zip"), true),
+        Ok(None)
+    );
+    let refused =
+        expected_ketcher_digest(KETCHER_VERSION, Some("https://example.org/k.zip"), false);
+    assert!(
+        refused.is_err_and(|message| message.contains("LOTUS_ALLOW_UNPINNED_ASSETS")),
+        "a custom URL needs the opt-in"
+    );
 }

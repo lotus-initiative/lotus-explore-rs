@@ -278,7 +278,7 @@ impl std::io::Write for FailsToFlush {
     }
 }
 
-const FORMATS: [Format; 8] = [
+const FORMATS: [Format; 9] = [
     Format::Table,
     Format::Tsv,
     Format::Csv,
@@ -286,6 +286,7 @@ const FORMATS: [Format; 8] = [
     Format::Jsonl,
     Format::Jsonld,
     Format::Rdf,
+    Format::Candidates,
     Format::Query,
 ];
 
@@ -631,4 +632,53 @@ fn delimited_and_table_outputs_match_exact_golden_bytes() {
         ),
         "exact aligned table bytes changed"
     );
+}
+
+#[test]
+fn candidates_are_one_row_per_compound_with_the_mz_of_each_ion() {
+    let caffeine = |taxon: &str, reference: &str| CompoundEntry {
+        compound_qid: Arc::from("Q60235"),
+        name: Arc::from("caffeine"),
+        formula: Some(Arc::from("C8H10N4O2")),
+        mass: Some(194.080_376),
+        taxon_qid: Arc::from(taxon),
+        reference_qid: Arc::from(reference),
+        ..CompoundEntry::default()
+    };
+    let unmeasured = CompoundEntry {
+        compound_qid: Arc::from("Q1"),
+        name: Arc::from("no mass"),
+        ..CompoundEntry::default()
+    };
+    let rows = [
+        caffeine("Q10", "Q100"),
+        caffeine("Q11", "Q100"),
+        caffeine("Q10", "Q101"),
+        unmeasured,
+    ];
+    let text = render(write_candidates, &rows);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 3, "a header and two compounds: {text}");
+    let header = lines.first().expect("a header");
+    assert!(header.contains("mz [M+H]+"), "{header}");
+    assert!(header.contains("mz [M-H]-"), "{header}");
+
+    let row = lines
+        .iter()
+        .find(|line| line.starts_with("Q60235,"))
+        .expect("caffeine is a row");
+    let cells: Vec<&str> = row.split(',').collect();
+    assert_eq!(
+        cells.get(6..8),
+        Some(&["2", "2"][..]),
+        "two taxa, two references: {row}"
+    );
+    // [M+H]+ of caffeine is 195.0877 (mass + 1.007276).
+    assert!(row.contains("195.08765"), "{row}");
+
+    let empty = lines
+        .iter()
+        .find(|line| line.starts_with("Q1,"))
+        .expect("a compound without a mass is kept");
+    assert!(empty.ends_with(",,"), "{empty}");
 }

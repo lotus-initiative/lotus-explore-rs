@@ -208,6 +208,7 @@ async fn an_input_with_no_usable_rows_fails_rather_than_reporting_nothing() {
     std::fs::write(&input, "name\tsmiles\ttaxon\tdoi\n").expect("the fixture is writable");
 
     let args = CurateArgs {
+        ledger: None,
         input: Some(input.display().to_string()),
         offline: true,
         quiet: true,
@@ -232,6 +233,7 @@ async fn an_input_with_no_usable_rows_fails_rather_than_reporting_nothing() {
 #[tokio::test]
 async fn a_missing_input_file_names_the_path_it_could_not_read() {
     let args = CurateArgs {
+        ledger: None,
         input: Some("lotus-nonexistent-input.tsv".to_string()),
         offline: true,
         quiet: true,
@@ -292,6 +294,11 @@ async fn online_revised_row_with_missing_taxon_and_doi_emits_no_create_statement
 
     let result = super::curate_row(&empty_http, &input, &converted).await;
     assert_eq!(result.status, CurationStatus::ExistingNeedsUpdates);
+    assert!(
+        !result.note.contains("live Wikidata"),
+        "a revised row creates nothing, so live Wikidata is not asked: {}",
+        result.note
+    );
     assert_eq!(result.dependency_blocks, Vec::<String>::new());
     let collected = super::collect_report_statements(&[result]);
     let joined = collected.join("\n");
@@ -439,6 +446,7 @@ async fn curate_run_writes_output_file_atomically_in_nested_dir() {
         .expect("fixture writable");
 
     let args = CurateArgs {
+        ledger: None,
         input: Some(input.display().to_string()),
         offline: true,
         quiet: true,
@@ -472,6 +480,7 @@ async fn curate_run_with_err_respects_log_and_quiet_combinations() {
     ] {
         let output = dir.path().join(format!("out-{log:?}-{quiet}.txt"));
         let args = CurateArgs {
+            ledger: None,
             input: Some(input.display().to_string()),
             offline: true,
             quiet,
@@ -578,4 +587,115 @@ fn convertible_smiles_deduplicates_preserving_first_seen_order() {
         finding(""),
     ];
     assert_eq!(super::convertible_smiles(&findings), vec!["CCO", "CCN"]);
+}
+
+#[tokio::test]
+async fn a_compound_live_wikidata_already_has_is_not_created_again() {
+    // Three empty index lookups, then live Wikidata: the InChIKey is there,
+    // the taxon and the DOI are not.
+    let empty = r#"{"results":{"bindings":[]}}"#;
+    let http = lotus_search::testing::Scripted::new(vec![
+        (200, empty),
+        (200, empty),
+        (200, empty),
+        (200, r#"{"query":{"search":[{"ns":0,"title":"Q42001"}]}}"#),
+        (200, r#"{"query":{"search":[]}}"#),
+        (200, r#"{"query":{"search":[]}}"#),
+    ]);
+    let converted = lotus_curation::ConvertedStructure {
+        inchikey: Some("LFQSCWFLJHTTHZ-UHFFFAOYSA-N".into()),
+        canonical_smiles: Some("CCO".into()),
+        ..lotus_curation::ConvertedStructure::default()
+    };
+    let input = CurationInputRow {
+        name: "Ethanol".into(),
+        smiles: "CCO".into(),
+        taxon: Some("Gentiana lutea".into()),
+        doi: Some("10.1000/abc".into()),
+        status: None,
+    };
+
+    let result = super::curate_row(&http, &input, &converted).await;
+    assert_eq!(result.wikidata_qid.as_deref(), Some("Q42001"));
+    let joined = super::collect_report_statements(&[result]).join("\n");
+    assert!(!joined.contains("CREATE"), "{joined}");
+}
+
+#[test]
+fn a_second_run_with_the_ledger_does_not_create_the_same_item() {
+    let input = CurationInputRow {
+        name: "Ethanol".into(),
+        smiles: "CCO".into(),
+        taxon: None,
+        doi: None,
+        status: None,
+    };
+    let converted = lotus_curation::ConvertedStructure {
+        inchikey: Some("LFQSCWFLJHTTHZ-UHFFFAOYSA-N".into()),
+        canonical_smiles: Some("CCO".into()),
+        ..lotus_curation::ConvertedStructure::default()
+    };
+    let report = || {
+        let row = lotus_curation::to_result_row(
+            &input,
+            &converted,
+            &lotus_curation::WikidataLookup::default(),
+        );
+        let statements = super::collect_report_statements(std::slice::from_ref(&row));
+        CuratedReport {
+            rows: vec![row],
+            statements,
+            citation: "",
+        }
+    };
+    let dir = tempfile::TempDir::new().expect("tempdir");
+    let path = dir.path().join("ledger.json");
+
+    let mut first = report();
+    let ledger = super::apply_ledger(&path, &mut first, false).expect("an absent ledger is empty");
+    assert!(first.statements.join("\n").contains("CREATE"));
+    std::fs::write(&path, ledger.to_json()).expect("the ledger is written");
+
+    let mut second = report();
+    super::apply_ledger(&path, &mut second, false).expect("the ledger reads back");
+    assert_eq!(second.rows[0].status, CurationStatus::PendingDependencies);
+    assert_eq!(second.statements, Vec::<String>::new());
+    assert!(
+        second.rows[0].note.contains("earlier batch"),
+        "{}",
+        second.rows[0].note
+    );
+}
+
+#[test]
+fn an_unreadable_ledger_is_an_error_and_an_offline_run_records_nothing() {
+    let input = CurationInputRow {
+        name: "Ethanol".into(),
+        smiles: "CCO".into(),
+        taxon: None,
+        doi: None,
+        status: None,
+    };
+    let converted = lotus_curation::ConvertedStructure {
+        inchikey: Some("LFQSCWFLJHTTHZ-UHFFFAOYSA-N".into()),
+        canonical_smiles: Some("CCO".into()),
+        ..lotus_curation::ConvertedStructure::default()
+    };
+    let report = || CuratedReport {
+        rows: vec![lotus_curation::to_result_row(
+            &input,
+            &converted,
+            &lotus_curation::WikidataLookup::default(),
+        )],
+        statements: Vec::new(),
+        citation: "",
+    };
+    let dir = tempfile::TempDir::new().expect("tempdir");
+
+    // A directory is there but is not a ledger: that is not "no ledger yet".
+    assert!(super::apply_ledger(dir.path(), &mut report(), false).is_err());
+
+    let offline = super::apply_ledger(&dir.path().join("ledger.json"), &mut report(), true)
+        .expect("an absent ledger is empty");
+    assert_eq!(offline, lotus_curation::CreationLedger::default());
 }

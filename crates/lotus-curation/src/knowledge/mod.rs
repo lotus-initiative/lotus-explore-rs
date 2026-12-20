@@ -10,6 +10,7 @@
 //! statements it produces are for a person to review.
 
 mod dependencies;
+mod live;
 mod lookup;
 mod result_row;
 mod statements;
@@ -24,6 +25,10 @@ use lookup::{ask, binding_qid, first_bindings};
 #[cfg(test)]
 mod tests;
 
+pub use live::{
+    LiveAnswer, LiveCheck, WIKIDATA_ACTION_API, check_live, items_in_search_answer, live_items,
+    statement_search_url,
+};
 pub use lookup::{StructureKey, WikidataLookup, look_up};
 pub use result_row::to_result_row;
 pub use statements::{REVISED_ROW_NOTE, is_revised_row, revised_row_statement};

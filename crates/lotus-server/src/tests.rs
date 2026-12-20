@@ -1432,7 +1432,16 @@ fn resolve_count_stats_propagates_errors_only_when_capped() {
         n_references: 1,
         n_entries: 3,
         n_entries_unique: 3,
+        n_skeletons: 2,
     };
+
+    let stats_json = serde_json::to_value(crate::dto::SearchStats::from(sample.clone()))
+        .expect("SearchStats serializes");
+    assert_eq!(
+        stats_json.get("n_skeletons"),
+        Some(&serde_json::json!(2)),
+        "SearchStats JSON must expose n_skeletons: {stats_json}"
+    );
 
     let uncapped = resolve_count_stats(false, sample.clone(), Err(ApiError::timed_out("timeout")))
         .expect("uncapped search falls back to exact displayed counts");
@@ -1612,6 +1621,7 @@ fn cache_rejects_expired_entry_and_bounds_size_before_prune_interval() {
             references: 0,
             entries: 0,
             unique_entries: 0,
+            skeletons: 0,
         },
     });
     if let Ok(mut guard) = state.search_cache.lock() {
@@ -1691,6 +1701,7 @@ async fn search_cache_hit_preserves_caller_taxon_warning_and_qid() {
                 references: 0,
                 entries: 0,
                 unique_entries: 0,
+                skeletons: 0,
             },
         }),
     );
@@ -2121,4 +2132,49 @@ fn inflight_guard_finish_and_drop_respect_active_followers_and_stale_cells() {
     let d3 = search_inflight_guard(&state, "k2").expect("coalesced d3");
     assert!(!d3.is_leader());
     assert!(Arc::ptr_eq(d3.cell(), d2.cell()));
+}
+
+#[test]
+fn a_search_response_too_large_to_pin_is_not_cached() {
+    use crate::dto::{SearchResponse, SearchStats};
+    use crate::state::{MAX_CACHED_SEARCH_ROWS, search_cache_get, search_cache_put};
+    use lotus_explore_core::api::dto::RowDto;
+    use lotus_model::DatasetStats;
+
+    let state = AppState::new(&test_config());
+    let row = RowDto {
+        compound_qid: "Q1".into(),
+        name: String::new(),
+        inchikey: None,
+        smiles: None,
+        mass: None,
+        formula: None,
+        taxon_qid: "Q2".into(),
+        taxon_name: String::new(),
+        reference_qid: "Q3".into(),
+        ref_title: None,
+        ref_doi: None,
+        pub_year: None,
+        statement: None,
+    };
+    let response = |n: usize| {
+        std::sync::Arc::new(SearchResponse {
+            resolved_taxon_qid: None,
+            warning: None,
+            query: format!("rows={n}"),
+            rows: vec![row.clone(); n],
+            total_matches: n,
+            stats: SearchStats::from(DatasetStats::default()),
+        })
+    };
+    search_cache_put(&state, "small".into(), response(MAX_CACHED_SEARCH_ROWS));
+    search_cache_put(&state, "large".into(), response(MAX_CACHED_SEARCH_ROWS + 1));
+    assert!(
+        search_cache_get(&state, "small").is_some(),
+        "a response at the ceiling is cached"
+    );
+    assert!(
+        search_cache_get(&state, "large").is_none(),
+        "a response above the ceiling must not be pinned in memory"
+    );
 }

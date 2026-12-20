@@ -646,21 +646,88 @@ fn index_keeps_inchikeys_of_compounds_with_taxa() {
     );
 }
 
+fn members_of(
+    classes: &[(&str, &[&str])],
+    unclassified: &[&str],
+) -> npclassifier::SuperclassMembers {
+    let set =
+        |items: &[&str]| -> BTreeSet<String> { items.iter().map(ToString::to_string).collect() };
+    npclassifier::SuperclassMembers {
+        classes: classes
+            .iter()
+            .map(|(c, s)| ((*c).to_string(), set(s)))
+            .collect(),
+        unclassified: set(unclassified),
+    }
+}
+
 #[test]
-fn classify_pairs_superclasses_with_classes_by_position() {
+fn classify_places_each_class_under_its_own_superclass_not_by_position() {
+    // The classifier lists the levels independently: by position, "Plant
+    // xanthones" would land under "Pseudoalkaloids". The ontology puts each
+    // class under its own superclass, and each superclass under the pathway
+    // the row predicted for it (both superclasses have two in the ontology).
+    let rows = [row_map(&[
+        ("smiles", "C"),
+        ("pathway", "Alkaloids $ Shikimates and Phenylpropanoids"),
+        ("superclass", "Pseudoalkaloids $ Xanthones"),
+        ("class", "Plant xanthones $ Purine alkaloids"),
+        ("error", ""),
+    ])];
+    assert_eq!(
+        npclassifier::classify(&rows),
+        npclassifier::Classified::from([
+            (
+                "Alkaloids".to_string(),
+                [(
+                    "Pseudoalkaloids".to_string(),
+                    members_of(&[("Purine alkaloids", &["C"])], &[])
+                )]
+                .into()
+            ),
+            (
+                "Shikimates and Phenylpropanoids".to_string(),
+                [(
+                    "Xanthones".to_string(),
+                    members_of(&[("Plant xanthones", &["C"])], &[])
+                )]
+                .into()
+            ),
+        ])
+    );
+}
+
+#[test]
+fn classify_follows_the_ontology_when_the_row_omits_a_level() {
+    // A class without its superclass, and a superclass none of the classes
+    // belongs to, which keeps the compound unclassified under it.
+    let rows = [row_map(&[
+        ("smiles", "C"),
+        ("pathway", "Terpenoids"),
+        ("superclass", "Diterpenoids"),
+        ("class", "Menthane monoterpenoids"),
+    ])];
+    let classified = npclassifier::classify(&rows);
+    let terpenoids = classified.get("Terpenoids").expect("the pathway is there");
+    assert_eq!(
+        terpenoids.get("Monoterpenoids"),
+        Some(&members_of(&[("Menthane monoterpenoids", &["C"])], &[]))
+    );
+    assert_eq!(
+        terpenoids.get("Diterpenoids"),
+        Some(&members_of(&[], &["C"]))
+    );
+}
+
+#[test]
+fn classify_puts_names_the_ontology_does_not_know_under_every_prediction() {
     let rows = [
         row_map(&[
             ("smiles", "C"),
             ("pathway", "P1 $ P2"),
-            ("superclass", "S1 $ S2 $ S3"),
+            ("superclass", "S1 $ S2"),
             ("class", "C1 $ _unclassified"),
             ("error", ""),
-        ]),
-        row_map(&[
-            ("smiles", "N"),
-            ("pathway", "P1"),
-            ("superclass", "S1"),
-            ("class", "C1"),
         ]),
         row_map(&[
             ("smiles", ""),
@@ -675,32 +742,17 @@ fn classify_pairs_superclasses_with_classes_by_position() {
             ("error", "x"),
         ]),
     ];
-    let set =
-        |items: &[&str]| -> BTreeSet<String> { items.iter().map(ToString::to_string).collect() };
-    let members =
-        |classes: &[(&str, &[&str])], unclassified: &[&str]| npclassifier::SuperclassMembers {
-            classes: classes
-                .iter()
-                .map(|(c, s)| ((*c).to_string(), set(s)))
-                .collect(),
-            unclassified: set(unclassified),
-        };
-    let p1 = || {
+    let both = || {
         [
-            ("S1".to_string(), members(&[("C1", &["C", "N"])], &[])),
-            ("S2".to_string(), members(&[], &["C"])),
-            ("S3".to_string(), members(&[], &["C"])),
+            ("S1".to_string(), members_of(&[("C1", &["C"])], &[])),
+            ("S2".to_string(), members_of(&[("C1", &["C"])], &[])),
         ]
     };
-    let mut p2 = p1();
-    if let Some((_, s1)) = p2.first_mut() {
-        *s1 = members(&[("C1", &["C"])], &[]);
-    }
     assert_eq!(
         npclassifier::classify(&rows),
         npclassifier::Classified::from([
-            ("P1".to_string(), p1().into()),
-            ("P2".to_string(), p2.into()),
+            ("P1".to_string(), both().into()),
+            ("P2".to_string(), both().into()),
         ])
     );
 }
