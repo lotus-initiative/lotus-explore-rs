@@ -46,6 +46,11 @@ fn the_search_asks_for_the_statement_and_quotes_a_value_with_spaces() {
         name.contains("srsearch=haswbstatement%3A%22P225%3DSalix%20alba%22&"),
         "{name}"
     );
+    let piped = statement_search_url("P225", "A|B");
+    assert!(
+        piped.contains("srsearch=haswbstatement%3A%22P225%3DA%7CB%22&"),
+        "{piped}"
+    );
 }
 
 #[test]

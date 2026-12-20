@@ -8,9 +8,9 @@
 //! every `CREATE` this crate would emit is checked there first.
 //!
 //! The query is `haswbstatement:` through the Action API's `list=search`
-//! (`WikibaseCirrusSearch`). Unverified live: the response shape and the quoting of a
-//! value with spaces are taken from the extension's documentation and have not
-//! been exercised live from this repository's CI.
+//! (`WikibaseCirrusSearch`). Response shape and quoting for `P235`, `P225`
+//! (with spaces), and `P356` (including lowercase and parenthesized DOIs) were
+//! verified against the live Wikidata Action API on 2026-12-20.
 
 use lotus_search::{Http, HttpResponse as _};
 
@@ -34,11 +34,12 @@ pub enum LiveAnswer {
 
 /// The search URL that finds items with `property` = `value`.
 ///
-/// A value with whitespace is quoted, as `CirrusSearch` keywords require.
+/// A value with whitespace or `|` is quoted, as `CirrusSearch` keywords require
+/// (`|` is otherwise parsed as an OR operator).
 #[must_use]
 pub fn statement_search_url(property: &str, value: &str) -> String {
     let value = value.trim();
-    let term = if value.chars().any(char::is_whitespace) {
+    let term = if value.chars().any(|ch| ch.is_whitespace() || ch == '|') {
         format!("haswbstatement:\"{property}={}\"", value.replace('"', ""))
     } else {
         format!("haswbstatement:{property}={value}")

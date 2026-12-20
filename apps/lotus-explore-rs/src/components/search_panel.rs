@@ -50,7 +50,16 @@ pub fn SearchPanel() -> Element {
         &form_ctx.criteria.read(),
         year_max,
     );
-    let whole_graph_warned = use_signal(|| false);
+    let mut whole_graph_warned = use_signal(|| false);
+    use_effect(move || {
+        let is_whole = lotus_explore_core::explore::form_validation::is_whole_graph_search(
+            &form_ctx.criteria.read(),
+            year_max,
+        );
+        if !is_whole && *whole_graph_warned.peek() {
+            whole_graph_warned.set(false);
+        }
+    });
     let warn_whole_graph = whole_graph && whole_graph_warned();
     // `Signal` is `Copy`; setting it through a local copy keeps this closure
     // `Fn + Copy`, so both the form and the button can hold it.
@@ -124,7 +133,10 @@ pub fn SearchPanel() -> Element {
                     // and disappears moves the buttons under the pointer, and its absence
                     // says nothing about whether the form is filtered.
                     disabled: !has_filters,
-                    on_click: move |()| form_ctx.reset(year_max),
+                    on_click: move |()| {
+                        whole_graph_warned.set(false);
+                        form_ctx.reset(year_max);
+                    },
                 }
             }
         }

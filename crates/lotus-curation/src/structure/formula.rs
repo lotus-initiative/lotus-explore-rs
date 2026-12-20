@@ -70,7 +70,10 @@ pub fn extract_formula_from_inchi(inchi: &str) -> Option<String> {
             n => format!("{element}{n}"),
         })
         .collect();
-    out.push_str(&superscript_charge(charge + protons));
+    let Some(net_charge) = charge.checked_add(protons) else {
+        return Some(formula.into());
+    };
+    out.push_str(&superscript_charge(net_charge));
     Some(out)
 }
 

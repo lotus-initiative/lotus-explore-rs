@@ -253,22 +253,16 @@ pub async fn resolve_or_create_taxon(
     if let Some(qid) = resolve_taxon_qid(trimmed).await? {
         return Ok((Some(qid), Vec::new()));
     }
-    // The index trails Wikidata: a taxon created by the previous batch is
-    // linked, not created again.
-    let mut live = lotus_curation::LiveCheck::default();
-    let answer = live_items(lotus_curation::property::SCIENTIFIC_NAME, &canonical).await;
-    if let Some(qid) = live.record(answer, "taxon name") {
-        return Ok((Some(qid), Vec::new()));
-    }
-    let mut qs: Vec<String> = live.notes.iter().map(|note| format!("## {note}")).collect();
-    qs.extend([
-        "## -- Step: create missing taxon --".into(),
-        "CREATE".into(),
-        format!("LAST|Len|\"{}\"", escape_quickstatements(&canonical)),
-        format!("LAST|P31|{WD_TAXON_QID}"),
-        format!("LAST|P225|\"{}\"", escape_quickstatements(&canonical)),
-    ]);
-    Ok((None, qs))
+    Ok((
+        None,
+        vec![
+            "## -- Step: create missing taxon --".into(),
+            "CREATE".into(),
+            format!("LAST|Len|\"{}\"", escape_quickstatements(&canonical)),
+            format!("LAST|P31|{WD_TAXON_QID}"),
+            format!("LAST|P225|\"{}\"", escape_quickstatements(&canonical)),
+        ],
+    ))
 }
 
 pub async fn resolve_reference_qids_batch<'a>(

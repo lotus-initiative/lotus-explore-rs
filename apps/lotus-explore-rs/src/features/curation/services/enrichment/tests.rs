@@ -73,6 +73,7 @@ impl Fixture {
                 reference_qid: reference.map(str::to_owned),
                 dependency_blocks: Vec::new(),
                 pending_messages: Vec::new(),
+                notes: Vec::new(),
             }),
         }
     }
@@ -161,6 +162,7 @@ fn an_unresolved_taxon_puts_the_row_in_pending() {
         reference_qid: None,
         dependency_blocks: vec!["CREATE".to_owned()],
         pending_messages: vec!["taxon not found".to_owned()],
+        notes: Vec::new(),
     }));
 
     let (status, note) = row.pending_outcome();
@@ -665,5 +667,247 @@ fn a_reference_live_wikidata_already_has_is_linked_not_created() {
         resolution.dependency_blocks.is_empty(),
         "{:?}",
         resolution.dependency_blocks
+    );
+}
+
+/// Repository with configurable SPARQL-index taxon outcome and live-Wikidata answers.
+struct LiveRepo {
+    index_taxon: Option<&'static str>,
+    live_taxon: lotus_curation::LiveAnswer,
+    live_doi: lotus_curation::LiveAnswer,
+}
+
+impl CurationKnowledgeRepository for LiveRepo {
+    fn resolve_or_create_taxon(
+        &self,
+        _name: &str,
+        _pre_resolved_qid: Option<&str>,
+    ) -> BoxedFuture<'_, ResolveTaxonResult> {
+        let out = self.index_taxon.map_or_else(
+            || (None, vec!["CREATE".to_owned()]),
+            |qid| (Some(qid.to_owned()), Vec::new()),
+        );
+        Box::pin(async move { Ok(out) })
+    }
+    fn compound_has_taxon_with_ref(
+        &self,
+        _compound: &str,
+        _taxon: &str,
+        _reference: &str,
+    ) -> BoxedFuture<'_, Result<bool, CurationError>> {
+        Box::pin(async { Ok(false) })
+    }
+    fn compound_has_taxon(
+        &self,
+        _compound: &str,
+        _taxon: &str,
+    ) -> BoxedFuture<'_, Result<bool, CurationError>> {
+        Box::pin(async { Ok(false) })
+    }
+    fn resolve_taxon_qids_batch(
+        &self,
+        _names: &[String],
+    ) -> BoxedFuture<'_, Result<HashMap<String, String>, CurationError>> {
+        Box::pin(async { Ok(HashMap::new()) })
+    }
+    fn resolve_reference_qids_batch(
+        &self,
+        _dois: &[String],
+    ) -> BoxedFuture<'_, Result<HashMap<String, String>, CurationError>> {
+        Box::pin(async { Ok(HashMap::new()) })
+    }
+    fn fetch_compounds_by_inchikeys(
+        &self,
+        _keys: &[String],
+    ) -> BoxedFuture<'_, Result<HashMap<String, WikidataCompound>, CurationError>> {
+        Box::pin(async { Ok(HashMap::new()) })
+    }
+    fn existing_occurrences(
+        &self,
+        _pairs: &[(String, String)],
+    ) -> BoxedFuture<'_, Result<HashSet<(String, String)>, CurationError>> {
+        Box::pin(async { Ok(HashSet::new()) })
+    }
+    fn existing_occurrences_with_ref(
+        &self,
+        _triples: &[(String, String, String)],
+    ) -> BoxedFuture<'_, Result<HashSet<(String, String, String)>, CurationError>> {
+        Box::pin(async { Ok(HashSet::new()) })
+    }
+    fn live_items(
+        &self,
+        property: &str,
+        _value: &str,
+    ) -> BoxedFuture<'_, lotus_curation::LiveAnswer> {
+        let answer = if property == lotus_curation::property::SCIENTIFIC_NAME {
+            self.live_taxon.clone()
+        } else if property == lotus_curation::property::DOI {
+            self.live_doi.clone()
+        } else {
+            lotus_curation::LiveAnswer::Absent
+        };
+        Box::pin(async move { answer })
+    }
+}
+
+#[test]
+fn a_taxon_found_only_on_live_wikidata_is_linked_without_creating_it() {
+    let mut fixture = Fixture::new();
+    fixture.input.taxon = Some("Gentiana lutea".to_owned());
+    let empty_map = Map::new();
+    let repo = LiveRepo {
+        index_taxon: None,
+        live_taxon: lotus_curation::LiveAnswer::Present(vec!["Q88".to_owned()]),
+        live_doi: lotus_curation::LiveAnswer::Absent,
+    };
+
+    let resolution = block_on(resolve_row_dependencies(
+        Locale::En,
+        &fixture.input,
+        None,
+        &repo,
+        &empty_map,
+        &empty_map,
+    ));
+    let Ok(Some(resolution)) = resolution else {
+        unreachable!("dependencies resolved: {resolution:?}");
+    };
+    assert_eq!(resolution.taxon_qid.as_deref(), Some("Q88"));
+    assert_eq!(resolution.dependency_blocks, Vec::<String>::new());
+    assert_eq!(resolution.notes, Vec::<String>::new());
+}
+
+#[test]
+fn live_wikidata_warnings_surface_in_result_notes_instead_of_comment_blocks() {
+    let mut fixture = Fixture::new();
+    fixture.input.taxon = Some("Gentiana lutea".to_owned());
+    let empty_map = Map::new();
+
+    // Unreachable live checks keep CREATE blocks without `## live Wikidata` comments,
+    // and propagate warnings into result.note for both new and existing compounds.
+    let unknown_repo = LiveRepo {
+        index_taxon: None,
+        live_taxon: lotus_curation::LiveAnswer::Unknown("rate limited".to_owned()),
+        live_doi: lotus_curation::LiveAnswer::Unknown("timeout".to_owned()),
+    };
+    let resolution = block_on(resolve_row_dependencies(
+        Locale::En,
+        &fixture.input,
+        None,
+        &unknown_repo,
+        &empty_map,
+        &empty_map,
+    ));
+    let Ok(Some(mut resolution)) = resolution else {
+        unreachable!("dependencies resolved: {resolution:?}");
+    };
+    assert_eq!(resolution.dependency_blocks.len(), 1);
+    assert!(
+        resolution
+            .dependency_blocks
+            .iter()
+            .all(|block| !block.contains("## live Wikidata")),
+        "warnings must not be buried in stripped comment lines: {:?}",
+        resolution.dependency_blocks
+    );
+
+    // Exercise the DOI live-check fallback directly without invoking the WebView citation bridge.
+    let mut doi_live = lotus_curation::LiveCheck::default();
+    assert_eq!(
+        block_on(dependencies::resolve_reference_qid(
+            &unknown_repo,
+            &empty_map,
+            "10.1000/XYZ",
+            &mut doi_live,
+        )),
+        None
+    );
+    let mut prefetched = Map::new();
+    prefetched.insert("10.1000/XYZ".to_owned(), "Q99".to_owned());
+    let mut prefetched_live = lotus_curation::LiveCheck::default();
+    assert_eq!(
+        block_on(dependencies::resolve_reference_qid(
+            &unknown_repo,
+            &prefetched,
+            "10.1000/XYZ",
+            &mut prefetched_live,
+        ))
+        .as_deref(),
+        Some("Q99")
+    );
+    assert_eq!(prefetched_live.notes, Vec::<String>::new());
+    resolution.notes.extend(doi_live.notes);
+    assert!(
+        resolution.notes.iter().any(|n| n.contains("taxon name"))
+            && resolution.notes.iter().any(|n| n.contains("DOI")),
+        "{:?}",
+        resolution.notes
+    );
+
+    let row = fixture.row(Some(resolution));
+    let created = build_new_compound_row(&row, lotus_curation::MassResolution::default(), false);
+    assert!(
+        created.note.contains("taxon name") && created.note.contains("DOI"),
+        "new compound note must include live warnings: {}",
+        created.note
+    );
+
+    let cache = Mutex::new(OccurrenceAskCache::default());
+    let mut existing = Fixture::bare_item();
+    existing.mass = Some(180.16);
+    let updated = block_on(update_existing(&row, &existing, &unknown_repo, &cache));
+    let Ok(updated) = updated else {
+        unreachable!("existing update succeeded: {updated:?}");
+    };
+    assert!(
+        updated.note.contains("taxon name") && updated.note.contains("DOI"),
+        "existing compound note must include live warnings: {}",
+        updated.note
+    );
+}
+
+#[test]
+fn multiple_live_matches_link_first_qid_and_warn_before_merging() {
+    let mut fixture = Fixture::new();
+    fixture.input.taxon = Some("Gentiana lutea".to_owned());
+    let empty_map = Map::new();
+
+    // Multiple live matches link the first QID and warn the curator to review before merging.
+    let multi_repo = LiveRepo {
+        index_taxon: None,
+        live_taxon: lotus_curation::LiveAnswer::Present(vec!["Q1".to_owned(), "Q2".to_owned()]),
+        live_doi: lotus_curation::LiveAnswer::Present(vec!["Q3".to_owned(), "Q4".to_owned()]),
+    };
+    let multi = block_on(resolve_row_dependencies(
+        Locale::En,
+        &fixture.input,
+        Some("10.1000/XYZ"),
+        &multi_repo,
+        &empty_map,
+        &empty_map,
+    ));
+    let Ok(Some(multi)) = multi else {
+        unreachable!("dependencies resolved: {multi:?}");
+    };
+    assert_eq!(multi.taxon_qid.as_deref(), Some("Q1"));
+    assert_eq!(multi.reference_qid.as_deref(), Some("Q3"));
+    assert_eq!(multi.dependency_blocks, Vec::<String>::new());
+    assert!(
+        multi
+            .notes
+            .iter()
+            .filter(|n| n.contains("review before merging"))
+            .count()
+            == 2,
+        "{:?}",
+        multi.notes
+    );
+    let multi_row = fixture.row(Some(multi));
+    let multi_created =
+        build_new_compound_row(&multi_row, lotus_curation::MassResolution::default(), false);
+    assert!(
+        multi_created.note.contains("review before merging"),
+        "{}",
+        multi_created.note
     );
 }

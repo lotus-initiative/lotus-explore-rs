@@ -512,3 +512,15 @@ fn a_species_that_loses_its_last_hydrogen_writes_none() {
         Some("BrH2⁺")
     );
 }
+
+#[test]
+fn charge_and_proton_overflow_falls_back_to_neutral_layer() {
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/CH4/q2147483647/p1").as_deref(),
+        Some("CH4")
+    );
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/CH4/q-2147483648/p-1").as_deref(),
+        Some("CH4")
+    );
+}

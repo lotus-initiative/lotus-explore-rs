@@ -36,27 +36,30 @@ pub async fn resolve_row_dependencies(
     let prefetched_taxon_qid = normalize_taxon_lookup(taxon_name)
         .and_then(|lookup| prefetched_taxa.get(&lookup))
         .map(String::as_str);
-    let (taxon_qid_opt, taxon_new_qs) = repository
+    let mut live = lotus_curation::LiveCheck::default();
+    let (mut taxon_qid_opt, mut taxon_new_qs) = repository
         .resolve_or_create_taxon(taxon_name, prefetched_taxon_qid)
         .await?;
+    // The index trails Wikidata: a taxon created by the previous batch is
+    // linked, not created again.
+    if taxon_qid_opt.is_none()
+        && let Some(canonical) = lotus_curation::extract_canonical_taxon_name(taxon_name)
+    {
+        let answer = repository
+            .live_items(lotus_curation::property::SCIENTIFIC_NAME, &canonical)
+            .await;
+        if let Some(qid) = live.record(answer, "taxon name") {
+            taxon_qid_opt = Some(qid);
+            taxon_new_qs.clear();
+        }
+    }
     let (ref_qid_opt, ref_new_qs) = match normalized_doi {
         Some(doi) => {
-            let mut prefetched_ref_qid = prefetched_references.get(doi).cloned();
             // The index trails Wikidata: a reference created by the previous
             // batch is linked, not created again.
-            let mut live = lotus_curation::LiveCheck::default();
-            if prefetched_ref_qid.is_none() {
-                let answer = repository
-                    .live_items(lotus_curation::property::DOI, doi)
-                    .await;
-                prefetched_ref_qid = live.record(answer, "DOI");
-            }
-            let (qid, mut lines) =
-                resolve_or_create_reference(doi, prefetched_ref_qid.as_deref()).await;
-            if !lines.is_empty() {
-                lines.splice(0..0, live.notes.iter().map(|note| format!("## {note}")));
-            }
-            (qid, lines)
+            let prefetched_ref_qid =
+                resolve_reference_qid(repository, prefetched_references, doi, &mut live).await;
+            resolve_or_create_reference(doi, prefetched_ref_qid.as_deref()).await
         }
         None => (None, Vec::new()),
     };
@@ -64,6 +67,7 @@ pub async fn resolve_row_dependencies(
     let mut resolution = DependencyResolution {
         taxon_qid: taxon_qid_opt,
         reference_qid: ref_qid_opt,
+        notes: live.notes,
         ..DependencyResolution::default()
     };
 
@@ -86,6 +90,22 @@ pub async fn resolve_row_dependencies(
     }
 
     Ok(Some(resolution))
+}
+
+/// Check prefetched references first, falling back to live Wikidata for `doi`.
+pub(super) async fn resolve_reference_qid(
+    repository: &dyn CurationKnowledgeRepository,
+    prefetched_references: &HashMap<String, String>,
+    doi: &str,
+    live: &mut lotus_curation::LiveCheck,
+) -> Option<String> {
+    if let Some(qid) = prefetched_references.get(doi) {
+        return Some(qid.clone());
+    }
+    let answer = repository
+        .live_items(lotus_curation::property::DOI, doi)
+        .await;
+    live.record(answer, "DOI")
 }
 
 /// Resolve a reference QID from batch prefetch or emit `CREATE` `QuickStatements` for it.
