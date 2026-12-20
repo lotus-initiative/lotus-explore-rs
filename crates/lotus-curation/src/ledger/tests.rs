@@ -69,3 +69,37 @@ fn a_row_that_creates_nothing_is_never_held_back() {
     assert_eq!(creation_keys(&row), Vec::<String>::new());
     assert!(!ledger.hold_back(&mut row));
 }
+
+#[test]
+fn the_ledger_note_is_appended_after_any_note_already_there() {
+    let mut ledger = CreationLedger::default();
+    ledger.record(&new_row(), "batch-1");
+
+    let mut quiet = new_row();
+    quiet.note = String::new();
+    assert!(ledger.hold_back(&mut quiet));
+    assert!(quiet.note.starts_with("already created"), "{}", quiet.note);
+
+    let mut noted = new_row();
+    noted.note = "checked by hand".into();
+    assert!(ledger.hold_back(&mut noted));
+    assert!(
+        noted.note.starts_with("checked by hand; already created"),
+        "{}",
+        noted.note
+    );
+}
+
+#[test]
+fn only_a_create_block_names_creations_each_once_and_never_empty() {
+    let mut row = new_row();
+    row.dependency_blocks.clear();
+    // Not a creation: no CREATE line, whatever else the block holds.
+    row.quickstatements = vec!["LAST|P235|\"AAAAAAAAAAAAAA-BBBBBBBBBB-C\"".into()];
+    assert_eq!(creation_keys(&row), Vec::<String>::new());
+
+    // A creation naming its key twice and an empty DOI.
+    row.quickstatements =
+        vec!["CREATE\nLAST|P235|\"KEY\"\nLAST|P235|\"KEY\"\nLAST|P356|\"\"".into()];
+    assert_eq!(creation_keys(&row), vec!["P235=KEY".to_owned()]);
+}

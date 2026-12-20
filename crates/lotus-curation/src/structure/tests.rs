@@ -493,3 +493,22 @@ fn a_charged_or_deprotonated_species_gets_its_own_formula() {
         Some("C2H4O2.Na")
     );
 }
+
+#[test]
+fn a_species_that_loses_its_last_hydrogen_writes_none() {
+    // Chloride: hydrogen chloride with its one proton removed.
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/ClH/h1H/p-1").as_deref(),
+        Some("Cl⁻")
+    );
+    // Hydronium: water with one more proton.
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/H2O/h1H2/p+1").as_deref(),
+        Some("H3O⁺")
+    );
+    // Without carbon, hydrogen takes its alphabetical place among the rest.
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/BrH/h1H/p+1").as_deref(),
+        Some("BrH2⁺")
+    );
+}

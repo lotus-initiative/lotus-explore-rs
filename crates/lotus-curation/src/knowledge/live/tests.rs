@@ -68,6 +68,11 @@ async fn a_compound_created_since_the_index_was_built_is_not_created_again() {
     let check = check_live(&http, &row(), &converted(), &mut lookup).await;
 
     assert_eq!(check.unindexed_compound.as_deref(), Some("Q42001"));
+    assert_eq!(
+        check.notes,
+        Vec::<String>::new(),
+        "one item each: nothing to review"
+    );
     assert_eq!(lookup.taxon_qid.as_deref(), Some("Q42001"));
     assert_eq!(lookup.reference_qid.as_deref(), Some("Q42001"));
 
@@ -155,4 +160,30 @@ async fn nothing_is_asked_when_the_index_already_found_everything() {
     };
     let check = check_live(&http, &row(), &converted(), &mut lookup).await;
     assert_eq!(check, LiveCheck::default());
+}
+
+#[tokio::test]
+async fn no_hits_is_an_answer_that_nothing_is_there() {
+    let http = Scripted::new(vec![(200, NONE_FOUND)]);
+    assert_eq!(
+        live_items(&http, "P235", "BSYNRYMUTXBXSQ-UHFFFAOYSA-N").await,
+        LiveAnswer::Absent
+    );
+}
+
+#[test]
+fn a_live_note_is_appended_after_any_note_already_there() {
+    let check = LiveCheck {
+        unindexed_compound: None,
+        notes: vec!["live Wikidata could not be checked".into()],
+    };
+    let mut result = to_result_row(&row(), &converted(), &WikidataLookup::default());
+
+    result.note = String::new();
+    check.apply(&mut result);
+    assert_eq!(result.note, "live Wikidata could not be checked");
+
+    result.note = "earlier".into();
+    check.apply(&mut result);
+    assert_eq!(result.note, "earlier; live Wikidata could not be checked");
 }

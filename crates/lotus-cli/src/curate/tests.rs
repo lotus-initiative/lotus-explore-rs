@@ -294,6 +294,11 @@ async fn online_revised_row_with_missing_taxon_and_doi_emits_no_create_statement
 
     let result = super::curate_row(&empty_http, &input, &converted).await;
     assert_eq!(result.status, CurationStatus::ExistingNeedsUpdates);
+    assert!(
+        !result.note.contains("live Wikidata"),
+        "a revised row creates nothing, so live Wikidata is not asked: {}",
+        result.note
+    );
     assert_eq!(result.dependency_blocks, Vec::<String>::new());
     let collected = super::collect_report_statements(&[result]);
     let joined = collected.join("\n");
@@ -660,4 +665,37 @@ fn a_second_run_with_the_ledger_does_not_create_the_same_item() {
         "{}",
         second.rows[0].note
     );
+}
+
+#[test]
+fn an_unreadable_ledger_is_an_error_and_an_offline_run_records_nothing() {
+    let input = CurationInputRow {
+        name: "Ethanol".into(),
+        smiles: "CCO".into(),
+        taxon: None,
+        doi: None,
+        status: None,
+    };
+    let converted = lotus_curation::ConvertedStructure {
+        inchikey: Some("LFQSCWFLJHTTHZ-UHFFFAOYSA-N".into()),
+        canonical_smiles: Some("CCO".into()),
+        ..lotus_curation::ConvertedStructure::default()
+    };
+    let report = || CuratedReport {
+        rows: vec![lotus_curation::to_result_row(
+            &input,
+            &converted,
+            &lotus_curation::WikidataLookup::default(),
+        )],
+        statements: Vec::new(),
+        citation: "",
+    };
+    let dir = tempfile::TempDir::new().expect("tempdir");
+
+    // A directory is there but is not a ledger: that is not "no ledger yet".
+    assert!(super::apply_ledger(dir.path(), &mut report(), false).is_err());
+
+    let offline = super::apply_ledger(&dir.path().join("ledger.json"), &mut report(), true)
+        .expect("an absent ledger is empty");
+    assert_eq!(offline, lotus_curation::CreationLedger::default());
 }

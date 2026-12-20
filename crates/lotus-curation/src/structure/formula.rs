@@ -56,15 +56,12 @@ pub fn extract_formula_from_inchi(inchi: &str) -> Option<String> {
     atoms.retain(|(element, _)| element != "H");
     if hydrogens > 0 {
         // Hill order: hydrogen follows carbon, or sorts alphabetically without it.
-        let at = if atoms.iter().any(|(element, _)| element == "C") {
-            1
+        if atoms.iter().any(|(element, _)| element == "C") {
+            atoms.insert(1.min(atoms.len()), ("H".to_owned(), hydrogens));
         } else {
-            atoms
-                .iter()
-                .position(|(element, _)| element.as_str() > "H")
-                .unwrap_or(atoms.len())
-        };
-        atoms.insert(at.min(atoms.len()), ("H".to_owned(), hydrogens));
+            atoms.push(("H".to_owned(), hydrogens));
+            atoms.sort_by(|left, right| left.0.cmp(&right.0));
+        }
     }
     let mut out: String = atoms
         .iter()
@@ -120,7 +117,7 @@ fn superscript_charge(charge: i32) -> String {
                 .filter_map(|digit| DIGITS.get(usize::from(digit.wrapping_sub(b'0')))),
         );
     }
-    out.push(if charge > 0 { '⁺' } else { '⁻' });
+    out.push(if charge.is_positive() { '⁺' } else { '⁻' });
     out
 }
 
