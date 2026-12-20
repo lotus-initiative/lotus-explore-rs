@@ -84,12 +84,6 @@ pub const STRUCTURE_INPUT_EXAMPLES: [&str; 4] = [
     "amarogentina",
 ];
 
-/// Returns `true` if `text` (after trimming) looks like a compound Wikidata QID.
-#[must_use]
-pub fn looks_like_a_compound_qid(text: &str) -> bool {
-    looks_like_reference_qid(text)
-}
-
 /// Heuristic distinguishing compound prose names from `SMILES`, QIDs, and `InChIKey`s.
 #[must_use]
 pub fn could_be_a_compound_name(text: &str) -> bool {
@@ -167,7 +161,7 @@ pub fn looks_like_inchikey_skeleton(text: &str) -> bool {
 pub fn names_a_compound(text: &str) -> bool {
     let trimmed = text.trim();
     !trimmed.is_empty()
-        && (looks_like_a_compound_qid(trimmed)
+        && (looks_like_reference_qid(trimmed)
             || looks_like_inchikey(trimmed)
             || looks_like_inchikey_skeleton(trimmed)
             || could_be_a_compound_name(trimmed))

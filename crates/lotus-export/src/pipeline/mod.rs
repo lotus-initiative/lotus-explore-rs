@@ -6,8 +6,7 @@
 //! The pipeline runs the same queries as `lotus_exporter.py`, but through an
 //! injected [`lotus_search::Http`] transport so a test can drive it against a scripted
 //! double instead of the network. Every table is fetched once, indexed by QID,
-//! and joined in memory, and the output is built in memory too: nothing here
-//! streams to disk.
+//! and joined in memory into caller-supplied writers.
 //!
 //! No clock: the caller supplies `now` (the ISO-8601 stamp) and `year`. No
 //! UI framework: this crate draws nothing. The CLI supplies its own runtime and

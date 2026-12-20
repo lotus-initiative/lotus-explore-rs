@@ -219,12 +219,11 @@ fn emit_json_qid(out: &mut String, emitted: &mut bool, col: &str, qid: Option<u3
 
 pub(super) fn write_json_row(
     out: &mut String,
-    row_index: usize,
     set: &ColumnarResultSet,
     row: usize,
     scratch: &mut String,
 ) {
-    if row_index > 0 {
+    if row > 0 {
         out.push(',');
     }
     out.push('{');

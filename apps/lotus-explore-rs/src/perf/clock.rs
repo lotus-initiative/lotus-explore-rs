@@ -83,8 +83,3 @@ pub(super) fn elapsed(handle: Handle) -> Duration {
 pub(super) fn log_line(msg: &str) {
     web_sys::console::info_1(&msg.into());
 }
-
-#[cfg(not(target_arch = "wasm32"))]
-pub(super) fn log_line(msg: &str) {
-    log::info!("{msg}");
-}

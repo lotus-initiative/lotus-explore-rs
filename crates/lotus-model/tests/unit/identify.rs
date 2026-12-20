@@ -177,3 +177,19 @@ fn escape_double_quoted_escapes_special_chars_and_preserves_plain_text() {
         "backslash, quote, newline, CR, and tab must be escaped"
     );
 }
+
+#[test]
+fn sanitize_qid_trims_and_uppercases_valid_qids_only() {
+    assert_eq!(sanitize_qid("  q158572 "), Some("Q158572".to_owned()));
+    assert_eq!(sanitize_qid("Q21754"), Some("Q21754".to_owned()));
+    assert_eq!(sanitize_qid("P703"), None);
+    assert_eq!(sanitize_qid(""), None);
+}
+
+#[test]
+fn qid_number_parses_numeric_suffix_and_places_invalid_last() {
+    assert_eq!(qid_number("Q20"), 20);
+    assert_eq!(qid_number("Q0"), 0);
+    assert_eq!(qid_number("invalid"), u64::MAX);
+    assert_eq!(qid_number("q20"), u64::MAX);
+}

@@ -94,20 +94,6 @@ const RDKIT_WASM_GLOBAL: &str = "__lotusRDKitWasm";
 /// lazily loading `citation.js` on demand.
 const CITATION_SCRIPT_GLOBAL: &str = "__lotusCitationJs";
 
-/// The application stylesheet, on native only.
-///
-/// `dx` embeds only the assets Rust names in an `asset!` call, so a stylesheet
-/// linked only from `index.html` is absent from a desktop bundle and the window
-/// comes up unstyled. The browser document keeps that link, because it loads at
-/// parse time and the wasm module has not booted yet; rendering this on wasm too
-/// would only add a duplicate that Dioxus then deduplicates.
-#[component]
-pub fn AppStylesheet() -> Element {
-    rsx! {
-        document::Stylesheet { href: asset!("/public/assets/lotus-explore.css") }
-    }
-}
-
 #[cfg(test)]
 #[path = "document_head/tests.rs"]
 mod tests;

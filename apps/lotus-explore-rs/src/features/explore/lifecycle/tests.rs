@@ -25,7 +25,7 @@ fn stale_token_is_ignored_on_phase_and_progress() {
     let mut dom = VirtualDom::new(|| rsx! {});
     dom.rebuild_in_place();
     dom.in_scope(ScopeId::ROOT, || {
-        let mut explore = Signal::new(ExploreState::default());
+        let mut explore = Signal::new(ExploreState::new(2026));
         explore.write().lifecycle.search_request_token = 5;
         explore.write().lifecycle.loading = true;
         explore.write().lifecycle.query_phase = QueryPhase::ResolvingTaxon;

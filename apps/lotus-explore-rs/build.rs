@@ -48,8 +48,6 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build");
-    println!("cargo:rerun-if-changed=public");
-    println!("cargo:rerun-if-changed=src");
     println!("cargo:rerun-if-changed=index.html");
     println!("cargo:rerun-if-changed={}", metadata_path.display());
 

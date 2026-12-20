@@ -7,14 +7,6 @@ use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-// This crate has one dependency set shared by all of its bins. `fetch-assets`
-// needs the HTTP and archive crates; this one deliberately touches neither, and
-// `unused_crate_dependencies` is `deny` workspace-wide. Naming them as `_` is
-// the supported way to say "linked, not used here" — an `#[allow]` would not be.
-use reqwest as _;
-use serde_json as _;
-use zip as _;
-
 const DEFAULT_WEB_PUBLIC_DIR: &str = "target/dx/lotus-explore-rs/release/web/public";
 
 /// Anchor for the injection: the preload `dx` emits for the JS glue.
@@ -53,8 +45,9 @@ fn run(dir: &Path) -> Result<(), Box<dyn Error>> {
     // reconstructing it, so this stays correct for both `/` and `/<repo>`.
     let prefix = asset_prefix(&html).ok_or_else(|| {
         format!(
-            "no <link rel=\"preload\" as=\"script\"> in {} to take the asset prefix from — \
-             refusing to guess one, because a wrong prefix is a 404 on the module",
+            "no <link rel=\"preload\" as=\"script\"> or <script type=\"module\"> in {} to take \
+             the asset prefix from — refusing to guess one, because a wrong prefix is a 404 on \
+             the module",
             index.display()
         )
     })?;
@@ -205,22 +198,27 @@ fn module_script_name(html: &str) -> Option<String> {
 
 /// The `…/assets/` prefix dx wrote, so the injected link honours `--base-path`.
 fn asset_prefix(html: &str) -> Option<String> {
+    let extract_prefix = |tag: &str, attr: &str| -> Option<String> {
+        let start = tag.find(attr)? + attr.len();
+        let value = tag.get(start..)?;
+        let end = value.find('"')?;
+        let url = value.get(..end)?;
+        // Everything up to and including the slash before the file name. dx emits
+        // `/./assets/…`, so keeping the slash here is what carries the base path.
+        url.rfind('/').map(|slash| url[..=slash].to_owned())
+    };
     let mut rest = html;
     while let Some(link_start) = rest.find("<link") {
         let after = rest.get(link_start..)?;
         let (tag, after_tag) = after.split_once('>')?;
         if tag.contains(GLUE_PRELOAD) {
-            let href_at = tag.find("href=\"")? + "href=\"".len();
-            let href = &tag[href_at..];
-            let end = href.find('"')?;
-            let href = &href[..end];
-            // Everything up to and including the slash before the file name. dx emits
-            // `/./assets/…`, so keeping the slash here is what carries the base path.
-            return href.rfind('/').map(|slash| href[..=slash].to_owned());
+            return extract_prefix(tag, "href=\"");
         }
         rest = after_tag;
     }
-    None
+    let script_start = html.find(MODULE_SCRIPT)?;
+    let (tag, _) = html.get(script_start..)?.split_once('>')?;
+    extract_prefix(tag, "src=\"")
 }
 
 #[cfg(test)]

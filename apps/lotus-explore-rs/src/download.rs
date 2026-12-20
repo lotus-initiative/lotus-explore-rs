@@ -1,28 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! Shared download helpers for browser/native targets, including format handling & deduplication.
+//! Shared download helpers for the browser target, including format handling & deduplication.
 
+use lotus_model::SearchCriteria;
 use lotus_query::ExportFormat;
 
 use std::sync::Arc;
 
 use crate::perf;
 
-#[cfg(target_arch = "wasm32")]
-use lotus_model::SearchCriteria;
-
 mod browser_trigger;
 mod error;
-#[cfg(not(target_arch = "wasm32"))]
-mod local_file;
 
 pub use error::DownloadError;
-#[cfg(not(target_arch = "wasm32"))]
-pub use local_file::{open_externally, save_png_data_url};
 #[cfg(target_arch = "wasm32")]
 mod file_sink;
-#[cfg(not(target_arch = "wasm32"))]
-mod native;
 #[cfg(target_arch = "wasm32")]
 pub use file_sink::arm_file_sink;
 #[cfg(target_arch = "wasm32")]
@@ -154,18 +146,30 @@ pub fn blob_path_can_carry(rows: usize, format: ExportFormat) -> bool {
     rows <= blob_path_ceiling(format)
 }
 
-/// Target-uniform inputs for executing a result or query download.
+/// Inputs for executing a browser result or query download.
 pub struct BrowserDownload {
     /// The search criteria, used on wasm32 when re-executing via the API export service.
-    #[cfg(target_arch = "wasm32")]
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        expect(
+            dead_code,
+            reason = "fields are read only on wasm32; native returns unsupported error"
+        )
+    )]
     pub criteria: Arc<SearchCriteria>,
     /// Pre-fetched rows already in memory, exported directly when present.
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        expect(
+            dead_code,
+            reason = "fields are read only on wasm32; native returns unsupported error"
+        )
+    )]
     pub rows: Option<Arc<lotus_model::ColumnarResultSet>>,
 }
 
 impl BrowserDownload {
     /// Construct browser download inputs with search criteria and optional in-memory rows.
-    #[cfg(target_arch = "wasm32")]
     #[must_use]
     pub const fn new(
         criteria: Arc<SearchCriteria>,
@@ -173,21 +177,15 @@ impl BrowserDownload {
     ) -> Self {
         Self { criteria, rows }
     }
-
-    /// Construct native download inputs from optional in-memory rows.
-    #[cfg(not(target_arch = "wasm32"))]
-    #[must_use]
-    pub const fn from_rows(rows: Option<Arc<lotus_model::ColumnarResultSet>>) -> Self {
-        Self { rows }
-    }
 }
 
 /// Execute a download in the given format.
 ///
-/// Returns the target filename (on wasm32) or written filesystem path (on native).
+/// Returns the target filename on wasm32; native builds always return an error
+/// because downloads are browser-only.
 ///
 /// # Errors
-/// Returns a [`DownloadError`] if row serialization, network transport, or file writing fails.
+/// Returns a [`DownloadError`] if row serialization, network transport, or target support fails.
 pub async fn execute_download(
     format: ExportFormat,
     browser: BrowserDownload,
@@ -198,19 +196,12 @@ pub async fn execute_download(
     log::info!("event=download format={} state=started", format.log_name());
 
     #[cfg(target_arch = "wasm32")]
-    if let Some(set) = browser.rows {
-        return wasm::execute_download_from_rows(format, &set, &filename, dl_timer)
-            .await
-            .map(|()| filename);
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    if let Some(set) = browser.rows {
-        return native::execute_download_from_rows(format, &set, &filename, dl_timer);
-    }
-
-    #[cfg(target_arch = "wasm32")]
     {
+        if let Some(set) = browser.rows {
+            return wasm::execute_download_from_rows(format, &set, &filename, dl_timer)
+                .await
+                .map(|()| filename);
+        }
         let name = filename.clone();
         wasm::execute_download_wasm(format, browser.criteria, query, filename, dl_timer)
             .await
@@ -219,14 +210,17 @@ pub async fn execute_download(
 
     #[cfg(not(target_arch = "wasm32"))]
     {
-        native::execute_download_with_fallback(format, query, filename, dl_timer).await
+        let _ = (browser, query, filename, dl_timer);
+        Err(DownloadError::Io(
+            "downloads are only supported in the browser build".to_string(),
+        ))
     }
 }
 
 /// Hand `content_or_url` to the user.
 ///
 /// # Errors
-/// Returns a [`DownloadError`] if the browser refuses the download or native file I/O fails.
+/// Returns a [`DownloadError`] if the browser refuses the download or on native builds.
 pub fn trigger_download(
     filename: &str,
     mime: &str,
@@ -239,10 +233,14 @@ pub fn trigger_download(
 
     #[cfg(not(target_arch = "wasm32"))]
     {
-        native::trigger_download(filename, mime, content_or_url).map(|_| ())
+        let _ = (filename, mime, content_or_url);
+        Err(DownloadError::Io(
+            "downloads are only supported in the browser build".to_string(),
+        ))
     }
 }
 
+#[cfg(target_arch = "wasm32")]
 pub fn log_download_timing(
     format: ExportFormat,
     phase: &str,
@@ -282,6 +280,7 @@ pub const fn export_timer_label(format: lotus_query::ExportFormat) -> &'static s
 ///
 /// A separate measurement from the download itself: a slow download and a slow
 /// render are different problems, and one timer cannot distinguish them.
+#[cfg(target_arch = "wasm32")]
 #[must_use]
 pub fn export_trigger_timer_label(format: lotus_query::ExportFormat) -> String {
     format!("{}_trigger", export_timer_label(format))
@@ -324,6 +323,7 @@ pub fn append_filename_query(url: &str, filename: &str) -> String {
 /// The response format to ask `WDQS` for when downloading this export.
 ///
 /// The same choice seen from the transport's end.
+#[cfg(target_arch = "wasm32")]
 pub fn wdqs_response_format(format: lotus_query::ExportFormat) -> lotus_search::ResponseFormat {
     format.into()
 }

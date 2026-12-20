@@ -36,7 +36,7 @@ One canonical term per concept across crates, CLI flags, UI, and tests:
 | Crate | Layer | One-line responsibility | Workspace dependencies |
 | --- | --- | --- | --- |
 | [`lotus-model`](../crates/lotus-model/README.md) | Pure Domain | Core LOTUS vocabulary, identifier normalization, search criteria, columnar store, and filters | *(none)* |
-| [`lotus-query`](../crates/lotus-query/README.md) | Pure Domain | Pure SPARQL query builders, query rewriters and inspection (`strip_limit_clause`, `needs_split_occurrences`), streaming CSV/JSON fold, and row exporters | `lotus-model` |
+| [`lotus-query`](../crates/lotus-query/README.md) | Pure Domain | Pure SPARQL query builders, query rewriters and inspection (`needs_split_occurrences`, `is_unnarrowed_query`), streaming CSV/JSON fold, and row exporters | `lotus-model` |
 | [`lotus-jsonld`](../crates/lotus-jsonld/README.md) | Pure Domain | Bioschemas JSON-LD, CodeMeta (`codemeta.json`), and `CITATION.cff` generation | `lotus-model` |
 | [`lotus-search`](../crates/lotus-search/README.md) | Application | Transport-abstracted SPARQL execution, retry/fallback, and input resolution | `lotus-model`, `lotus-query` |
 | [`lotus-curation`](../crates/lotus-curation/README.md) | Application | Curation TSV/CSV ingestion (`parse_tabular`), Wikidata reconciliation queries, and QuickStatements V1 bundling | `lotus-model`, `lotus-search` |
@@ -45,7 +45,7 @@ One canonical term per concept across crates, CLI flags, UI, and tests:
 | [`lotus-server`](../crates/lotus-server/README.md) | Adapter | Native Axum OpenAPI HTTP server binary (`/v1/*`, `/health`, `/metrics`, static SPA hosting) | `lotus-model`, `lotus-query`, `lotus-search` (`reqwest`), `lotus-explore-core` (`openapi`) |
 | [`lotus-cli`](../crates/lotus-cli/README.md) | Adapter | The `lotus` terminal binary (`search`, `curate`, `export`, `export-pubchem-tree`, `archive`) | `lotus-model`, `lotus-query`, `lotus-search` (`reqwest`), `lotus-curation`, `lotus-jsonld`, `lotus-export` |
 | [`apps/lotus-explore-rs`](../apps/lotus-explore-rs/README.md) | Adapter | Dioxus WASM web client and browser platform adapters | `lotus-model`, `lotus-query`, `lotus-search` (`reqwest`), `lotus-curation`, `lotus-explore-core` |
-| `lotus-web-assets` | Adapter | Host-only build and container utilities (`fetch-assets`, `inject-wasm-preload`, `lotus-healthcheck`) | *(none)* |
+| [`lotus-web-assets`](../crates/lotus-web-assets/README.md) | Adapter | Host-only build and container utilities (`fetch-assets`, `inject-wasm-preload`, `lotus-healthcheck`) | *(none)* |
 
 ---
 
@@ -127,7 +127,7 @@ Every base query embeds `COMPOUND_PROPS_BLOCK` and `REF_METADATA_BLOCK` near the
 
 ### Stage 3: Query rewrites and the two execution paths
 
-`lotus-query` provides pure query rewriters and inspection helpers (`crates/lotus-query/src/query/clause.rs` & `transform.rs`: `needs_split_occurrences`, `is_unnarrowed_query`, `strip_limit_clause`) on top of any base query:
+`lotus-query` provides pure query rewriters and inspection helpers (`crates/lotus-query/src/query/transform.rs`: `needs_split_occurrences`, `is_unnarrowed_query`) on top of any base query:
 1. **`occurrences_query(&base)`** — rewrites header to 4 columns (`compound`, `taxon`, `taxon_name`, `ref_qid`) and strips display metadata constants.
 2. **`dictionary_queries(compound_qids, reference_qids)`** — builds `entity_dictionary_query`, `compound_dictionary_query`, and `reference_dictionary_query`.
 3. **`counts_query(&base)`** — strips display metadata and wraps in `COUNT(*)` / `COUNT(DISTINCT ...)`.

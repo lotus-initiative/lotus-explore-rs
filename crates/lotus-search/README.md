@@ -5,8 +5,9 @@ count, and notes about anything that had to be adjusted on the way.
 
 This layer owns the decisions -- which endpoint to answer, when to fall back, and
 whether a taxon string is an item or a name to look up. All IO goes through a
-four-method `Http` trait, so the whole use case including the fallback path is
-testable offline against a script of canned answers.
+five-method `Http` trait (two required, three defaulted), so the whole use case
+including the fallback path is testable offline against a script of canned
+answers.
 
 ```rust
 use lotus_model::SearchCriteria;

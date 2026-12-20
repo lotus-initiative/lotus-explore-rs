@@ -1,7 +1,7 @@
 # Compiling without running anything: the checks whose value is that they are
 # fast enough to run on every commit.
 
-[tasks."check"]
+[tasks."check-default"]
 cwd = "${REPO_ROOT}"
 description = "Type-check the whole workspace, all targets."
 script = "cargo check --workspace --all-targets --locked"
@@ -14,10 +14,10 @@ dependencies = ["check-wasm-pure", "check-wasm-search", "check-wasm-app", "check
 
 [tasks."check-wasm-pure"]
 cwd = "${REPO_ROOT}"
-description = "Type-check the wasm-compatible library crates (`lotus-model`, `lotus-query`, `lotus-jsonld`, `lotus-curation`) for wasm32."
+description = "Type-check the wasm-compatible library crates (`lotus-model`, `lotus-query`, `lotus-jsonld`, `lotus-curation`, `lotus-explore-core`) for wasm32."
 script = """
 cargo check --target wasm32-unknown-unknown --locked \\
-  -p lotus-model -p lotus-query -p lotus-jsonld -p lotus-curation
+  -p lotus-model -p lotus-query -p lotus-jsonld -p lotus-curation -p lotus-explore-core
 """
 
 [tasks."check-wasm-search"]
@@ -54,15 +54,4 @@ for attempt in 1 2 3; do
   rm -rf "${REPO_ROOT}/target/dx"
   sleep 5
 done
-"""
-
-# Builds workspace rustdoc locally under `target/doc`.
-[tasks."doc-open"]
-cwd = "${REPO_ROOT}"
-description = "Build the documentation and print the path to open it."
-# Invokes `cargo doc` directly rather than re-entering `./mk doc` inside cargo-make.
-script = """
-cargo doc --workspace --no-deps --locked
-echo
-echo "open target/doc/lotus_query/index.html"
 """

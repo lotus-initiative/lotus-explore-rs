@@ -27,7 +27,8 @@ pub async fn search(args: SearchArgs) -> anyhow::Result<ExitCode> {
     }
 
     let http = lotus_search::reqwest_client::ReqwestClient::new()?;
-    search_with(args, &http, io::stdout()).await
+    let mut stderr = io::stderr();
+    execute_search(&args, &criteria, &request, &http, io::stdout(), &mut stderr).await
 }
 
 fn prepare_search(
@@ -54,6 +55,7 @@ fn prepare_search(
     Ok((criteria, request))
 }
 
+#[cfg(test)]
 pub async fn search_with(
     args: SearchArgs,
     http: &impl lotus_search::Http,
@@ -63,10 +65,11 @@ pub async fn search_with(
     search_with_err(args, http, out, &mut stderr).await
 }
 
+#[cfg(test)]
 pub async fn search_with_err(
     args: SearchArgs,
     http: &impl lotus_search::Http,
-    mut out: impl Write + Send,
+    out: impl Write + Send,
     err: &mut (impl Write + Send),
 ) -> anyhow::Result<ExitCode> {
     let clock_year = current_year();
@@ -76,6 +79,17 @@ pub async fn search_with_err(
         return explain_search_to(&args.taxon, &criteria, &request, out, err);
     }
 
+    execute_search(&args, &criteria, &request, http, out, err).await
+}
+
+async fn execute_search(
+    args: &SearchArgs,
+    criteria: &lotus_model::SearchCriteria,
+    request: &lotus_search::SearchRequest,
+    http: &impl lotus_search::Http,
+    mut out: impl Write + Send,
+    err: &mut (impl Write + Send),
+) -> anyhow::Result<ExitCode> {
     if matches!(args.log, LogLevel::Info | LogLevel::Debug) {
         let _ = writeln!(
             err,
@@ -84,7 +98,7 @@ pub async fn search_with_err(
         );
     }
 
-    let result = lotus_search::search(http, &request).await?;
+    let result = lotus_search::search(http, request).await?;
 
     if args.log == LogLevel::Debug {
         let _ = writeln!(err, "lotus: [debug] SPARQL:\n{}", result.query);

@@ -3,7 +3,6 @@
 //! WebGL2 canvas viewport, DOM label layer, dimmed `LotusLoader` pivot overlay,
 //! entity shape legend, ego breadcrumb, and honest overview-cap footer.
 
-use super::PngNotice;
 use super::bridge::{CANVAS_ID, LABELS_ID};
 use super::presentation::{
     EntityShapeIcon, corroboration_unit, entity_badge_classes, entity_kind_label,
@@ -30,7 +29,6 @@ pub(super) fn GraphCanvasStage(
     loading: bool,
     webgl_unavailable: bool,
     context_lost: bool,
-    png_notice: Option<PngNotice>,
     on_zoom: EventHandler<f32>,
     on_reset_view: EventHandler<()>,
     on_clear_selection: EventHandler<()>,
@@ -85,8 +83,6 @@ pub(super) fn GraphCanvasStage(
                     }
                 }
             }
-            {render_png_notice(locale, dark_mode, png_notice.as_ref())}
-
             div { class: "lotus-graph-stage relative w-full overflow-hidden rounded-xl border border-panel-border bg-surface shadow-xs",
                 canvas {
                     id: CANVAS_ID,
@@ -312,41 +308,5 @@ fn CapPresetButton(
             class,
             onclick: move |_| on_pick.call(preset),
         }
-    }
-}
-
-fn render_png_notice(
-    locale: crate::i18n::Locale,
-    dark_mode: bool,
-    png_notice: Option<&PngNotice>,
-) -> Element {
-    let Some(notice) = png_notice else {
-        return rsx! {};
-    };
-    match notice.tone {
-        NoticeTone::Neutral => rsx! {
-            NoticeBar {
-                label: t(locale, TextKey::Notice).to_string(),
-                tone: NoticeTone::Neutral,
-                role: "status",
-                aria_live: "polite",
-                dark: dark_mode,
-                span { class: "flex-1 min-w-0 text-ui text-text break-all",
-                    "{t(locale, TextKey::GraphPngSaved)} {notice.message}"
-                }
-            }
-        },
-        NoticeTone::Warning => rsx! {
-            NoticeBar {
-                label: t(locale, TextKey::Error).to_string(),
-                tone: NoticeTone::Warning,
-                role: "alert",
-                aria_live: "assertive",
-                dark: dark_mode,
-                span { class: "flex-1 min-w-0 text-ui text-text break-words",
-                    "{notice.message}"
-                }
-            }
-        },
     }
 }

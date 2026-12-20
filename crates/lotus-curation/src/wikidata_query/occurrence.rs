@@ -4,11 +4,7 @@
 
 use super::statements::property;
 use crate::CURATION_SPARQL_PREFIXES;
-
-fn sanitize_qid(value: &str) -> Option<String> {
-    let trimmed = value.trim();
-    lotus_model::is_qid(trimmed).then(|| trimmed.to_ascii_uppercase())
-}
+use lotus_model::sanitize_qid;
 
 fn sanitize_qid_or_sentinel(value: &str) -> String {
     sanitize_qid(value).unwrap_or_else(|| "Q0".to_string())

@@ -16,13 +16,6 @@
 //! every dependency would be one the runtime image carries to answer a single
 //! request. `std::net::TcpStream` plus a hand-written request is all HTTP/1.0
 //! needs for a `GET`.
-//!
-//! The crate's other bins share one dependency set and this one touches none of
-//! it, so `unused_crate_dependencies` (denied workspace-wide) is satisfied by
-//! naming them as `_`. Same note as in `inject_wasm_preload.rs`.
-use reqwest as _;
-use serde_json as _;
-use zip as _;
 
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};

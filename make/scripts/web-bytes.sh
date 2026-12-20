@@ -36,10 +36,9 @@ Refusing to print a total without it. The module is ~1.6 MiB raw and every other
 asset together is ~111 KiB, so a total over the remainder reports the application
 as a fifteenth of its size -- and looks authoritative while doing it.
 
-The usual cause is build.rs's clean_dx_output(), which deletes
-target/dx/<app>/<profile>/web/public on *any* wasm compile of the app, so a
-`./mk ci` between the build and the measurement removes it. See the
-`apps/lotus-explore-rs/docs/PERFORMANCE.md` notes on bundle builds.
+Run `./mk web-build` first to produce the release bundle at
+target/dx/lotus-explore-rs/release/web/public (see
+`apps/lotus-explore-rs/docs/PERFORMANCE.md` notes on bundle builds).
 
   ./mk web-build && ./mk web-bytes
 EOF

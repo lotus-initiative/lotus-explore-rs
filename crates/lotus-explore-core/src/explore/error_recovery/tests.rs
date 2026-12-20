@@ -3,11 +3,11 @@
 //! The tests for `error_recovery`, in their own file.
 
 use super::*;
-use crate::explore::error::ValidationFault;
+use crate::explore::error::{QueryStage, ValidationFault};
 
 #[test]
 fn validation_error_does_not_retry() {
-    let err = DomainError::Validation(ValidationFault::EmptyInput);
+    let err = DomainError::Validation(ValidationFault::TaxonTooLong);
     let decision = classify_error_recovery(&err, 0);
     assert!(!decision.should_retry);
     assert_eq!(decision.error_class, ErrorClass::Validation);
@@ -154,22 +154,6 @@ fn backoff_strategy_grows_exponentially_capped() {
     assert_eq!(backoff_delay_ms(6), 10_000); // Capped at 10s (100 * 2^7 would be 12_800)
     assert_eq!(backoff_delay_ms(7), 10_000); // Still capped
     assert_eq!(backoff_delay_ms(10), 10_000); // Still capped
-}
-
-#[test]
-fn should_clear_state_differs_by_stage() {
-    assert!(
-        should_clear_state_on_error(QueryStage::TaxonSearch),
-        "taxon errors must clear downstream state"
-    );
-    assert!(
-        should_clear_state_on_error(QueryStage::StructureSearch),
-        "structure errors must clear downstream state"
-    );
-    assert!(
-        !should_clear_state_on_error(QueryStage::ResultsQuery),
-        "results query errors must keep previous results"
-    );
 }
 
 #[test]

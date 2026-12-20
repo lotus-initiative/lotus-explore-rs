@@ -76,7 +76,6 @@ impl ResultsExecutionPlan {
             qid: self.taxon_resolution.qid,
             warnings,
             query,
-            display_capped_rows: fetch_result.display_capped_rows,
             endpoint,
         }
     }
@@ -131,10 +130,7 @@ pub(super) async fn build_execution_plan<R: LotusRepository>(
     // guard now only decides whether the phase is worth showing.
     let reference = request.criteria().reference.trim();
     let reference_resolution = if reference.is_empty() {
-        resolve_reference::ReferenceResolution {
-            qid: None,
-            notices: Vec::new(),
-        }
+        resolve_reference::ReferenceResolution { qid: None }
     } else {
         if resolve_reference::requires_remote_lookup(reference) {
             on_phase(QueryPhase::ResolvingReference);

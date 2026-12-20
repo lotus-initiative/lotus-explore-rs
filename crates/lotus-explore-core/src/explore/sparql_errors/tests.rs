@@ -24,10 +24,6 @@ fn classify_sparql_exception_maps_known_error_shapes() {
         SparqlErrorClass::QuerySyntax
     );
     assert_eq!(
-        classify_sparql_exception(&json!({ "exception": "no results" })),
-        SparqlErrorClass::NoResults
-    );
-    assert_eq!(
         classify_sparql_exception(&json!({ "exception": "unexpected upstream failure" })),
         SparqlErrorClass::Unknown
     );
@@ -74,7 +70,6 @@ fn each_recognised_phrase_classifies_on_its_own() {
             "Not supported: wikibase:mwapi",
             SparqlErrorClass::QuerySyntax,
         ),
-        ("No results", SparqlErrorClass::NoResults),
         ("something else entirely", SparqlErrorClass::Unknown),
     ] {
         assert_eq!(classify_sparql_error_text(message), class, "{message}");

@@ -59,7 +59,6 @@ async fn health_and_openapi_schemas_pin_expected_fields() {
         "search_upstream_hits",
         "export_cache_hits",
         "export_cache_misses",
-        "export_inflight_waits",
         "export_upstream_hits",
         "overload_rejections",
         "upstream_shed",

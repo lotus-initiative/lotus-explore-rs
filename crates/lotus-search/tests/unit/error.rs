@@ -225,9 +225,11 @@ fn the_error_and_the_rule_agree() {
     }
 }
 
-/// Every format asks for what it says it wants, and no two share a header: a
-/// constant here is silent, since the request succeeds and returns the wrong
-/// shape, which the parser reports as somebody else's bug.
+/// Every format asks for what it says it wants.
+///
+/// The `Accept` header is how a format reaches the endpoint, so a constant
+/// mismatch is silent: the request succeeds and returns the wrong shape, which
+/// the parser reports as somebody else's bug.
 #[test]
 fn every_format_names_its_own_accept_header() {
     let cases = [
@@ -241,6 +243,17 @@ fn every_format_names_its_own_accept_header() {
     for (format, accept) in cases {
         assert_eq!(format.accept(), accept, "{format:?} accept header");
     }
+
+    // The headers have to be distinct: two formats sharing one would make the
+    // endpoint's answer depend on which arm matched first.
+    let mut accepts: Vec<&str> = cases.iter().map(|(f, _)| f.accept()).collect();
+    accepts.sort_unstable();
+    accepts.dedup();
+    assert_eq!(
+        accepts.len(),
+        cases.len(),
+        "two formats share an Accept header"
+    );
 }
 
 /// `is_truncated` and `is_timed_out` each pick out exactly one variant.

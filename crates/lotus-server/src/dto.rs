@@ -19,7 +19,6 @@ pub struct HealthResponse {
     pub search_upstream_hits: u64,
     pub export_cache_hits: u64,
     pub export_cache_misses: u64,
-    pub export_inflight_waits: u64,
     pub export_upstream_hits: u64,
     pub overload_rejections: u64,
     /// Searches refused because every `QLever` slot was busy.

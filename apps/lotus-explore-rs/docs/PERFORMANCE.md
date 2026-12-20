@@ -217,7 +217,7 @@ Below that, the honest next step is code-splitting or trimming `lotus`, which is
 a project rather than a tweak. There is no further profile dial: `opt-level` is
 at `z`, LTO is fat, codegen units are 1, the panic strategy is already abort,
 and the dev-only crates are already out of the wasm graph (verified, not assumed ---
-`axum`, `utoipa`, `tokio`, `flate2`, `tempfile`,
+`axum`, `utoipa`, `tokio`, `flate2`,
 `tower-http` and `clap` are all absent, and no TLS stack is
 reachable: `reqwest` on wasm uses the browser `fetch`).
 
@@ -319,14 +319,9 @@ list, appeared as four 13 KB requests instead of one, inflating
 ETag the repeats become 304s and the same page measures 499 KB.
 
 Any harness that serves the bundle must send a validator, or it will report a
-phantom cost. The other thing to know is that `build.rs` runs
-`clean_dx_output()`, which deletes `target/dx/<app>/<profile>/web/public` on
-_any_ wasm compile of the app. `./mk ci` runs
-`cargo check --target wasm32-unknown-unknown`, so the CI gate silently destroys
-the last `dx` bundle. Always run `dx build` after `./mk ci` if you intend to
-measure afterwards. It can also strike mid-build: a `web-build` failed on
-2026-10-05 with `Failed to rename output file … assets/ketcher/static/js/` while
-`dx` was still copying assets, and the identical command succeeded on the retry.
+phantom cost. Note also that a `web-build` failed on 2026-10-05 with
+`Failed to rename output file … assets/ketcher/static/js/` while `dx` was still
+copying assets, and the identical command succeeded on the retry.
 
 ### `./mk web-bytes` was deleting the module it was meant to measure
 

@@ -42,13 +42,13 @@ fn should_trigger_startup_search_requires_all_conditions() {
 
 #[test]
 fn dispatch_phase_inactive_when_no_pending_format() {
-    let phase = classify_dispatch_phase(None, &ExploreState::default(), YEAR, NOW);
+    let phase = classify_dispatch_phase(None, &ExploreState::new(2026), YEAR, NOW);
     assert_eq!(phase, DispatchPhase::Inactive);
 }
 
 #[test]
 fn dispatch_phase_waiting_for_loading_when_loading() {
-    let mut explore = ExploreState::default();
+    let mut explore = ExploreState::new(2026);
     explore.lifecycle.loading = true;
     let phase = classify_dispatch_phase(Some(ExportFormat::Csv), &explore, YEAR, NOW);
     assert_eq!(
@@ -61,7 +61,7 @@ fn dispatch_phase_waiting_for_loading_when_loading() {
 
 #[test]
 fn dispatch_phase_waiting_for_query_when_query_absent() {
-    let explore = ExploreState::default();
+    let explore = ExploreState::new(2026);
     let phase = classify_dispatch_phase(Some(ExportFormat::Csv), &explore, YEAR, NOW);
     assert_eq!(
         phase,
@@ -73,7 +73,7 @@ fn dispatch_phase_waiting_for_query_when_query_absent() {
 
 #[test]
 fn dispatch_phase_ready_when_all_preconditions_met() {
-    let mut explore = ExploreState::default();
+    let mut explore = ExploreState::new(2026);
     explore.result.sparql_query = Some(std::sync::Arc::from("SELECT * WHERE {}"));
     explore.ui.executed_criteria = SearchCriteria {
         taxon: "Rosa".into(),
@@ -102,7 +102,7 @@ fn dispatch_phase_ready_when_all_preconditions_met() {
 
 #[test]
 fn dispatch_phase_marks_download_only_mode_without_fetched_rows() {
-    let mut explore = ExploreState::default();
+    let mut explore = ExploreState::new(2026);
     explore.lifecycle.download_only_mode = true;
     explore.result.sparql_query = Some(std::sync::Arc::from("SELECT * WHERE {}"));
     let phase = classify_dispatch_phase(Some(ExportFormat::Csv), &explore, YEAR, NOW);

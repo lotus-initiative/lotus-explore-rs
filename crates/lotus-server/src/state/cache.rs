@@ -158,15 +158,13 @@ fn get_fresh<V: Clone, F>(
 where
     F: Fn(&V) -> Instant,
 {
-    let is_fresh = cache
-        .get(key)
-        .is_some_and(|entry| now.saturating_duration_since(inserted_at(entry)) <= ttl);
-    if is_fresh {
-        cache.get(key).cloned()
-    } else {
+    if let Some(entry) = cache.get(key) {
+        if now.saturating_duration_since(inserted_at(entry)) <= ttl {
+            return Some(entry.clone());
+        }
         cache.remove(key);
-        None
     }
+    None
 }
 
 fn ensure_capacity<V, F>(

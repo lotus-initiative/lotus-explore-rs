@@ -217,10 +217,10 @@ pub enum TextKey {
     KetcherIframeTitle,
     KetcherClickToLoad,
     KetcherNotBundled,
-    KetcherPreparing,
     // Error stage labels (used in transport error messages)
     StageTaxonSearch,
     StageStructureSearch,
+    StageReferenceSearch,
     StageResultsQuery,
     // Table/export
     DatasetStatistics,
@@ -243,7 +243,6 @@ pub enum TextKey {
     OpenInEndpoint,
     OpenInEndpointTitle,
     NoResults,
-    DisplayCappedHint,
     /// Clear every search-form filter, as distinct from the results-table column
     /// filters, which are [`TextKey::ClearFilters`].
     ///
@@ -348,7 +347,6 @@ pub enum TextKey {
     GraphNoOccurrenceEdges,
     GraphCenterNotInRows,
     GraphWebglUnavailable,
-    GraphPngSaved,
     GraphContextLost,
     TopConnectedEntities,
     FocusNeighborhood,

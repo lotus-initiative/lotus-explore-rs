@@ -16,22 +16,6 @@ pub(super) fn duration_to_millis(duration: Duration) -> u32 {
     u32::try_from(duration.as_millis()).unwrap_or(u32::MAX)
 }
 
-pub(super) fn current_epoch_ms() -> u64 {
-    let millis = js_sys::Date::now();
-    if millis.is_finite() && millis > 0.0 {
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "Date::now() is checked finite and positive and fits below 2^53"
-        )]
-        {
-            millis as u64
-        }
-    } else {
-        0
-    }
-}
-
 pub(super) fn is_missing_js(value: &JsValue) -> bool {
     value.is_undefined() || value.is_null()
 }

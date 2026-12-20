@@ -37,7 +37,7 @@ pub use query::{
     escape_sparql_string, escape_structure_literal, exact_compound_query, exact_compounds_query,
     has_data_row, is_reference_lookup, is_unnarrowed_query, limit_query, needs_split_occurrences,
     occurrences_query, plan_base_query, reference_by_doi_query, reference_by_qid_query,
-    reference_dictionary_query, strip_limit_clause, structure_compound_lookup_query,
-    structure_search_query, structure_search_query_with, taxon_common_name_lookup_query,
-    taxon_has_compounds_query, taxon_lookup_query, wdqs_fallback, with_filters,
+    reference_dictionary_query, structure_compound_lookup_query, structure_search_query,
+    structure_search_query_with, taxon_common_name_lookup_query, taxon_has_compounds_query,
+    taxon_lookup_query, wdqs_fallback, with_filters,
 };

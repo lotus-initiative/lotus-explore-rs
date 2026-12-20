@@ -91,7 +91,7 @@ pub(super) fn trigger_blob_url(url: String, safe_name: &str) -> Result<(), Downl
 /// this code controls.
 ///
 /// # Errors
-/// Returns a [`DownloadError`] if the download cannot be triggered.
+/// Returns [`DownloadError::Browser`] if the download cannot be triggered.
 #[cfg(target_arch = "wasm32")]
 pub(super) fn download_byte_chunks_as_blob(
     chunks: &[js_sys::Uint8Array],
@@ -121,7 +121,7 @@ pub(super) fn download_byte_chunks_as_blob(
 /// Download `content` as `{filename}{extension}` with `mime`.
 ///
 /// # Errors
-/// Returns a [`DownloadError`] if the download cannot be triggered.
+/// Returns [`DownloadError::Browser`] if the download cannot be triggered.
 #[cfg(target_arch = "wasm32")]
 pub(super) fn download_text_as_blob(
     content: &str,
@@ -181,7 +181,7 @@ fn click_download_anchor(href: &str, filename: &str, new_tab: bool) -> Result<bo
 /// POST a hidden form to download; for payloads too large for GET.
 ///
 /// # Errors
-/// Returns a [`DownloadError`] if the form cannot be created or submitted.
+/// Returns [`DownloadError::Browser`] if the form cannot be created or submitted.
 #[cfg(target_arch = "wasm32")]
 pub(super) async fn submit_download_form(
     endpoint: &str,

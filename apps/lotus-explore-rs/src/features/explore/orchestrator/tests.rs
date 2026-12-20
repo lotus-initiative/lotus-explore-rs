@@ -4,10 +4,7 @@
 #![allow(clippy::panic)]
 
 use super::controller::SearchTaskController;
-use super::runtime::test_exports::{
-    build_search_succeeded_action_for_tests, make_run_finish_guard_for_tests,
-    validate_search_criteria_for_tests,
-};
+use super::runtime::{RunFinishGuard, build_search_succeeded_action, validate_search_criteria};
 use super::start_search;
 use dioxus::prelude::*;
 use lotus_explore_core::explore::actions::ExploreAction;
@@ -32,22 +29,16 @@ fn build_search_succeeded_action_applies_finalized_counts() {
         qid: Some("Q42".to_string()),
         warnings: Vec::new(),
         query: "SELECT * WHERE {}".to_string(),
-        display_capped_rows: true,
         endpoint: lotus_model::SparqlEndpoint::Qlever,
     };
 
-    let action = build_search_succeeded_action_for_tests(&request, outcome);
+    let action = build_search_succeeded_action(&request, outcome);
     match action {
-        ExploreAction::SearchSucceeded {
-            set,
-            display_capped_rows,
-            ..
-        } => {
+        ExploreAction::SearchSucceeded { set, .. } => {
             // The counts are no longer carried on the action: the set holds them,
             // so there is no field that could disagree with the rows on screen.
             assert_eq!(set.row_count(), 0);
             assert_eq!(set.stats().n_entries, 0);
-            assert!(display_capped_rows);
         }
         _ => panic!("expected SearchSucceeded action"),
     }
@@ -65,7 +56,7 @@ fn validate_search_criteria_accepts_a_search_that_names_nothing() {
         ..SearchCriteria::up_to_year(crate::clock::current_year())
     };
 
-    let result = validate_search_criteria_for_tests(&criteria);
+    let result = validate_search_criteria(&criteria);
     assert_eq!(result, Ok(()));
 }
 
@@ -78,7 +69,7 @@ fn validate_search_criteria_accepts_formula_only_input() {
         ..SearchCriteria::up_to_year(crate::clock::current_year())
     };
 
-    assert_eq!(validate_search_criteria_for_tests(&criteria), Ok(()));
+    assert_eq!(validate_search_criteria(&criteria), Ok(()));
 }
 
 #[test]
@@ -90,7 +81,7 @@ fn validate_search_criteria_maps_shared_mass_validation_fault() {
     };
 
     assert_eq!(
-        validate_search_criteria_for_tests(&criteria),
+        validate_search_criteria(&criteria),
         Err(DomainError::Validation(ValidationFault::MassOutOfRange)),
         "negative mass must map to MassOutOfRange"
     );
@@ -147,9 +138,6 @@ impl lotus_explore_core::ports::LotusRepository for PendingRepo {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-impl crate::repositories::AppRepository for PendingRepo {}
-
 type CapturedHarness = (
     Signal<ExploreState>,
     Signal<SearchCriteria>,
@@ -190,7 +178,7 @@ fn ChildSearchTrigger(
 
 #[component]
 fn UnmountSearchHarness(props: UnmountHarnessProps) -> Element {
-    let explore = use_signal(ExploreState::default);
+    let explore = use_signal(|| ExploreState::new(2026));
     let criteria = use_signal(|| {
         let mut c = SearchCriteria::up_to_year(crate::clock::current_year());
         c.taxon = "Q158572".to_string();
@@ -318,14 +306,20 @@ fn run_finish_guard_clears_matching_run_on_drop_and_ignores_stale_run() {
         "identical run must be suppressed while active"
     );
 
-    let guard_1 = make_run_finish_guard_for_tests(controller.clone(), run_1);
+    let guard_1 = RunFinishGuard {
+        controller: controller.clone(),
+        run_id: run_1,
+    };
     drop(guard_1);
 
     let run_2 = controller
         .try_begin(&criteria, SearchCommand::Interactive)
         .unwrap_or_else(|| panic!("dropping RunFinishGuard must free the active slot"));
 
-    let guard_stale = make_run_finish_guard_for_tests(controller.clone(), run_1);
+    let guard_stale = RunFinishGuard {
+        controller: controller.clone(),
+        run_id: run_1,
+    };
     drop(guard_stale);
     assert!(
         controller
@@ -334,7 +328,10 @@ fn run_finish_guard_clears_matching_run_on_drop_and_ignores_stale_run() {
         "dropping a stale RunFinishGuard must not clear a newer active run"
     );
 
-    let guard_2 = make_run_finish_guard_for_tests(controller.clone(), run_2);
+    let guard_2 = RunFinishGuard {
+        controller: controller.clone(),
+        run_id: run_2,
+    };
     drop(guard_2);
     assert!(
         controller

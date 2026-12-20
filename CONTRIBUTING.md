@@ -63,13 +63,12 @@ pushing:
 ```bash
 ./mk check                              # Rust/TOML format, TOML schema, typos, Clippy; no tests
 ./mk test-fast -E 'test(name)'          # one matching unit/integration test
-./mk gate                               # formatting, lint, tests, wasm type-checks; no mutation run
 ./mk ci                                 # complete CI, including release wasm build and mutation gate
 ```
 
-`./mk test-fast` without `-E` runs the unit/integration suite. `./mk gate`
-omits the slow release wasm bundle and other full-CI gates; it is a faster
-pre-push pass, not a substitute for `./mk ci`.
+`./mk test-fast` without `-E` runs the unit/integration suite without the slow
+release wasm bundle or full-CI gates; it is a faster pre-push pass, not a
+substitute for `./mk ci`.
 
 `cargo fmt` formats Rust only. **Tombi formats and lints `*.toml`**, including
 the order of dependency keys in `Cargo.toml`. If the `tombi` gate fails, format
@@ -179,7 +178,7 @@ stage of the pipeline:
 | How URL query parameters (`?taxon=...&structure=...`) are parsed and built | [`crates/lotus-explore-core/src/explore/url_codec/criteria/`](crates/lotus-explore-core/src/explore/url_codec/criteria/) | `CriteriaQueryDto` |
 | How the web app's state machine transitions during search, streaming, filtering, and sorting | [`crates/lotus-explore-core/src/explore/search_state/`](crates/lotus-explore-core/src/explore/search_state/) | `ExploreState`, `ExploreAction`, `reduce_mut` |
 | How the fetched table is filtered and sorted client-side over `ColumnarResultSet` | [`crates/lotus-explore-core/src/filters.rs`](crates/lotus-explore-core/src/filters.rs) and [`crates/lotus-explore-core/src/sort.rs`](crates/lotus-explore-core/src/sort.rs) | `ColumnFilters`, `SortColumn`, `SortState` |
-| How clicking "Search" in the web UI orchestrates resolution, streaming, and progressive counts | [`apps/lotus-explore-rs/src/features/explore/`](apps/lotus-explore-rs/src/features/explore/) | `SearchTaskController` ([`orchestrator/controller.rs`](apps/lotus-explore-rs/src/features/explore/orchestrator/controller.rs)), `start_search` ([`orchestrator/runtime.rs`](apps/lotus-explore-rs/src/features/explore/orchestrator/runtime.rs)), `do_search` ([`executor.rs`](apps/lotus-explore-rs/src/features/explore/executor.rs)) over `AppRepository`, `build_execution_plan` ([`service/results_pipeline/plan.rs`](apps/lotus-explore-rs/src/features/explore/service/results_pipeline/plan.rs)), `fetch_results` ([`service/fetch_results/`](apps/lotus-explore-rs/src/features/explore/service/fetch_results/)) |
+| How clicking "Search" in the web UI orchestrates resolution, streaming, and progressive counts | [`apps/lotus-explore-rs/src/features/explore/`](apps/lotus-explore-rs/src/features/explore/) | `SearchTaskController` ([`orchestrator/controller.rs`](apps/lotus-explore-rs/src/features/explore/orchestrator/controller.rs)), `start_search` ([`orchestrator/runtime.rs`](apps/lotus-explore-rs/src/features/explore/orchestrator/runtime.rs)), `do_search` ([`executor.rs`](apps/lotus-explore-rs/src/features/explore/executor.rs)) over `LotusRepository`, `build_execution_plan` ([`service/results_pipeline/plan.rs`](apps/lotus-explore-rs/src/features/explore/service/results_pipeline/plan.rs)), `fetch_results` ([`service/fetch_results/`](apps/lotus-explore-rs/src/features/explore/service/fetch_results/)) |
 | How the virtualized results table renders | [`apps/lotus-explore-rs/src/components/results_table.rs`](apps/lotus-explore-rs/src/components/results_table.rs) and [`apps/lotus-explore-rs/src/components/results_table/`](apps/lotus-explore-rs/src/components/results_table/) | [`virtualized_table.rs`](apps/lotus-explore-rs/src/components/results_table/virtualized_table.rs), [`row_cells.rs`](apps/lotus-explore-rs/src/components/results_table/row_cells.rs) |
 
 ## Three things that will bite you

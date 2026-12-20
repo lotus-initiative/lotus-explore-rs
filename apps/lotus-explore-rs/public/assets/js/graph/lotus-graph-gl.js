@@ -287,7 +287,6 @@ void main() {
     labelsHost: null,
     labelPool: [],
     gl: null,
-    opts: { nativeDownload: false },
     programs: null,
     buffers: null,
     vaos: null,
@@ -1216,12 +1215,11 @@ void main() {
   }
 
   const api = {
-    mount(canvasId, labelsId, opts) {
+    mount(canvasId, labelsId) {
       api.destroy();
       state.destroyed = false;
       state.unavailable = false;
       state.contextLost = false;
-      state.opts = Object.assign({ nativeDownload: false }, opts || {});
       state.reducedMotion = prefersReducedMotion();
       state.canvas = document.getElementById(canvasId);
       state.labelsHost = document.getElementById(labelsId);
@@ -1465,10 +1463,6 @@ void main() {
       ctx.restore();
 
       const dataUrl = out.toDataURL("image/png");
-      if (state.opts && state.opts.nativeDownload) {
-        emit({ type: "png_data", dataUrl });
-        return;
-      }
       const a = document.createElement("a");
       a.href = dataUrl;
       a.download = "lotus-network.png";

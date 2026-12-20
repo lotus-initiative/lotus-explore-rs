@@ -2,8 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
 use crate::explore::command::SearchCommand;
-use crate::explore::error::{DomainError, QueryPhase};
-use crate::explore::error_recovery::should_clear_state_on_error;
+use crate::explore::error::{DomainError, QueryPhase, QueryStage};
 
 use super::super::SearchLifecycleState;
 
@@ -47,7 +46,10 @@ pub(super) const fn search_failed(state: &mut SearchLifecycleState, error: &Doma
     state.rows_so_far = None;
     state.query_phase = QueryPhase::Idle;
     state.download_dispatching = false;
-    should_clear_state_on_error(error.query_stage())
+    matches!(
+        error.query_stage(),
+        QueryStage::TaxonSearch | QueryStage::StructureSearch | QueryStage::ReferenceSearch
+    )
 }
 
 pub(super) fn record_error(state: &mut SearchLifecycleState, error: DomainError) {

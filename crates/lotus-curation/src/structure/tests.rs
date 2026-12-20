@@ -54,9 +54,10 @@ fn batch_with_one_bad() -> Vec<(u16, String)> {
 #[tokio::test]
 async fn a_structure_becomes_the_key_wikidata_is_matched_on() {
     let http = script(one_structure());
-    let structure = convert_structure(&http, "CCO")
+    let mut converted = convert_structures(&http, &["CCO"])
         .await
         .expect("the conversion succeeds");
+    let structure = converted.remove(0);
 
     assert_eq!(
         structure.inchikey.as_deref(),
@@ -145,7 +146,7 @@ async fn every_structure_is_sent_in_one_request() {
 #[tokio::test]
 async fn the_key_is_asked_for_first_and_there_is_no_isomeric_output() {
     let http = script(one_structure());
-    let _ = convert_structure(&http, "CCO").await;
+    let _ = convert_structures(&http, &["CCO"]).await;
 
     let asked = http.queries();
     assert!(asked[0].contains("output_format=inchikey"), "{asked:?}");
@@ -163,7 +164,7 @@ async fn the_key_is_asked_for_first_and_there_is_no_isomeric_output() {
 #[tokio::test]
 async fn the_structures_are_sent_as_smiles_and_trimmed() {
     let http = script(one_structure());
-    let _ = convert_structure(&http, " CCO ").await;
+    let _ = convert_structures(&http, &[" CCO "]).await;
 
     // A spreadsheet cell with a stray space still converts.
     assert!(
@@ -197,25 +198,6 @@ async fn a_structure_the_service_cannot_read_fails_its_row_not_the_file() {
 }
 
 #[tokio::test]
-async fn a_single_structure_the_service_cannot_read_is_invalid_input() {
-    // With one structure, the row is the whole request, so the reason is the
-    // caller's answer.
-    let unreadable =
-        r#"{"results":[{"success":false,"output":"","error":"unparsable"}]}"#.to_string();
-    let http = script(vec![(200, unreadable.clone()), (200, unreadable)]);
-
-    let err = convert_structure(&http, "bad")
-        .await
-        .expect_err("the unreadable structure is reported");
-
-    assert!(
-        matches!(err, CurationError::InvalidInput(ref m) if m.contains("unparsable")),
-        "{err:?}"
-    );
-    assert!(!err.is_recoverable(), "{err:?}");
-}
-
-#[tokio::test]
 async fn a_reply_that_is_short_is_a_parse_error_not_a_missing_row() {
     // If the service answers for fewer structures than it was sent, the
     // missing ones must not read as "this structure is absent" -- that is how
@@ -231,26 +213,12 @@ async fn a_reply_that_is_short_is_a_parse_error_not_a_missing_row() {
 }
 
 #[tokio::test]
-async fn an_empty_structure_is_refused_before_any_request() {
-    let http = script(vec![]);
-    let err = convert_structure(&http, "   ")
-        .await
-        .expect_err("there is nothing to convert");
-    assert!(matches!(err, CurationError::InvalidInput(_)), "{err:?}");
-    assert_eq!(
-        http.call_count(),
-        0,
-        "no request for a row with no structure"
-    );
-}
-
-#[tokio::test]
 async fn a_key_that_comes_back_empty_is_not_a_key() {
     // An empty output is how the service says "I have no answer", and
     // treating it as a key would query Wikidata for the empty string.
     let http = script(vec![(200, batch(&[""]))]);
 
-    let err = convert_structure(&http, "CCO")
+    let err = convert_structures(&http, &["CCO"])
         .await
         .expect_err("an empty output is not a key");
 
@@ -260,7 +228,7 @@ async fn a_key_that_comes_back_empty_is_not_a_key() {
 #[tokio::test]
 async fn a_rejected_conversion_is_a_transport_error_naming_the_rate_limit() {
     let http = script(vec![(429, "slow down".into())]);
-    let err = convert_structure(&http, "CCO")
+    let err = convert_structures(&http, &["CCO"])
         .await
         .expect_err("a 429 is not a conversion");
     assert!(matches!(err, CurationError::Http(_)), "{err:?}");
@@ -281,9 +249,10 @@ async fn a_missing_inchi_does_not_fail_the_conversion() {
         (500, "no".into()),
     ]);
 
-    let structure = convert_structure(&http, "CCO")
+    let mut converted = convert_structures(&http, &["CCO"])
         .await
         .expect("the run continues");
+    let structure = converted.remove(0);
 
     assert!(structure.is_known(), "structure must still be known");
     assert_eq!(
@@ -302,9 +271,10 @@ async fn per_row_or_blank_inchi_failures_degrade_to_none_for_single_and_batch() 
             serde_json::json!([{ "error": "inchi unavailable" }]).to_string(),
         ),
     ]);
-    let single = convert_structure(&single_err_http, "CCO")
+    let mut converted = convert_structures(&single_err_http, &["CCO"])
         .await
         .expect("single conversion must ignore per-row inchi error");
+    let single = converted.remove(0);
     assert_eq!(
         single.inchikey.as_deref(),
         Some("LFQSCWFLJHTTHZ-UHFFFAOYSA-N"),
@@ -427,9 +397,10 @@ async fn chiral_conversion_splits_canonical_and_isomeric_smiles() {
             batch(&["InChI=1S/C3H7NO2/c1-2(4)3(5)6/h2H,4H2,1H3/t2-/m0/s1"]),
         ),
     ]);
-    let structure = convert_structure(&http, "C[C@@H](C(=O)O)N")
+    let mut converted = convert_structures(&http, &["C[C@@H](C(=O)O)N"])
         .await
         .expect("chiral structure converts");
+    let structure = converted.remove(0);
     assert_eq!(structure.canonical_smiles.as_deref(), Some("CC(C(=O)O)N"));
     assert_eq!(
         structure.isomeric_smiles.as_deref(),

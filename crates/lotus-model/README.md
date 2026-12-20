@@ -1,7 +1,7 @@
 # lotus-model
 
-The LOTUS vocabulary: what a filter set is, what a result row is, and what makes
-a filter active.
+The LOTUS vocabulary: domain types, validation, filter semantics, the interned
+`ColumnarResultSet` store, identifier/text codecs, and pure UTC calendar math.
 
 Pure: no IO, no async, no clock, no platform, so it builds for
 `wasm32-unknown-unknown` and is testable without a runtime. A caller needing the

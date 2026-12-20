@@ -11,69 +11,69 @@ use std::fmt::Write as _;
 const YEAR_REBIND_TRIPLE: &str = "?_year_ref wdt:P577 ?ref_date .";
 
 const BROAD_CLADE_QIDS: [&str; 63] = [
-    "Q2382443",
-    "Q19088",
-    "Q756",
-    "Q11905549",
-    "Q133527",
-    "Q133524",
-    "Q192154",
-    "Q131221",
-    "Q1492103",
-    "Q25814",
-    "Q25314",
-    "Q169458",
-    "Q148604",
-    "Q1363010",
-    "Q165468",
-    "Q165479",
-    "Q165458",
-    "Q1363022",
-    "Q1363017",
-    "Q165463",
-    "Q2697791",
-    "Q2697795",
-    "Q134267",
-    "Q25309",
-    "Q132089",
-    "Q28499",
-    "Q25400",
-    "Q21754",
-    "Q155900",
-    "Q156569",
-    "Q21878",
-    "Q44448",
-    "Q21887",
-    "Q53476",
-    "Q26336",
-    "Q146039",
-    "Q158438",
-    "Q27525",
-    "Q156584",
-    "Q21111",
-    "Q145809",
-    "Q21809",
-    "Q134172",
-    "Q28505",
-    "Q43238",
-    "Q27207",
-    "Q21861",
-    "Q21897",
-    "Q21856",
-    "Q26229",
-    "Q21882",
-    "Q27323",
-    "Q764",
-    "Q174645",
-    "Q174663",
-    "Q729",
-    "Q10915",
-    "Q1360",
-    "Q5184",
-    "Q25441",
-    "Q10876",
-    "Q131144",
-    "Q93315",
+    "Q2382443",  // Biota
+    "Q19088",    // Eukaryota
+    "Q756",      // Plantae
+    "Q11905549", // Viridiplantae
+    "Q133527",   // Streptophyta
+    "Q133524",   // Streptophytina
+    "Q192154",   // Embryophyta
+    "Q131221",   // Tracheophytes
+    "Q1492103",  // Euphyllophyta
+    "Q25814",    // Spermatophyta
+    "Q25314",    // Magnoliopsida
+    "Q169458",   // Angiosperms
+    "Q148604",   // Mesangiospermae
+    "Q1363010",  // Pentapetalae
+    "Q165468",   // eudicots
+    "Q165479",   // core eudicots
+    "Q165458",   // asterids
+    "Q1363022",  // campanulids
+    "Q1363017",  // lamiids
+    "Q165463",   // rosids
+    "Q2697791",  // fabids
+    "Q2697795",  // malvids
+    "Q134267",   // Liliopsida / monocots
+    "Q25309",    // Magnoliids
+    "Q132089",   // Pinophyta / Acrogymnospermae
+    "Q28499",    // Asterales
+    "Q25400",    // Asteraceae
+    "Q21754",    // Gentianales
+    "Q155900",   // Apocynaceae
+    "Q156569",   // Rubiaceae
+    "Q21878",    // Fabales
+    "Q44448",    // Fabaceae
+    "Q21887",    // Lamiales
+    "Q53476",    // Lamiaceae
+    "Q26336",    // Sapindales
+    "Q146039",   // Rutaceae
+    "Q158438",   // Meliaceae
+    "Q27525",    // Malpighiales
+    "Q156584",   // Euphorbiaceae
+    "Q21111",    // Apiales
+    "Q145809",   // Apiaceae
+    "Q21809",    // Solanales
+    "Q134172",   // Solanaceae
+    "Q28505",    // Poales
+    "Q43238",    // Poaceae
+    "Q27207",    // Ranunculales
+    "Q21861",    // Myrtales
+    "Q21897",    // Ericales
+    "Q21856",    // Caryophyllales
+    "Q26229",    // Asparagales
+    "Q21882",    // Rosales
+    "Q27323",    // Brassicales
+    "Q764",      // Fungi
+    "Q174645",   // Ascomycota
+    "Q174663",   // Basidiomycota
+    "Q729",      // Animalia
+    "Q10915",    // Chordata
+    "Q1360",     // Arthropoda
+    "Q5184",     // Porifera
+    "Q25441",    // Cnidaria
+    "Q10876",    // Bacteria
+    "Q131144",   // Actinomycetota
+    "Q93315",    // Cyanobacteria
 ];
 
 /// Target `WDQS` endpoint selected by `wdqs_fallback`.

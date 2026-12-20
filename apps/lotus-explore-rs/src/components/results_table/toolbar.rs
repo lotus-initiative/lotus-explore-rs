@@ -14,6 +14,5 @@ pub(super) fn ResultsToolbar() -> Element {
                 super::table_toolbar_sections::DownloadActionsGroup {}
             }
         }
-        super::table_toolbar_sections::CappedRowsNotice {}
     }
 }

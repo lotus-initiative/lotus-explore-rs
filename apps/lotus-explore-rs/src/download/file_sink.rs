@@ -202,7 +202,7 @@ impl FileSink {
     }
 }
 
-/// Normalize a JS exception/rejection into a structured [`DownloadError`].
+/// Normalize a JS exception/rejection into [`DownloadError::Cancelled`] or [`DownloadError::Browser`].
 fn describe_js_error(what: &str, error: &JsValue) -> DownloadError {
     let name = Reflect::get(error, &"name".into())
         .ok()

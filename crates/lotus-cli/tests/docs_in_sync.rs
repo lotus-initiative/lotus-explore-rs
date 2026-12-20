@@ -7,10 +7,18 @@
 //! parses is worse than a missing one, so every flag the CLI accepts is checked
 //! against the documentation, and every documented flag is checked back.
 
-#![allow(unused_crate_dependencies)]
+#![allow(
+    unused_crate_dependencies,
+    reason = "integration test links workspace dev-dependencies shared across test binaries"
+)]
 // The panic lints keep library code free of panics on external input. A test
 // that fails on a missing file or a bad fixture is reporting, not panicking.
-#![allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    reason = "integration test asserts on CLI help output and doc files"
+)]
 
 mod common;
 
@@ -81,9 +89,9 @@ fn documents() -> Vec<(&'static str, String)> {
     .collect()
 }
 
-/// Every long flag `lotus search` accepts.
-fn search_flags() -> Vec<String> {
-    let help = lotus().arg("search").arg("--help").assert().success();
+/// Every long flag accepted by `lotus <subcommand>`.
+fn subcommand_flags(subcommand: &str) -> Vec<String> {
+    let help = lotus().arg(subcommand).arg("--help").assert().success();
     let help = String::from_utf8(help.get_output().stdout.clone()).expect("UTF-8");
 
     // A flag line is `  --name <VALUE>` or `  -x, --name <VALUE>`. A line that
@@ -102,6 +110,11 @@ fn search_flags() -> Vec<String> {
         .collect()
 }
 
+/// Every long flag `lotus search` accepts.
+fn search_flags() -> Vec<String> {
+    subcommand_flags("search")
+}
+
 #[test]
 fn every_search_flag_is_documented() {
     let docs = docs();
@@ -113,6 +126,27 @@ fn every_search_flag_is_documented() {
             docs.contains(&format!("--{flag}")),
             "--{flag} is accepted by the CLI but missing from docs/cli.md"
         );
+    }
+}
+
+#[test]
+fn every_other_subcommand_flag_is_documented() {
+    let docs = docs();
+    for subcommand in ["curate", "export", "export-pubchem-tree", "archive"] {
+        let flags = subcommand_flags(subcommand);
+        assert!(
+            !flags.is_empty(),
+            "flag scrape found no flags for `lotus {subcommand}`"
+        );
+        for flag in flags {
+            if flag == "help" {
+                continue;
+            }
+            assert!(
+                docs.contains(&format!("--{flag}")),
+                "`lotus {subcommand}` accepts --{flag}, which is missing from docs/cli.md"
+            );
+        }
     }
 }
 

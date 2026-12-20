@@ -28,27 +28,12 @@
 
 # 1.100.0 is the pin in rust-toolchain.toml. Reading it from here would be better;
 # Docker has no way to read a file before the first FROM, so the one thing that
-# has to be true of both is checked by `tests/gate_consistency.rs`.
+# has to be true of both is checked by `tests/gate/repo_hygiene/tests.rs`.
 ARG RUST_VERSION=1.100.0
 # cargo-chef's version. Pinned because the `prepare`/`cook` output is a lockfile of
 # recipes: a cargo-chef that formats a recipe differently invalidates every cached
 # layer without the source having changed.
 ARG CARGO_CHEF_VERSION=0.1.78
-
-# A build platform, for a multi-arch build. `docker buildx build --platform` sets
-# this automatically, and the musl target below is derived from it rather than
-# hardcoded, so `--platform linux/arm64` produces an arm64 CLI without anyone
-# editing this file.
-FROM --platform=$BUILDPLATFORM rust:${RUST_VERSION}-slim-trixie AS platform
-
-# The `dpkg --print-architecture` spelling is the Debian one, and these are the
-# Debian images. An unsupported architecture is a build failure here rather than a
-# mystery further down.
-RUN case "$(dpkg --print-architecture)" in \
-      amd64) echo "x86_64-unknown-linux-musl" > /musl-target ;; \
-      arm64) echo "aarch64-unknown-linux-musl" > /musl-target ;; \
-      *) echo "unsupported architecture: $(dpkg --print-architecture)" >&2; exit 1 ;; \
-    esac
 
 # cargo-chef turns the dependency graph into a recipe file, which is what makes a
 # source-only change rebuild the app in seconds instead of recompiling 200 crates:
@@ -97,10 +82,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 # Stage: builder (the server binary).
 FROM rust:${RUST_VERSION}-slim-trixie AS builder
 
-# The musl target, derived rather than hardcoded: it has to match the architecture
-# this stage is being built for, and hardcoding it is how an image ends up carrying
-# a binary the kernel cannot execute.
-COPY --from=platform /musl-target /tmp/musl-target
+ARG TARGETARCH
 
 # `ca-certificates`, `pkg-config`, `libssl-dev`, and `musl-tools` support building
 # the server binary and static musl CLI/healthcheck binaries.
@@ -121,14 +103,18 @@ COPY . .
 # distroless/cc with no dynamic loader and no libc. The two musl artefacts land in
 # /out, which has no architecture in its name, so the stages that copy them do not
 # have to know which target produced them.
-RUN musl=$(cat /tmp/musl-target) \
+RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      amd64) musl="x86_64-unknown-linux-musl" ;; \
+      arm64) musl="aarch64-unknown-linux-musl" ;; \
+      *) echo "unsupported architecture: ${TARGETARCH:-$(dpkg --print-architecture)}" >&2; exit 1 ;; \
+    esac \
  && rustup target add "$musl" \
  && cargo build --release --locked -p lotus-server --bin lotus-server \
  && mkdir -p /out \
  && cargo build --release --locked --target "$musl" \
       -p lotus-cli --bin lotus \
  && cp "target/$musl/release/lotus" /out/lotus \
- && cargo build --release --locked --target "$musl" \
+ && cargo build --release --locked --target "$musl" --no-default-features \
       -p lotus-web-assets --bin lotus-healthcheck \
  && cp "target/$musl/release/lotus-healthcheck" /out/lotus-healthcheck
 
@@ -211,7 +197,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
         --package lotus-explore-rs --locked --debug-symbols=false \
         --rustc-args=-Copt-level=z && \
     cd /build && \
-    cargo run --release --locked -p lotus-web-assets --bin inject-wasm-preload
+    cargo run --release --locked --no-default-features -p lotus-web-assets --bin inject-wasm-preload
 
 # Stage: export (the web bundle as a build output).
 # `FROM scratch`, so `docker buildx build --target export --output _final_site .`
@@ -261,7 +247,7 @@ LABEL org.opencontainers.image.title="lotus-explore-rs" \
 
 COPY --from=builder /build/target/release/lotus-server /usr/local/bin/lotus-explore-rs
 COPY --from=builder /out/lotus-healthcheck /usr/local/bin/lotus-healthcheck
-COPY --from=wasm-builder /build/target/dx/lotus-explore-rs/release/web/public /app/public
+COPY --from=export / /app/public
 
 # In a container the server has to bind all interfaces to be reachable at all; on a
 # bare host `127.0.0.1` is the safer default and this is the line that changes.
@@ -302,7 +288,7 @@ LABEL org.opencontainers.image.title="lotus-explore-rs-web" \
       org.opencontainers.image.revision="${VCS_REF}" \
       org.opencontainers.image.version="0.1.0"
 
-COPY --from=wasm-builder /build/target/dx/lotus-explore-rs/release/web/public /usr/share/nginx/html
+COPY --from=export / /usr/share/nginx/html
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/snippets/security-headers.conf /etc/nginx/snippets/security-headers.conf
 

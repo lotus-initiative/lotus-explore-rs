@@ -83,12 +83,6 @@ pub enum SmilesSearchType {
 }
 
 impl SmilesSearchType {
-    /// Whether this mode queries the external structure service.
-    #[must_use]
-    pub const fn needs_structure_service(self) -> bool {
-        !matches!(self, Self::Exact)
-    }
-
     /// Wire spelling used in URLs, JSON, and CLI flags.
     #[must_use]
     pub const fn as_str(self) -> &'static str {

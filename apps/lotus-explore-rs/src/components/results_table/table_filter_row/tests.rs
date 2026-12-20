@@ -21,7 +21,7 @@ use lotus_model::SearchCriteria;
 #[component]
 fn Subject() -> Element {
     use_context_provider(|| Signal::new(Locale::En));
-    let explore = use_signal(ExploreState::default);
+    let explore = use_signal(|| ExploreState::new(2026));
     let criteria = use_signal(|| SearchCriteria::up_to_year(crate::clock::current_year()));
     let baseline = use_signal(|| SearchCriteria::up_to_year(crate::clock::current_year()));
     let interactions = ExploreInteractions::new(

@@ -43,8 +43,6 @@ pub enum ExploreAction {
         warnings: Vec<LookupNotice>,
         /// The SPARQL query that produced the result.
         query: String,
-        /// Whether the displayed rows are a capped subset of the full result.
-        display_capped_rows: bool,
         /// Hash of the executed query.
         query_hash: Arc<str>,
         /// Hash of the returned result set.

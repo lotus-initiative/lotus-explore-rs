@@ -88,8 +88,13 @@ fn asset_prefix_keeps_a_base_path() {
 }
 
 #[test]
-fn asset_prefix_is_none_without_a_preload() {
-    assert!(asset_prefix("  <script type=\"module\" src=\"/a.js\"></script>").is_none());
+fn asset_prefix_falls_back_to_module_script_when_preload_absent() {
+    assert_eq!(
+        asset_prefix("  <script type=\"module\" src=\"/app/./assets/glue.js\"></script>")
+            .as_deref(),
+        Some("/app/./assets/")
+    );
+    assert!(asset_prefix("  <script src=\"/a.js\"></script>").is_none());
 }
 
 #[test]
@@ -332,7 +337,12 @@ fn run_injects_wasm_preload_once_and_rejects_broken_bundles() {
         "<script type=\"module\" src=\"/./assets/index-abc123.js\"></script>\n",
     )
     .expect("write no-preload index");
-    assert!(run(no_preload.path()).is_err());
+    run(no_preload.path()).expect("fallback to module script anchor succeeds");
+    let fallback_out = fs::read_to_string(no_preload.path().join("index.html")).expect("read");
+    assert!(
+        fallback_out.contains("href=\"/./assets/lotus-explore-rs-d1g2h3i4.wasm\""),
+        "fallback injection must reuse script src prefix: {fallback_out}"
+    );
 }
 
 #[test]

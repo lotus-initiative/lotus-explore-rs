@@ -74,7 +74,7 @@ the output the way the deploy does, see
 | [`lotus-export`](crates/lotus-export/README.md)             | Full-graph CLI bulk export pipelines (frozen CSV, Wikidata SMILES archive, PubChem trees)   |
 | [`lotus-cli`](crates/lotus-cli/README.md)                   | The `lotus` binary (`search`, `curate`, `export`, `export-pubchem-tree`, `archive`)            |
 | [`lotus-server`](crates/lotus-server/README.md)             | Native Axum OpenAPI HTTP API server and static SPA host                                        |
-| `lotus-web-assets`                                          | Host-only fetcher for third-party frontend assets (Ketcher, RDKit, Citation.js)                |
+| [`lotus-web-assets`](crates/lotus-web-assets/README.md)     | Host-only fetcher for third-party frontend assets (Ketcher, RDKit, Citation.js)                |
 | [`apps/lotus-explore-rs`](apps/lotus-explore-rs/README.md)  | Dioxus web client (WASM)                                                                       |
 
 Each library crate has a README that is compiled as its documentation, so the example in it is

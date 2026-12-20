@@ -11,7 +11,6 @@ pub mod form_validation;
 /// Query and result-set SHA-256 hashing for shareable URLs and export provenance.
 mod hashing;
 pub mod outcome;
-pub mod recovery;
 pub mod request;
 pub mod retry;
 pub mod search_metrics;

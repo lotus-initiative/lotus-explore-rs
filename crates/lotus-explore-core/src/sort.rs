@@ -4,10 +4,9 @@
 //! How the results table is ordered.
 //!
 //! This is presentation state, not domain vocabulary: nothing in a query or a
-//! result row knows about it, and the same state travels from the table to
-//! the `/v1/search` endpoint. It lives here rather than in the UI because both
-//! ends of that conversation speak it, and neither of them needs a UI
-//! framework to do so.
+//! result row knows about it. It lives here rather than in the UI so the
+//! explorer state and results table can share one definition without pulling
+//! in a UI framework.
 
 /// Column by which results can be sorted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

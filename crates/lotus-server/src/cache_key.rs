@@ -32,12 +32,6 @@ pub fn build_export_cache_key(query: &str) -> String {
     prefixed_sha256_hex("export:", hasher.finalize())
 }
 
-/// Lowercase hex encoding of a finalized digest.
-#[cfg(test)]
-fn sha256_hex(bytes: impl AsRef<[u8]>) -> String {
-    prefixed_sha256_hex("", bytes)
-}
-
 /// Lowercase hex encoding of a finalized digest, preceded by `prefix` in one allocation.
 fn prefixed_sha256_hex(prefix: &str, bytes: impl AsRef<[u8]>) -> String {
     let bytes = bytes.as_ref();
@@ -50,7 +44,3 @@ fn prefixed_sha256_hex(prefix: &str, bytes: impl AsRef<[u8]>) -> String {
 #[cfg(test)]
 #[path = "cache_key/tests.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "cache_key/bench.rs"]
-mod bench;

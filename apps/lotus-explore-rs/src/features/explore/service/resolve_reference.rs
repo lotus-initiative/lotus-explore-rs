@@ -27,13 +27,13 @@
 //! [`reference_by_qid_query`]: lotus_query::reference_by_qid_query
 //! [`reference_by_doi_query`]: lotus_query::reference_by_doi_query
 
-use lotus_explore_core::explore::error::{DomainError, LookupNotice, QueryStage, ValidationFault};
+use lotus_explore_core::explore::error::{DomainError, ParseFault, QueryStage, ValidationFault};
 use lotus_explore_core::explore::search_metrics::SearchMetrics;
 use lotus_explore_core::ports::LotusRepository;
 use lotus_model::{looks_like_doi, looks_like_reference_qid};
 use lotus_query::ReferenceMatch;
 
-/// A resolved reference, plus whatever is worth telling the reader about it.
+/// A resolved reference.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReferenceResolution {
     /// The Wikidata item, or `None` when the field was left empty.
@@ -41,7 +41,6 @@ pub struct ReferenceResolution {
     /// `None` means "no constraint", not "not found": a reference matching nothing
     /// is an error, not an absent filter.
     pub qid: Option<String>,
-    pub notices: Vec<LookupNotice>,
 }
 
 /// Whether this field is worth a round trip at all.
@@ -70,10 +69,7 @@ pub async fn resolve<R: LotusRepository>(
 ) -> Result<ReferenceResolution, DomainError> {
     let trimmed = reference.trim();
     if trimmed.is_empty() {
-        return Ok(ReferenceResolution {
-            qid: None,
-            notices: Vec::new(),
-        });
+        return Ok(ReferenceResolution { qid: None });
     }
 
     let query = if looks_like_reference_qid(trimmed) {
@@ -94,12 +90,9 @@ pub async fn resolve<R: LotusRepository>(
     let found = run(&query, repo, metrics)
         .await?
         .into_iter()
-        .min_by_key(|m| lotus_curation::qid_number(&m.qid));
+        .min_by_key(|m| lotus_model::qid_number(&m.qid));
     match found {
-        Some(ReferenceMatch { qid }) => Ok(ReferenceResolution {
-            qid: Some(qid),
-            notices: Vec::new(),
-        }),
+        Some(ReferenceMatch { qid }) => Ok(ReferenceResolution { qid: Some(qid) }),
         None => Err(DomainError::Validation(
             ValidationFault::ReferenceNotFound {
                 input: reference.to_owned(),
@@ -118,11 +111,11 @@ async fn run<R: LotusRepository>(
     let elapsed = crate::perf::end_timer("LOTUS:reference_resolution", timer);
     metrics.add_network(elapsed);
     let csv = result.map_err(|source| DomainError::Transport {
-        stage: QueryStage::TaxonSearch,
+        stage: QueryStage::ReferenceSearch,
         source,
     })?;
     let parsed = lotus_query::parse_reference_lookup_csv(&csv).map_err(|error| {
-        DomainError::Parse(lotus_explore_core::explore::error::ParseFault::ResultsCsv {
+        DomainError::Parse(ParseFault::ReferenceCsv {
             details: error.to_string(),
         })
     })?;

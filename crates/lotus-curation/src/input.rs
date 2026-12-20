@@ -196,9 +196,6 @@ fn finish_row(rows: &mut Vec<Vec<String>>, row: &mut Vec<String>, field: &mut St
 }
 
 /// The key that decides whether two rows are the same finding.
-///
-/// # Errors
-/// Never; infallible by construction.
 pub fn row_uniqueness_key(row: &CurationInputRow) -> String {
     // The taxon and the DOI are compared case-insensitively: `10.1/A` and
     // `10.1/a` are one DOI, and a spreadsheet has no opinion about how a taxon

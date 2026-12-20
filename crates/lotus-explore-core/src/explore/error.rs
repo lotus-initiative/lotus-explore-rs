@@ -71,6 +71,8 @@ pub enum QueryStage {
     TaxonSearch,
     /// Resolving a structure or compound name to Wikidata matches.
     StructureSearch,
+    /// Resolving a reference QID or DOI to a Wikidata item.
+    ReferenceSearch,
     /// Fetching the compound result rows.
     ResultsQuery,
 }
@@ -82,6 +84,7 @@ impl QueryStage {
         match self {
             Self::TaxonSearch => "taxon_search",
             Self::StructureSearch => "structure_search",
+            Self::ReferenceSearch => "reference_search",
             Self::ResultsQuery => "results_query",
         }
     }
@@ -171,9 +174,6 @@ pub enum LookupNotice {
 /// Fine-grained validation fault.
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum ValidationFault {
-    /// No criteria were supplied where at least one is required.
-    #[error("empty input")]
-    EmptyInput,
     /// The taxon field exceeds the maximum accepted length.
     #[error("taxon is too long")]
     TaxonTooLong,
@@ -249,6 +249,12 @@ pub enum ParseFault {
     /// The compound CSV could not be parsed.
     #[error("compound csv parse failed: {details}")]
     CompoundCsv {
+        /// The parser's error message.
+        details: String,
+    },
+    /// The reference CSV could not be parsed.
+    #[error("reference csv parse failed: {details}")]
+    ReferenceCsv {
         /// The parser's error message.
         details: String,
     },

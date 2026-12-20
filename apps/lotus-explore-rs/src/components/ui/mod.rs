@@ -5,5 +5,4 @@
 //! They can be composed into larger components in other modules.
 
 pub mod button;
-pub mod card;
 pub mod section_heading;

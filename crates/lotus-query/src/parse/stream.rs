@@ -26,6 +26,7 @@ pub struct CsvColumnarReader {
     sink: ColumnarSink,
     bytes_read: usize,
     tail: Vec<u8>,
+    stream_end_err: Option<ParseError>,
 }
 
 impl CsvColumnarReader {
@@ -40,6 +41,7 @@ impl CsvColumnarReader {
     /// # Errors
     /// Returns `ParseError` if any field contains invalid UTF-8.
     pub fn feed(&mut self, chunk: &[u8]) -> Result<usize, ParseError> {
+        self.stream_end_err = None;
         self.bytes_read += chunk.len();
         self.append_tail(chunk);
         self.ingest_first_err(Some(chunk))?;
@@ -115,6 +117,7 @@ impl CsvColumnarReader {
         self.sink.cols = None;
         self.sink.header = None;
         self.tail.clear();
+        self.stream_end_err = None;
         self.sink.enrich_only = true;
         Ok(())
     }
@@ -166,18 +169,27 @@ impl CsvColumnarReader {
     }
 
     fn validate_stream_end(&mut self) -> Result<(), ParseError> {
-        if let Some(reason) = detect_truncation_notice(&self.tail) {
-            return Err(ParseError::new(format!(
-                "the endpoint stopped sending before the result was complete, so these rows \
-                 are only part of the answer and are not being reported as if they were all \
-                 of it (the endpoint said: {reason}); re-run the search, or narrow it"
-            )));
+        if let Some(err) = &self.stream_end_err {
+            return Err(err.clone());
         }
-        let unclosed = self.ingest_first_err(None)?;
-        if unclosed {
-            return Err(ParseError::new(INCOMPLETE_ROW_MSG));
+        let result = (|| {
+            if let Some(reason) = detect_truncation_notice(&self.tail) {
+                return Err(ParseError::new(format!(
+                    "the endpoint stopped sending before the result was complete, so these rows \
+                     are only part of the answer and are not being reported as if they were all \
+                     of it (the endpoint said: {reason}); re-run the search, or narrow it"
+                )));
+            }
+            let unclosed = self.ingest_first_err(None)?;
+            if unclosed {
+                return Err(ParseError::new(INCOMPLETE_ROW_MSG));
+            }
+            self.sink.verify_header()
+        })();
+        if let Err(err) = &result {
+            self.stream_end_err = Some(err.clone());
         }
-        self.sink.verify_header()
+        result
     }
 }
 

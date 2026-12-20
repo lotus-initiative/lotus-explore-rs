@@ -72,7 +72,6 @@ macro_rules! dispatch {
     };
 }
 
-dispatch!(err_invalid_search_input);
 dispatch!(err_api_not_configured);
 dispatch!(err_taxon_too_long);
 dispatch!(err_structure_too_long);

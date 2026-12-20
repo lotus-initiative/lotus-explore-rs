@@ -130,7 +130,7 @@ pub async fn resolve<R: LotusRepository>(
     }
 
     // Sort deterministically by QID number so endpoint order cannot change ties.
-    matches.sort_by_key(|m| lotus_curation::qid_number(&m.qid));
+    matches.sort_by_key(|m| lotus_model::qid_number(&m.qid));
 
     // Homonyms: put the first that has recorded compounds in front, so it is
     // the one picked. A probe that fails decides nothing.

@@ -1,25 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-// Generic `R: AppRepository` trait futures and progress callbacks lack `Send`/`Sync` bounds.
+// Generic `R: LotusRepository` trait futures and progress callbacks lack `Send`/`Sync` bounds.
 #![expect(
     clippy::future_not_send,
-    reason = "generic R: AppRepository trait futures and progress callbacks are not Send/Sync across .await"
+    reason = "generic R: LotusRepository trait futures and progress callbacks are not Send/Sync across .await"
 )]
 //! Full-results fetch service.
 //! This module is **Dioxus-free**: the phase-change callback (`fetching`)
 //! is a plain `Fn()` closure so that tests can supply a no-op.
 
-use crate::repositories::AppRepository;
 use crate::services::search_telemetry as telemetry;
 use lotus_explore_core::explore::error::DomainError;
-#[cfg(target_arch = "wasm32")]
+#[cfg(not(target_arch = "wasm32"))]
+use lotus_explore_core::explore::error::ParseFault;
 use lotus_explore_core::explore::error::QueryStage;
 use lotus_explore_core::explore::search_metrics::SearchMetrics;
+use lotus_explore_core::ports::LotusRepository;
 use lotus_model::ColumnarResultSet;
 use std::sync::Arc;
 
-#[cfg(not(target_arch = "wasm32"))]
-mod native;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
@@ -35,8 +34,6 @@ mod wasm;
 pub struct FetchResult {
     /// Every row, stored by column.
     pub set: Arc<ColumnarResultSet>,
-    /// Always false: nothing is truncated, because nothing was capped.
-    pub display_capped_rows: bool,
 }
 
 impl FetchResult {
@@ -48,17 +45,13 @@ impl FetchResult {
     pub fn empty() -> Self {
         Self {
             set: Arc::new(ColumnarResultSet::default()),
-            display_capped_rows: false,
         }
     }
 
     /// A set, and nothing else.
     #[must_use]
     pub const fn from_set(set: Arc<ColumnarResultSet>) -> Self {
-        Self {
-            display_capped_rows: false,
-            set,
-        }
+        Self { set }
     }
 }
 
@@ -108,7 +101,7 @@ struct PlannedResultsFetch<'a> {
     )
 )]
 pub(super) async fn fetch<
-    R: AppRepository,
+    R: LotusRepository,
     OnFetching: Fn(),
     OnProcessing: Fn(),
     OnProgress: FnMut(usize),
@@ -133,14 +126,13 @@ pub(super) async fn fetch<
     #[cfg(target_arch = "wasm32")]
     let result = wasm::fetch_results(repo, &plan, metrics, &processing, &mut progress).await;
 
-    // The native path assembles the export on disk with no chunked reader to count
-    // rows in, so there is no progress to report. Dropped explicitly, because
-    // "no progress on this path" is a decision and accidental silence would look
-    // identical.
+    // The native path buffers the body in memory for host tests without a chunked
+    // progress stream. Dropped explicitly, because "no progress on this path" is
+    // a decision rather than accidental silence.
     #[cfg(not(target_arch = "wasm32"))]
     let result = {
         drop(progress);
-        native::fetch_results(repo, &plan, metrics, &processing).await
+        fetch_native(repo, &plan, metrics, &processing).await
     };
 
     match result {
@@ -161,6 +153,29 @@ pub(super) async fn fetch<
             }
         }
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+async fn fetch_native<R: LotusRepository, OnProcessing: Fn()>(
+    repo: &R,
+    plan: &PlannedResultsFetch<'_>,
+    metrics: &mut SearchMetrics,
+    on_processing: &OnProcessing,
+) -> Result<FetchResult, DomainError> {
+    let fetch_timer = crate::perf::start_timer("LOTUS:results_fetch");
+    let body = repo.sparql_body(plan.execution_query).await;
+    metrics.add_network(crate::perf::end_timer("LOTUS:results_fetch", fetch_timer));
+    let body = body.map_err(DomainError::transport_at(QueryStage::ResultsQuery))?;
+    on_processing();
+    let parse_timer = crate::perf::start_timer("LOTUS:results_parse");
+    let parsed = lotus_query::parse_compounds_columnar(body.as_ref());
+    metrics.add_parse(crate::perf::end_timer("LOTUS:results_parse", parse_timer));
+    let set = parsed.map_err(|err| {
+        DomainError::Parse(ParseFault::ResultsCsv {
+            details: err.to_string(),
+        })
+    })?;
+    Ok(FetchResult::from_set(Arc::new(set)))
 }
 
 const fn plan_full_results_fetch(execution_query: &str) -> PlannedResultsFetch<'_> {

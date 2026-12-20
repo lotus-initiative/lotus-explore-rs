@@ -307,6 +307,7 @@
             .checked,
           formula_exact: read("#formula-exact"),
           stype: null,
+          similarity_threshold: read("#threshold-input"),
         };
         var radios = form.querySelectorAll('input[name="stype"]');
         for (var i = 0; i < radios.length; i += 1) {

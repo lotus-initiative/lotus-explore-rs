@@ -385,8 +385,8 @@ fn the_dataset_hash_is_stable_and_says_something() {
 /// uncovered code, the whole path from a result set to a `.ttl` file on disk.
 ///
 /// Every other format in this module is asserted on its encoding decisions. The
-/// Turtle writer has one of its own: it streams through `RowExporter` rather
-/// than building a string, so the thing worth pinning is that streaming produces
+/// Turtle writer has one of its own: it streams records through `RowExporter` rather
+/// than assembling the full Turtle document in memory, so the thing worth pinning is that streaming produces
 /// the same document a single-shot writer would.
 fn rdf_of(rows: &[CompoundEntry]) -> String {
     let mut out = Vec::new();

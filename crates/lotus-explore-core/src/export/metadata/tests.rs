@@ -208,7 +208,6 @@ fn a_structure_search_names_its_mode_and_reports_its_filters() {
         at(&doc, "/search_parameters/structure_query"),
         json!({
             "param_key": "structure",
-            "legacy_param_key": "smiles",
             "search_type": "similarity",
             "input_format": "smiles",
             "similarity_threshold": 0.8,
@@ -262,7 +261,6 @@ fn a_structure_with_a_line_break_is_reported_as_a_molfile() {
         at(&doc, "/search_parameters/structure_query"),
         json!({
             "param_key": "structure",
-            "legacy_param_key": "smiles",
             "search_type": "exact",
             "input_format": "molfile",
             "query_preview": structure,

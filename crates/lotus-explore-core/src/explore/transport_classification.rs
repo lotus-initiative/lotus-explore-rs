@@ -86,7 +86,7 @@ fn classify_http_error(status: u16, body: &str) -> TransportFailureKind {
         }
         SparqlErrorClass::RateLimit => TransportFailureKind::RateLimit,
         SparqlErrorClass::QuerySyntax => TransportFailureKind::QuerySyntax,
-        SparqlErrorClass::NoResults | SparqlErrorClass::Unknown => {
+        SparqlErrorClass::Unknown => {
             if (400..500).contains(&status) {
                 TransportFailureKind::BadRequest
             } else {
@@ -119,7 +119,7 @@ fn classify_parse_error(detail: &str) -> TransportFailureKind {
         }
         SparqlErrorClass::RateLimit => TransportFailureKind::RateLimit,
         SparqlErrorClass::QuerySyntax => TransportFailureKind::QuerySyntax,
-        SparqlErrorClass::NoResults | SparqlErrorClass::Unknown => TransportFailureKind::Parse,
+        SparqlErrorClass::Unknown => TransportFailureKind::Parse,
     }
 }
 

@@ -3,7 +3,28 @@
 //! Retryable search orchestration — integration point for error recovery with the base orchestrator.
 
 use crate::explore::error::DomainError;
-use crate::explore::error_recovery::{ErrorClass, classify_error_recovery};
+pub use crate::explore::error_recovery::ErrorClass;
+use crate::explore::error_recovery::classify_error_recovery;
+use crate::explore::transport_classification::classify_transport_error;
+
+/// Determines whether an error is recoverable and worth retrying.
+#[must_use]
+pub fn is_retryable_error(error: &DomainError) -> bool {
+    match error {
+        // Validation errors should NEVER retry — user input is wrong.
+        DomainError::Validation(_) => false,
+
+        // Network errors MAY be transient — connection issues, timeouts, 502s.
+        DomainError::Transport { source, .. } => classify_transport_error(source).is_retryable(),
+
+        // Parse errors indicate data corruption or format change — don't retry.
+        DomainError::Parse(_) => false,
+
+        // Memory limits are usually permanent in WASM — don't retry.
+        #[cfg(target_arch = "wasm32")]
+        DomainError::MemoryLimit { .. } => false,
+    }
+}
 
 /// Normalized retry decision used by lifecycle/telemetry orchestration.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,7 +41,7 @@ pub fn plan_retry(error: &DomainError, attempt_count: u32, max_retries: u32) -> 
     let recovery = classify_error_recovery(error, attempt_count);
     // 429s are throttled over a longer window and amplify into a permanent IP
     // block when retried aggressively: each retry re-runs the entire pipeline
-    // (taxon resolution + COUNT + display queries). Cap rate-limit retries far
+    // (taxon resolution + lookup + results queries). Cap rate-limit retries far
     // below the generic budget so the endpoint is respected instead of hammered.
     let effective_max = if recovery.error_class == ErrorClass::RateLimit {
         max_retries.min(1)

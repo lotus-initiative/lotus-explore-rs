@@ -9,4 +9,4 @@ mod stat_bar;
 pub use download_actions::DownloadActionsGroup;
 pub use filter_status::FilterStatus;
 pub use query_panel::QueryPanel;
-pub use stat_bar::{CappedRowsNotice, StatBar};
+pub use stat_bar::StatBar;

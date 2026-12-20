@@ -63,9 +63,6 @@ impl lotus_explore_core::ports::LotusRepository for ScriptedRepo {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-impl crate::repositories::AppRepository for ScriptedRepo {}
-
 type CapturedSignals = (Signal<AppState>, Signal<ExploreState>);
 
 #[derive(Clone)]
@@ -153,7 +150,7 @@ fn startup_effect_handles_invalid_format_and_direct_execute() {
                 },
                 ..AppState::default()
             },
-            initial_explore: ExploreState::default(),
+            initial_explore: ExploreState::new(2026),
             download_should_fail: false,
             download_calls: Arc::clone(&calls),
             captured: captured.clone(),
@@ -197,7 +194,7 @@ fn startup_effect_handles_invalid_format_and_direct_execute() {
 fn download_dispatch_effect_walks_waiting_phases_and_ready_dispatch() {
     let calls = Arc::new(AtomicUsize::new(0));
     let captured = Rc::new(RefCell::new(None));
-    let mut explore_init = ExploreState::default();
+    let mut explore_init = ExploreState::new(2026);
     explore_init.lifecycle.loading = true;
     explore_init.lifecycle.searched_once = true;
 
@@ -284,7 +281,7 @@ fn download_dispatch_effect_handles_startup_download_and_dispatch_error() {
                 },
                 ..AppState::default()
             },
-            initial_explore: ExploreState::default(),
+            initial_explore: ExploreState::new(2026),
             download_should_fail: true,
             download_calls: Arc::clone(&calls),
             captured: captured.clone(),

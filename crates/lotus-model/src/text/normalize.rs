@@ -96,6 +96,22 @@ pub fn is_qid(value: &str) -> bool {
     !value.is_empty() && value.trim().len() == value.len() && looks_like_reference_qid(value)
 }
 
+/// Returns the uppercased `"Q<digits>"` form of a trimmed valid QID, or `None` otherwise.
+#[must_use]
+pub fn sanitize_qid(value: &str) -> Option<String> {
+    let trimmed = value.trim();
+    looks_like_reference_qid(trimmed).then(|| trimmed.to_ascii_uppercase())
+}
+
+/// Numeric value of a Wikidata QID (`Q20` -> `20`), or `u64::MAX` for anything
+/// non-numeric so valid QIDs always sort before malformed placeholders.
+#[must_use]
+pub fn qid_number(qid: &str) -> u64 {
+    qid.strip_prefix('Q')
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(u64::MAX)
+}
+
 /// Splits a taxon name on whitespace and underscores, title-casing only the first token (genus).
 #[must_use]
 pub fn standardize_taxon_name(input: &str) -> String {

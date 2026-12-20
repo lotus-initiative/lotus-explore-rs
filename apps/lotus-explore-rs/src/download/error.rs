@@ -5,15 +5,12 @@
 /// Why a download or export operation failed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum DownloadError {
-    /// Invalid download input (non-HTTP URL, malformed PNG data URL, or invalid base64).
-    #[cfg(not(target_arch = "wasm32"))]
-    #[error("{0}")]
-    InvalidInput(String),
     /// Filesystem or process-launch failure on desktop builds.
     #[cfg(not(target_arch = "wasm32"))]
     #[error("{0}")]
     Io(String),
     /// Network or upstream HTTP/SPARQL failure.
+    #[cfg(target_arch = "wasm32")]
     #[error("{0}")]
     Network(String),
     /// Browser storage, file picker, or DOM/Blob failure on wasm builds.
@@ -33,17 +30,4 @@ pub enum DownloadError {
         /// Format-specific in-memory row cap.
         limit: usize,
     },
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-impl DownloadError {
-    /// Whether this error indicates an upstream 502/gateway failure suitable for WDQS fallback.
-    #[must_use]
-    pub(super) fn is_gateway_error(&self) -> bool {
-        matches!(
-            self,
-            Self::Network(msg)
-                if msg.contains("502") || msg.contains("Bad Gateway") || msg.contains("gateway")
-        )
-    }
 }

@@ -56,7 +56,7 @@ fn append_sample_row(buf: &mut String, idx: usize) {
         ",http://www.wikidata.org/entity/Q{ref_id},{node_hash:040x},"
     );
     if idx % 11 != 4 {
-        let _ = write!(buf, "A paper about the compound, part {idx:06}");
+        let _ = write!(buf, "\"A paper about the compound, part {idx:06}\"");
     }
     buf.push(',');
     if idx % 13 != 6 {

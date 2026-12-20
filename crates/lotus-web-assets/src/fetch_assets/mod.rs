@@ -28,7 +28,31 @@ pub mod test_support;
 pub mod vendor;
 
 use reqwest::blocking::Client;
+use std::fs;
+use std::io;
+use std::path::Path;
 use std::time::Duration;
+
+/// Atomically replaces `dir` with `staging`, restoring `backup` if the swap fails.
+///
+/// # Errors
+/// Returns an `io::Error` if renaming `dir` to `backup` or `staging` to `dir` fails.
+pub fn atomic_swap_dir(staging: &Path, dir: &Path, backup: &Path) -> io::Result<()> {
+    if dir.exists() {
+        fs::rename(dir, backup)?;
+    }
+    if let Err(err) = fs::rename(staging, dir) {
+        if backup.exists() {
+            let _ = fs::rename(backup, dir);
+        }
+        let _ = fs::remove_dir_all(staging);
+        return Err(err);
+    }
+    if backup.exists() {
+        let _ = fs::remove_dir_all(backup);
+    }
+    Ok(())
+}
 
 /// Which half of asset fetching failed.
 #[derive(Debug)]

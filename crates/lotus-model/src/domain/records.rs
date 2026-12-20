@@ -39,9 +39,6 @@ pub struct CompoundEntry {
     pub statement: Option<Arc<str>>,
 }
 
-/// Shared immutable slice of materialized occurrence rows.
-pub type Rows = Arc<[CompoundEntry]>;
-
 /// Wikidata property that matched a taxon lookup string.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize)]
 pub enum TaxonNameSource {

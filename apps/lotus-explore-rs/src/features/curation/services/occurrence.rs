@@ -6,7 +6,7 @@
 //! resolved, and the same choice is made twice — for an existing compound and for
 //! a created one — so it is made once here.
 
-use lotus_curation::WD_OCCURS_IN_TAXON_PROP;
+use lotus_curation::property::OCCURS_IN_TAXON;
 
 /// The taxon and reference a row resolved to.
 ///
@@ -41,8 +41,8 @@ impl Resolved<'_> {
         }
         let taxon = self.taxon_qid?;
         Some(self.reference_qid.map_or_else(
-            || format!("{qid}|{WD_OCCURS_IN_TAXON_PROP}|{taxon}"),
-            |reference| format!("{qid}|{WD_OCCURS_IN_TAXON_PROP}|{taxon}|S248|{reference}"),
+            || format!("{qid}|{OCCURS_IN_TAXON}|{taxon}"),
+            |reference| format!("{qid}|{OCCURS_IN_TAXON}|{taxon}|S248|{reference}"),
         ))
     }
 

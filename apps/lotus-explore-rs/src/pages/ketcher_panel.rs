@@ -12,61 +12,18 @@ use dioxus::prelude::*;
 /// Log reason recorded when the Ketcher assets are absent from this build.
 const EDITOR_NOT_BUNDLED: &str = "the structure editor is not in this build";
 
-/// Where the editor has got to.
-#[derive(Clone, PartialEq)]
-enum EditorState {
-    /// Initial render before resolving the bundled asset path.
-    Loading,
-    /// Bundled entry URL ready for the editor iframe.
-    Ready(String),
-    /// Not in this build at all, so there is nothing to show and nothing to fetch.
-    NotBundled,
-}
-
-impl EditorState {
-    const fn is_settled(&self) -> bool {
-        !matches!(self, Self::Loading)
-    }
-}
-
 #[component]
 pub fn KetcherPanel() -> Element {
     let locale = crate::hooks::use_locale::use_locale();
     let ketcher_ready = use_signal(|| false);
-    let editor = use_signal(|| EditorState::Loading);
 
-    {
-        let bundled = crate::vendor_assets::ketcher_url();
-        use_effect(move || {
-            if editor.read().is_settled() {
-                return;
-            }
-            let mut editor = editor;
-            if let Some(url) = bundled.clone() {
-                log::info!("event=ketcher_load state=ready bytes={}", url.len());
-                editor.set(EditorState::Ready(url));
-            } else {
-                log::error!("event=ketcher_load state=error reason={EDITOR_NOT_BUNDLED}");
-                editor.set(EditorState::NotBundled);
-            }
-        });
-    }
-
-    panel(editor, locale, ketcher_ready)
-}
-
-fn panel(
-    editor: Signal<EditorState>,
-    locale: crate::i18n::Locale,
-    ketcher_ready: Signal<bool>,
-) -> Element {
-    if let Some(notice) = pending_notice(&editor, locale) {
-        return notice;
-    }
-    let url = match editor.read().clone() {
-        EditorState::Ready(url) => url,
-        _ => String::new(),
+    let Some(url) = crate::vendor_assets::ketcher_url() else {
+        log::error!("event=ketcher_load state=error reason={EDITOR_NOT_BUNDLED}");
+        return rsx! {
+            NoticeBar { tone: NoticeTone::Warning, label: t(locale, TextKey::KetcherNotBundled).to_string() }
+        };
     };
+
     shell(
         locale,
         ketcher_ready,
@@ -80,19 +37,6 @@ fn panel(
             }
         },
     )
-}
-
-/// The notice to show instead of the frame, if the editor is not ready.
-fn pending_notice(editor: &Signal<EditorState>, locale: crate::i18n::Locale) -> Option<Element> {
-    match editor.read().clone() {
-        EditorState::NotBundled => Some(rsx! {
-            NoticeBar { tone: NoticeTone::Warning, label: t(locale, TextKey::KetcherNotBundled).to_string() }
-        }),
-        EditorState::Loading => Some(rsx! {
-            NoticeBar { tone: NoticeTone::Neutral, label: t(locale, TextKey::KetcherPreparing).to_string() }
-        }),
-        EditorState::Ready(_) => None,
-    }
 }
 
 /// The panel's chrome, with the frame or the load button in the space below it.

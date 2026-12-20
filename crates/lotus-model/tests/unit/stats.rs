@@ -8,12 +8,6 @@ use lotus_model::*;
 #[test]
 fn a_default_search_asks_for_that_one_compound() {
     assert_eq!(SmilesSearchType::default(), SmilesSearchType::Exact);
-    assert!(
-        !SmilesSearchType::Exact.needs_structure_service(),
-        "the default must not load a structure index to answer a name"
-    );
-    assert!(SmilesSearchType::Substructure.needs_structure_service());
-    assert!(SmilesSearchType::Similarity.needs_structure_service());
 
     let criteria = SearchCriteria::up_to_year(2026);
     assert_eq!(criteria.structure_search, SmilesSearchType::Exact);

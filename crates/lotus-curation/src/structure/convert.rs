@@ -132,21 +132,6 @@ pub async fn convert_structures<H: Http>(
             "there are no structures to convert".into(),
         ));
     }
-    convert_rows(http, rows, Unreadable::FailsItsRow).await
-}
-
-/// What a structure the service cannot read does to the conversion.
-#[derive(Clone, Copy)]
-enum Unreadable {
-    FailsItsRow,
-    IsAnError,
-}
-
-async fn convert_rows<H: Http>(
-    http: &H,
-    rows: &[&str],
-    unreadable: Unreadable,
-) -> Result<Vec<ConvertedStructure>, CurationError> {
     let keys = convert_all(http, rows, "inchikey").await?;
     let canonical = convert_all(http, rows, "canonicalsmiles").await?;
     // InChI enrichment is optional: an unavailable endpoint degrades to `None` rather than failing the batch.
@@ -154,7 +139,7 @@ async fn convert_rows<H: Http>(
 
     (0..rows.len())
         .map(|index| {
-            let raw_smiles = row_value(canonical.get(index), unreadable)?;
+            let raw_smiles = row_value(canonical.get(index))?;
             let (canonical_smiles, isomeric_smiles) = match raw_smiles {
                 Some(smiles) if has_stereo_marks(&smiles) => {
                     (Some(strip_stereo_marks(&smiles)), Some(smiles))
@@ -163,49 +148,22 @@ async fn convert_rows<H: Http>(
                 None => (None, None),
             };
             Ok(ConvertedStructure {
-                inchikey: row_value(keys.get(index), unreadable)?,
+                inchikey: row_value(keys.get(index))?,
                 canonical_smiles,
                 isomeric_smiles,
-                inchi: row_value(inchi.get(index), Unreadable::FailsItsRow)
-                    .ok()
-                    .flatten(),
+                inchi: row_value(inchi.get(index)).ok().flatten(),
             })
         })
         .collect()
 }
 
-fn row_value(
-    converted: Option<&Converted>,
-    unreadable: Unreadable,
-) -> Result<Option<String>, CurationError> {
-    match (
-        converted
-            .cloned()
-            .map(|c| c.into_result("output"))
-            .transpose(),
-        unreadable,
-    ) {
-        (Err(CurationError::InvalidInput(_)), Unreadable::FailsItsRow) => Ok(None),
-        (other, _) => other.map(Option::flatten),
+fn row_value(converted: Option<&Converted>) -> Result<Option<String>, CurationError> {
+    match converted
+        .cloned()
+        .map(|c| c.into_result("output"))
+        .transpose()
+    {
+        Err(CurationError::InvalidInput(_)) => Ok(None),
+        other => other.map(Option::flatten),
     }
-}
-
-/// Convert a single structure, for a caller that has only one.
-///
-/// # Errors
-/// As [`convert_structures`].
-pub async fn convert_structure<H: Http>(
-    http: &H,
-    smiles: &str,
-) -> Result<ConvertedStructure, CurationError> {
-    if smiles.trim().is_empty() {
-        return Err(CurationError::InvalidInput(
-            "the row has no structure".into(),
-        ));
-    }
-    convert_rows(http, &[smiles], Unreadable::IsAnError)
-        .await?
-        .into_iter()
-        .next()
-        .ok_or_else(|| CurationError::Parse("the structure conversion returned nothing".into()))
 }

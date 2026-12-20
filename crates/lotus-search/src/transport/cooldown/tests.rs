@@ -59,14 +59,16 @@ fn each_service_has_its_own_storage_key() {
 
 #[test]
 fn a_stored_value_is_parsed_and_capped() {
-    assert_eq!(parse_stored("not a number"), None);
-    assert_eq!(parse_stored(""), None);
-    assert_eq!(parse_stored(" 1000 "), Some(1000));
-    let far_future = parse_stored(&u64::MAX.to_string()).unwrap_or_default();
+    let now = 5_000;
+    assert_eq!(parse_stored("not a number", now), None);
+    assert_eq!(parse_stored("", now), None);
+    assert_eq!(parse_stored(" 1000 ", now), Some(1000));
+    let far_future = parse_stored(&u64::MAX.to_string(), now).unwrap_or_default();
     let cap = u64::try_from(MAX_COOLDOWN.as_millis()).unwrap_or(u64::MAX);
-    assert!(
-        far_future <= now_ms().saturating_add(cap),
-        "a stored value cannot outlast the cap"
+    assert_eq!(
+        far_future,
+        now.saturating_add(cap),
+        "a stored value must be capped relative to the supplied now_ms"
     );
 }
 

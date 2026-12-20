@@ -3,10 +3,10 @@
     {
       "name": "Wikidata SPARQL Endpoint",
       "description": "Query the LOTUS dataset using SPARQL",
-      "url": "https://query.wikidata.org/",
+      "url": "https://query-next.wikidata.org/",
       "protocol": "SPARQL",
       "type": "read-only",
-      "documentation": "https://query.wikidata.org/"
+      "documentation": "https://query-next.wikidata.org/"
     },
     {
       "name": "QLever SPARQL Endpoint",
@@ -39,6 +39,6 @@
     }
   ],
   "description": "LOTUS Explorer integrates with multiple external data sources. This catalog lists the primary APIs used.",
-  "last_updated": "2026-11-20",
+  "last_updated": "2026-12-20",
   "contact": "https://github.com/lotus-initiative/lotus-explore-rs/issues"
 }

@@ -122,6 +122,10 @@ where
     let endpoint = lotus_search::Endpoint::new(lotus_search::Service::Qlever);
     let http = open_http()
         .map_err(|e| ApiError::upstream(format!("could not open the export client: {e}")))?;
+    state
+        .metrics
+        .export_upstream_hits
+        .fetch_add(1, Ordering::Relaxed);
     // The request goes through the transport policy every other query uses:
     // the endpoint's time budget, `api-user-agent`, the operator's bearer token
     // (the export is the one workload that needs it), and the shared cooldown.

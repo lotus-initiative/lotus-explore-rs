@@ -211,7 +211,7 @@ Quercetin   O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc(O)c12  Gentiana lutea  10.7554/
 ```
 
 Pass `-` or nothing to read stdin. `--format` takes `table`, `tsv`, `json` or
-`jsonl`. File outputs (`--output` here, and the files written by `export`,
+`jsonl`. `--log` sets stderr verbosity (`error`, `warn`, `info`, `debug`). File outputs (`--output` here, and the files written by `export`,
 `export-pubchem-tree`, and `archive`) are staged in a same-directory temporary
 file and renamed atomically once complete.
 
@@ -359,7 +359,7 @@ The files are:
 | File | Contents |
 | ---- | -------- |
 | `frozen.csv` | One row per compound–taxon–reference association |
-| `frozen_metadata.csv` | Export metadata: version, generated timestamp, source endpoint, row counts |
+| `frozen_metadata.csv` | Key/value export metadata: `endpoint`, `date_created`, `year`, `triplets`, `rows_written` |
 | `frozen.manifest.json` | Provenance for citing the export: when, which endpoint, the tool version, the SHA-256 of each query, the counts, and the SHA-256 of each file |
 | `frozen.SHA256SUMS` | Checksums of the three files above; `sha256sum -c frozen.SHA256SUMS` verifies them |
 
@@ -382,6 +382,7 @@ both full form (documentation + metadata + tree) and PubChem compact form
 
 ```bash
 lotus export-pubchem-tree --output ./lotus-trees
+lotus export-pubchem-tree --output ./lotus-trees --now 2026-01-15T00:00:00Z
 ```
 
 Writes six files:
@@ -395,9 +396,12 @@ Writes six files:
 | `lotus_chemical_tree_pubchem.json` | Chemical tree, PubChem compact |
 | `lotus_npclassifier_tree_pubchem.json` | NPClassifier tree, PubChem compact |
 
-`--output` defaults to the current working directory. The NPClassifier tree is
-empty when its cache could not be read. On an interactive terminal, `stderr`
-shows the same transient `[====>---]` progress bar across the 13 table fetches.
+`--output` defaults to the current working directory. `--now` sets the ISO-8601
+UTC timestamp recorded in document metadata (defaults to now), and
+`--npclassifier-cache-url` overrides the NPClassifier cache CSV URL. The command
+fails with an error if the NPClassifier cache CSV cannot be fetched or parsed. On
+an interactive terminal, `stderr` shows the same transient `[====>---]` progress
+bar across the 13 fetches (12 SPARQL tables plus the NPClassifier cache CSV).
 
 ## archive
 
@@ -414,7 +418,9 @@ lotus archive --output ./lotus-archive --publish --dry-run
 ```
 
 `--output` defaults to the current working directory. `--now` defaults to the
-current UTC time and stamps the archive filename and manifest. The QLever
+current UTC time and stamps the archive filename and manifest. `--creator` sets
+the creator name required by Zenodo metadata (defaults to
+`"The LOTUS Initiative"`). The QLever
 endpoint is set with the `LOTUS_QLEVER_ENDPOINT` environment variable, the same
 override the other subcommands use.
 

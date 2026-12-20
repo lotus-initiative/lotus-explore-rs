@@ -1,49 +1,5 @@
-# Tests, coverage and mutation testing.
-#
-# nextest does not run doctests. That is not a small gap here: each library
-# crate's README is its crate documentation via `#![doc = include_str!]`, and the
-# example in it is a doctest. `./mk test` therefore runs nextest and then
-# `cargo test --doc`, in that order, and so does CI.
-
-# `--workspace --all-targets --all-features` exercises every crate including optional features (e.g. `openapi`).
-[tasks."test"]
-cwd = "${REPO_ROOT}"
-description = "Run every test: nextest across all workspace features, then the doctests."
-dependencies = ["test-nextest", "test-doc"]
-
-# Fail at the first failure locally; CI overrides via `--profile ci` + `--no-fail-fast`.
-[tasks."test-nextest"]
-cwd = "${REPO_ROOT}"
-description = "Run the test suite with cargo-nextest, writing JUnit output under CI."
-script = """
-#!/usr/bin/env bash
-set -euo pipefail
-args=()
-if [ "${CI:-}" = "true" ] || [ "${CI:-}" = "1" ]; then
-  args+=(--profile ci)
-fi
-exec cargo nextest run --workspace --all-features --locked --no-fail-fast --test-threads 4 "${args[@]}"
-"""
-
-# `--no-fail-fast` is passed explicitly here (`0.9.151`) alongside `.config/nextest.toml`'s
-# `fail-fast = false` in the `ci` profile; doctests run as a `dependency` rather than re-entering
-# `cargo make`.
-[tasks."test-ci"]
-cwd = "${REPO_ROOT}"
-description = "The CI test run: nextest with the ci profile, then the doctests."
-dependencies = ["test-nextest-ci", "test-doc"]
-
-[tasks."test-nextest-ci"]
-cwd = "${REPO_ROOT}"
-description = "Run the suite under the ci nextest profile."
-script = "cargo nextest run --workspace --all-features --locked --profile ci --no-fail-fast"
-
-# `cargo test --doc` rather than nextest, because nextest does not run them.
-# `--workspace` because each library crate's README is a doctest.
-[tasks."test-doc"]
-cwd = "${REPO_ROOT}"
-description = "Run the doctests, including the library crates' README examples."
-script = "cargo test --workspace --doc --locked --quiet"
+# Opt-in test and UI mutation tasks. Standard `./mk test` and `./mk mutants`
+# live in `.mk/catalog.sh` (configured via `mk.local` and `.config/nextest.toml`).
 
 # The `#[ignore]`d network tests. There are none today: the search use case is
 # tested through the `Http` trait against a scripted conversation, so the
@@ -58,12 +14,6 @@ cwd = "${REPO_ROOT}"
 description = "Run the #[ignore]d network tests. Needs a network and an endpoint."
 script = "cargo nextest run --workspace --profile live --run-ignored only --locked --no-fail-fast"
 
-# Use `./mk coverage` for full workspace coverage reporting and floor enforcement.
-[tasks."cov-summary"]
-cwd = "${REPO_ROOT}"
-description = "Print the coverage summary table without writing HTML."
-script = "cargo llvm-cov nextest --locked --summary-only --workspace"
-
 # Mutation testing is the standard `./mk mutants` gate: mk's bounded runner,
 # over MUTANTS_PACKAGES (mk.local), with nextest and the exclusions in
 # `.cargo/mutants.toml`. Not a task here, so it cannot bypass the runner's
@@ -77,20 +27,3 @@ script = "cargo llvm-cov nextest --locked --summary-only --workspace"
 cwd = "${REPO_ROOT}"
 description = "Mutation testing over the app crate. Large and mostly unkillable."
 script = "./mk mutants --no-config --test-tool nextest --package lotus-explore-rs"
-
-# The same packages, listed without running them: what a change added, before
-# paying for the run.
-[tasks."mutants-list"]
-cwd = "${REPO_ROOT}"
-description = "List the mutants in the query and curation crates without running them."
-script = "cargo mutants --package lotus-query --package lotus-curation --package lotus-jsonld --list"
-
-# Binary size, per function, for the shipped artefacts. Only useful on a real
-# release build, so the task builds one first.
-[tasks."bloat"]
-cwd = "${REPO_ROOT}"
-description = "Report the largest functions in the release binaries."
-script = """
-cargo build --release --locked -p lotus-cli
-cargo bloat --release --crates -p lotus-cli
-"""

@@ -151,7 +151,6 @@ pub fn software_jsonld(software: &Software) -> Value {
                 "additionalType": edam::DATA_SMALL_MOLECULE_STRUCTURE,
                 "encodingFormat": [
                     edam::FORMAT_SMILES,
-                    edam::FORMAT_INCHI,
                     edam::FORMAT_INCHIKEY,
                     edam::FORMAT_MOLFILE,
                 ],
@@ -361,7 +360,7 @@ pub fn citation_cff(software: &Software) -> String {
     }
 
     // The consortium is a Wikidata item, not a person, so it is named with a
-    // `name` and an `alias` rather than invented given and family names. A
+    // `name` and a `website` rather than invented given and family names. A
     // citation that attributes the software to a person who did not write it is
     // worse than one that attributes it to the group that did.
     fields.push(format!(

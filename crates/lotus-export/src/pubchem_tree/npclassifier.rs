@@ -160,8 +160,8 @@ struct SmilesEntry {
 pub(super) struct SmilesIndex(HashMap<String, SmilesEntry>);
 
 impl SmilesIndex {
-    /// A SMILES shared by several compounds names the first in row order and
-    /// carries the `InChIKey`s of them all.
+    /// A SMILES shared by several compounds names the lexicographically smallest
+    /// QID and carries the `InChIKey`s of them all.
     pub(super) fn new(data: &PubChemData, index: &Index) -> Self {
         let mut entries: HashMap<String, SmilesEntry> = HashMap::new();
         for row in &data.compound_taxon {
