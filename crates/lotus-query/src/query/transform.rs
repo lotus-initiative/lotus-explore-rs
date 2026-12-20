@@ -346,3 +346,7 @@ pub fn needs_split_occurrences(query: &str) -> bool {
         .iter()
         .any(|qid| contains_taxon_qid(query, qid))
 }
+
+#[cfg(test)]
+#[path = "transform/tests.rs"]
+mod tests;

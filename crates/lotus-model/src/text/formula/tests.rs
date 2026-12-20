@@ -152,3 +152,51 @@ fn hydrogen_follows_carbon_even_where_the_alphabet_disagrees() {
     let sorted: Vec<String> = formulas.iter().map(Formula::hill).collect();
     assert_eq!(sorted, ["CHF3", "CF4"]);
 }
+
+#[test]
+fn every_superscript_digit_reads_as_its_value() {
+    for (spelling, charge) in [
+        ("C2H4O2⁴⁻", -4),
+        ("C2H4O2⁵⁻", -5),
+        ("C2H4O2⁶⁻", -6),
+        ("C2H4O2⁷⁻", -7),
+        ("C2H4O2⁸⁻", -8),
+        ("C2H4O2⁹⁻", -9),
+        ("C2H4O2¹⁰⁺", 10),
+    ] {
+        assert_eq!(
+            parse_formula(spelling).map(|f| f.charge()),
+            Some(charge),
+            "{spelling}"
+        );
+    }
+    assert_eq!(hill("¹⁴CO2"), Some("CO2".to_owned()));
+    assert_eq!(hill("¹⁸⁰Hg"), Some("Hg".to_owned()));
+}
+
+#[test]
+fn a_part_must_be_read_to_its_end_and_hold_atoms() {
+    for input in ["C+H", "0H2O", "H2O.", ".H2O", "H2O.5+", "H2O.+"] {
+        assert_eq!(parse_formula(input), None, "{input:?}");
+    }
+}
+
+#[test]
+fn a_charge_inside_an_open_group_is_refused() {
+    for input in ["(CH3+", "[CH3+", "(CH3^+"] {
+        assert_eq!(parse_formula(input), None, "{input:?}");
+    }
+}
+
+#[test]
+fn only_a_bracket_takes_a_leading_isotope_number() {
+    assert_eq!(hill("[2H]2O"), Some("H2O".to_owned()));
+    assert_eq!(parse_formula("(2H)2O"), None);
+}
+
+#[test]
+fn a_repeated_sign_takes_no_number() {
+    for input in ["C4H4O4--2", "C4H4O4²--", "C4H4O4+-"] {
+        assert_eq!(parse_formula(input), None, "{input:?}");
+    }
+}

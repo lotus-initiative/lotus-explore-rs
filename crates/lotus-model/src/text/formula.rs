@@ -309,7 +309,10 @@ impl Cursor<'_> {
                     let times = self.count()?;
                     add_count(&mut counts, element, times)?;
                 }
-                _ if closer.is_none() && is_charge_start(ch) => return Some(counts),
+                // Anything else ends the atoms: at the top level it must be a
+                // charge, which `parse_part` checks reads to the end; inside a
+                // group it is an error.
+                _ if closer.is_none() => return Some(counts),
                 _ => return None,
             }
         }
@@ -368,10 +371,6 @@ impl Cursor<'_> {
         };
         sign.checked_mul(magnitude)
     }
-}
-
-const fn is_charge_start(ch: char) -> bool {
-    ch == '^' || charge_sign(ch).is_some() || superscript_digit(ch).is_some()
 }
 
 const fn charge_sign(ch: char) -> Option<i32> {
