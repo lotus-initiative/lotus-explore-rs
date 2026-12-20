@@ -281,6 +281,7 @@ impl Cursor<'_> {
     fn sequence(&mut self, closer: Option<char>) -> Option<Counts> {
         let mut counts = Counts::new();
         loop {
+            let before = self.pos;
             let Some(ch) = self.peek() else {
                 return closer.is_none().then_some(counts);
             };
@@ -314,6 +315,10 @@ impl Cursor<'_> {
                 // group it is an error.
                 _ if closer.is_none() => return Some(counts),
                 _ => return None,
+            }
+            // A pass that consumed nothing would repeat forever.
+            if self.pos == before {
+                return None;
             }
         }
     }
@@ -358,7 +363,11 @@ impl Cursor<'_> {
             }
             sign = s;
             signs = signs.checked_add(1)?;
+            let before = self.pos;
             self.bump();
+            if self.pos == before {
+                return None;
+            }
         }
         if sign == 0 {
             return leading.is_none().then_some(0);

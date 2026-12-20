@@ -156,58 +156,43 @@ pub fn is_reference_lookup(query: &str) -> bool {
 /// Comments are not recognised, which is safe for the queries this crate builds:
 /// they carry none.
 fn mask_string_literals(query: &str) -> String {
-    let bytes = query.as_bytes();
-    let mut out = String::with_capacity(query.len());
-    let mut i = 0;
-    while let Some(&b) = bytes.get(i) {
-        if b == b'"' || b == b'\'' {
-            let long = bytes.get(i + 1) == Some(&b) && bytes.get(i + 2) == Some(&b);
-            let delim = if long { 3 } else { 1 };
-            out.extend(std::iter::repeat_n(char::from(b), delim));
-            i += delim;
-            loop {
-                let Some(&c) = bytes.get(i) else {
-                    return out;
-                };
-                if c == b'\\' {
-                    let width = if bytes.get(i + 1).is_some() { 2 } else { 1 };
-                    out.extend(std::iter::repeat_n(' ', width));
-                    i += width;
-                    continue;
-                }
-                let closes = c == b
-                    && (!long || (bytes.get(i + 1) == Some(&b) && bytes.get(i + 2) == Some(&b)));
-                if closes {
-                    out.extend(std::iter::repeat_n(char::from(b), delim));
-                    i += delim;
-                    break;
-                }
-                if !long && (c == b'\n' || c == b'\r') {
-                    break;
-                }
-                // Keep one output byte per input byte; a multi-byte UTF-8 char
-                // becomes as many spaces as it has bytes.
-                out.push(if c == b'\n' { '\n' } else { ' ' });
-                i += 1;
+    let mut out: Vec<u8> = Vec::with_capacity(query.len());
+    let mut rest = query.as_bytes();
+    while let Some(&b) = rest.first() {
+        if b != b'"' && b != b'\'' {
+            out.push(b);
+            rest = rest.get(1..).unwrap_or_default();
+            continue;
+        }
+        let long = rest.starts_with(&[b, b, b]);
+        let delim: &[u8] = if long { &[b, b, b] } else { &[b] };
+        out.extend_from_slice(delim);
+        rest = rest.get(delim.len()..).unwrap_or_default();
+        while let Some(&c) = rest.first() {
+            if c == b'\\' {
+                // The backslash and the byte it escapes.
+                let escape = rest.get(..2).unwrap_or(rest);
+                out.extend(escape.iter().map(|_| b' '));
+                rest = rest.get(escape.len()..).unwrap_or_default();
+                continue;
             }
-        } else {
-            let len = utf8_width(b);
-            if let Some(chunk) = query.get(i..i + len) {
-                out.push_str(chunk);
+            if rest.starts_with(delim) {
+                out.extend_from_slice(delim);
+                rest = rest.get(delim.len()..).unwrap_or_default();
+                break;
             }
-            i += len;
+            if !long && (c == b'\n' || c == b'\r') {
+                break;
+            }
+            // One output byte per input byte: a multi-byte UTF-8 char becomes
+            // as many spaces as it has bytes.
+            out.push(if c == b'\n' { b'\n' } else { b' ' });
+            rest = rest.get(1..).unwrap_or_default();
         }
     }
-    out
-}
-
-const fn utf8_width(lead: u8) -> usize {
-    match lead {
-        0xF0..=0xFF => 4,
-        0xE0..=0xEF => 3,
-        0xC0..=0xDF => 2,
-        _ => 1,
-    }
+    // Only whole characters inside literals are replaced with ASCII, so the
+    // bytes stay UTF-8; the input itself is the fallback if they ever did not.
+    String::from_utf8(out).unwrap_or_else(|_| query.to_owned())
 }
 
 /// Reference metadata for `subject` read from both halves of the split
