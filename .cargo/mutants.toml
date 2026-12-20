@@ -29,6 +29,7 @@ exclude_globs = [
 # - cooldown.rs storage::read -> Some(...): the native stub has no storage; any string it
 #   could return ("" or "xyzzy") is rejected by `parse_stored`, exactly like `None`.
 # - parse_uuid / percent_decode (| vs ^): disjoint 4-bit nibbles (0xF0 and 0x0F), mathematically equivalent.
+# - pins.rs allow_unpinned_from_env: thin `std::env::var` adapter over tested `allow_unpinned_from`.
 exclude_re = [
   "DomainError::memory_limit",
   "MemoryLimit",
@@ -52,6 +53,7 @@ exclude_re = [
   "store/bits.rs:.*replace > with >= in Bitmask::ensure_len",
   "store/statements.rs:.*replace \\| with \\^ in parse_uuid",
   "text/codec.rs:.*replace \\| with \\^ in percent_decode",
+  "fetch_assets/pins.rs:.*replace allow_unpinned_from_env -> bool",
 ]
 
 # Match the test runner used by CI and `./mk test`.

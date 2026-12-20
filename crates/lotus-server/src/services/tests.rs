@@ -251,3 +251,16 @@ async fn include_counts_respects_single_upstream_permit_without_deadlock() {
         "upstream concurrency=1 must serialize display and count queries cleanly"
     );
 }
+
+#[test]
+fn a_rate_limit_refusal_tells_the_caller_when_to_come_back() {
+    let err = ApiError::from_fetch(
+        "search failed",
+        FetchError::Http {
+            status: 429,
+            message: "rate limited (retry in 7s)".into(),
+        },
+    );
+    assert_eq!(err.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(err.retry_after, Some(7));
+}

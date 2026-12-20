@@ -643,3 +643,23 @@ fn install_handles_trailing_slash_on_fresh_and_existing_target() {
 
     let _ = fs::remove_dir_all(&parent);
 }
+
+#[test]
+fn only_the_pinned_release_from_its_own_url_is_checked_against_the_digest() {
+    use super::super::pins::{KETCHER_VERSION, KETCHER_ZIP_SHA256};
+    assert_eq!(
+        expected_ketcher_digest(KETCHER_VERSION, None, false),
+        Ok(Some(KETCHER_ZIP_SHA256))
+    );
+    assert_eq!(expected_ketcher_digest("0.0.1", None, true), Ok(None));
+    assert_eq!(
+        expected_ketcher_digest(KETCHER_VERSION, Some("https://example.org/k.zip"), true),
+        Ok(None)
+    );
+    let refused =
+        expected_ketcher_digest(KETCHER_VERSION, Some("https://example.org/k.zip"), false);
+    assert!(
+        refused.is_err_and(|message| message.contains("LOTUS_ALLOW_UNPINNED_ASSETS")),
+        "a custom URL needs the opt-in"
+    );
+}

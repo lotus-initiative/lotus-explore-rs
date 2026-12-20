@@ -798,3 +798,43 @@ async fn buffered_export_aborts_when_raw_csv_exceeds_limit() {
         items.len()
     );
 }
+
+/// A failed CSV export keeps its held-back end: the client gets the error,
+/// not the last bytes of a body that never completed.
+#[tokio::test]
+async fn a_failed_csv_export_does_not_release_its_held_tail() {
+    let sent = run(ExportFormat::Csv, false).await;
+    let delivered: usize = sent
+        .iter()
+        .filter_map(|item| item.as_ref().ok())
+        .map(Bytes::len)
+        .sum();
+    assert_eq!(delivered, 0, "{sent:?}");
+}
+
+/// Only what lies before the last window is forwarded; the window waits.
+#[tokio::test]
+async fn forwarding_holds_back_exactly_the_tail_window() {
+    let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+    let mut encoder = None;
+    let mut held = Vec::new();
+
+    let small = vec![b'a'; 5];
+    let outcome =
+        forward_holding_tail(&tx, &mut encoder, &mut held, &small, ExportFormat::Csv).await;
+    assert!(matches!(outcome, PumpOutcome::Continue));
+    assert!(
+        rx.try_recv().is_err(),
+        "nothing leaves while it all fits the window"
+    );
+
+    let big = vec![b'b'; TRUNCATION_TAIL_WINDOW + 10];
+    let outcome = forward_holding_tail(&tx, &mut encoder, &mut held, &big, ExportFormat::Csv).await;
+    assert!(matches!(outcome, PumpOutcome::Continue));
+    let released = rx
+        .try_recv()
+        .expect("the bytes before the window")
+        .expect("not an error");
+    assert_eq!(released.len(), 15);
+    assert_eq!(held.len(), TRUNCATION_TAIL_WINDOW);
+}

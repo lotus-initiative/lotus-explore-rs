@@ -323,6 +323,35 @@ fn already_present(target: &KetcherTarget, version: &str) -> Result<bool, std::i
     ))
 }
 
+/// The digest a Ketcher archive must match, if any.
+///
+/// The pinned release from its own URL is checked against the reviewed digest.
+/// Another version (an unpinned run) has none. A custom archive URL is not the
+/// reviewed release, so it is never checked; only an unpinned run may use one.
+///
+/// # Errors
+/// A custom URL without the unpinned opt-in.
+pub fn expected_ketcher_digest(
+    version: &str,
+    url: Option<&str>,
+    allow_unpinned: bool,
+) -> Result<Option<&'static str>, String> {
+    match url {
+        None if version == super::pins::KETCHER_VERSION => {
+            Ok(Some(super::pins::KETCHER_ZIP_SHA256))
+        }
+        None => Ok(None),
+        Some(url) if allow_unpinned => {
+            println!("! Ketcher archive {url} is not the pinned release; fetching it unverified");
+            Ok(None)
+        }
+        Some(url) => Err(format!(
+            "KETCHER_URL={url} is not the pinned release; unset it, or set \
+             LOTUS_ALLOW_UNPINNED_ASSETS=1 for a local experiment"
+        )),
+    }
+}
+
 /// Download Ketcher into `target.dir` unless that version is already there.
 ///
 /// # Errors
@@ -341,23 +370,7 @@ pub fn fetch_ketcher(
         super::pins::KETCHER_VERSION,
         target.allow_unpinned,
     )?;
-    // A custom archive URL is not the reviewed release, so it is never checked
-    // against the release digest; only an unpinned run may use one.
-    let expected = match &target.url {
-        None if version == super::pins::KETCHER_VERSION => Some(super::pins::KETCHER_ZIP_SHA256),
-        None => None,
-        Some(url) if target.allow_unpinned => {
-            println!("! Ketcher archive {url} is not the pinned release; fetching it unverified");
-            None
-        }
-        Some(url) => {
-            return Err(format!(
-                "KETCHER_URL={url} is not the pinned release; unset it, or set \
-                 LOTUS_ALLOW_UNPINNED_ASSETS=1 for a local experiment"
-            )
-            .into());
-        }
-    };
+    let expected = expected_ketcher_digest(&version, target.url.as_deref(), target.allow_unpinned)?;
     if already_present(target, &version)? {
         println!(
             "✓ Ketcher v{version} already present in {}",

@@ -66,10 +66,13 @@ pub fn vendored_digest(state_key: &str, version: &str, file: &str) -> Option<&'s
 /// Whether the person running the fetch has opted in to unreviewed versions.
 #[must_use]
 pub fn allow_unpinned_from_env() -> bool {
-    matches!(
-        setting("LOTUS_ALLOW_UNPINNED_ASSETS", "").as_str(),
-        "1" | "true" | "yes"
-    )
+    allow_unpinned_from(&setting("LOTUS_ALLOW_UNPINNED_ASSETS", ""))
+}
+
+/// Whether a `LOTUS_ALLOW_UNPINNED_ASSETS` value opts in.
+#[must_use]
+pub fn allow_unpinned_from(value: &str) -> bool {
+    matches!(value, "1" | "true" | "yes")
 }
 
 /// Refuse a version that is not the pinned one, unless the caller opted in.
@@ -83,8 +86,8 @@ pub fn require_pinned(
     allow_unpinned: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if resolved == pinned || allow_unpinned {
-        if resolved != pinned {
-            println!("! {what} {resolved} is not the pinned {pinned}; fetching it unverified");
+        if let Some(warning) = unpinned_warning(what, resolved, pinned) {
+            println!("{warning}");
         }
         return Ok(());
     }
@@ -93,6 +96,13 @@ pub fn require_pinned(
          fetch_assets/pins.rs, or set LOTUS_ALLOW_UNPINNED_ASSETS=1 for a local experiment"
     )
     .into())
+}
+
+/// The warning for fetching `resolved` in place of the pinned version, if it is not it.
+#[must_use]
+pub fn unpinned_warning(what: &str, resolved: &str, pinned: &str) -> Option<String> {
+    (resolved != pinned)
+        .then(|| format!("! {what} {resolved} is not the pinned {pinned}; fetching it unverified"))
 }
 
 /// Lower-case hex SHA-256 of `bytes`.

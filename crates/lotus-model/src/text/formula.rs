@@ -255,12 +255,18 @@ impl Cursor<'_> {
 
     /// Reads digits that `digit` maps; `None` when there are none.
     fn digits(&mut self, digit: fn(char) -> Option<u32>) -> Option<u32> {
-        let mut value: Option<u32> = None;
-        while let Some(d) = self.peek().and_then(digit) {
-            value = Some(value.unwrap_or(0).checked_mul(10)?.checked_add(d)?);
-            self.bump();
+        let run: Vec<u32> = self
+            .chars
+            .get(self.pos..)?
+            .iter()
+            .map_while(|&ch| digit(ch))
+            .collect();
+        if run.is_empty() {
+            return None;
         }
-        value
+        self.pos = self.pos.saturating_add(run.len());
+        run.iter()
+            .try_fold(0u32, |acc, &d| acc.checked_mul(10)?.checked_add(d))
     }
 
     fn ascii_number(&mut self) -> Option<u32> {

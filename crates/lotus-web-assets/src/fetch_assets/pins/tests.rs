@@ -88,3 +88,26 @@ fn an_unpinned_version_is_refused_without_the_opt_in() {
     assert!(require_pinned("RDKit", "latest-thing", RDKIT_VERSION, true).is_ok());
     assert!(require_pinned("RDKit", RDKIT_VERSION, RDKIT_VERSION, false).is_ok());
 }
+
+#[test]
+fn only_a_plain_yes_opts_in_to_unpinned_assets() {
+    for value in ["1", "true", "yes"] {
+        assert!(allow_unpinned_from(value), "{value}");
+    }
+    for value in ["", "0", "no", "false", "YES "] {
+        assert!(!allow_unpinned_from(value), "{value:?}");
+    }
+}
+
+#[test]
+fn a_warning_is_given_only_for_a_version_other_than_the_pin() {
+    assert_eq!(
+        unpinned_warning("RDKit", RDKIT_VERSION, RDKIT_VERSION),
+        None
+    );
+    let warning = unpinned_warning("RDKit", "latest-thing", RDKIT_VERSION);
+    assert!(
+        warning.is_some_and(|w| w.contains("latest-thing") && w.contains(RDKIT_VERSION)),
+        "a different version is named against the pin"
+    );
+}
