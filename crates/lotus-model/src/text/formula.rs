@@ -117,7 +117,7 @@ impl PartialOrd for Formula {
 }
 
 const fn sign_char(charge: i32) -> char {
-    if charge < 0 { '-' } else { '+' }
+    if charge.is_negative() { '-' } else { '+' }
 }
 
 /// Carbon first, hydrogen second, the rest after; used for sorting across

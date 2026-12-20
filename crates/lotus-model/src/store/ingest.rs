@@ -164,9 +164,9 @@ impl ColumnarBuilder {
             .set_least(slot, trim_opt(row.smiles));
         if let Some(mass) = row.mass.filter(|m| m.is_finite())
             && let Some(cell) = self.set.compound_masses.get_mut(slot)
-            && (cell.is_nan() || mass < *cell)
         {
-            *cell = mass;
+            // `min` keeps the number when the cell is still NaN (empty).
+            *cell = cell.min(mass);
         }
         if let Some(formula) = trim_opt(row.formula) {
             if formula.is_ascii() {
@@ -195,9 +195,8 @@ impl ColumnarBuilder {
         }
         if let Some(year) = row.pub_year
             && let Some(cell) = self.set.reference_years.get_mut(slot)
-            && cell.is_none_or(|current| year < current)
         {
-            *cell = Some(year);
+            *cell = Some(cell.map_or(year, |current| current.min(year)));
         }
     }
 

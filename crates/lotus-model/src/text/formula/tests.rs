@@ -135,3 +135,20 @@ fn a_query_charge_must_match_but_a_neutral_query_ignores_charge() {
             .matches(&cation)
     );
 }
+
+#[test]
+fn hydrogen_follows_carbon_even_where_the_alphabet_disagrees() {
+    // F sorts before H alphabetically; Hill order puts H straight after C.
+    let fluoroform = parse_formula("F3CH").expect("fluoroform");
+    assert_eq!(fluoroform.atoms(), [("C", 1), ("H", 1), ("F", 3)]);
+    assert_eq!(fluoroform.hill(), "CHF3");
+
+    // Sorting compares the second element by the same rule: H before F.
+    let mut formulas: Vec<_> = ["CF4", "CHF3"]
+        .iter()
+        .map(|text| parse_formula(text).expect(text))
+        .collect();
+    formulas.sort();
+    let sorted: Vec<String> = formulas.iter().map(Formula::hill).collect();
+    assert_eq!(sorted, ["CHF3", "CF4"]);
+}

@@ -1210,11 +1210,13 @@ fn a_second_value_for_the_same_entity_is_dropped_whatever_the_row_order() {
     first.ref_title = Some(arc("Determination of phenolic acids"));
     first.inchikey = Some(arc("FIRSTKEY-AAAAAA-BBBBBBBB"));
     first.mass = Some(155.042);
+    first.pub_year = Some(2003);
 
     let mut second = entry("Q1", "Q9", "Q3");
     second.ref_title = Some(arc("Bestimmung von Phenolsäuren"));
     second.inchikey = Some(arc("SECONDKEY-CCCCCC-DDDDDDDD"));
     second.mass = Some(154.027);
+    second.pub_year = Some(1998);
 
     let forward = ColumnarResultSet::from_entries(&[first.clone(), second.clone()]);
     let backward = ColumnarResultSet::from_entries(&[second, first]);
@@ -1245,6 +1247,11 @@ fn a_second_value_for_the_same_entity_is_dropped_whatever_the_row_order() {
                 set.mass(row),
                 Some(154.027),
                 "{label} row {row}: the smallest mass"
+            );
+            assert_eq!(
+                set.pub_year(row),
+                Some(1998),
+                "{label} row {row}: the earliest year"
             );
         }
 

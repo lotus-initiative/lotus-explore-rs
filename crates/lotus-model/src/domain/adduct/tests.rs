@@ -74,3 +74,50 @@ fn nonsense_input_has_no_range() {
         );
     }
 }
+
+/// Within a millionth of a dalton: tight enough to see an electron (0.00055).
+fn exact(left: f64, right: f64) -> bool {
+    (left - right).abs() < 1e-6
+}
+
+#[test]
+fn the_ions_that_differ_by_an_electron_are_told_apart() {
+    // Textbook values for aspirin: M = 180.042_258_7, e = 0.000_548_58,
+    // 35Cl = 34.968_852_68, HCOO = 44.997_654_0, H+ = 1.007_276_47.
+    let expect = [
+        ("[M]+", 180.041_710_1),
+        ("[M+Cl]-", 215.011_660_0),
+        ("[M+HCOO]-", 225.040_461_3),
+        ("[2M-H]-", 359.077_241_0),
+    ];
+    for (name, mz) in expect {
+        let adduct = Adduct::named(name).expect(name);
+        assert!(
+            exact(adduct.mz(ASPIRIN), mz),
+            "{name}: {}",
+            adduct.mz(ASPIRIN)
+        );
+    }
+}
+
+#[test]
+fn the_charge_sign_is_the_one_the_notation_ends_with() {
+    for adduct in ADDUCTS {
+        assert_eq!(
+            adduct.charge < 0,
+            adduct.name.ends_with('-'),
+            "{}",
+            adduct.name
+        );
+    }
+}
+
+#[test]
+fn a_range_needs_a_positive_m_over_z_and_a_positive_mass() {
+    // An anion of m/z 0 would come from a molecule of one proton's mass.
+    let anion = Adduct::named("[M-H]-").expect("known");
+    assert_eq!(anion.neutral_mass_range(0.0, 0.0), None);
+    // An ion carrying nothing but its adduct: the molecule weighs exactly 0.
+    let proton = Adduct::named("[M+H]+").expect("known");
+    assert_eq!(proton.neutral_mass_range(proton.mz(0.0), 0.0), None);
+}
