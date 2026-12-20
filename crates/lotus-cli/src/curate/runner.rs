@@ -21,7 +21,17 @@ pub(super) async fn curate_row<H: lotus_search::Http>(
     converted: &lotus_curation::ConvertedStructure,
 ) -> lotus_curation::CurationResultRow {
     match lotus_curation::look_up(http, finding, converted).await {
-        Ok(lookup) => lotus_curation::to_result_row(finding, converted, &lookup),
+        Ok(lookup) if lotus_curation::is_revised_row(finding) => {
+            lotus_curation::to_result_row(finding, converted, &lookup)
+        }
+        Ok(mut lookup) => {
+            // The lookups read a query index that trails Wikidata, so anything
+            // they did not find is asked of live Wikidata before it is created.
+            let live = lotus_curation::check_live(http, finding, converted, &mut lookup).await;
+            let mut result = lotus_curation::to_result_row(finding, converted, &lookup);
+            live.apply(&mut result);
+            result
+        }
         Err(err) => {
             let mut result = lotus_curation::to_result_row(
                 finding,
@@ -232,20 +242,21 @@ pub(super) async fn curate_findings_online(
 
 /// Collect deduplicated statements across `rows`, emitting all dependency blocks
 /// before all main statements so prerequisites are created first.
+///
+/// Each block is cleaned to plain `QuickStatements` V1 commands, so the output
+/// pastes as-is: the `## name` headings the rows carry are not V1 syntax.
 pub(super) fn collect_report_statements(rows: &[lotus_curation::CurationResultRow]) -> Vec<String> {
     let mut statements = Vec::new();
     let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
-    for row in rows {
-        for block in &row.dependency_blocks {
-            if seen.insert(block.as_str()) {
-                statements.push(block.clone());
-            }
-        }
-    }
-    for row in rows {
-        for block in &row.quickstatements {
-            if seen.insert(block.as_str()) {
-                statements.push(block.clone());
+    let blocks = rows
+        .iter()
+        .flat_map(|row| &row.dependency_blocks)
+        .chain(rows.iter().flat_map(|row| &row.quickstatements));
+    for block in blocks {
+        if seen.insert(block.as_str()) {
+            let commands = lotus_curation::quickstatements_v1(block);
+            if !commands.is_empty() {
+                statements.push(commands);
             }
         }
     }

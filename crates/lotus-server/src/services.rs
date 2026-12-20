@@ -3,7 +3,7 @@
 //! Upstream SPARQL execution and capped/counted response assembly.
 
 use lotus_model::DatasetStats;
-use lotus_search::{Endpoint, ResponseFormat, Service, execute};
+use lotus_search::{ResponseFormat, execute_with_fallback};
 
 use crate::{
     dto::{SearchResponse, SearchStats},
@@ -23,14 +23,12 @@ async fn execute_qlever_csv_bytes_with_permit(
         &state.metrics,
     )
     .await?;
-    let answer = execute(
-        &state.http,
-        Endpoint::new(Service::Qlever),
-        sparql,
-        ResponseFormat::Csv,
-    )
-    .await
-    .map_err(|e| ApiError::from_fetch("upstream query failed", e))?;
+    // The same fallback the CLI and the browser take: a QLever that is down,
+    // behind a restarting proxy, or refusing this client's spent budget is
+    // answered by WDQS instead of failing the request.
+    let answer = execute_with_fallback(&state.http, sparql, ResponseFormat::Csv)
+        .await
+        .map_err(|e| ApiError::from_fetch("upstream query failed", e))?;
     Ok(answer.body)
 }
 

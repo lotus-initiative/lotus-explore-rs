@@ -120,6 +120,7 @@ pub(super) fn SelectedNodeView(
                     img {
                         src: "{url}",
                         alt: "{node.label}",
+                        referrerpolicy: "no-referrer",
                         class: "mx-auto max-h-40 w-auto rounded-lg bg-white p-1.5",
                     }
                     if let Some(ref sm) = smiles {

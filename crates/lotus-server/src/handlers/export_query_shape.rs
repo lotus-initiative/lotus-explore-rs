@@ -14,8 +14,8 @@ fn the_export_never_asks_the_endpoint_for_a_construct() {
          that wrapping implies"
     );
     assert!(
-        HANDLERS.contains("ExportFormat::Csv.qlever_action()")
-            && HANDLERS.contains("ResponseFormat::Csv.accept()"),
+        HANDLERS.contains("lotus_search::open_response(")
+            && HANDLERS.contains("lotus_search::ResponseFormat::Csv,"),
         "the export must fetch the SELECT as CSV; asking for any other format upstream \
          reintroduces endpoint-side materialisation"
     );

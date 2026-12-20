@@ -7,7 +7,9 @@ use std::time::Duration;
 
 use bytes::Bytes;
 
-use crate::{BodyChunks, ChunkFuture, ChunkedBody, FetchError, HttpResponse, ResponseBody};
+use crate::{
+    BodyChunks, ChunkFuture, ChunkedBody, FetchError, HttpResponse, ResponseBody, TruncationReason,
+};
 
 /// Canned [`HttpResponse`] returned by [`Scripted`](super::Scripted).
 #[derive(Debug)]
@@ -30,6 +32,12 @@ impl ScriptedResponse {
         self.retry_after = wait;
         self
     }
+
+    /// Ends the body with a dropped connection instead of a clean end.
+    pub(super) const fn cut_short(mut self, cut: bool) -> Self {
+        self.stream.cut_short = cut;
+        self
+    }
 }
 
 impl HttpResponse for ScriptedResponse {
@@ -50,7 +58,7 @@ impl HttpResponse for ScriptedResponse {
     }
 
     async fn chunk(&mut self) -> Result<Option<ResponseBody>, FetchError> {
-        Ok(self.stream.next_slice())
+        self.stream.next_or_cut()
     }
 
     fn into_chunks(self) -> Result<ChunkedBody, FetchError> {
@@ -63,6 +71,7 @@ struct ChunkCursor {
     payload: Bytes,
     step: usize,
     offset: usize,
+    cut_short: bool,
 }
 
 impl ChunkCursor {
@@ -73,6 +82,7 @@ impl ChunkCursor {
             payload,
             step,
             offset: 0,
+            cut_short: false,
         }
     }
 
@@ -88,10 +98,20 @@ impl ChunkCursor {
         self.offset = end;
         Some(slice)
     }
+
+    fn next_or_cut(&mut self) -> Result<Option<Bytes>, FetchError> {
+        match self.next_slice() {
+            None if self.cut_short => Err(FetchError::Truncated {
+                bytes_read: u64::try_from(self.payload.len()).unwrap_or(u64::MAX),
+                reason: TruncationReason::ClosedEarly,
+            }),
+            next => Ok(next),
+        }
+    }
 }
 
 impl BodyChunks for ChunkCursor {
     fn next_chunk(&mut self) -> ChunkFuture<'_> {
-        Box::pin(async move { Ok(self.next_slice()) })
+        Box::pin(async move { self.next_or_cut() })
     }
 }

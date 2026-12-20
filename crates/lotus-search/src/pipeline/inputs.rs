@@ -6,12 +6,12 @@ use std::collections::HashSet;
 
 use lotus_model::{
     SearchCriteria, SmilesSearchType, could_be_a_compound_name, is_qid, looks_like_inchikey,
-    normalize_structure,
+    looks_like_inchikey_skeleton, normalize_structure,
 };
 use lotus_query::{
     CompoundMatch, compound_alias_query, compound_by_qid_query, compound_inchikey_query,
-    compound_label_query, parse_compound_lookup_csv, parse_reference_lookup_csv,
-    reference_by_doi_query, structure_compound_lookup_query,
+    compound_inchikey_skeleton_query, compound_label_query, parse_compound_lookup_csv,
+    parse_reference_lookup_csv, reference_by_doi_query, structure_compound_lookup_query,
 };
 
 use crate::transport::{FetchError, Http, ResponseFormat, execute_with_fallback};
@@ -19,7 +19,10 @@ use crate::transport::{FetchError, Http, ResponseFormat, execute_with_fallback};
 use super::model::{ResolvedInputs, StructureResolution};
 
 fn is_identifier_or_compound_name(trimmed: &str) -> bool {
-    is_qid(trimmed) || looks_like_inchikey(trimmed) || could_be_a_compound_name(trimmed)
+    is_qid(trimmed)
+        || looks_like_inchikey(trimmed)
+        || looks_like_inchikey_skeleton(trimmed)
+        || could_be_a_compound_name(trimmed)
 }
 
 /// Reports whether [`resolve_inputs`] must issue at least one upstream query for `criteria`.
@@ -86,6 +89,10 @@ pub async fn resolve_structure<H: Http>(
         let rows = query_compound_matches(http, &compound_inchikey_query(trimmed)).await?;
         canonical = first_canonical_smiles(&rows);
         extend_distinct_qids(&mut compounds, rows);
+    } else if looks_like_inchikey_skeleton(trimmed) {
+        let rows = query_compound_matches(http, &compound_inchikey_skeleton_query(trimmed)).await?;
+        canonical = first_canonical_smiles(&rows);
+        extend_distinct_qids(&mut compounds, rows);
     } else if could_be_a_compound_name(trimmed) {
         let by_label = query_compound_matches(http, &compound_label_query(trimmed)).await?;
         canonical = first_canonical_smiles(&by_label);
@@ -125,7 +132,9 @@ pub async fn resolve_inputs<H: Http>(
     if !trimmed.is_empty() && (is_exact || is_identifier_or_compound_name(trimmed)) {
         let found = resolve_structure(http, &normalized).await?;
         if found.compounds.is_empty()
-            && (looks_like_inchikey(trimmed) || could_be_a_compound_name(trimmed))
+            && (looks_like_inchikey(trimmed)
+                || looks_like_inchikey_skeleton(trimmed)
+                || could_be_a_compound_name(trimmed))
         {
             return Err(FetchError::Parse(format!(
                 "no compound in Wikidata for '{}'",

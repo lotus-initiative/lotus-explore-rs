@@ -203,16 +203,16 @@ pub(super) const fn msg_delay_advice() -> &'static str {
     "Suggerimento: Wikidata e gli endpoint di query possono richiedere 30-120 secondi per rendere visibili i nuovi elementi."
 }
 
-pub(super) const fn curation_qs_dev_label() -> &'static str {
-    "Apri QS-Dev"
+pub(super) const fn curation_qs_label() -> &'static str {
+    "Apri QuickStatements"
 }
 
-pub(super) const fn curation_qs_dev_prereq_hint() -> &'static str {
-    "Apri QS-Dev, incolla il blocco dei prerequisiti, eseguilo, crea o unisci i nuovi elementi in Wikidata, attendi un momento e poi torna qui per il secondo passaggio."
+pub(super) const fn curation_qs_prereq_hint() -> &'static str {
+    "Apri QuickStatements, incolla il blocco dei prerequisiti, eseguilo, crea o unisci i nuovi elementi in Wikidata, attendi un momento e poi torna qui per il secondo passaggio."
 }
 
-pub(super) const fn curation_qs_dev_main_hint() -> &'static str {
-    "Apri QS-Dev, incolla il blocco principale, controlla i comandi e poi eseguili."
+pub(super) const fn curation_qs_main_hint() -> &'static str {
+    "Apri QuickStatements, incolla il blocco principale, controlla i comandi e poi eseguili."
 }
 
 pub(super) const fn curation_note_existing_complete() -> &'static str {

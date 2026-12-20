@@ -41,6 +41,7 @@ fn sample_response(query: &str) -> SearchResponse {
             n_references: 3,
             n_entries: 7,
             n_entries_unique: 5,
+            n_skeletons: 0,
         }),
     }
 }

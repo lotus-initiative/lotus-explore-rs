@@ -160,7 +160,7 @@ fn quickstatements_card_hides_when_empty_and_renders_batches_with_second_pass() 
     empty_dom.rebuild_in_place();
     let empty_html = dioxus_ssr::render(&empty_dom);
     assert!(
-        !empty_html.contains("<textarea") && !empty_html.contains("qs-dev.toolforge.org"),
+        !empty_html.contains("<textarea") && !empty_html.contains("quickstatements.toolforge.org"),
         "empty QuickStatements bundle should render nothing:\n{empty_html}"
     );
 
@@ -185,10 +185,10 @@ fn quickstatements_card_hides_when_empty_and_renders_batches_with_second_pass() 
     pop_dom.rebuild_in_place();
     let html = dioxus_ssr::render(&pop_dom);
     assert!(
-        html.contains("https://qs-dev.toolforge.org/batch/new/?v1=")
+        html.contains("https://quickstatements.toolforge.org/#/v1=")
             && html.contains("LAST|Len|&#34;Taxon A&#34;")
             && html.contains(&button_second_pass(Locale::En).replace('\'', "&#39;")),
-        "expected QuickStatements prerequisites batch, QS-Dev link, and second-pass button:\n{html}"
+        "expected QuickStatements prerequisites batch, QuickStatements link, and second-pass button:\n{html}"
     );
 
     #[component]
@@ -212,9 +212,9 @@ fn quickstatements_card_hides_when_empty_and_renders_batches_with_second_pass() 
     main_dom.rebuild_in_place();
     let main_html = dioxus_ssr::render(&main_dom);
     assert!(
-        main_html.contains("https://qs-dev.toolforge.org/batch/new/?v1=")
+        main_html.contains("https://quickstatements.toolforge.org/#/v1=")
             && main_html.contains("LAST|P233|&#34;CCO&#34;"),
-        "expected QuickStatements main batch and QS-Dev link:\n{main_html}"
+        "expected QuickStatements main batch and QuickStatements link:\n{main_html}"
     );
 }
 

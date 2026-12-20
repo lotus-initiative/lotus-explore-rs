@@ -132,6 +132,9 @@ pub enum Format {
     /// are accepted as aliases, which is what anyone typing them expects.
     #[value(alias = "ttl", alias = "turtle")]
     Rdf,
+    /// One CSV row per compound, with the m/z of each ion, for annotating
+    /// mass spectra against what the searched taxa are reported to contain.
+    Candidates,
     /// The SPARQL that produced the rows.
     Query,
 }
@@ -155,6 +158,7 @@ pub fn write_rows<W: Write>(
         Format::Jsonl => write_jsonl(&mut out, &result.rows)?,
         Format::Jsonld => write_jsonld(&mut out, result)?,
         Format::Rdf => write_rdf(&mut out, result)?,
+        Format::Candidates => write_candidates(&mut out, &result.rows)?,
         Format::Query => writeln!(out, "{}", result.query)?,
     }
     out.flush()?;
@@ -164,6 +168,84 @@ pub fn write_rows<W: Write>(
 #[cfg(test)]
 fn cell<'a>(entry: &'a CompoundEntry, column: &str) -> Cow<'a, str> {
     Column::parse(column).map_or(Cow::Borrowed(""), |col| col.value(entry))
+}
+
+/// One row per compound: its identity, how many taxa and references report it
+/// in this result, its monoisotopic mass (`P2067`) and the m/z of every ion
+/// in [`lotus_model::ADDUCTS`]. A compound without a mass keeps empty m/z
+/// cells rather than being dropped, so the list is still the whole result.
+fn write_candidates<W: Write>(out: &mut W, rows: &[CompoundEntry]) -> anyhow::Result<()> {
+    use std::collections::{BTreeMap, BTreeSet};
+
+    struct Candidate<'a> {
+        first: &'a CompoundEntry,
+        taxa: BTreeSet<&'a str>,
+        references: BTreeSet<&'a str>,
+    }
+    let mut by_compound: BTreeMap<&str, Candidate<'_>> = BTreeMap::new();
+    for row in rows {
+        let candidate = by_compound
+            .entry(&*row.compound_qid)
+            .or_insert_with(|| Candidate {
+                first: row,
+                taxa: BTreeSet::new(),
+                references: BTreeSet::new(),
+            });
+        if !row.taxon_qid.is_empty() {
+            candidate.taxa.insert(&row.taxon_qid);
+        }
+        if !row.reference_qid.is_empty() {
+            candidate.references.insert(&row.reference_qid);
+        }
+    }
+
+    let mut buf = String::new();
+    let header = [
+        "compound_qid",
+        "compound_name",
+        "inchikey",
+        "smiles",
+        "formula",
+        "monoisotopic_mass",
+        "taxa",
+        "references",
+    ]
+    .into_iter()
+    .map(Cow::Borrowed)
+    .chain(
+        lotus_model::ADDUCTS
+            .iter()
+            .map(|adduct| Cow::Owned(format!("mz {}", adduct.name))),
+    );
+    join_into(&mut buf, header, b',');
+    out.write_all(buf.as_bytes())?;
+    for candidate in by_compound.values() {
+        let row = candidate.first;
+        buf.clear();
+        let mass = row.mass;
+        let cells = [
+            Column::CompoundQid,
+            Column::CompoundName,
+            Column::Inchikey,
+            Column::Smiles,
+            Column::Formula,
+            Column::Mass,
+        ]
+        .map(|c| c.value(row))
+        .into_iter()
+        .chain([
+            Cow::Owned(candidate.taxa.len().to_string()),
+            Cow::Owned(candidate.references.len().to_string()),
+        ])
+        .chain(lotus_model::ADDUCTS.iter().map(|adduct| {
+            mass.map_or(Cow::Borrowed(""), |m| {
+                Cow::Owned(format!("{:.5}", adduct.mz(m)))
+            })
+        }));
+        join_into(&mut buf, cells, b',');
+        out.write_all(buf.as_bytes())?;
+    }
+    Ok(())
 }
 
 fn write_delimited<W: Write>(out: &mut W, rows: &[CompoundEntry], sep: u8) -> anyhow::Result<()> {

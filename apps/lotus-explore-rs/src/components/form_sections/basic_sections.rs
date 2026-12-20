@@ -276,6 +276,93 @@ pub fn MassRangeInput() -> Element {
                     }
                 }
             }
+            MzToMassRange {}
+        }
+    }
+}
+
+const FIELD_CLASS: &str = "resize-field w-full min-h-[44px] rounded-xl border border-border bg-surface px-2.5 py-1.5 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
+
+/// Fills the mass range from a measured m/z: the neutral monoisotopic mass of
+/// the molecule the ion came from, within a ppm tolerance. Nothing of its own
+/// is kept in the search or the URL; the range it sets is.
+#[component]
+fn MzToMassRange() -> Element {
+    let locale = crate::hooks::use_locale::use_locale();
+    let ctx = use_form_criteria_context();
+    let mut mz = use_signal(|| None::<f64>);
+    let mut ion = use_signal(|| lotus_model::ADDUCTS[0]);
+    let mut ppm = use_signal(|| 5.0_f64);
+    let range = use_memo(move || {
+        mz.read()
+            .and_then(|value| ion.read().neutral_mass_range(value, *ppm.read()))
+    });
+
+    rsx! {
+        details { class: "mt-1 text-ui text-muted",
+            summary { class: "cursor-pointer py-1", "{t(locale, TextKey::MassFromMz)}" }
+            div { class: "mt-1 grid grid-cols-3 items-end gap-2",
+                div { class: "flex min-w-0 flex-col gap-0.5",
+                    label { class: "text-micro font-semibold uppercase tracking-wide text-subtle", r#for: "mass-mz", "{t(locale, TextKey::MassMzValue)}" }
+                    input {
+                        id: "mass-mz",
+                        name: "mz",
+                        r#type: "number",
+                        autocomplete: "off",
+                        min: "0",
+                        step: "any",
+                        class: FIELD_CLASS,
+                        oninput: move |e| mz.set(parse_f64_input(&e.value())),
+                    }
+                }
+                div { class: "flex min-w-0 flex-col gap-0.5",
+                    label { class: "text-micro font-semibold uppercase tracking-wide text-subtle", r#for: "mass-ion", "{t(locale, TextKey::MassMzIon)}" }
+                    select {
+                        id: "mass-ion",
+                        name: "adduct",
+                        autocomplete: "off",
+                        class: FIELD_CLASS,
+                        onchange: move |e| {
+                            if let Some(adduct) = lotus_model::Adduct::named(&e.value()) {
+                                ion.set(adduct);
+                            }
+                        },
+                        for adduct in lotus_model::ADDUCTS {
+                            option { key: "{adduct.name}", value: "{adduct.name}", "{adduct.name}" }
+                        }
+                    }
+                }
+                div { class: "flex min-w-0 flex-col gap-0.5",
+                    label { class: "text-micro font-semibold uppercase tracking-wide text-subtle", r#for: "mass-ppm", "{t(locale, TextKey::MassMzPpm)}" }
+                    input {
+                        id: "mass-ppm",
+                        name: "ppm",
+                        r#type: "number",
+                        autocomplete: "off",
+                        min: "0",
+                        step: "any",
+                        value: "{ppm}",
+                        class: FIELD_CLASS,
+                        oninput: move |e| {
+                            if let Some(value) = parse_f64_input(&e.value()) {
+                                ppm.set(value);
+                            }
+                        },
+                    }
+                }
+            }
+            button {
+                r#type: "button",
+                class: "mt-2 min-h-[44px] rounded-xl border border-border px-3 text-ui text-text disabled:opacity-50",
+                disabled: range.read().is_none(),
+                onclick: move |_| {
+                    if let Some((low, high)) = *range.read() {
+                        ctx.update(FormAction::MassMin(low));
+                        ctx.update(FormAction::MassMax(high));
+                    }
+                },
+                "{t(locale, TextKey::MassMzApply)}"
+            }
         }
     }
 }

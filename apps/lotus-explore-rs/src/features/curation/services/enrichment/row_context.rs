@@ -62,6 +62,13 @@ impl Row<'_> {
             .map_or(&[][..], |deps| deps.pending_messages.as_slice())
     }
 
+    /// Live-Wikidata warnings gathered while resolving this row's dependencies.
+    pub fn dependency_notes(&self) -> &[String] {
+        self.dependencies
+            .as_ref()
+            .map_or(&[][..], |deps| deps.notes.as_slice())
+    }
+
     /// Status and note for a new compound row whose dependencies may still be pending.
     pub fn pending_outcome(&self) -> (CurationStatus, String) {
         let pending = self
@@ -89,6 +96,10 @@ impl Row<'_> {
         if let Some(warn) = self.missing_doi_warning() {
             note.push('\n');
             note.push_str(warn);
+        }
+        for dep_note in self.dependency_notes() {
+            note.push('\n');
+            note.push_str(dep_note);
         }
         (status, note)
     }

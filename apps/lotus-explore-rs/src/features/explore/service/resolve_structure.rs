@@ -20,6 +20,7 @@
 //! | --- | --- | --- |
 //! | a QID, `Q23118` | [`compound_by_qid_query`] | 1 — a `VALUES`, nothing to match |
 //! | an `InChIKey` | [`compound_inchikey_query`] (`P235`) | 1 |
+//! | its first block, `BSYNRYMUTXBXSQ` | [`compound_inchikey_skeleton_query`] — every stereoisomer | 1 |
 //! | a name | [`compound_label_query`], then [`compound_alias_query`] | 1 or 2 |
 //! | a SMILES or molfile | [`structure_compound_lookup_query`] | 1 — the service, at a cutoff of 1 |
 //!
@@ -49,6 +50,7 @@
 //!
 //! [`compound_by_qid_query`]: lotus_query::compound_by_qid_query
 //! [`compound_inchikey_query`]: lotus_query::compound_inchikey_query
+//! [`compound_inchikey_skeleton_query`]: lotus_query::compound_inchikey_skeleton_query
 //! [`compound_label_query`]: lotus_query::compound_label_query
 //! [`compound_alias_query`]: lotus_query::compound_alias_query
 //! [`structure_compound_lookup_query`]: lotus_query::structure_compound_lookup_query
@@ -61,7 +63,9 @@ use lotus_explore_core::explore::error::{
 use lotus_explore_core::explore::search_metrics::SearchMetrics;
 use lotus_explore_core::explore::service::build_query::ResolvedStructure;
 use lotus_explore_core::ports::LotusRepository;
-use lotus_model::{looks_like_a_compound_qid, looks_like_inchikey, names_a_compound};
+use lotus_model::{
+    looks_like_a_compound_qid, looks_like_inchikey, looks_like_inchikey_skeleton, names_a_compound,
+};
 
 /// What the structure field resolved to, plus whatever is worth telling the
 /// reader about how it got there.
@@ -273,6 +277,8 @@ async fn lookup<R: LotusRepository>(
         vec![lotus_query::compound_by_qid_query(input)]
     } else if looks_like_inchikey(input) {
         vec![lotus_query::compound_inchikey_query(input)]
+    } else if looks_like_inchikey_skeleton(input) {
+        vec![lotus_query::compound_inchikey_skeleton_query(input)]
     } else {
         vec![
             lotus_query::compound_label_query(input),

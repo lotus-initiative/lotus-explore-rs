@@ -18,8 +18,44 @@ pub(super) const TURTLE_PREAMBLE: &str = concat!(
     "@prefix p: <http://www.wikidata.org/prop/> .\n",
     "@prefix ps: <http://www.wikidata.org/prop/statement/> .\n",
     "@prefix pr: <http://www.wikidata.org/prop/reference/> .\n",
-    "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n\n",
+    "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n",
+    "@prefix lotus: <https://lotus-initiative.github.io/lotus-explore-rs/ns#> .\n\n",
 );
+
+/// Whether a SMILES uses a feature only an isomeric SMILES (`P2017`) may
+/// carry: stereo marks (`@`, `/`, `\\`) or an isotope label (`[13C]`, `[2H]`).
+/// A canonical SMILES (`P233`) has neither.
+fn is_isomeric_smiles(smiles: &str) -> bool {
+    smiles.contains(['@', '/', '\\'])
+        || smiles
+            .split('[')
+            .skip(1)
+            .any(|atom| atom.starts_with(|ch: char| ch.is_ascii_digit()))
+}
+
+/// A formula in the form Wikidata stores in `P274`: counts as subscripts.
+///
+/// The store folds subscripts to ASCII so a filter can match typed input;
+/// writing the folded text back as `P274` would state a value Wikidata does
+/// not hold. A digit after an element or a closing group is a count; a digit
+/// that starts a part (`·5H2O`) is a multiplier and stays as it is.
+fn wikidata_formula(formula: &str) -> String {
+    let mut out = String::with_capacity(formula.len() * 2);
+    // True right after an element symbol, a closing group, or a count digit.
+    let mut counting = false;
+    for ch in formula.chars() {
+        match ch.to_digit(10) {
+            Some(digit) if counting => {
+                out.push(char::from_u32(u32::from('₀') + digit).unwrap_or(ch));
+            }
+            _ => {
+                counting = ch.is_ascii_alphabetic() || matches!(ch, ')' | ']');
+                out.push(ch);
+            }
+        }
+    }
+    out
+}
 
 fn wd_curie(qid: u32, buf: &mut [u8; 19]) -> &str {
     let Some((prefix, rest)) = buf.split_at_mut_checked(3) else {
@@ -98,7 +134,7 @@ pub(super) fn write_turtle_row(
 
     write_literal_triple(out, subj, "wdt:P235", set.inchikey(row));
     if let Some(smiles) = set.smiles(row) {
-        let pred = if smiles.contains(['@', '/', '\\']) {
+        let pred = if is_isomeric_smiles(smiles) {
             "wdt:P2017"
         } else {
             "wdt:P233"
@@ -110,7 +146,8 @@ pub(super) fn write_turtle_row(
         write_finite_mass(out, mass);
         out.push_str("\"^^xsd:decimal .\n");
     }
-    write_literal_triple(out, subj, "wdt:P274", set.formula(row));
+    let formula = set.formula(row).map(wikidata_formula);
+    write_literal_triple(out, subj, "wdt:P274", formula.as_deref());
     write_literal_triple(out, subj, "rdfs:label", set.compound_label(row));
 
     ref_node_iri.clear();
@@ -167,16 +204,26 @@ pub(super) fn write_turtle_row(
     if let Some(pub_uri) = pub_curie {
         write_literal_triple(out, pub_uri, "wdt:P1476", set.reference_title(row));
         write_literal_triple(out, pub_uri, "wdt:P356", set.reference_doi(row));
+        // Wikidata's `P577` is a full `xsd:dateTime`; the year is all the
+        // search keeps, so it is stated as a year, under this project's own
+        // predicate, rather than as a `P577` value Wikidata does not hold.
         if let Some(year) = set.pub_year(row) {
             if year < 0 {
                 let _ = writeln!(
                     out,
-                    "{pub_uri} wdt:P577 \"-{:04}\"^^xsd:gYear .",
+                    "{pub_uri} lotus:publicationYear \"-{:04}\"^^xsd:gYear .",
                     year.unsigned_abs()
                 );
             } else {
-                let _ = writeln!(out, "{pub_uri} wdt:P577 \"{year:04}\"^^xsd:gYear .");
+                let _ = writeln!(
+                    out,
+                    "{pub_uri} lotus:publicationYear \"{year:04}\"^^xsd:gYear ."
+                );
             }
         }
     }
 }
+
+#[cfg(test)]
+#[path = "triples/tests.rs"]
+mod tests;

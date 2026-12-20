@@ -12,7 +12,10 @@
 #   deleted `lotus_query::parse::columns::Columns::ref_date`.
 # - `"turtle"`: CLI `--format` alias and `text/turtle` MIME subtype, unrelated
 #   to deleted `lotus_query::export_rows::turtle`.
-allow = ["contentUrl", "QLever", "ref_date", "turtle"]
+# - `"Http"`: the transport trait gained a defaulted `pause` method (2026-12);
+#   every mention describes the trait's role as the transport seam, which did
+#   not change, and an existing implementation needs no edit.
+allow = ["contentUrl", "Http", "QLever", "ref_date", "turtle"]
 scan-commented-code = true
 
 [changed]

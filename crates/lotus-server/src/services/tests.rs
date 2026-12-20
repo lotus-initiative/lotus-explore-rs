@@ -25,6 +25,7 @@ fn sample_stats() -> DatasetStats {
         n_references: 1,
         n_entries: 1,
         n_entries_unique: 1,
+        n_skeletons: 0,
     }
 }
 
@@ -36,6 +37,7 @@ fn resolve_count_stats_falls_back_only_when_uncapped() {
         n_references: 8,
         n_entries: 12,
         n_entries_unique: 11,
+        n_skeletons: 0,
     };
     let ok = resolve_count_stats(true, sample_stats(), Ok(exact)).expect("Ok stats pass through");
     assert_eq!(ok.n_entries, 12, "Ok stats must override fallback");
@@ -248,4 +250,17 @@ async fn include_counts_respects_single_upstream_permit_without_deadlock() {
         1,
         "upstream concurrency=1 must serialize display and count queries cleanly"
     );
+}
+
+#[test]
+fn a_rate_limit_refusal_tells_the_caller_when_to_come_back() {
+    let err = ApiError::from_fetch(
+        "search failed",
+        FetchError::Http {
+            status: 429,
+            message: "rate limited (retry in 7s)".into(),
+        },
+    );
+    assert_eq!(err.status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(err.retry_after, Some(7));
 }

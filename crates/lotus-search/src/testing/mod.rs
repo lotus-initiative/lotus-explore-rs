@@ -35,6 +35,8 @@ pub struct Scripted {
     chunk_size: usize,
     cooldowns: Option<&'static crate::Cooldowns>,
     retry_after: Option<Duration>,
+    pauses: Option<Arc<Mutex<Vec<Duration>>>>,
+    cut_short: bool,
 }
 
 impl Scripted {
@@ -63,6 +65,8 @@ impl Scripted {
             chunk_size: size,
             cooldowns: None,
             retry_after: None,
+            pauses: None,
+            cut_short: false,
         }
     }
 
@@ -81,6 +85,30 @@ impl Scripted {
     pub const fn with_retry_after(mut self, wait: Duration) -> Self {
         self.retry_after = Some(wait);
         self
+    }
+
+    /// Gives the transport a clock: [`Http::pause`] records each wait and
+    /// answers `true`, without sleeping. Without it a pause answers `false`.
+    #[must_use]
+    pub fn with_pause(mut self) -> Self {
+        self.pauses = Some(Arc::new(Mutex::new(Vec::new())));
+        self
+    }
+
+    /// Ends every body with a dropped connection, as a cut-off transfer does.
+    #[must_use]
+    pub const fn with_bodies_cut_short(mut self) -> Self {
+        self.cut_short = true;
+        self
+    }
+
+    /// Every wait asked of [`Http::pause`], in order; empty without
+    /// [`Self::with_pause`].
+    #[must_use]
+    pub fn pauses(&self) -> Vec<Duration> {
+        self.pauses
+            .as_ref()
+            .map_or_default(|pauses| lock_mutex(pauses).clone())
     }
 
     /// Replaces remaining scripted replies from `index` onward with repeated copies of
@@ -158,7 +186,8 @@ impl Scripted {
         }
         Ok(
             ScriptedResponse::new(reply.status, &reply.body, self.chunk_size)
-                .with_retry_after(self.retry_after),
+                .with_retry_after(self.retry_after)
+                .cut_short(self.cut_short),
         )
     }
 }
@@ -168,6 +197,13 @@ impl Http for Scripted {
 
     fn cooldowns(&self) -> Option<&'static crate::Cooldowns> {
         self.cooldowns
+    }
+
+    async fn pause(&self, duration: Duration) -> bool {
+        self.pauses.as_ref().is_some_and(|pauses| {
+            lock_mutex(pauses).push(duration);
+            true
+        })
     }
 
     async fn post(

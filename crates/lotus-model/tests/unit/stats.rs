@@ -17,7 +17,7 @@ fn a_default_search_asks_for_that_one_compound() {
 
     let criteria = SearchCriteria::up_to_year(2026);
     assert_eq!(criteria.structure_search, SmilesSearchType::Exact);
-    assert_eq!(criteria.structure_threshold, 1.0);
+    assert_eq!(criteria.structure_threshold, 0.85);
 }
 
 #[test]

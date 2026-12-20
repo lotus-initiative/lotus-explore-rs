@@ -16,22 +16,22 @@ pub mod utc;
 pub mod testing;
 
 pub use domain::{
-    CompoundEntry, DEFAULT_STRUCTURE_THRESHOLD, DatasetStats, ElementState, IDSM_SACHEM_ENDPOINT,
-    QLEVER_WIKIDATA, Rows, SearchCriteria, SmilesSearchType, SparqlEndpoint, TaxonMatch,
-    TaxonNameSource, TaxonNomenclature, ValidationError, WDQS_SCHOLARLY, WDQS_WIKIDATA,
-    is_valid_structure_threshold, validate_criteria,
+    ADDUCTS, Adduct, CompoundEntry, DEFAULT_STRUCTURE_THRESHOLD, DatasetStats, ElementState,
+    IDSM_SACHEM_ENDPOINT, QLEVER_WIKIDATA, Rows, SearchCriteria, SmilesSearchType, SparqlEndpoint,
+    TaxonMatch, TaxonNameSource, TaxonNomenclature, ValidationError, WDQS_SCHOLARLY, WDQS_WIKIDATA,
+    inchikey_skeleton, is_valid_structure_threshold, validate_criteria,
 };
 pub use store::{
     Bitmask, ColumnarBuilder, ColumnarResultSet, FilterPlan, FilterSpec, NO_VALUE, QidDictionary,
     Range, RawRow, SparseStrings, StatementId, contains_folded, folded, qid_text, write_qid,
 };
 pub use text::{
-    REFERENCE_INPUT_EXAMPLES, STRUCTURE_INPUT_EXAMPLES, StructureKind, classify_structure,
-    could_be_a_compound_name, encode_hex_lower, escape_double_quoted, is_qid,
-    looks_like_a_compound_qid, looks_like_doi, looks_like_inchikey, looks_like_reference_qid,
-    names_a_compound, non_empty, normalize_doi, normalize_formula_subscripts, normalize_qid,
-    normalize_structure, percent_decode, percent_encode, push_hex_lower, standardize_taxon_name,
-    strip_doi_prefix,
+    Formula, FormulaQuery, REFERENCE_INPUT_EXAMPLES, STRUCTURE_INPUT_EXAMPLES, StructureKind,
+    classify_structure, could_be_a_compound_name, encode_hex_lower, escape_double_quoted, is_qid,
+    looks_like_a_compound_qid, looks_like_doi, looks_like_inchikey, looks_like_inchikey_skeleton,
+    looks_like_reference_qid, names_a_compound, non_empty, normalize_doi,
+    normalize_formula_subscripts, normalize_qid, normalize_structure, parse_formula,
+    percent_decode, percent_encode, push_hex_lower, standardize_taxon_name, strip_doi_prefix,
 };
 
 /// HTTP base URI for Wikidata entities.

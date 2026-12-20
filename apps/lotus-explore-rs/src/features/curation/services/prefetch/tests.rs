@@ -132,6 +132,14 @@ impl CurationKnowledgeRepository for Counting {
         self.count("occurrence-with-ref-batch");
         Box::pin(async { Ok(HashSet::new()) })
     }
+
+    fn live_items(
+        &self,
+        _property: &str,
+        _value: &str,
+    ) -> BoxedFuture<'_, lotus_curation::LiveAnswer> {
+        Box::pin(async { lotus_curation::LiveAnswer::Absent })
+    }
 }
 
 /// A row's keys, without the toolkit: the shape the pure half takes.

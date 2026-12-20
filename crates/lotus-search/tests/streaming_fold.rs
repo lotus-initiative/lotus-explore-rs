@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Folding a streamed body into a result set, and the two input resolvers.
 //!
-//! All three run against [`Scripted`], so nothing here opens a socket. The
+//! All three run against [`Scripted`] with its default clean, clock-less
+//! bodies, so nothing here opens a socket or waits. The
 //! streaming tests hand the body over in deliberately awkward pieces, because a
 //! whole-body double proves nothing about a reader that has to carry a record
 //! across a chunk boundary -- which is the only reason the streaming path exists.

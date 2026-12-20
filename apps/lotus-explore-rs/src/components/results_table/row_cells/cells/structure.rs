@@ -38,6 +38,9 @@ pub(in crate::components::results_table::row_cells) fn structure_cell(
                         alt: "{alt_text}",
                         loading: "lazy",
                         decoding: "async",
+                        // The page URL holds the search; the depiction host
+                        // needs only the SMILES it is asked to draw.
+                        referrerpolicy: "no-referrer",
                     }
                 }
             } else {

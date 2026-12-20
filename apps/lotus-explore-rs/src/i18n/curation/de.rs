@@ -208,16 +208,16 @@ pub(super) const fn msg_delay_advice() -> &'static str {
     "Hinweis: Wikidata und Abfrage-Endpunkte benötigen oft 30-120 Sekunden, bis neu erstellte Einträge sichtbar sind."
 }
 
-pub(super) const fn curation_qs_dev_label() -> &'static str {
-    "QS-Dev öffnen"
+pub(super) const fn curation_qs_label() -> &'static str {
+    "QuickStatements öffnen"
 }
 
-pub(super) const fn curation_qs_dev_prereq_hint() -> &'static str {
-    "Öffnen Sie QS-Dev, fügen Sie den Voraussetzungenblock ein, führen Sie ihn aus, erstellen oder vereinigen Sie die neuen Einträge in Wikidata, warten Sie kurz und kehren Sie dann für den zweiten Durchlauf hierher zurück."
+pub(super) const fn curation_qs_prereq_hint() -> &'static str {
+    "Öffnen Sie QuickStatements, fügen Sie den Voraussetzungenblock ein, führen Sie ihn aus, erstellen oder vereinigen Sie die neuen Einträge in Wikidata, warten Sie kurz und kehren Sie dann für den zweiten Durchlauf hierher zurück."
 }
 
-pub(super) const fn curation_qs_dev_main_hint() -> &'static str {
-    "Öffnen Sie QS-Dev, fügen Sie den Hauptblock ein, prüfen Sie die Befehle und führen Sie sie dann aus."
+pub(super) const fn curation_qs_main_hint() -> &'static str {
+    "Öffnen Sie QuickStatements, fügen Sie den Hauptblock ein, prüfen Sie die Befehle und führen Sie sie dann aus."
 }
 
 pub(super) const fn curation_note_existing_complete() -> &'static str {

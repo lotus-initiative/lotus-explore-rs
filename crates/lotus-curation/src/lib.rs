@@ -17,6 +17,7 @@
 mod error;
 mod input;
 mod knowledge;
+mod ledger;
 mod quickstatements;
 mod resolution;
 mod row;
@@ -27,13 +28,16 @@ mod wikidata_query;
 pub use error::{CurationError, CurationErrorKind};
 pub use input::{parse_tabular, row_uniqueness_key};
 pub use knowledge::{
-    REVISED_ROW_NOTE, StructureKey, WikidataLookup, is_revised_row, look_up, revised_row_statement,
-    to_result_row,
+    LiveAnswer, LiveCheck, REVISED_ROW_NOTE, StructureKey, WIKIDATA_ACTION_API, WikidataLookup,
+    check_live, is_revised_row, items_in_search_answer, live_items, look_up, revised_row_statement,
+    statement_search_url, to_result_row,
 };
+pub use ledger::{CreationLedger, creation_keys};
 pub use quickstatements::{
     QS_REF_INFERRED_FROM_SMILES, build_quickstatements_bundle, escape_quickstatements,
     merge_new_compound_creates, qs_canonical_smiles_statement, qs_inchi_statement,
     qs_inchikey_statement, qs_isomeric_smiles_statement, qs_mass_statement, qs_statement_with_refs,
+    quickstatements_v1,
 };
 pub use resolution::{DependencyResolution, MassResolution, WikidataCompound};
 pub use row::{CurationInputRow, CurationResultRow, CurationStatus, QuickStatementsBundle};

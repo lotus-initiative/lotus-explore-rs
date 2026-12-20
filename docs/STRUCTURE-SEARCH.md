@@ -13,6 +13,7 @@ searches that compound in one of three ways:
 | --------------- | ----------------------------- | --------------------------------------------------------- |
 | a Wikidata QID  | `Q23118`                      | `compound_by_qid_query`                                   |
 | an `InChIKey`   | `DBOVHQOUSDWAPQ-WTONXPSSSA-N` | `compound_inchikey_query` (`P235`)                        |
+| its first block | `DBOVHQOUSDWAPQ`              | `compound_inchikey_skeleton_query` — every stereoisomer   |
 | a compound name | `amarogentina`                | `compound_label_query`, then `compound_alias_query`       |
 | a structure     | `C[C@H](O)CO`                 | `structure_compound_lookup_query` — the structure service |
 
@@ -61,7 +62,9 @@ carnosol SMILES returns stereoisomers of carnosol alongside it. The interface
 says so on the mode's label, and the similarity cutoff names its measure
 (Tanimoto) and the service (IDSM). Matching a structure on its `InChIKey` instead
 needs an `InChIKey` computed from the input; structure-to-identity lookup
-uses IDSM fingerprint similarity at threshold `1.0`.
+uses IDSM fingerprint similarity at a fixed cutoff of `1`. That cutoff is not the
+similarity mode's: similarity defaults to `DEFAULT_STRUCTURE_THRESHOLD` (`0.85`),
+because at `1.0` a similarity search returned no more than an exact one.
 
 ## The four lookups
 
@@ -69,6 +72,7 @@ uses IDSM fingerprint similarity at threshold `1.0`.
 | ---------- | ---------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
 | QID        | —                                                                | `Q` + digits                          | `compound_by_qid_query` — a `VALUES`, and nothing to match        |
 | identifier | [`P235`](https://www.wikidata.org/wiki/Property:P235) _InChIKey_ | the standard's fixed 14-10-1 shape    | `compound_inchikey_query`                                         |
+| skeleton   | [`P235`](https://www.wikidata.org/wiki/Property:P235) _InChIKey_ | 14 upper-case letters alone           | `compound_inchikey_skeleton_query` — a prefix match on `BLOCK-`   |
 | name       | `rdfs:label`                                                     | `could_be_a_compound_name`            | `compound_label_query`                                            |
 | alias      | `skos:altLabel`                                                  | could be a name, and no label matched | `compound_alias_query`                                            |
 | structure  | —                                                                | anything else, incl. molfiles         | `structure_compound_lookup_query` — the service, at a cutoff of 1 |
@@ -92,6 +96,14 @@ compound". One `VALUES` turns the second into the first, with the input quoted b
 The `InChIKey` route is the cheapest of the three by a wide margin — one indexed
 equality on a value that is unique in practice, against a name lookup's `VALUES`
 over sixteen language tags and casing variants plus a fallback query behind it.
+
+The first block of an `InChIKey` hashes the 2D skeleton alone, so it is shared
+by every stereoisomer, isotopologue and protonation state of one molecule.
+Typed on its own it finds all of them in one query (for aspirin's
+`BSYNRYMUTXBXSQ` on WDQS, 2026-12-19: the acid, acetylsalicylate, and three
+labelled forms, in 1.9 s), a prefix match that keeps the trailing hyphen so
+it can only match a first block. It is the "same 2D structure" search that an
+exact search on a full key or a stereo SMILES deliberately is not.
 
 An `InChIKey` and a QID each stop at their own query. An `InChIKey` names one
 compound by construction, and a QID names one outright, so if neither is known a

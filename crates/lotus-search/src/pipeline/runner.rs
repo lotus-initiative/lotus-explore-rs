@@ -4,20 +4,18 @@
 
 use lotus_model::{DatasetStats, SearchCriteria, normalize_structure, validate_criteria};
 use lotus_query::{
-    CsvColumnarReader, base_query_for_criteria, counts_query, limit_query, occurrences_query,
-    parse_compounds_csv_capped, parse_counts_csv, plan_base_query, with_filters,
+    base_query_for_criteria, counts_query, limit_query, parse_compounds_csv_capped,
+    parse_counts_csv, plan_base_query, with_filters,
 };
 
-use crate::transport::{
-    FetchError, Http, ResponseFormat, execute_streaming_with_fallback, execute_with_fallback,
-};
+use crate::transport::{FetchError, Http, ResponseFormat, execute_with_fallback};
 
-use super::fold::{enrich_columnar_reader, feed_chunks_reporting};
 use super::inputs::resolve_inputs;
 use super::model::{
-    ColumnarSearchResult, ResolvedInputs, SearchError, SearchRequest, SearchResult, StreamProgress,
+    ColumnarSearchResult, ResolvedInputs, SearchError, SearchRequest, SearchResult,
     TaxonResolution, transport_err,
 };
+use super::stream::stream_columnar;
 use super::taxon::resolve_taxon;
 
 const DEFAULT_ROW_CAP: usize = 500;
@@ -117,37 +115,12 @@ pub async fn search_columnar<H: Http>(
     request: &SearchRequest,
 ) -> Result<ColumnarSearchResult, SearchError> {
     let (query, taxon) = validate_and_plan(http, request).await?;
-    let occ_query = occurrences_query(&query);
-    let mut chunks = execute_streaming_with_fallback(http, &occ_query, ResponseFormat::Csv)
-        .await
-        .map_err(|err| transport_err("results", err))?
-        .chunks;
-
-    let mut reader = CsvColumnarReader::new();
-    let mut ignore_progress = |_: StreamProgress| {};
-
-    feed_chunks_reporting(&mut reader, &mut chunks, &mut ignore_progress)
+    let streamed = stream_columnar(http, &query, &mut |_| {}, &mut ())
         .await
         .map_err(|err| transport_err("results", err))?;
-
-    enrich_columnar_reader(
-        &mut reader,
-        |dict_query| async move {
-            let stream =
-                execute_streaming_with_fallback(http, &dict_query, ResponseFormat::Csv).await?;
-            Ok(stream.chunks)
-        },
-        &mut ignore_progress,
-    )
-    .await
-    .map_err(|err| transport_err("results", err))?;
-
-    let set = reader
-        .finish()
-        .map_err(|err| transport_err("results", err.into()))?;
-
     Ok(ColumnarSearchResult {
-        set,
+        set: streamed.set,
+        answered_by: streamed.answered_by,
         taxon: Some(taxon),
         query,
     })

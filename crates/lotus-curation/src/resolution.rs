@@ -29,6 +29,8 @@ pub struct DependencyResolution {
     pub dependency_blocks: Vec<String>,
     /// What is still missing, in words a curator can act on.
     pub pending_messages: Vec<String>,
+    /// Live-Wikidata warnings (multiple matches or unreachable checks) to surface to the curator.
+    pub notes: Vec<String>,
 }
 
 /// A canonicalised exact mass, and a note about why it might not be trustworthy.

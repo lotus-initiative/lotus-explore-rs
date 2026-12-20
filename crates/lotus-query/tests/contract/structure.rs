@@ -330,17 +330,40 @@ fn non_finite_or_out_of_range_similarity_threshold_clamps_to_default() {
 }
 
 #[test]
-fn molfile_substructure_without_taxon_uses_distinct_sachem_score_vars() {
-    let molfile = "ethanol\n  0  0  0  0  0  0  0  0  0  0999 V2000\nM  END";
-    let query = structure_search_query(molfile, SmilesSearchType::Substructure, 0.8, None);
-    assert_eq!(
-        query.matches("?_sachem_score ]").count(),
-        1,
-        "primary block uses ?_sachem_score once:\n{query}"
-    );
-    assert_eq!(
-        query.matches("?_sachem_score_occ ]").count(),
-        1,
-        "OPTIONAL occurrence block must bind distinct ?_sachem_score_occ:\n{query}"
-    );
+fn the_structure_service_is_called_once_whatever_the_mode_and_scope() {
+    const MOLFILE: &str = "\n\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0  0  0  0  0\nM  END\n";
+    for structure in ["c1ccccc1", MOLFILE] {
+        for mode in [
+            SmilesSearchType::Exact,
+            SmilesSearchType::Substructure,
+            SmilesSearchType::Similarity,
+        ] {
+            for taxon in [None, Some("Q158572"), Some("*")] {
+                let query = structure_search_query(structure, mode, 0.85, taxon);
+                assert_eq!(
+                    query.matches("SERVICE idsm:wikidata").count(),
+                    1,
+                    "{mode:?} with taxon {taxon:?} must call the service once:\n{query}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_smiles_and_a_molfile_are_matched_by_the_same_rules() {
+    const MOLFILE: &str = "\n\n\n  1  0  0  0  0  0  0  0  0  0999 V2000\n    0.0000    0.0000    0.0000 C   0  0  0  0  0  0\nM  END\n";
+    let rules = |query: &str| -> Vec<String> {
+        query
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with("sachem:") && line.ends_with([';', 'r']))
+            .filter(|line| !line.starts_with("sachem:query"))
+            .map(str::to_owned)
+            .collect()
+    };
+    let smiles = structure_search_query("c1ccccc1", SmilesSearchType::Substructure, 0.85, None);
+    let molfile = structure_search_query(MOLFILE, SmilesSearchType::Substructure, 0.85, None);
+    assert!(rules(&smiles).contains(&"sachem:stereoMode sachem:ignoreStereo;".to_owned()));
+    assert_eq!(rules(&smiles), rules(&molfile));
 }

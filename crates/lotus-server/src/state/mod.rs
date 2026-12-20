@@ -17,6 +17,8 @@ use tokio::sync::{OnceCell, Semaphore};
 
 use crate::{config::AppConfig, dto::SearchResponse, errors::ApiError};
 
+#[cfg(test)]
+pub use self::cache::MAX_CACHED_SEARCH_ROWS;
 pub use self::cache::{
     CachedExportResponse, CachedTaxonResolution, export_cache_get, export_cache_put,
     search_cache_get, search_cache_put, taxon_cache_get, taxon_cache_put,

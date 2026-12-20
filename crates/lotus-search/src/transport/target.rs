@@ -10,9 +10,10 @@ use super::errors::FetchError;
 use super::traits::ChunkedBody;
 
 /// Logical SPARQL backend service.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Service {
     /// Primary `QLever` Wikidata service.
+    #[default]
     Qlever,
     /// Wikidata Query Service main graph.
     Wdqs,

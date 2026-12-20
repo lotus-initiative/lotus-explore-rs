@@ -3,7 +3,7 @@
 
 use super::{CurationKnowledgeRepository, OccurrencePair, OccurrenceTriple};
 use crate::features::curation::services::wikidata;
-use lotus_curation::{CurationError, WikidataCompound};
+use lotus_curation::{CurationError, LiveAnswer, WikidataCompound};
 use std::collections::{HashMap, HashSet};
 
 use super::ResolveTaxonResult;
@@ -96,5 +96,11 @@ impl CurationKnowledgeRepository for WikidataKnowledgeRepository {
         Box::pin(async move {
             wikidata::existing_occurrences_with_ref(&triples, wikidata::OCCURRENCE_CHUNK).await
         })
+    }
+
+    fn live_items(&self, property: &str, value: &str) -> super::BoxedFuture<'_, LiveAnswer> {
+        let property = property.to_string();
+        let value = value.to_string();
+        Box::pin(async move { wikidata::live_items(&property, &value).await })
     }
 }

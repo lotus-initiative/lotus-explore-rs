@@ -60,6 +60,7 @@ for the test that runs every example in this file.
 | `--structure-search`                                                           | `exact` (default), `substructure` or `similarity`                           |
 | `--threshold`                                                                  | Tanimoto cutoff for a similarity search, in (0, 1], scored by the IDSM service |
 | `--mass-min`, `--mass-max`                                                     | Molecular mass range, in daltons                                            |
+| `--mz`, `--adduct`, `--ppm`                                                    | A measured m/z, its ion (`[M+H]+` by default) and accuracy (5 ppm by default), searched as the neutral monoisotopic mass it came from |
 | `--year-min`, `--year-max`                                                     | Publication year range                                                      |
 | `--formula`                                                                    | Exact molecular formula; subscripts are accepted                            |
 | `--limit`                                                                      | How many rows to return. The counts still describe the whole set            |
@@ -91,6 +92,12 @@ their Wikidata compound QIDs before running the occurrence query (`--explain`
 stays offline and leaves non-QID inputs unresolved, printing a note on stderr).
 See [STRUCTURE-SEARCH.md](STRUCTURE-SEARCH.md) for the resolution routes.
 
+`--mz` turns a peak into a mass search: `--mz 181.0495 --adduct "[M+H]+" --ppm 5`
+searches compounds whose monoisotopic mass (`P2067`, which Wikidata stores as
+the monoisotopic value) is within 5 ppm of the molecule that ion came from.
+The ions known are `[M+H]+`, `[M+Na]+`, `[M+K]+`, `[M+NH4]+`, `[M+H-H2O]+`,
+`[M+2H]2+`, `[2M+H]+`, `[M]+`, `[M-H]-`, `[M+Cl]-`, `[M+HCOO]-` and `[2M-H]-`.
+
 An element range is written `MIN..MAX`, and either end may be omitted:
 `--carbon ..20` is at most 20 carbons, `--carbon 5..` is at least 5. A bare
 number is an upper bound, because that is the bound a chemist narrows with.
@@ -101,7 +108,8 @@ Any of the formula filters turns the formula section on by itself: typing
 ### Output
 
 `--format` takes `table`, `tsv`, `csv`, `json`, `jsonl`, `jsonld`, `ttl`
-(alias for the canonical "rdf" value, also spelled `turtle`), or `query`.
+(alias for the canonical "rdf" value, also spelled `turtle`), `candidates`, or
+`query`.
 
 Data goes to stdout and diagnostics to stderr, so redirection captures the data
 and nothing else:
@@ -118,6 +126,11 @@ lotus search --taxon Q21754 --format jsonl | jq -r .name
   when they contain the separator.
 - `json` is one object with the query, the rows, the counts and a `truncated`
   flag. `jsonl` is one row per line, for streaming.
+- `candidates` is a CSV for annotating mass spectra: one row per compound, with
+  how many taxa and references in the result report it, its monoisotopic mass
+  (`P2067`) and an `mz [M+H]+`, `mz [M+Na]+`, … column for each supported ion.
+  Search a taxon, get the m/z of everything it is reported to contain:
+  `lotus search --taxon Q21754 --format candidates > candidates.csv`.
 - `jsonld` is Bioschemas JSON-LD: a `Dataset` for the result set, the LOTUS
   source, and a `MolecularEntity` per compound. See
   [`lotus-jsonld`](../crates/lotus-jsonld).
@@ -129,6 +142,12 @@ lotus search --taxon Q21754 --format jsonl | jq -r .name
   `statement prov:wasDerivedFrom reference-node`, `reference-node pr:P248
 publication` -- so a consumer that parses an endpoint export parses this one.
   A triple whose value is absent is omitted rather than emitted as `[]`.
+  Every `wdt:` value is one Wikidata holds: a formula is written with
+  Wikidata's subscripts (`C₁₅H₁₀O₇`), and a SMILES goes under `P2017` when it
+  carries stereo or isotope labels, else under `P233`. The publication year is
+  all a search keeps of `P577`, which Wikidata stores as a full date, so it is
+  written as `lotus:publicationYear` (`https://lotus-initiative.github.io/lotus-explore-rs/ns#`)
+  rather than as a `P577` value Wikidata does not hold.
 - `query` prints the SPARQL and no rows.
 
 ### Looking at the query without running it
@@ -219,6 +238,27 @@ A row is reported as one of:
 not, and a network failure that read as "absent" would put a duplicate of a
 compound that has been in Wikidata for years into every run.
 
+The lookups read a query index, which trails Wikidata: an item the previous
+batch created can be missing from it. So before anything is created, live
+Wikidata is asked through its search API (`haswbstatement:P235=…`, `P225=…` and
+`P356=…`). A taxon or reference found there is linked instead of created. A
+compound found there is reported as `pending_dependencies` with its QID and no
+statements, because what it lacks cannot be read until the index has it; run
+curation again later. If the live check cannot run (rate limit, network), the
+`CREATE` is kept and the row's note says to confirm the item is absent before
+submitting.
+
+Neither the index nor the search knows about a batch that was generated but
+not submitted yet. `--ledger FILE` remembers, per InChIKey, taxon name and DOI,
+which run first emitted a `CREATE`; a later run with the same file holds such a
+row back as `pending_dependencies` instead of creating the item twice. The file
+is JSON: delete an entry when its batch was discarded rather than submitted.
+An `--offline` run reads the ledger but does not record its drafts.
+
+```bash
+lotus curate findings.tsv --ledger curation-ledger.json
+```
+
 Because matching is on the InChIKey rather than the SMILES, a compound written
 `CCO` in one row and `OCC` in another is one compound, not two.
 
@@ -233,7 +273,7 @@ guessed at.
 
 `--offline` makes no requests at all and reports every row as `not_checked`
 (except rows with `status = revised`, which are marked `existing_updates` with a
-manual-review comment and no `CREATE` block):
+manual-review status and no `CREATE` block):
 
 ```bash
 lotus curate findings.tsv --offline
@@ -245,6 +285,10 @@ is a draft. The occurrence and the reference are left out, and the row's note
 says so: `P703` and `P248` take Wikidata items, and offline the taxon and the DOI
 are never resolved to one. Rows with `status = revised` suppress item creation
 and omit `CREATE` blocks cleanly offline as well.
+
+The statements are plain QuickStatements V1 commands, one per line, ready to
+paste: V1 has no `#` comment lines, so the per-row headings a draft carries
+are left out, and the table above the statements says which row is which.
 
 **Nothing is submitted to Wikidata, and there is no flag that would.** The
 output is QuickStatements for a person to read and submit, and the command says
@@ -310,12 +354,17 @@ table currently being fetched. The count is not a percentage of rows or an
 estimate of time remaining. Redirected output stays quiet until the final
 summary.
 
-The two files are:
+The files are:
 
 | File | Contents |
 | ---- | -------- |
 | `frozen.csv` | One row per compound–taxon–reference association |
 | `frozen_metadata.csv` | Export metadata: version, generated timestamp, source endpoint, row counts |
+| `frozen.manifest.json` | Provenance for citing the export: when, which endpoint, the tool version, the SHA-256 of each query, the counts, and the SHA-256 of each file |
+| `frozen.SHA256SUMS` | Checksums of the three files above; `sha256sum -c frozen.SHA256SUMS` verifies them |
+
+The rows are what the endpoint's index held when the export ran, and the index
+trails Wikidata; the manifest records the time so a citation can say so.
 
 Memory: the four SPARQL entity tables (`compound_taxon_reference`, `compounds`,
 `taxa`, `references`) are fetched and indexed in memory during the join, while

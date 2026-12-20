@@ -121,8 +121,11 @@ search after a deploy misses cache, which is expected.
 **The whole-graph cells were not timed to completion in this pass.** `taxon=absent`
 and `taxon="*"` omit any taxon constraint and request the full projection (an
 attempted `taxon="*"` JSON run returned 572 MB before hitting client limits; a
-full-graph 15-column CSV export is measured at 2,990,730 rows / ~873 MB in
-`docs/QUERY_MATRIX.md` and benchmarked in `crates/lotus-query/tests/bench.rs`).
+full graph holds 674,505 referenced, non-deprecated statement × reference edges
+(227,287 compounds, 37,507 taxa, 91,436 references; counted on QLever on
+2026-12-19), and the interactive projection has more rows than edges where
+multi-valued properties multiply them; it is benchmarked in
+`crates/lotus-query/tests/bench.rs`).
 
 - On the web path the query carries **no `LIMIT` and no cap** — see
   `docs/QUERY_MATRIX.md`, where the deliberate removal of the old 500-row ceiling

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
+#
+# The scholarly-article half of `wikidata-mini.ttl`: what Wikidata's split
+# query service serves from its scholarly graph.
+
+@prefix wd: <http://www.wikidata.org/entity/> .
+@prefix wdt: <http://www.wikidata.org/prop/direct/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+wd:Q20001 wdt:P1476 "Bitter secoiridoids of Gentiana lutea"@en ;
+    wdt:P356 "10.1000/GENTIANA.2001" ;
+    wdt:P577 "2001-06-01T00:00:00Z"^^xsd:dateTime .

@@ -95,6 +95,14 @@ pub trait Http: Clone + Send + Sync + 'static {
         None
     }
 
+    /// Wait `duration` on this transport's clock, and say whether it did.
+    ///
+    /// A transport with no clock answers `false` at once, and a caller that
+    /// meant to wait out a refusal gives up on it instead.
+    fn pause(&self, _duration: std::time::Duration) -> impl Future<Output = bool> {
+        std::future::ready(false)
+    }
+
     /// Sends a form-encoded POST request with an `Accept` header.
     fn post(
         &self,

@@ -84,7 +84,18 @@ pub fn search_cache_get(state: &AppState, key: &str) -> Option<Arc<SearchRespons
     )
 }
 
+/// The largest response, in rows, the search cache keeps.
+///
+/// The cache bounds its entry count, not its bytes, so one entry per slot at
+/// the response ceiling would hold gigabytes. Small and medium searches are the
+/// ones repeated (the back button, a shared link opened twice); a large one is
+/// answered again from upstream rather than pinned in memory for minutes.
+pub const MAX_CACHED_SEARCH_ROWS: usize = 5_000;
+
 pub fn search_cache_put(state: &AppState, key: String, value: Arc<SearchResponse>) {
+    if value.rows.len() > MAX_CACHED_SEARCH_ROWS {
+        return;
+    }
     cache_put(
         &state.search_cache,
         &state.search_cache_prune_after,

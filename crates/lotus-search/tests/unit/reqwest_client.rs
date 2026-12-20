@@ -260,3 +260,13 @@ async fn sleep_wall_clock_waits_for_requested_duration() {
         start.elapsed()
     );
 }
+
+/// The real client has a clock: it waits as long as asked, then says so.
+#[tokio::test]
+async fn a_pause_waits_the_whole_duration() {
+    let client = ReqwestClient::new().expect("the client builds without a request");
+    let start = std::time::Instant::now();
+
+    assert!(client.pause(Duration::from_millis(40)).await);
+    assert!(start.elapsed() >= Duration::from_millis(40));
+}

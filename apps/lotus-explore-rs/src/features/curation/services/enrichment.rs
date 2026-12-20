@@ -130,12 +130,19 @@ async fn enrich_and_generate(
         dependencies,
     };
 
-    match existing {
-        Some(existing) => {
-            update_existing(&context, &existing, repository, occurrence_ask_cache).await
-        }
-        None => create_new(&context).await,
+    if let Some(existing) = existing {
+        return update_existing(&context, &existing, repository, occurrence_ask_cache).await;
     }
+    // The index trails Wikidata: a compound created by the previous batch is
+    // held back, not created again.
+    let mut live = lotus_curation::LiveCheck::default();
+    let answer = repository
+        .live_items(lotus_curation::property::INCHIKEY, &structure.inchikey)
+        .await;
+    live.unindexed_compound = live.record(answer, "InChIKey");
+    let mut result = create_new(&context).await?;
+    live.apply(&mut result);
+    Ok(result)
 }
 
 #[cfg(test)]

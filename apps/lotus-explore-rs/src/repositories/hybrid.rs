@@ -9,7 +9,7 @@ use lotus_explore_core::api::dto::SearchResponse;
 use lotus_explore_core::ports::{LotusRepository, RepositoryError};
 use lotus_model::ColumnarResultSet;
 use lotus_model::SearchCriteria;
-use lotus_search::{FetchError, ResponseFormat};
+use lotus_search::FetchError;
 use std::cell::RefCell;
 
 thread_local! {
@@ -104,16 +104,16 @@ impl LotusRepository for HybridRepository {
     where
         F: FnMut(lotus_search::StreamProgress) + ?Sized,
     {
-        if !should_use_split_occurrences(query) {
-            match sparql_columnar_single(query, on_progress).await {
-                Ok(set) => return Ok(set),
-                Err(err) if is_timeout_or_truncation(&err) => {
-                    log::warn!("event=single_query_truncated action=fallback_split_occurrences");
-                }
-                Err(err) => return Err(err),
-            }
+        let http = lotus_search::reqwest_client::ReqwestClient::new().map_err(map_fetch_error)?;
+        let streamed =
+            lotus_search::stream_columnar(&http, query, on_progress, &mut BrowserSeedCache)
+                .await
+                .map_err(map_fetch_error)?;
+        if streamed.answered_by != lotus_search::Service::Qlever {
+            log::warn!("event=qlever_unavailable action=fallback_wdqs");
+            mark_wdqs_fallback_used();
         }
-        sparql_columnar_split(query, on_progress).await
+        Ok(streamed.set)
     }
 }
 
@@ -139,156 +139,59 @@ impl super::AppRepository for HybridRepository {
     }
 }
 
-fn should_use_split_occurrences(query: &str) -> bool {
-    // Only the browser keeps a seed set, and only whole-graph queries should
-    // reuse it here so narrow taxon searches keep per-statement GUIDs even after
-    // a broad search in the same session.
-    #[cfg(target_arch = "wasm32")]
-    let seeded_broad = !query.contains("wdt:P171*")
-        && lotus_query::is_unnarrowed_query(query)
-        && crate::cache::has_broad_seed_set();
-    #[cfg(not(target_arch = "wasm32"))]
-    let seeded_broad = false;
-    lotus_query::needs_split_occurrences(query) || seeded_broad
-}
-
-/// The longest wait a rate-limit refusal can ask for and still be waited out
-/// in place.
+/// The browser's dictionary seed cache, stepped into the shared split stream.
 ///
-/// `qlever.dev` refuses a client in two ways: its proxy's short request-rate
-/// throttling, and the per-client budget of query time (600 s per hour), whose
-/// refusal says "Please retry in 757s". The first is worth sitting out; the
-/// second is not, and the search falls back to `WDQS` instead. This used to
-/// retry every 429 three times, 2, 4 and 6 s apart, which spent 12 s and three
-/// more refused requests on a budget that would not come back for minutes.
-const MAX_IN_PLACE_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+/// A whole-graph search leaves its dictionaries behind; a later one reuses them
+/// instead of asking again. Only whole-graph queries are forced to split for it,
+/// so narrow taxon searches keep their per-statement identifiers.
+struct BrowserSeedCache;
 
-/// How long to wait before retrying `err` in place, if it is worth it: a
-/// rate-limit refusal whose own hint is short. A refusal with no hint, or a
-/// long one, goes straight to the fallback; `lotus_search` remembers it, so
-/// `QLever` is not asked again until the hint has passed.
-fn in_place_wait(err: &FetchError) -> Option<std::time::Duration> {
-    if !err.is_rate_limited() {
-        return None;
+impl lotus_search::SplitHooks for BrowserSeedCache {
+    fn force_split(&self, query: &str) -> bool {
+        #[cfg(target_arch = "wasm32")]
+        {
+            !query.contains("wdt:P171*")
+                && lotus_query::is_unnarrowed_query(query)
+                && crate::cache::has_broad_seed_set()
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let _ = query;
+            false
+        }
     }
-    err.retry_after().filter(|wait| *wait <= MAX_IN_PLACE_WAIT)
+
+    async fn before_enrichment(&mut self, reader: &mut lotus_query::CsvColumnarReader) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            lotus_search::reqwest_client::yield_to_browser().await;
+            crate::cache::seed_reader_from_cache(reader);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = reader;
+    }
+
+    async fn after_enrichment(&mut self, reader: &mut lotus_query::CsvColumnarReader) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(extra) = reader.take_extra_entities() {
+                crate::cache::store_extra_seed_set(std::sync::Arc::new(extra));
+            }
+            lotus_search::reqwest_client::yield_to_browser().await;
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = reader;
+    }
 }
 
-async fn sleep_for(wait: std::time::Duration) {
-    lotus_search::reqwest_client::sleep_wall_clock(wait).await;
-}
-
-async fn with_rate_limit_backoff<T, F, Fut>(mut op: F) -> Result<T, FetchError>
+/// [`lotus_search::retry_rate_limited_in_place`] on the shared client.
+async fn with_rate_limit_backoff<T, F, Fut>(op: F) -> Result<T, FetchError>
 where
     F: FnMut() -> Fut,
     Fut: std::future::Future<Output = Result<T, FetchError>>,
 {
-    match op().await {
-        Err(err) => match in_place_wait(&err) {
-            Some(wait) => {
-                log::warn!(
-                    "event=qlever_rate_limited action=in_place_retry wait_ms={}",
-                    wait.as_millis()
-                );
-                // A little past the hint, so the retry does not land on the
-                // cooldown's last millisecond.
-                sleep_for(wait + std::time::Duration::from_millis(250)).await;
-                op().await
-            }
-            None => Err(err),
-        },
-        ok => ok,
-    }
-}
-
-fn is_timeout_or_truncation(err: &RepositoryError) -> bool {
-    matches!(
-        lotus_explore_core::explore::transport_classification::classify_transport_error(err),
-        lotus_explore_core::explore::transport_classification::TransportFailureKind::QueryTooExpensive
-            | lotus_explore_core::explore::transport_classification::TransportFailureKind::Truncated
-    )
-}
-
-async fn open_chunks_with_wdqs_fallback(
-    qlever_query: &str,
-    full_query: &str,
-) -> Result<lotus_search::ChunkedBody, RepositoryError> {
-    match with_rate_limit_backoff(|| sparql::execute_sparql_chunks(qlever_query)).await {
-        Ok(chunks) => Ok(chunks),
-        Err(err) if err.is_endpoint_unavailable() => {
-            log::warn!(
-                "event=qlever_unavailable action=fallback_wdqs_scholarly reason={}",
-                fallback_reason(&err)
-            );
-            let (endpoint, wdqs_query) = prepare_wdqs_fallback_query(full_query);
-            sparql::execute_sparql_chunks_at(&wdqs_query, endpoint, ResponseFormat::Csv)
-                .await
-                .map_err(map_fetch_error)
-        }
-        Err(err) => Err(map_fetch_error(err)),
-    }
-}
-
-async fn sparql_columnar_single<F>(
-    query: &str,
-    on_progress: &mut F,
-) -> Result<ColumnarResultSet, RepositoryError>
-where
-    F: FnMut(lotus_search::StreamProgress) + ?Sized,
-{
-    let chunks = open_chunks_with_wdqs_fallback(query, query).await?;
-    lotus_search::columnar_from_chunks_reporting(chunks, on_progress)
-        .await
-        .map_err(map_fetch_error)
-}
-
-async fn sparql_columnar_split<F>(
-    query: &str,
-    on_progress: &mut F,
-) -> Result<ColumnarResultSet, RepositoryError>
-where
-    F: FnMut(lotus_search::StreamProgress) + ?Sized,
-{
-    let occ_query = lotus_query::occurrences_query(query);
-    let mut chunks = open_chunks_with_wdqs_fallback(&occ_query, query).await?;
-    let mut reader = lotus_query::CsvColumnarReader::new();
-    lotus_search::feed_chunks_reporting(&mut reader, &mut chunks, on_progress)
-        .await
-        .map_err(map_fetch_error)?;
-    reader
-        .flush_stream()
-        .map_err(|e| RepositoryError::parse(e.to_string()))?;
-    // Emit a boundary report with unchanged `bytes` so the caller can flush
-    // the exact final occurrence count and switch the loading phase before
-    // dictionary enrichment starts.
-    on_progress(lotus_search::StreamProgress {
-        rows: reader.row_count(),
-        bytes: reader.byte_count(),
-    });
-    #[cfg(target_arch = "wasm32")]
-    {
-        lotus_search::reqwest_client::yield_to_browser().await;
-        crate::cache::seed_reader_from_cache(&mut reader);
-    }
-    lotus_search::enrich_columnar_reader(
-        &mut reader,
-        |dict_query| async move {
-            with_rate_limit_backoff(|| sparql::execute_sparql_chunks(&dict_query)).await
-        },
-        &mut |_| {},
-    )
-    .await
-    .map_err(map_fetch_error)?;
-    #[cfg(target_arch = "wasm32")]
-    {
-        if let Some(extra) = reader.take_extra_entities() {
-            crate::cache::store_extra_seed_set(std::sync::Arc::new(extra));
-        }
-        lotus_search::reqwest_client::yield_to_browser().await;
-    }
-    reader
-        .finish()
-        .map_err(|e| RepositoryError::parse(e.to_string()))
+    let http = lotus_search::reqwest_client::ReqwestClient::new()?;
+    lotus_search::retry_rate_limited_in_place(&http, op).await
 }
 
 /// A short tag for why `QLever` was skipped, for the fallback log line.

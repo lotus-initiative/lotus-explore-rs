@@ -207,16 +207,16 @@ pub(super) const fn msg_delay_advice() -> &'static str {
     "Conseil : Wikidata et les points d'accès de requête peuvent mettre 30 à 120 secondes à exposer les nouveaux éléments."
 }
 
-pub(super) const fn curation_qs_dev_label() -> &'static str {
-    "Ouvrir QS-Dev"
+pub(super) const fn curation_qs_label() -> &'static str {
+    "Ouvrir QuickStatements"
 }
 
-pub(super) const fn curation_qs_dev_prereq_hint() -> &'static str {
-    "Ouvrez QS-Dev, collez le bloc de prérequis, exécutez-le, créez ou fusionnez les nouveaux éléments dans Wikidata, attendez un instant, puis revenez ici pour la seconde passe."
+pub(super) const fn curation_qs_prereq_hint() -> &'static str {
+    "Ouvrez QuickStatements, collez le bloc de prérequis, exécutez-le, créez ou fusionnez les nouveaux éléments dans Wikidata, attendez un instant, puis revenez ici pour la seconde passe."
 }
 
-pub(super) const fn curation_qs_dev_main_hint() -> &'static str {
-    "Ouvrez QS-Dev, collez le bloc principal, vérifiez les commandes, puis exécutez-les."
+pub(super) const fn curation_qs_main_hint() -> &'static str {
+    "Ouvrez QuickStatements, collez le bloc principal, vérifiez les commandes, puis exécutez-les."
 }
 
 pub(super) const fn curation_note_existing_complete() -> &'static str {

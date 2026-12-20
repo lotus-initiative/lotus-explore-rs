@@ -1,5 +1,7 @@
 # 0001: Offline Structural SPARQL Verification
 
+> Superseded by [0004](0004-parse-and-execute-queries-in-tests.md): queries are now parsed and executed in tests, with `spargebra` and `oxigraph` as dev-dependencies.
+
 ## Context
 
 `lotus-query` generates SPARQL 1.1 queries across six base shapes, four nomenclatural closure relations, structure/taxon/reference lookups, and query rewrites (`counts_query`, `occurrences_query`, `wdqs_fallback`, `construct_from_select`). Validating these queries could either:

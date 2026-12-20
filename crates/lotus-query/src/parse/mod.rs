@@ -12,7 +12,9 @@ pub use batch::{
     parse_compounds_csv_capped, parse_counts_csv, parse_reference_lookup_csv, parse_taxon_csv,
 };
 pub use lex::CsvSplitter;
-pub use stream::{CsvColumnarReader, parse_compounds_columnar};
+pub use stream::{
+    CsvColumnarReader, TRUNCATION_TAIL_WINDOW, parse_compounds_columnar, truncation_notice,
+};
 
 /// Error returned when a response payload cannot be parsed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

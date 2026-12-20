@@ -251,6 +251,71 @@ compound,compoundLabel,compound_inchikey,compound_smiles_iso,compound_mass,compo
     assert_eq!(by_ref.surviving_rows(set), vec![4]);
 }
 
+const OCCURRENCES: &str = "compound,taxon,taxon_name,ref_qid\n1,10,Homo,100\n";
+const ENTITIES: &str = "compound,compoundLabel,compound_inchikey,compound_smiles_iso,compound_mass,compound_formula,ref_qid,ref_title,ref_doi,ref_year\n1,first,KEY1-A-B,CCO,120.5,C2H6O,,,,\n,,,,,,100,Paper One,10.1000/one,2020\n";
+
+#[test]
+fn a_dictionary_query_qlever_cannot_answer_falls_back_to_wdqs() {
+    // Occurrences from QLever; the dictionary query is refused twice (the
+    // request and its one retry), then answered by WDQS.
+    let http = Scripted::new(vec![
+        (200, OCCURRENCES),
+        (503, ""),
+        (503, ""),
+        (200, ENTITIES),
+    ]);
+    let result = with_timers(search_columnar(
+        &http,
+        &SearchRequest::new(SearchCriteria::up_to_year(2025), 2025),
+    ))
+    .expect("the dictionary falls back rather than failing the search");
+
+    let endpoints = http.endpoints();
+    assert_eq!(endpoints.len(), 4, "{endpoints:?}");
+    assert!(
+        endpoints.last().is_some_and(|e| !e.contains("qlever")),
+        "the last request goes to WDQS: {endpoints:?}"
+    );
+    assert_eq!(result.answered_by, lotus_search::Service::Qlever);
+    assert_eq!(result.set.compound_label(0), Some("first"));
+    assert_eq!(result.set.reference_title(0), Some("Paper One"));
+}
+
+#[test]
+fn when_qlever_is_down_wdqs_answers_the_whole_query_in_one_piece() {
+    // The occurrence query is refused twice; WDQS then gets the wide query,
+    // whose rows carry their own labels, so no dictionary query follows.
+    let http = Scripted::new(vec![(503, ""), (503, ""), (200, &payload())]);
+    let result = with_timers(search_columnar(
+        &http,
+        &SearchRequest::new(SearchCriteria::up_to_year(2025), 2025),
+    ))
+    .expect("WDQS answers");
+
+    assert_eq!(
+        http.call_count(),
+        3,
+        "no dictionary query after a wide answer"
+    );
+    assert_ne!(result.answered_by, lotus_search::Service::Qlever);
+    let fallback = http.raw_bodies().last().cloned().unwrap_or_default();
+    assert!(
+        fallback.contains("compoundLabel") || fallback.contains("compound_inchikey"),
+        "WDQS is sent the wide query, not the narrow occurrence one"
+    );
+    assert_eq!(result.set.stats().n_compounds, 4);
+}
+
+/// Drive a future that waits (the transport's one retry sleeps) on a runtime
+/// with a timer.
+fn with_timers<F: std::future::Future>(future: F) -> F::Output {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build()
+        .expect("a current-thread runtime")
+        .block_on(future)
+}
+
 /// Drive a future to completion on the current thread.
 ///
 /// The search is a single async fn with no reactor requirement beyond the

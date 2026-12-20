@@ -3,7 +3,7 @@
 
 pub mod wikidata;
 
-use lotus_curation::{CurationError, WikidataCompound};
+use lotus_curation::{CurationError, LiveAnswer, WikidataCompound};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
@@ -81,4 +81,10 @@ pub trait CurationKnowledgeRepository: Send + Sync {
         &self,
         triples: &[OccurrenceTriple],
     ) -> BoxedFuture<'_, Result<HashSet<OccurrenceTriple>, CurationError>>;
+
+    /// Which items live Wikidata, not the query index, has with `property` = `value`.
+    ///
+    /// Asked before anything is created, because the index trails Wikidata
+    /// and an item the previous batch created can be missing from it.
+    fn live_items(&self, property: &str, value: &str) -> BoxedFuture<'_, LiveAnswer>;
 }

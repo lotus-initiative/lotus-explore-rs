@@ -160,7 +160,7 @@ impl AppConfig {
             "DEFAULT_LIMIT",
             500,
         )?
-        .clamp(1, lotus_explore_core::table_budget::API_MAX_ROWS);
+        .clamp(1, lotus_explore_core::table_budget::API_MAX_SEARCH_ROWS);
         let request_timeout_ms = parse_usize_env(
             get("REQUEST_TIMEOUT_MS").as_ref().map(AsRef::as_ref),
             "REQUEST_TIMEOUT_MS",

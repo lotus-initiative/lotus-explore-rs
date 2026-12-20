@@ -6,19 +6,19 @@ use super::*;
 
 #[test]
 fn scroll_top_maps_to_first_visible_row() {
-    assert_eq!(next_first_visible_row(0, 100, 50), 0);
-    assert_eq!(next_first_visible_row(250, 100, 50), 2);
-    assert_eq!(next_first_visible_row(990, 100, 50), 9);
+    assert_eq!(next_first_visible_row(0, 100, 50, 500), 0);
+    assert_eq!(next_first_visible_row(250, 100, 50, 500), 2);
+    assert_eq!(next_first_visible_row(990, 100, 50, 500), 9);
 }
 
 #[test]
 fn next_first_visible_row_clamps_to_total_rows() {
-    assert_eq!(next_first_visible_row(50_000, 100, 7), 7);
+    assert_eq!(next_first_visible_row(50_000, 100, 7, 500), 7);
 }
 
 #[test]
 fn zero_row_height_is_safe() {
-    assert_eq!(next_first_visible_row(50, 0, 7), 0);
+    assert_eq!(next_first_visible_row(50, 0, 7, 500), 0);
 }
 
 #[test]

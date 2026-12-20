@@ -132,6 +132,11 @@ against `qlever.dev`, uncached:
 | `Gentianales` (`Q21754`)    | 16 MB      | 32,161      | 5.1 s     |
 | everything (`*`)            | **110 MB** | **265,266** | **~30 s** |
 
+The 265,266 rows were a truncated answer, not the graph: counted on QLever on
+2026-12-19, the whole graph is 674,505 statement × reference edges (227,287
+compounds, 37,507 taxa, 91,436 references). The full answer is about 2.5 times
+the size in the table, so it does not fit the 30 s budget at all.
+
 The second one is the whole problem: it finishes at about the endpoint's
 ceiling, so whether it is answered or cancelled depends on cache state. That is
 the query this page exists for, and it is why:
@@ -191,10 +196,12 @@ Two details that are load-bearing:
 
 ## What is deliberately _not_ here
 
-- **No rate limiter.** There is nothing to rate-limit against: the 429 we were
-  getting was not about how many requests arrived. A token bucket would have been
-  a solution to a problem that did not exist, and would have made curation
-  imports (deliberately serial, several queries per row) slower for no benefit.
+- **No token bucket.** Requests are not paced up front. QLever does ration each
+  client, by query time rather than request count (600 s of query time per
+  hour, observed 2026-12-19), and says so with a 429 and a wait; the transport
+  honours that with per-service cooldowns (`Cooldowns`, from `Retry-After` or
+  the body's own hint), so a refused client stops asking until the wait is over
+  instead of spending the budget on refusals.
 - **No jittered retry storm.** The retry policy is now three attempts for genuine
   transport failures and zero for everything else. Every additional retry of a
   query the endpoint has already refused is load with no possible payoff.

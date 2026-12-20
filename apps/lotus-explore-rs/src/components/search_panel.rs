@@ -44,6 +44,34 @@ pub fn SearchPanel() -> Element {
     let is_dirty = form_ctx.is_dirty();
     let year_max = crate::clock::current_year();
     let has_filters = form_ctx.has_filters(year_max);
+    // A search with nothing to narrow it fetches the whole graph. The first
+    // press says so; a second press with the form unchanged runs it.
+    let whole_graph = lotus_explore_core::explore::form_validation::is_whole_graph_search(
+        &form_ctx.criteria.read(),
+        year_max,
+    );
+    let mut whole_graph_warned = use_signal(|| false);
+    use_effect(move || {
+        let is_whole = lotus_explore_core::explore::form_validation::is_whole_graph_search(
+            &form_ctx.criteria.read(),
+            year_max,
+        );
+        if !is_whole && *whole_graph_warned.peek() {
+            whole_graph_warned.set(false);
+        }
+    });
+    let warn_whole_graph = whole_graph && whole_graph_warned();
+    // `Signal` is `Copy`; setting it through a local copy keeps this closure
+    // `Fn + Copy`, so both the form and the button can hold it.
+    let request_search = move || {
+        let mut warned = whole_graph_warned;
+        if whole_graph && !*warned.peek() {
+            warned.set(true);
+            return;
+        }
+        warned.set(false);
+        interactions.search();
+    };
 
     rsx! {
         form {
@@ -71,7 +99,7 @@ pub fn SearchPanel() -> Element {
             "data-mcp-schema": "{SEARCH_SCHEMA}",
             onsubmit: move |evt: Event<FormData>| {
                 evt.prevent_default();
-                interactions.search();
+                request_search();
             },
             div {
                 id: SEARCH_PANEL_BODY_ID,
@@ -79,6 +107,15 @@ pub fn SearchPanel() -> Element {
                 CompoundFilters {}
                 TaxonFilters {}
                 ReferenceFilters {}
+            }
+
+            if warn_whole_graph {
+                p {
+                    id: "whole-graph-warning",
+                    role: "alert",
+                    class: "m-0 rounded-lg border border-border bg-panel p-2.5 text-ui text-muted",
+                    "{t(locale, TextKey::WholeGraphSearchWarning)}"
+                }
             }
 
             // One row rather than stacking: a reset below `Search` reads as part of the
@@ -89,14 +126,17 @@ pub fn SearchPanel() -> Element {
                 SearchButton {
                     loading,
                     is_dirty,
-                    on_click: move |()| interactions.search(),
+                    on_click: move |()| request_search(),
                 }
                 ResetFiltersButton {
                     // Disabled, not hidden, when nothing is set: a control that appears
                     // and disappears moves the buttons under the pointer, and its absence
                     // says nothing about whether the form is filtered.
                     disabled: !has_filters,
-                    on_click: move |()| form_ctx.reset(year_max),
+                    on_click: move |()| {
+                        whole_graph_warned.set(false);
+                        form_ctx.reset(year_max);
+                    },
                 }
             }
         }

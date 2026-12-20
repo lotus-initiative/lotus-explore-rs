@@ -149,3 +149,65 @@ fn maps_per_element_ceilings_inverted_ranges_and_similarity_threshold() {
         Err(ValidationFault::SimilarityThresholdInvalid)
     );
 }
+
+mod whole_graph {
+    use super::super::is_whole_graph_search;
+    use lotus_model::SearchCriteria;
+
+    const YEAR: u16 = 2026;
+
+    #[test]
+    fn an_empty_form_or_every_taxon_is_the_whole_graph() {
+        let empty = SearchCriteria::up_to_year(YEAR);
+        assert!(is_whole_graph_search(&empty, YEAR));
+        let star = SearchCriteria {
+            taxon: " * ".into(),
+            ..SearchCriteria::up_to_year(YEAR)
+        };
+        assert!(is_whole_graph_search(&star, YEAR));
+    }
+
+    #[test]
+    fn any_narrowing_input_is_not() {
+        let base = || SearchCriteria::up_to_year(YEAR);
+        let narrowed = [
+            SearchCriteria {
+                taxon: "Gentiana".into(),
+                ..base()
+            },
+            SearchCriteria {
+                structure: "CCO".into(),
+                ..base()
+            },
+            SearchCriteria {
+                reference: "Q42".into(),
+                ..base()
+            },
+            SearchCriteria {
+                mass_min: 100.0,
+                ..base()
+            },
+            SearchCriteria {
+                year_min: 2000,
+                ..base()
+            },
+            SearchCriteria {
+                formula_enabled: true,
+                formula_exact: "C6H12O6".into(),
+                ..base()
+            },
+        ];
+        for criteria in narrowed {
+            assert!(!is_whole_graph_search(&criteria, YEAR), "{criteria:?}");
+        }
+    }
+
+    #[test]
+    fn a_formula_typed_into_a_disabled_formula_box_does_not_narrow() {
+        let criteria = SearchCriteria {
+            formula_exact: "C6H12O6".into(),
+            ..SearchCriteria::up_to_year(YEAR)
+        };
+        assert!(is_whole_graph_search(&criteria, YEAR));
+    }
+}

@@ -332,3 +332,21 @@ fn two_char_names_and_alphabet_or_lowercase_exclusions_behave_accurately() {
         );
     }
 }
+
+#[test]
+fn the_first_block_of_an_inchikey_names_a_two_d_structure() {
+    assert!(looks_like_inchikey_skeleton("BSYNRYMUTXBXSQ"));
+    assert!(looks_like_inchikey_skeleton("  BSYNRYMUTXBXSQ "));
+    assert!(names_a_compound("BSYNRYMUTXBXSQ"));
+    for not_a_block in [
+        "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+        "BSYNRYMUTXBXS",
+        "bsynrymutxbxsq",
+        "BSYNRYMUTXBXS1",
+    ] {
+        assert!(
+            !looks_like_inchikey_skeleton(not_a_block),
+            "{not_a_block:?}"
+        );
+    }
+}

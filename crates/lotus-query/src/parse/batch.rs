@@ -130,6 +130,7 @@ pub fn parse_counts_csv(bytes: &[u8]) -> Result<DatasetStats, ParseError> {
         n_compounds: opt_count("n_compounds")?,
         n_taxa: opt_count("n_taxa")?,
         n_references: opt_count("n_references")?,
+        n_skeletons: 0,
     })
 }
 

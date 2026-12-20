@@ -43,6 +43,18 @@ pub fn validate_dispatch_criteria(
     })
 }
 
+/// Whether `criteria` asks for the whole LOTUS graph: no taxon (or `*`, every
+/// taxon) and nothing else that narrows the compounds, references or years.
+///
+/// Such a search fetches about 0.67 million rows (2026-12), which takes minutes
+/// in a browser and spends a large share of the per-client hourly query budget
+/// `QLever` grants. The web explorer asks before running one.
+#[must_use]
+pub fn is_whole_graph_search(criteria: &SearchCriteria, year_max: u16) -> bool {
+    let taxon = criteria.taxon.trim();
+    (taxon.is_empty() || taxon == "*") && !criteria.has_effective_filters(year_max)
+}
+
 #[cfg(test)]
 #[path = "form_validation/tests.rs"]
 mod tests;

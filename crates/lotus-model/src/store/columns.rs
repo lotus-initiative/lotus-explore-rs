@@ -8,7 +8,8 @@ use rustc_hash::FxHashMap;
 
 use super::{NO_VALUE, trim_opt};
 
-/// Slot-indexed interned string column where the first non-empty write per slot wins.
+/// Slot-indexed interned string column: `set` keeps the first non-empty write
+/// per slot, `set_least` the least.
 #[derive(Debug, Default, Clone)]
 pub struct SparseStrings {
     pool: Vec<Arc<str>>,
@@ -39,6 +40,28 @@ impl SparseStrings {
             *cell = id;
         }
         id
+    }
+
+    /// Sets `slot` to the least of its current value and `value`.
+    ///
+    /// For a property with several values (two labels, two `InChIKey`s, a DOI
+    /// written twice), which one a row carries depends on the order the endpoint
+    /// returned rows in, and that order is not part of any contract. Keeping the
+    /// least makes the stored value the same however the rows arrive.
+    pub fn set_least(&mut self, slot: usize, value: Option<&str>) {
+        let Some(text) = trim_opt(value) else {
+            return;
+        };
+        if self.get(slot).is_some_and(|current| current <= text) {
+            return;
+        }
+        let id = self.intern_inner(text);
+        if slot >= self.slot_ids.len() {
+            self.slot_ids.resize(slot + 1, NO_VALUE);
+        }
+        if let Some(cell) = self.slot_ids.get_mut(slot) {
+            *cell = id;
+        }
     }
 
     /// Releases the build-time deduplication hash index; later writes lazily rebuild it.

@@ -81,6 +81,12 @@ impl ColumnarBuilder {
         {
             triples.insert((c_id, t_id, r_id));
         }
+        let skeletons: FxHashSet<&str> = (0..self.set.compounds.len())
+            .filter(|&slot| u32::try_from(slot).is_ok_and(|id| used_compounds.contains(id)))
+            .filter_map(|slot| self.set.compound_inchikeys.get(slot))
+            .filter_map(crate::inchikey_skeleton)
+            .collect();
+        let n_skeletons = skeletons.len();
         let mut result = self.set;
         result.generation = next_generation();
         result.stats = DatasetStats {
@@ -89,6 +95,7 @@ impl ColumnarBuilder {
             n_references: used_references.len(),
             n_entries: result.compound_ids.len(),
             n_entries_unique: triples.len(),
+            n_skeletons,
         };
         result
     }

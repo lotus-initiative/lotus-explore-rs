@@ -4,7 +4,7 @@
 
 use std::fmt::Write as _;
 
-use lotus_model::{ElementState, SearchCriteria, normalize_formula_subscripts};
+use lotus_model::{ElementState, SearchCriteria, normalize_formula_subscripts, parse_formula};
 
 use super::shared::{escape_sparql_string, fold_subscripts_sparql, sanitize_qid};
 
@@ -24,6 +24,19 @@ fn push_element_count_bind(out: &mut String, symbol: &str) -> String {
         var = var,
     );
     var
+}
+
+/// The text an exact formula is compared as: the Hill form of a neutral
+/// formula, so `HOCH2CH3` finds Wikidata's `C₂H₆O`; otherwise the input with
+/// subscripts folded. Charged formulas keep their spelling, because Wikidata
+/// writes their charge as a superscript the query does not fold.
+fn hill_or_folded(compact: &str) -> String {
+    parse_formula(compact)
+        .filter(|formula| formula.charge() == 0)
+        .map_or_else(
+            || normalize_formula_subscripts(compact),
+            |formula| formula.hill(),
+        )
 }
 
 fn append_formula_clauses(criteria: &SearchCriteria, required: &mut String, filters: &mut String) {
@@ -76,7 +89,7 @@ fn append_formula_clauses(criteria: &SearchCriteria, required: &mut String, filt
         .chars()
         .filter(|ch| !ch.is_whitespace())
         .collect();
-    let normalized = normalize_formula_subscripts(&compact);
+    let normalized = hill_or_folded(&compact);
     if !normalized.is_empty() {
         let escaped = escape_sparql_string(&normalized);
         let _ = writeln!(filters, "FILTER(?_formula_norm = \"{escaped}\")");

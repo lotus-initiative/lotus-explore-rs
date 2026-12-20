@@ -9,7 +9,8 @@
 //! - `ketcher` downloads the structure editor's release zip and lays it out
 //!   under `public/assets/ketcher`.
 //!
-//! `http` holds what both share.
+//! `http` holds what both share, and `pins` the reviewed version and SHA-256 of
+//! everything fetched.
 //!
 //! The first failure stops the run and is reported, so a partially vendored tree
 //! never looks complete: the assets on disk are the ones the last run finished
@@ -21,6 +22,7 @@
 
 pub mod http;
 pub mod ketcher;
+pub mod pins;
 #[cfg(test)]
 pub mod test_support;
 pub mod vendor;

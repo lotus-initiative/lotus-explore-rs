@@ -1,0 +1,792 @@
+# NPClassifier ontology: which superclass a class belongs to, and which pathway a superclass belongs to.
+# Derived from Classifier/dict/index_v1.json (Class_hierarchy, Super_hierarchy) of
+# https://github.com/mwang87/NP-Classifier at 78e52f1d27484841b303417dc2847430036092d6
+# (sha256 of that file: 4ed2a982b6ef75372c5c4e69722f3f4ab239c8495d6cff2a6dec4fa95605d7cd).
+# NP-Classifier is MIT-licensed, Copyright (c) 2020 Ming Wang.
+level	name	parent
+class	12-oxophytodienoic acid metabolites	Octadecanoids
+class	2-arylbenzofurans	Isoflavonoids
+class	2-pyrone derivatives	Cyclic polyketides
+class	3-Decalinoyltetramic acids	Cyclic polyketides
+class	3-Spirotetramic acids	Cyclic polyketides
+class	3-acyl tetramic acids	Linear polyketides
+class	3-oligoenoyltetramic acids	Linear polyketides
+class	4-pyrone derivatives	Cyclic polyketides
+class	Abeoabietane diterpenoids	Diterpenoids
+class	Abeolupane triterpenoids	Triterpenoids
+class	Abeotaxane diterpenoids	Diterpenoids
+class	Abietane diterpenoids	Diterpenoids
+class	Acetate-derived alkaloids	Pseudoalkaloids
+class	Acetogenins	Linear polyketides
+class	Acidic glycosphingolipids	Sphingolipids
+class	Acorane sesquiterpenoids	Sesquiterpenoids
+class	Acridone alkaloids	Anthranilic acid alkaloids
+class	Actinomycins	Oligopeptides
+class	Acutumine alkaloids	Tyrosine alkaloids
+class	Acyclic guanidine alkaloids	Guanidine alkaloids
+class	Acyclic monoterpenoids	Monoterpenoids
+class	Acyclic triterpenoids	Triterpenoids
+class	Acyl phloroglucinols	Phloroglucinols
+class	Adianane triterpenoids	Triterpenoids
+class	Aeruginosins	Oligopeptides
+class	Aflatoxins	Chromanes
+class	Africanane sesquiterpenoids	Sesquiterpenoids
+class	Agarofuran sesquiterpenoids	Sesquiterpenoids
+class	Ahp-containing cyclodepsipeptides	Oligopeptides
+class	Alliacane sesquiterpenoids	Sesquiterpenoids
+class	Allohimachalane sesquiterpenoids	Sesquiterpenoids
+class	Amarylidaceae alkaloids	Tyrosine alkaloids
+class	Amino cyclitols	Polyols
+class	Amino fatty acids	Fatty Acids and Conjugates
+class	Aminoacids	Small peptides
+class	Aminoglycosides	Aminosugars and aminoglycosides
+class	Aminosugars	Aminosugars and aminoglycosides
+class	Amphilectane diterpenoids	Diterpenoids
+class	Anabaenopeptins	Oligopeptides
+class	Androstane steroids	Steroids
+class	Angucyclines	Polycyclic aromatic polyketides
+class	Ansa macrolides	Macrolides
+class	Ansa peptide alkaloids	Peptide alkaloids
+class	Anthocyanidins	Flavonoids
+class	Anthracyclines	Polycyclic aromatic polyketides
+class	Anthranillic acid derivatives	Anthranilic acid alkaloids
+class	Anthraquinones and anthrones	Polycyclic aromatic polyketides
+class	Antimycins	Macrolides
+class	Aphidicolane diterpenoids	Diterpenoids
+class	Aplysiatoxins	Macrolides
+class	Apocarotenoids (C30, Ψ-Ψ)	Apocarotenoids
+class	Apocarotenoids (Ψ-)	Apocarotenoids
+class	Apocarotenoids (β-)	Apocarotenoids
+class	Apocarotenoids(ε-)	Apocarotenoids
+class	Aporphine alkaloids	Tyrosine alkaloids
+class	Apotirucallane triterpenoids	Triterpenoids
+class	Aristolane sesquiterpenoids	Sesquiterpenoids
+class	Aromadendrane sesquiterpenoids	Sesquiterpenoids
+class	Aromatic polyketides with side chains	Aromatic polyketides
+class	Arteminisin	Sesquiterpenoids
+class	Arylnaphthalene and aryltetralin lignans	Lignans
+class	Asbestinane diterpenoids	Diterpenoids
+class	Ascarosides	Fatty acyl glycosides
+class	Ascomycins and Rapamycins	Macrolides
+class	Asperane sesterterpenoids	Sesterterpenoids
+class	Aspidosperma type	Tryptophan alkaloids
+class	Aspidosperma-Iboga hybrid type (Vinca alkaloids)	Tryptophan alkaloids
+class	Asteriscane sesquiterpenoids	Sesquiterpenoids
+class	Atisane diterpenoids	Diterpenoids
+class	Aurones	Flavonoids
+class	Avermectins	Macrolides
+class	Azaphilones	Chromanes
+class	Azo and Azoxy alkaloids	Pseudoalkaloids
+class	Baccharane triterpenoids	Triterpenoids
+class	Bactoprenols	Polyprenols
+class	Bafilomycins	Macrolides
+class	Bagremycins	Phenolic acids (C6-C1)
+class	Bauerane triterpenoids	Triterpenoids
+class	Benastatins and derivatives	Polycyclic aromatic polyketides
+class	Benzodiazepine alkaloids	Anthranilic acid alkaloids
+class	Benzophenones	Aromatic polyketides
+class	Benzoquinones	Aromatic polyketides
+class	Bergamotane sesquiterpenoids	Sesquiterpenoids
+class	Betaestacin-type sesterterpenoids	Sesterterpenoids
+class	Betalain alkaloids	Tyrosine alkaloids
+class	Beyerane diterpenoids	Diterpenoids
+class	Biaryl type diarylheptanoids	Diarylheptanoids
+class	Bicyclic guanidine alkaloids	Guanidine alkaloids
+class	Bicyclogermacrane sesquiterpenoids	Sesquiterpenoids
+class	Bicyclohumulane sesquiterpenoids	Sesquiterpenoids
+class	Bisabolane sesquiterpenoids	Sesquiterpenoids
+class	Bisnaphthalenes	Naphthalenes
+class	Bleomycins	Oligopeptides
+class	Boromycins	Macrolides
+class	Botryane sesquiterpenoids	Sesquiterpenoids
+class	Bourbonane sesquiterpenoids	Sesquiterpenoids
+class	Branched fatty acids	Fatty Acids and Conjugates
+class	Brasilane sesquiterpenoids	Sesquiterpenoids
+class	Breviane diterpenoids	Diterpenoids
+class	Briarane diterpenoids	Diterpenoids
+class	Bryostatins	Macrolides
+class	Bufadienolides	Steroids
+class	CDP-Glycerols	Glycerophospholipids
+class	Cadinane sesquiterpenoids	Sesquiterpenoids
+class	Camphane monoterpenoids	Monoterpenoids
+class	Campherenane sesquiterpenoids	Sesquiterpenoids
+class	Cannabinoids	Meroterpenoids
+class	Capnellane sesquiterpenoids	Sesquiterpenoids
+class	Capsaicins and Capsaicinoids	Pseudoalkaloids
+class	Carabrane sesquiterpenoids	Sesquiterpenoids
+class	Carane monoterpenoids	Monoterpenoids
+class	Carbapenems	β-lactams
+class	Carbazole alkaloids	Tryptophan alkaloids
+class	Carbocyclic fatty acids	Fatty Acids and Conjugates
+class	Carboline alkaloids	Tryptophan alkaloids
+class	Cardenolides	Steroids
+class	Carotenoids (C40, Χ-Χ)	Carotenoids (C40)
+class	Carotenoids (C40, Χ-Ψ)	Carotenoids (C40)
+class	Carotenoids (C40, Ψ-Ψ)	Carotenoids (C40)
+class	Carotenoids (C40, β-Χ)	Carotenoids (C40)
+class	Carotenoids (C40, β-Ψ)	Carotenoids (C40)
+class	Carotenoids (C40, β-β)	Carotenoids (C40)
+class	Carotenoids (C40, β-γ)	Carotenoids (C40)
+class	Carotenoids (C40, β-ε)	Carotenoids (C40)
+class	Carotenoids (C40, β-κ)	Carotenoids (C40)
+class	Carotenoids (C40, β-π)	Carotenoids (C40)
+class	Carotenoids (C40, γ-Ψ)	Carotenoids (C40)
+class	Carotenoids (C40, γ-ε)	Carotenoids (C40)
+class	Carotenoids (C40, ε-Ψ)	Carotenoids (C40)
+class	Carotenoids (C40, ε-ε)	Carotenoids (C40)
+class	Carotenoids (C40, κ-Χ)	Carotenoids (C40)
+class	Carotenoids (C40, κ-κ)	Carotenoids (C40)
+class	Carotenoids (C40, π-Χ)	Carotenoids (C40)
+class	Carotenoids (C40, π-Ψ)	Carotenoids (C40)
+class	Carotenoids (C40, π-π)	Carotenoids (C40)
+class	Carotenoids (C45, Ψ-Ψ)	Carotenoids (C45)
+class	Carotenoids (C45, β-Ψ)	Carotenoids (C45)
+class	Carotenoids (C45, ε-Ψ)	Carotenoids (C45)
+class	Carotenoids (C50, Ψ-Ψ)	Carotenoids (C50)
+class	Carotenoids (C50, β-Ψ)	Carotenoids (C50)
+class	Carotenoids (C50, β-β)	Carotenoids (C50)
+class	Carotenoids (C50, γ-γ)	Carotenoids (C50)
+class	Carotenoids (C50, ε-ε)	Carotenoids (C50)
+class	Caryolane sesquiterpenoids	Sesquiterpenoids
+class	Caryophyllane sesquiterpenoids	Sesquiterpenoids
+class	Casbane diterpenoids	Diterpenoids
+class	Cassane diterpenoids	Diterpenoids
+class	Catechols with side chains	Aromatic polyketides
+class	Cedrane and Isocedrane sesquiterpenoids	Sesquiterpenoids
+class	Cembrane diterpenoids	Diterpenoids
+class	Cephalosporins	β-lactams
+class	Cephalotaxus alkaloids	Tyrosine alkaloids
+class	Cephamycins	β-lactams
+class	Ceramides	Sphingolipids
+class	Cericerane sesterterpenoids	Sesterterpenoids
+class	Chalcones	Flavonoids
+class	Chamigrane sesquiterpenoids	Sesquiterpenoids
+class	Cheilanthane sesterterpenoids	Sesterterpenoids
+class	Chiloscyphane sesquiterpenoids	Sesquiterpenoids
+class	Cholane steroids	Steroids
+class	Cholestane steroids	Steroids
+class	Chromones	Chromanes
+class	Cinnamic acid amides	Phenylpropanoids (C6-C3)
+class	Cinnamic acids and derivatives	Phenylpropanoids (C6-C3)
+class	Cinnamoyl phenols	Phenylpropanoids (C6-C3)
+class	Clavams	β-lactams
+class	Clavulones	Eicosanoids
+class	Cleistanthane diterpenoids	Diterpenoids
+class	Clovane sesquiterpenoids	Sesquiterpenoids
+class	Colensane and Clerodane diterpenoids	Diterpenoids
+class	Coloratane sesquiterpenoids	Sesquiterpenoids
+class	Copaane sesquiterpenoids	Sesquiterpenoids
+class	Copacamphane sesquiterpenoids	Sesquiterpenoids
+class	Corynanthe type	Tryptophan alkaloids
+class	Coumarinolignans	Coumarins
+class	Coumarinolignans	Lignans
+class	Coumaronochromones	Isoflavonoids
+class	Coumestan	Isoflavonoids
+class	Cryptophycins	Oligopeptides
+class	Cubebane sesquiterpenoids	Sesquiterpenoids
+class	Cucurbitane triterpenoids	Triterpenoids
+class	Cuparane sesquiterpenoids	Sesquiterpenoids
+class	Cyano esters	Fatty esters
+class	Cyanogenic glycosides	Amino acid glycosides
+class	Cyathane diterpenoids	Diterpenoids
+class	Cyclic peptides	Oligopeptides
+class	Cyclitols	Polyols
+class	Cycloabietane diterpenoids	Diterpenoids
+class	Cycloamphilectane diterpenoids	Diterpenoids
+class	Cycloapotirucallane triterpenoids	Triterpenoids
+class	Cycloartane triterpenoids	Triterpenoids
+class	Cyclobisabolane sesquiterpenoids	Sesquiterpenoids
+class	Cycloeudesmane sesquiterpenoids	Sesquiterpenoids
+class	Cyclofarnesane sesquiterpenoids	Sesquiterpenoids
+class	Cyclogermacrane sesquiterpenoids	Sesquiterpenoids
+class	Cyclolaurane sesquiterpenoids	Sesquiterpenoids
+class	Cyclonerane sesquiterpenoids	Sesquiterpenoids
+class	Cyclophytane diterpenoids	Diterpenoids
+class	Cyclopiane diterpenoids	Diterpenoids
+class	Cyclopiazonic acid-tpye tetramate alkaloids	Tetramate alkaloids
+class	Cytochalasan alkaloids	Pseudoalkaloids
+class	Cytosporins	Chromanes
+class	DKXanthenes and derivatives	Linear polyketides
+class	Dactylomelane diterpenoids	Diterpenoids
+class	Dammarane and Protostane triterpenoids	Triterpenoids
+class	Daphnane diterpenoids	Diterpenoids
+class	Daucane sesquiterpenoids	Sesquiterpenoids
+class	Decalins with 2-pyrones	Cyclic polyketides
+class	Decalins with side chains	Cyclic polyketides
+class	Decipiane diterpenoids	Diterpenoids
+class	Depsides	Aromatic polyketides
+class	Depsidones	Aromatic polyketides
+class	Depsipeptides	Oligopeptides
+class	Devadarane diterpenoids	Diterpenoids
+class	Diacylglycerols	Glycerolipids
+class	Dialkylresorcinols	Alkylresorcinols
+class	Diarylether type diarylheptanoids	Diarylheptanoids
+class	Dibenzocyclooctadienes lignans	Lignans
+class	Dibenzylbutane lignans	Lignans
+class	Dibenzylbutyrolactone lignans	Lignans
+class	Dicarboxylic acids	Fatty Acids and Conjugates
+class	Dihydroflavonols	Flavonoids
+class	Dimeric phloroglucinols	Phloroglucinols
+class	Dipeptides	Small peptides
+class	Disaccharides	Saccharides
+class	Docosa-1,2-dioxolanes	Docosanoids
+class	Dolabellane diterpenoids	Diterpenoids
+class	Dolastane diterpenoids	Diterpenoids
+class	Dolichols	Polyprenols
+class	Drimane sesquiterpenoids	Sesquiterpenoids
+class	Duclauxin and derivatives	Polycyclic aromatic polyketides
+class	Dunniane sesquiterpenoids	Sesquiterpenoids
+class	Ecdysteroids	Steroids
+class	Eicosa-1,2-dioxolanes	Eicosanoids
+class	Elemane sesquiterpenoids	Sesquiterpenoids
+class	Elfamycins	Linear polyketides
+class	Enediynes	Macrolides
+class	Epothilones	Macrolides
+class	Epoxy fatty acids	Fatty Acids and Conjugates
+class	Epoxyeicosatrienoic acids	Eicosanoids
+class	Eremane diterpenoids	Diterpenoids
+class	Eremophilane sesquiterpenoids	Sesquiterpenoids
+class	Ergostane steroids	Steroids
+class	Ergot alkaloids	Tryptophan alkaloids
+class	Ericamycins	Polycyclic aromatic polyketides
+class	Erythromycins	Macrolides
+class	Erythroxylane diterpenoids	Diterpenoids
+class	Estrane steroids	Steroids
+class	Eudesmane sesquiterpenoids	Sesquiterpenoids
+class	Eunicellane diterpenoids	Diterpenoids
+class	Farnesane sesquiterpenoids	Sesquiterpenoids
+class	Fasamycins and derivatives	Polycyclic aromatic polyketides
+class	Fatty acid estolides	Fatty esters
+class	Fatty acyl CoAs	Fatty esters
+class	Fatty acyl carnitines	Fatty esters
+class	Fatty acyl glycosides of mono- and disaccharides	Fatty acyl glycosides
+class	Fatty acyl homoserine lactones	Fatty amides
+class	Fatty alcohols	Fatty acyls
+class	Fatty aldehydes	Fatty acyls
+class	Fatty ethers	Fatty acyls
+class	Fatty nitriles	Fatty acyls
+class	Fenchane monoterpenoids	Monoterpenoids
+class	Fernane and Arborinane triterpenoids	Triterpenoids
+class	Filicane triterpenoids	Triterpenoids
+class	Flavan-3-ols	Flavonoids
+class	Flavandiols (Leucoanthocyanidins)	Flavonoids
+class	Flavanones	Flavonoids
+class	Flavans	Flavonoids
+class	Flavones	Flavonoids
+class	Flavonolignans	Flavonoids
+class	Flavonolignans	Lignans
+class	Flavonols	Flavonoids
+class	Flavonostilbenes	Flavonoids
+class	Flavonostilbenes	Stilbenoids
+class	Friedelane triterpenoids	Triterpenoids
+class	Fukinane sesquiterpenoids	Sesquiterpenoids
+class	Fungal DPEs	Diphenyl ethers (DPEs)
+class	Fungal cyclic polyketides (Miscellaneous)	Cyclic polyketides
+class	Furanoabietane diterpenoids	Diterpenoids
+class	Furanoid lignans	Lignans
+class	Furans	Cyclic polyketides
+class	Furocoumarins	Coumarins
+class	Furofuranoid lignans	Lignans
+class	Furostane steroids	Steroids
+class	Fusicoccane diterpenoids	Diterpenoids
+class	Fusidane triterpenoids	Triterpenoids
+class	Gallotannins	Phenolic acids (C6-C1)
+class	Gammacerane triterpenoids	Triterpenoids
+class	Germacrane sesquiterpenoids	Sesquiterpenoids
+class	Gersemiane diterpenoids	Diterpenoids
+class	Gibberellins	Diterpenoids
+class	Glucosinolates	Amino acid glycosides
+class	Glutinane triterpenoids	Triterpenoids
+class	Glycerophosphates	Glycerophospholipids
+class	Glycerophosphocholines	Glycerophospholipids
+class	Glycerophosphoethanolamines	Glycerophospholipids
+class	Glycerophosphoglycerols	Glycerophospholipids
+class	Glycerophosphoglycerophosphates	Glycerophospholipids
+class	Glycerophosphoglycerophosphoglycerols	Glycerophospholipids
+class	Glycerophosphoinositol phosphates	Glycerophospholipids
+class	Glycerophosphoinositolglycans	Glycerophospholipids
+class	Glycerophosphoinositols	Glycerophospholipids
+class	Glycerophosphoserines	Glycerophospholipids
+class	Glycosyldiacylglycerols	Glycerolipids
+class	Glycosylglycerophospholipids	Glycerophospholipids
+class	Glycosylmonoacylglycerols	Glycerolipids
+class	Gorgonane sesquiterpenoids	Sesquiterpenoids
+class	Grayanotoxane diterpenoids	Diterpenoids
+class	Griseofulvins	Aromatic polyketides
+class	Guaiane sesquiterpenoids	Sesquiterpenoids
+class	Guanacastane diterpenoids	Diterpenoids
+class	Gymnomitrane sesquiterpenoids	Sesquiterpenoids
+class	Halimane diterpenoids	Diterpenoids
+class	Halogenated hydrocarbons	Fatty acyls
+class	Hamigerane sesquiterpenoids	Sesquiterpenoids
+class	Hapalindole alkaloids	Tryptophan alkaloids
+class	Hasubanan alkaloids	Tyrosine alkaloids
+class	Hepoxilins	Eicosanoids
+class	Herbertane sesquiterpenoids	Sesquiterpenoids
+class	Heterocyclic fatty acids	Fatty Acids and Conjugates
+class	Himachalane sesquiterpenoids	Sesquiterpenoids
+class	Hirsutane sesquiterpenoids	Sesquiterpenoids
+class	Homoerythrina alkaloids	Tyrosine alkaloids
+class	Homofarnesane sesquiterpenoids	Sesquiterpenoids
+class	Hopane and Moretane triterpenoids	Triterpenoids
+class	Humbertiane sesquiterpenoids	Sesquiterpenoids
+class	Humulane sesquiterpenoids	Sesquiterpenoids
+class	Hydrocarbons	Fatty acyls
+class	Hydroperoxy fatty acids	Fatty Acids and Conjugates
+class	Hydroxy fatty acids	Fatty Acids and Conjugates
+class	Hydroxy-hydroperoxyeicosapentaenoic acids	Eicosanoids
+class	Hydroxy-hydroperoxyeicosatetraenoic acids	Eicosanoids
+class	Hydroxy-hydroperoxyeicosatrienoic acids	Eicosanoids
+class	Iboga type	Tryptophan alkaloids
+class	Icetexane diterpenoids	Diterpenoids
+class	Illudalane sesquiterpenoids	Sesquiterpenoids
+class	Illudane sesquiterpenoids	Sesquiterpenoids
+class	Imidazole alkaloids	Histidine alkaloids
+class	Indole diketopiperazine alkaloids (L-Trp, L-Ala)	Peptide alkaloids
+class	Indole diketopiperazine alkaloids (L-Trp, L-Pro)	Peptide alkaloids
+class	Indole diketopiperazine alkaloids (L-Trp, L-Trp)	Peptide alkaloids
+class	Indole-Diterpenoid alkaloids (Penitrems)	Tryptophan alkaloids
+class	Indolizidine alkaloids	Lysine alkaloids
+class	Ingenane diterpenoids	Diterpenoids
+class	Iphionane sesquiterpenoids	Sesquiterpenoids
+class	Iridoids monoterpenoids	Monoterpenoids
+class	Irregular monoterpenoids	Monoterpenoids
+class	Isariotin alkaloids	Pseudoalkaloids
+class	Ishwarane sesquiterpenoids	Sesquiterpenoids
+class	Isoaurones	Flavonoids
+class	Isocomane sesquiterpenoids	Sesquiterpenoids
+class	Isocoumarins	Coumarins
+class	Isodaucane sesquiterpenoids	Sesquiterpenoids
+class	Isoflavanones	Isoflavonoids
+class	Isoflavones	Isoflavonoids
+class	Isofurans	Eicosanoids
+class	Isoindole alkaloids	Pseudoalkaloids
+class	Isolactarane sesquiterpenoids	Sesquiterpenoids
+class	Isoprostanes	Eicosanoids
+class	Isoquinoline alkaloids	Tyrosine alkaloids
+class	Ivaxillarane sesquiterpenoids	Sesquiterpenoids
+class	Jasmonic acids	Octadecanoids
+class	Jatrophane diterpenoids	Diterpenoids
+class	Jatropholane diterpenoids	Diterpenoids
+class	Kaurane and Phyllocladane diterpenoids	Diterpenoids
+class	Kavalactones and derivatives	Styrylpyrones
+class	Kempane diterpenoids	Diterpenoids
+class	Labdane diterpenoids	Diterpenoids
+class	Lactam bearing macrolide lactones	Macrolides
+class	Lactarane sesquiterpenoids	Sesquiterpenoids
+class	Lactones	Fatty esters
+class	Ladder polyethers	Polyethers
+class	Lanostane, Tirucallane and Euphane triterpenoids	Triterpenoids
+class	Lathyrane diterpenoids	Diterpenoids
+class	Laurane sesquiterpenoids	Sesquiterpenoids
+class	Leukotrienes	Eicosanoids
+class	Levuglandins	Eicosanoids
+class	Limonoids	Triterpenoids
+class	Linear diarylheptanoids	Diarylheptanoids
+class	Linear peptides	Oligopeptides
+class	Linear polyenes	Linear polyketides
+class	Linear sesterterpenoids	Sesterterpenoids
+class	Linear tetronates	Linear polyketides
+class	Lipopeptides	Oligopeptides
+class	Lipoxins	Eicosanoids
+class	Lippifoliane sesquiterpenoids	Sesquiterpenoids
+class	Lobane diterpenoids	Diterpenoids
+class	Long-Chain Bicyclic Phosphotriester	Glycerophospholipids
+class	Longibornane sesquiterpenoids	Sesquiterpenoids
+class	Longifolane sesquiterpenoids	Sesquiterpenoids
+class	Longipinane sesquiterpenoids	Sesquiterpenoids
+class	Luminacins and derivatives	Aromatic polyketides
+class	Lupane triterpenoids	Triterpenoids
+class	Macrocyclic tetramic acids	Macrolides
+class	Macrolide lactams	Macrolides
+class	Macrolide lactones	Macrolides
+class	Macrotetrolides	Polyethers
+class	Malabaricane triterpenoids	Triterpenoids
+class	Mangicol-type sesterterpenoids	Sesterterpenoids
+class	Marasmane sesquiterpenoids	Sesquiterpenoids
+class	Maresins	Docosanoids
+class	Marine-bacterial DPEs	Diphenyl ethers (DPEs)
+class	Megastigmanes	Apocarotenoids
+class	Melithiazole and Myxothiazole derivatives	Linear polyketides
+class	Menthane monoterpenoids	Monoterpenoids
+class	Merohemiterpenoids	Meroterpenoids
+class	Meromonoterpenoids	Meroterpenoids
+class	Merosesquiterpenoids	Meroterpenoids
+class	Meroterpenoids with 5- or 6-membered ring	Meroterpenoids
+class	Meroterpenoids with bridged ring	Meroterpenoids
+class	Methoxy fatty acids	Fatty Acids and Conjugates
+class	Methyl xanthones	Xanthones
+class	Microcolins and mirabimids	Oligopeptides
+class	Microcystins	Oligopeptides
+class	Microginins	Oligopeptides
+class	Minor lignans	Lignans
+class	Miscellaneous alkaloids	Miscellaneous alkaloids
+class	Miscellaneous apocarotenoids	Apocarotenoids
+class	Miscellaneous meroterpenoids	Meroterpenoids
+class	Miscellaneous polyketides	Miscellaneous polyketides
+class	Mitomycins	Mitomycin derivatives
+class	Monacolins and Monacolin derivatives	Cyclic polyketides
+class	Monoacylglycerols	Glycerolipids
+class	Monoalkylresorcinols	Alkylresorcinols
+class	Monocarbocyclic sesterterpenoids	Sesterterpenoids
+class	Monocyclic guanidine alkaloids	Guanidine alkaloids
+class	Monocyclic monoterpenoids	Monoterpenoids
+class	Monocyclic β-lactams	β-lactams
+class	Monomeric stilbenes	Stilbenoids
+class	Monosaccharides	Saccharides
+class	Morphinan alkaloids	Tyrosine alkaloids
+class	Mulinane diterpenoids	Diterpenoids
+class	Multiflorane triterpenoids	Triterpenoids
+class	Mycolic acids	Fatty Acids and Conjugates
+class	Mycosporine and Mycosporine-like amino acids	Mycosporine derivatives
+class	Myrsinane diterpenoids	Diterpenoids
+class	N-acyl amines	Fatty amides
+class	N-acyl ethanolamines (endocannabinoids)	Fatty amides
+class	Nagilactone diterpenoids	Diterpenoids
+class	Naphthalenes and derivatives	Naphthalenes
+class	Naphthalenones	Naphthalenes
+class	Naphthoquinones	Naphthalenes
+class	Nardosinane sesquiterpenoids	Sesquiterpenoids
+class	Neoflavonoids	Flavonoids
+class	Neohopane triterpenoids	Triterpenoids
+class	Neolignans	Lignans
+class	Neurofurans	Docosanoids
+class	Neuroprostanes	Docosanoids
+class	Neutral glycosphingolipids	Sphingolipids
+class	Nitro fatty acids	Fatty Acids and Conjugates
+class	Nonadrides	Cyclic polyketides
+class	Norcembrane diterpenoids	Diterpenoids
+class	Noreremophilane sesquiterpenoids	Sesquiterpenoids
+class	Noreudesmane sesquiterpenoids	Sesquiterpenoids
+class	Norkaurane diterpenoids	Diterpenoids
+class	Norlabdane diterpenoids	Diterpenoids
+class	Norpimarane and Norisopimarane diterpenoids	Diterpenoids
+class	Norsesterterpenoids	Sesterterpenoids
+class	Oblogolides	Cyclic polyketides
+class	Obtusane diterpenoids	Diterpenoids
+class	Oleanane triterpenoids	Triterpenoids
+class	Oligomeric phloroglucinols (phlorotannins)	Phloroglucinols
+class	Oligomeric stibenes	Stilbenoids
+class	Oligomycins	Macrolides
+class	Onocerane triterpenoids	Triterpenoids
+class	Open-chain polyketides	Linear polyketides
+class	Open-chained neoflavonoids	Flavonoids
+class	Ophiobolane sesterterpenoids	Sesterterpenoids
+class	Oplopane sesquiterpenoids	Sesquiterpenoids
+class	Oppositane sesquiterpenoids	Sesquiterpenoids
+class	Orthosomycins	Saccharides
+class	Other Docosanoids	Docosanoids
+class	Other Eicosanoids	Eicosanoids
+class	Other Octadecanoids	Octadecanoids
+class	Other indole diketopiperazine alkaloids	Peptide alkaloids
+class	Other polyketide meroterpenoids	Meroterpenoids
+class	Oxa-Bridged Macrolides	Macrolides
+class	Oxasqualenoids	Polyethers
+class	Oxazole alkaloids	Tyrosine alkaloids
+class	Oxidized glycerophospholipids	Glycerophospholipids
+class	Oxo fatty acids	Fatty Acids and Conjugates
+class	Oxygenated hydrocarbons	Fatty acyls
+class	Pachydictyane diterpenoids	Diterpenoids
+class	Pachysanane triterpenoids	Triterpenoids
+class	Pacifigorgiane sesquiterpenoids	Sesquiterpenoids
+class	Panasinsane sesquiterpenoids	Sesquiterpenoids
+class	Paraconic acids and derivatives	Fatty acyls
+class	Paraliane diterpenoids	Diterpenoids
+class	Parguerane diterpenoids	Diterpenoids
+class	Patchoulane sesquiterpenoids	Sesquiterpenoids
+class	Paulomycins and derivatives	Saccharides
+class	Penicillins	β-lactams
+class	Pentacyclic guanidine alkaloids	Guanidine alkaloids
+class	Pentalenane sesquiterpenoids	Sesquiterpenoids
+class	Pepluane diterpenoids	Diterpenoids
+class	Peptaibols	Oligopeptides
+class	Perforane sesquiterpenoids	Sesquiterpenoids
+class	Phenalens	Polycyclic aromatic polyketides
+class	Phenanthrenes	Phenanthrenoids
+class	Phenazine alkaloids	Anthranilic acid alkaloids
+class	Phenethylisoquinoline alkaloids	Tyrosine alkaloids
+class	Phenoxazine alkaloids	Anthranilic acid alkaloids
+class	Phenylalanine-derived alkaloids	Pseudoalkaloids
+class	Phenylethanoids	Phenylethanoids (C6-C2)
+class	Phenylethylamines	Tyrosine alkaloids
+class	Phloroglucinol-terpene hybrids	Phloroglucinols
+class	Phoslactomycins or Phosphazomycins	Linear polyketides
+class	Phosphosphingolipids	Sphingolipids
+class	Phthalide derivatives	Cyclic polyketides
+class	Phytane diterpenoids	Diterpenoids
+class	Phytofurans	Octadecanoids
+class	Phytoprostanes	Octadecanoids
+class	Picrotoxane sesquiterpenoids	Sesquiterpenoids
+class	Pimarane and Isopimarane diterpenoids	Diterpenoids
+class	Pimprinine alkaloids	Tyrosine alkaloids
+class	Pinane monoterpenoids	Monoterpenoids
+class	Pinguisane sesquiterpenoids	Sesquiterpenoids
+class	Piperidine alkaloids	Lysine alkaloids
+class	Plant xanthones	Xanthones
+class	Platensimycin and Platencins	Diterpenoids
+class	Podocarpane diterpenoids	Diterpenoids
+class	Polyamines	Ornithine alkaloids
+class	Polyene macrolides	Macrolides
+class	Polyesters	Linear polyketides
+class	Polyether ionophores	Polyethers
+class	Polypodane triterpenoids	Triterpenoids
+class	Polyprenol derivatives	Polyprenols
+class	Polyprenylated cyclic polyketides (Hop meroterpenoids)	Meroterpenoids
+class	Polysaccharides	Saccharides
+class	Pradimicins	Polycyclic aromatic polyketides
+class	Pregnane steroids	Steroids
+class	Premyrsinane diterpenoids	Diterpenoids
+class	Prenyl quinone meroterpenoids	Meroterpenoids
+class	Prenylated,geranylated phloroglucinols	Phloroglucinols
+class	Prenylbisabolane diterpenoids	Diterpenoids
+class	Prenyleudesmane diterpenoids	Diterpenoids
+class	Presilphiperfolane and Probotryane sesquiterpenoids	Sesquiterpenoids
+class	Prezizaane sesquiterpenoids	Sesquiterpenoids
+class	Primary amides	Fatty amides
+class	Proanthocyanins	Flavonoids
+class	Prodigiosins	Proline alkaloids
+class	Prostaglandins	Eicosanoids
+class	Protoberberine alkaloids	Tyrosine alkaloids
+class	Protoilludane sesquiterpenoids	Sesquiterpenoids
+class	Protopine alkaloids	Tyrosine alkaloids
+class	Pseudoguaiane sesquiterpenoids	Sesquiterpenoids
+class	Pseudopterane diterpenoids	Diterpenoids
+class	Pterocarpan	Isoflavonoids
+class	Pulvinones	Diazotetronic acids and derivatives
+class	Purine alkaloids	Pseudoalkaloids
+class	Purine nucleos(t)ides	Nucleosides
+class	Pyranocoumarins	Coumarins
+class	Pyrazine and Piperazine alkaloids	Peptide alkaloids
+class	Pyrazine and Piperazine alkaloids	Tetramate alkaloids
+class	Pyridine alkaloids	Nicotinic acid alkaloids
+class	Pyrimidine nucleos(t)ides	Nucleosides
+class	Pyrrocidine tetramate alkaloids	Tetramate alkaloids
+class	Pyrrole alkaloids	Proline alkaloids
+class	Pyrrolidine alkaloids	Ornithine alkaloids
+class	Pyrrolizidine alkaloids	Ornithine alkaloids
+class	Pyrroloindole alkaloids	Tryptophan alkaloids
+class	Pyrroloquinoline alkaloids	Tryptophan alkaloids
+class	Quadrane sesquiterpenoids	Sesquiterpenoids
+class	Quassinoids	Triterpenoids
+class	Quinazoline alkaloids	Anthranilic acid alkaloids
+class	Quinoline alkaloids	Anthranilic acid alkaloids
+class	Quinoline alkaloids	Tryptophan alkaloids
+class	Quinolizidine alkaloids	Lysine alkaloids
+class	Resin glycosides	Fatty acyls
+class	Resolvin Ds	Docosanoids
+class	Resolvin Es	Eicosanoids
+class	Rhamnofolane diterpenoids	Diterpenoids
+class	Rhamnolipids	Fatty acyl glycosides
+class	Rhizoxins	Macrolides
+class	RiPPs-Amatoxins and Phallotoxins	Oligopeptides
+class	RiPPs-Bottromycins	Oligopeptides
+class	RiPPs-Cyanobactins	Oligopeptides
+class	RiPPs-Lanthipeptides	Oligopeptides
+class	RiPPs-Lasso peptides	Oligopeptides
+class	RiPPs-Microcins	Oligopeptides
+class	RiPPs-Thiopeptides	Oligopeptides
+class	Rotenoids	Isoflavonoids
+class	Rotundane sesquiterpenoids	Sesquiterpenoids
+class	Sacculatane diterpenoids	Diterpenoids
+class	Salinosporamides	γ-lactam-β-lactones
+class	Santalane sesquiterpenoids	Sesquiterpenoids
+class	Saponaceolide triterpenoids	Triterpenoids
+class	Sativane sesquiterpenoids	Sesquiterpenoids
+class	Saxitoxins	Guanidine alkaloids
+class	Scalarane sesterterpenoids	Sesterterpenoids
+class	Secoabietane diterpenoids	Diterpenoids
+class	Secochamigrane sesquiterpenoids	Sesquiterpenoids
+class	Secoeudesmane sesquiterpenoids	Sesquiterpenoids
+class	Secogermacrane sesquiterpenoids	Sesquiterpenoids
+class	Secoiridoid monoterpenoids	Monoterpenoids
+class	Secokaurane diterpenoids	Diterpenoids
+class	Secolabdane diterpenoids	Diterpenoids
+class	Segetane diterpenoids	Diterpenoids
+class	Selaginellins	Fluorenes
+class	Serratane triterpenoids	Triterpenoids
+class	Serrulatane and Biflorane diterpenoids	Diterpenoids
+class	Shikimic acids and derivatives	Phenolic acids (C6-C1)
+class	Shionane triterpenoids	Triterpenoids
+class	Silphinane sesquiterpenoids	Sesquiterpenoids
+class	Silphiperfolane sesquiterpenoids	Sesquiterpenoids
+class	Simple amide alkaloids	Peptide alkaloids
+class	Simple aromatic polyketides	Aromatic polyketides
+class	Simple coumarins	Coumarins
+class	Simple cyclic polyketides	Cyclic polyketides
+class	Simple diketopiperazine alkaloids	Peptide alkaloids
+class	Simple indole alkaloids	Tryptophan alkaloids
+class	Simple oxindole alkaloids	Tryptophan alkaloids
+class	Simple phenolic acids	Phenolic acids (C6-C1)
+class	Simple tetramate alkaloids	Tetramate alkaloids
+class	Sinularane sesquiterpenoids	Sesquiterpenoids
+class	Sophorolipids	Fatty acyl glycosides
+class	Sorbicilinoids	Aromatic polyketides
+class	Sphaerane diterpenoids	Diterpenoids
+class	Sphaeroane diterpenoids	Diterpenoids
+class	Sphenolobane diterpenoids	Diterpenoids
+class	Sphingoid bases	Sphingolipids
+class	Spiroaxane sesquiterpenoids	Sesquiterpenoids
+class	Spirodioxynaphthalenes	Naphthalenes
+class	Spirostane steroids	Steroids
+class	Spirotetronate macrolides	Macrolides
+class	Spirovetivane sesquiterpenoids	Sesquiterpenoids
+class	Spongiane diterpenoids	Diterpenoids
+class	Spriromeroterpenoids	Meroterpenoids
+class	Stemona alkaloids	Ornithine alkaloids
+class	Steroidal alkaloids	Pseudoalkaloids
+class	Sterpurane sesquiterpenoids	Sesquiterpenoids
+class	Stictane triterpenoids	Triterpenoids
+class	Stigmastane steroids	Steroids
+class	Stilbenolignans	Lignans
+class	Stilbenolignans	Stilbenoids
+class	Streptogramins	Oligopeptides
+class	Streptothricins and derivatives	Nucleosides
+class	Strobilurins and derivatives	Aromatic polyketides
+class	Strychnos type	Tryptophan alkaloids
+class	Tantazoles and mirabazoles	Oligopeptides
+class	Taraxerane triterpenoids	Triterpenoids
+class	Taxane diterpenoids	Diterpenoids
+class	Terpenoid alkaloids	Pseudoalkaloids
+class	Terpenoid tetrahydroisoquinoline alkaloids	Tyrosine alkaloids
+class	Tetracyclic diterpenoids	Diterpenoids
+class	Tetracyclines	Polycyclic aromatic polyketides
+class	Tetrahydroisoquinoline alkaloids	Tyrosine alkaloids
+class	Tetraketide meroterpenoids	Meroterpenoids
+class	Tetrodotoxins	Guanidine alkaloids
+class	Thapsane sesquiterpenoids	Sesquiterpenoids
+class	Thia fatty acids	Fatty Acids and Conjugates
+class	Thiazole alkaloids	Serine alkaloids
+class	Thiodiketopiperazine alkaloids	Peptide alkaloids
+class	Thromboxanes	Eicosanoids
+class	Thujane monoterpenoids	Monoterpenoids
+class	Thujopsane sesquiterpenoids	Sesquiterpenoids
+class	Tigliane diterpenoids	Diterpenoids
+class	Totarane diterpenoids	Diterpenoids
+class	Trachylobane diterpenoids	Diterpenoids
+class	Tremulane sesquiterpenoids	Sesquiterpenoids
+class	Triacylglycerols	Glycerolipids
+class	Trichothecane sesquiterpenoids	Sesquiterpenoids
+class	Tricyclic guanidine alkaloids	Guanidine alkaloids
+class	Triketide meroterpenoids	Meroterpenoids
+class	Trinervitane diterpenoids	Diterpenoids
+class	Tripeptides	Small peptides
+class	Tropane alkaloids	Ornithine alkaloids
+class	Tropolones and derivatives (PKS)	Tropolones
+class	Tropolones and derivatives (Shikimate)	Tropolones
+class	Tylosins	Macrolides
+class	Unsaturated fatty acids	Fatty Acids and Conjugates
+class	Ursane and Taraxastane triterpenoids	Triterpenoids
+class	Usnic acid and derivatives	Aromatic polyketides
+class	Valerane sesquiterpenoids	Sesquiterpenoids
+class	Valerenane sesquiterpenoids	Sesquiterpenoids
+class	Valparane diterpenoids	Diterpenoids
+class	Vancomycins and Teicoplanins	Oligopeptides
+class	Verrucosane diterpenoids	Diterpenoids
+class	Verticillane diterpenoids	Diterpenoids
+class	Villanovane diterpenoids	Diterpenoids
+class	Viscidane diterpenoids	Diterpenoids
+class	Vitamin D2 and derivatives	Steroids
+class	Vitamin D3 and derivatives	Steroids
+class	Wax diesters	Fatty esters
+class	Wax monoesters	Fatty esters
+class	Xeniaphyllane diterpenoids	Diterpenoids
+class	Xenicane diterpenoids	Diterpenoids
+class	Yohimbine-like alkaloids	Tryptophan alkaloids
+class	Zearalenones	Macrolides
+class	Zizaane sesquiterpenoids	Sesquiterpenoids
+class	m-Terphenyls	Terphenyls
+class	p-Terphenyls	Terphenyls
+class	pteridine alkaloids	Pseudoalkaloids
+superclass	Alkylresorcinols	Polyketides
+superclass	Amino acid glycosides	Amino acids and Peptides
+superclass	Aminosugars and aminoglycosides	Carbohydrates
+superclass	Anthranilic acid alkaloids	Alkaloids
+superclass	Apocarotenoids	Terpenoids
+superclass	Aromatic polyketides	Polyketides
+superclass	Carotenoids (C40)	Terpenoids
+superclass	Carotenoids (C45)	Terpenoids
+superclass	Carotenoids (C50)	Terpenoids
+superclass	Chromanes	Polyketides
+superclass	Coumarins	Shikimates and Phenylpropanoids
+superclass	Cyclic polyketides	Amino acids and Peptides
+superclass	Cyclic polyketides	Polyketides
+superclass	Diarylheptanoids	Shikimates and Phenylpropanoids
+superclass	Diazotetronic acids and derivatives	Shikimates and Phenylpropanoids
+superclass	Diphenyl ethers (DPEs)	Polyketides
+superclass	Diphenyl ethers (DPEs)	Shikimates and Phenylpropanoids
+superclass	Diterpenoids	Terpenoids
+superclass	Docosanoids	Fatty acids
+superclass	Eicosanoids	Fatty acids
+superclass	Fatty Acids and Conjugates	Fatty acids
+superclass	Fatty acyl glycosides	Fatty acids
+superclass	Fatty acyls	Fatty acids
+superclass	Fatty amides	Fatty acids
+superclass	Fatty esters	Fatty acids
+superclass	Flavonoids	Shikimates and Phenylpropanoids
+superclass	Fluorenes	Shikimates and Phenylpropanoids
+superclass	Glycerolipids	Fatty acids
+superclass	Glycerophospholipids	Fatty acids
+superclass	Guanidine alkaloids	Alkaloids
+superclass	Histidine alkaloids	Alkaloids
+superclass	Isoflavonoids	Shikimates and Phenylpropanoids
+superclass	Lignans	Shikimates and Phenylpropanoids
+superclass	Linear polyketides	Amino acids and Peptides
+superclass	Linear polyketides	Polyketides
+superclass	Lysine alkaloids	Alkaloids
+superclass	Macrolides	Amino acids and Peptides
+superclass	Macrolides	Polyketides
+superclass	Meroterpenoids	Polyketides
+superclass	Meroterpenoids	Terpenoids
+superclass	Miscellaneous alkaloids	Alkaloids
+superclass	Miscellaneous polyketides	Polyketides
+superclass	Mitomycin derivatives	Alkaloids
+superclass	Monoterpenoids	Terpenoids
+superclass	Mycosporine derivatives	Amino acids and Peptides
+superclass	Mycosporine derivatives	Shikimates and Phenylpropanoids
+superclass	Naphthalenes	Polyketides
+superclass	Nicotinic acid alkaloids	Alkaloids
+superclass	Nucleosides	Carbohydrates
+superclass	Octadecanoids	Fatty acids
+superclass	Oligopeptides	Amino acids and Peptides
+superclass	Oligopeptides	Polyketides
+superclass	Ornithine alkaloids	Alkaloids
+superclass	Peptide alkaloids	Alkaloids
+superclass	Peptide alkaloids	Amino acids and Peptides
+superclass	Phenanthrenoids	Shikimates and Phenylpropanoids
+superclass	Phenolic acids (C6-C1)	Shikimates and Phenylpropanoids
+superclass	Phenylethanoids (C6-C2)	Shikimates and Phenylpropanoids
+superclass	Phenylpropanoids (C6-C3)	Amino acids and Peptides
+superclass	Phenylpropanoids (C6-C3)	Shikimates and Phenylpropanoids
+superclass	Phloroglucinols	Polyketides
+superclass	Phloroglucinols	Terpenoids
+superclass	Polycyclic aromatic polyketides	Polyketides
+superclass	Polyethers	Polyketides
+superclass	Polyethers	Terpenoids
+superclass	Polyols	Carbohydrates
+superclass	Polyprenols	Terpenoids
+superclass	Proline alkaloids	Alkaloids
+superclass	Pseudoalkaloids	Alkaloids
+superclass	Pseudoalkaloids	Terpenoids
+superclass	Saccharides	Carbohydrates
+superclass	Serine alkaloids	Alkaloids
+superclass	Sesquiterpenoids	Terpenoids
+superclass	Sesterterpenoids	Terpenoids
+superclass	Small peptides	Amino acids and Peptides
+superclass	Small peptides	Shikimates and Phenylpropanoids
+superclass	Sphingolipids	Fatty acids
+superclass	Steroids	Terpenoids
+superclass	Stilbenoids	Shikimates and Phenylpropanoids
+superclass	Styrylpyrones	Shikimates and Phenylpropanoids
+superclass	Terphenyls	Shikimates and Phenylpropanoids
+superclass	Tetramate alkaloids	Alkaloids
+superclass	Tetramate alkaloids	Amino acids and Peptides
+superclass	Triterpenoids	Terpenoids
+superclass	Tropolones	Polyketides
+superclass	Tropolones	Shikimates and Phenylpropanoids
+superclass	Tryptophan alkaloids	Alkaloids
+superclass	Tryptophan alkaloids	Terpenoids
+superclass	Tyrosine alkaloids	Alkaloids
+superclass	Xanthones	Polyketides
+superclass	Xanthones	Shikimates and Phenylpropanoids
+superclass	β-lactams	Amino acids and Peptides
+superclass	γ-lactam-β-lactones	Amino acids and Peptides

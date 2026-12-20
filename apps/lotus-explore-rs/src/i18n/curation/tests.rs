@@ -70,9 +70,9 @@ fn all_static_curation_labels_are_populated_across_every_locale() {
         ),
         ("curation_mass_warning_title", curation_mass_warning_title),
         ("msg_delay_advice", msg_delay_advice),
-        ("curation_qs_dev_label", curation_qs_dev_label),
-        ("curation_qs_dev_prereq_hint", curation_qs_dev_prereq_hint),
-        ("curation_qs_dev_main_hint", curation_qs_dev_main_hint),
+        ("curation_qs_label", curation_qs_label),
+        ("curation_qs_prereq_hint", curation_qs_prereq_hint),
+        ("curation_qs_main_hint", curation_qs_main_hint),
         (
             "curation_note_existing_complete",
             curation_note_existing_complete,

@@ -31,6 +31,8 @@ pub struct SearchResult {
 pub struct ColumnarSearchResult {
     /// Complete columnar result set.
     pub set: ColumnarResultSet,
+    /// The service that answered the main query: `QLever`, or a `WDQS` fallback.
+    pub answered_by: crate::transport::Service,
     /// Resolved taxon filter metadata, if applicable.
     pub taxon: Option<TaxonResolution>,
     /// Filtered SPARQL query that produced the set.

@@ -60,6 +60,10 @@ pub async fn update_existing(
         note.push('\n');
         note.push_str(warn);
     }
+    for dep_note in row.dependency_notes() {
+        note.push('\n');
+        note.push_str(dep_note);
+    }
 
     Ok(CurationResultRow {
         input: row.input.clone(),

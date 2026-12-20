@@ -64,9 +64,41 @@ pub fn build_quickstatements_bundle(results: &[CurationResultRow]) -> QuickState
     }
 
     QuickStatementsBundle {
-        dependencies: std::sync::Arc::<str>::from(dependencies),
-        main: std::sync::Arc::<str>::from(main),
+        dependencies: std::sync::Arc::<str>::from(quickstatements_v1(&dependencies)),
+        main: std::sync::Arc::<str>::from(quickstatements_v1(&main)),
     }
+}
+
+/// The commands in `text` as `QuickStatements` V1 reads them.
+///
+/// One command per line, no indentation, and no `#` lines. A single blank line
+/// still separates one row's commands from the next, for the reviewer; V1
+/// skips blank lines.
+///
+/// The rows carry `## name` headings and indented `LAST` lines so a reviewer
+/// can read them. V1 has no `#` comment syntax (its only comments are
+/// `/* … */` after a command), so a heading line pasted as-is is a malformed
+/// command. The bundle is what gets copied and linked, so it is cleaned here,
+/// once, for every front end.
+#[must_use]
+pub fn quickstatements_v1(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut gap = false;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('#') {
+            continue;
+        }
+        if line.is_empty() {
+            gap = !out.is_empty();
+            continue;
+        }
+        if !out.is_empty() {
+            out.push_str(if gap { "\n\n" } else { "\n" });
+        }
+        gap = false;
+        out.push_str(line);
+    }
+    out
 }
 
 /// Create each new compound once per batch, however many rows name it.

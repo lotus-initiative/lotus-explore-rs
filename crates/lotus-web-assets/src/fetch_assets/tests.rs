@@ -27,11 +27,15 @@ fn a_failure_names_the_fetch_that_failed() {
         state_path: state,
         rdkit_metadata_url: server.url("/rdkit.json"),
         github_base_url: server.url("/github"),
+        rdkit_requested: "latest".to_owned(),
+        citation_requested: "main".to_owned(),
+        allow_unpinned: true,
     };
     let ketcher_target = ketcher::KetcherTarget {
         dir: dir.join("ketcher"),
         requested: "1.0.0".to_owned(),
         url: Some("http://127.0.0.1:1/none.zip".to_owned()),
+        allow_unpinned: true,
     };
 
     let message = run(&client, &vendor_target, &ketcher_target)

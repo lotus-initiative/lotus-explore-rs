@@ -28,9 +28,12 @@ That trailing-slash 301 is worth knowing about: GitHub Pages serves a directory
 only when the request has the slash, and the client-side routes are directories
 in the published artefact rather than a server rewrite. `search/` and `/` serve
 the same 11801 bytes, so a refresh on any route boots the app rather than
-GitHub's 404. There is no `404.html` and none is needed -- the per-route
-directories are what do the work, which is the opposite of the SPA-rewrite
-approach the `_redirects` file describes for the Cloudflare path.
+GitHub's 404. The per-route directories are what do the work, which is the
+opposite of the SPA-rewrite approach the `_redirects` file describes for the
+Cloudflare path. The artefact still carries a `404.html`: the `Dockerfile`
+copies the app's `index.html` to it, so a route with no directory (a typo, an
+old link) boots the app and lets its router show the not-found page instead of
+GitHub's, and `deploy.yml` fails the deploy if it is missing.
 
 `base_url` in `metadata/site-metadata.json` is the one value every generated
 artefact derives from: `llms.txt`, `robots.txt`'s `Sitemap:`, `sitemap.xml`,

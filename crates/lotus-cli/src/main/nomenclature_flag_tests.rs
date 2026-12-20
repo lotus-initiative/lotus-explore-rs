@@ -137,3 +137,32 @@ fn all_four_off_is_representable_and_reaches_the_query() {
         "the name as typed, with no closure:\n{query}"
     );
 }
+
+/// `--mz` searches the neutral mass the ion came from, not the m/z itself.
+#[test]
+fn an_mz_is_searched_as_the_neutral_mass_of_its_ion() {
+    const ASPIRIN: f64 = 180.042_258_7;
+    let protonated = criteria_from_args(&args_from(&["--mz", "181.049535"]), NOW);
+    assert!(protonated.mass_min < ASPIRIN && ASPIRIN < protonated.mass_max);
+    assert!(
+        protonated.mass_max - protonated.mass_min < 0.002,
+        "5 ppm by default"
+    );
+
+    let sodiated = criteria_from_args(
+        &args_from(&["--mz", "203.031479", "--adduct", "[M+Na]+", "--ppm", "2"]),
+        NOW,
+    );
+    assert!(sodiated.mass_min < ASPIRIN && ASPIRIN < sodiated.mass_max);
+
+    for refused in [
+        &["--mz", "181", "--mass-min", "100"][..],
+        &["--adduct", "[M+Na]+"][..],
+        &["--mz", "181", "--adduct", "[M+Xe]+"][..],
+    ] {
+        use clap::Parser;
+        let mut full = vec!["lotus", "search"];
+        full.extend_from_slice(refused);
+        assert!(Cli::try_parse_from(full).is_err(), "{refused:?}");
+    }
+}

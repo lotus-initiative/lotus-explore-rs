@@ -72,6 +72,16 @@ pub struct CurateArgs {
     /// submission.
     #[arg(long)]
     pub offline: bool,
+
+    /// Remember the items this run creates in FILE, and hold back rows that an
+    /// earlier run already creates.
+    ///
+    /// Neither the query index nor Wikidata's search knows about a batch that
+    /// has not been submitted yet, so two runs in that window would each create
+    /// the same item. The file is JSON; delete an entry when its batch was
+    /// discarded instead of submitted. A missing file is an empty ledger.
+    #[arg(long, value_name = "FILE")]
+    pub ledger: Option<std::path::PathBuf>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -150,7 +160,11 @@ pub async fn run_with_err(
         );
     }
 
-    let report = curate_findings(&unique, args.offline).await?;
+    let mut report = curate_findings(&unique, args.offline).await?;
+    let ledger = match &args.ledger {
+        Some(path) => Some((path, apply_ledger(path, &mut report, args.offline)?)),
+        None => None,
+    };
 
     if args.log == LogLevel::Debug && !args.quiet {
         let _ = writeln!(
@@ -179,7 +193,42 @@ pub async fn run_with_err(
         handle.flush()?;
     }
 
+    // Written last, so a run whose report could not be written does not
+    // claim its creations.
+    if let Some((path, ledger)) = ledger {
+        crate::atomic_write::write_with_atomic(path, |writer| {
+            writer.write_all(ledger.to_json().as_bytes())?;
+            writer.write_all(b"\n")?;
+            Ok(())
+        })?;
+    }
+
     Ok(ExitCode::SUCCESS)
+}
+
+/// Hold back the rows an earlier run already creates, and record this run's.
+///
+/// An offline run only reads the ledger: its statements are drafts from an
+/// unchecked row, and recording them would hold back the checked run.
+fn apply_ledger(
+    path: &std::path::Path,
+    report: &mut CuratedReport,
+    offline: bool,
+) -> anyhow::Result<lotus_curation::CreationLedger> {
+    let mut ledger = match std::fs::read_to_string(path) {
+        Ok(text) => lotus_curation::CreationLedger::from_json(&text)
+            .map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => lotus_curation::CreationLedger::default(),
+        Err(e) => anyhow::bail!("could not read {}: {e}", path.display()),
+    };
+    let batch = format!("run {}", crate::clock::now_iso_utc());
+    for row in &mut report.rows {
+        if !ledger.hold_back(row) && !offline {
+            ledger.record(row, &batch);
+        }
+    }
+    report.statements = runner::collect_report_statements(&report.rows);
+    Ok(ledger)
 }
 
 #[cfg(test)]

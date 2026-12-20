@@ -170,8 +170,26 @@ async fn run_export_to_dir_streams_frozen_csv_and_metadata_atomically() {
     );
     assert_eq!(
         std::fs::read_dir(&out_dir).expect("read dir").count(),
-        2,
-        "only frozen.csv and frozen_metadata.csv may exist"
+        4,
+        "the two exports, their manifest and their checksums, and no temporary file"
+    );
+    let sums = std::fs::read_to_string(out_dir.join("frozen.SHA256SUMS")).expect("checksums");
+    let frozen_digest = lotus_export::pipeline::sha256_hex(frozen.as_bytes());
+    assert!(
+        sums.contains(&format!("{frozen_digest}  frozen.csv")),
+        "{sums}"
+    );
+    let manifest: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(out_dir.join("frozen.manifest.json")).expect("manifest"),
+    )
+    .expect("the manifest is JSON");
+    assert_eq!(
+        manifest.pointer("/file_sha256/frozen.csv"),
+        Some(&serde_json::Value::from(frozen_digest))
+    );
+    assert_eq!(
+        manifest.pointer("/counts/rows"),
+        Some(&serde_json::Value::from(1))
     );
 }
 

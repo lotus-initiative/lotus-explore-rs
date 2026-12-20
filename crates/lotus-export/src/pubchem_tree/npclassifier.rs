@@ -29,29 +29,111 @@ pub(super) struct SuperclassMembers {
 /// pathway → superclass → members, as the cache classifies the SMILES.
 pub(super) type Classified = BTreeMap<String, BTreeMap<String, SuperclassMembers>>;
 
-/// Classify every error-free row with a SMILES. The i-th superclass of a row
-/// takes its i-th class; a superclass with no class at that position keeps
-/// the SMILES unclassified.
+/// `NPClassifier`'s own ontology: the superclasses of a class, and the pathways
+/// of a superclass, from the classifier's `index_v1.json` (see the data file's
+/// header for the pinned commit and licence).
+struct Ontology {
+    superclasses_of: HashMap<&'static str, Vec<&'static str>>,
+    pathways_of: HashMap<&'static str, Vec<&'static str>>,
+}
+
+static ONTOLOGY: std::sync::LazyLock<Ontology> = std::sync::LazyLock::new(|| {
+    let mut ontology = Ontology {
+        superclasses_of: HashMap::new(),
+        pathways_of: HashMap::new(),
+    };
+    let lines = include_str!("../../data/npclassifier-hierarchy.tsv")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .skip(1);
+    for line in lines {
+        let mut fields = line.split('\t');
+        let (Some(level), Some(name), Some(parent)) = (fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        let map = match level {
+            "class" => &mut ontology.superclasses_of,
+            "superclass" => &mut ontology.pathways_of,
+            _ => continue,
+        };
+        map.entry(name).or_default().push(parent);
+    }
+    ontology
+});
+
+/// The parents a name has among the row's `predicted` ones.
+///
+/// The classifier predicts each level on its own, so its lists do not line up
+/// by position: a class belongs under the superclasses the ontology gives it.
+/// The row's own predictions narrow that when they agree with it; when they do
+/// not (the classifier named a class but not its superclass), the ontology
+/// decides. A name the ontology does not know, from a newer classifier, goes
+/// under every predicted parent, as there is nothing better to go on.
+fn parents<'a>(known: Option<&Vec<&'static str>>, predicted: &[&'a str]) -> Vec<&'a str>
+where
+    'static: 'a,
+{
+    let Some(known) = known.filter(|k| !k.is_empty()) else {
+        return predicted.to_vec();
+    };
+    let agreed: Vec<&str> = predicted
+        .iter()
+        .copied()
+        .filter(|p| known.contains(p))
+        .collect();
+    if agreed.is_empty() {
+        known.clone()
+    } else {
+        agreed
+    }
+}
+
+/// Classify every error-free row with a SMILES under `NPClassifier`'s ontology.
+///
+/// Each class goes under its own superclass, and each superclass under its
+/// own pathway (see [`parents`]). A predicted superclass none of the row's
+/// classes belongs to keeps the SMILES unclassified.
 pub(super) fn classify(rows: &[Row]) -> Classified {
+    let ontology = &*ONTOLOGY;
     let mut classified = Classified::new();
     for row in rows {
         let smiles = cell(row, "smiles");
         if !cell(row, "error").is_empty() || smiles.is_empty() {
             continue;
         }
+        let pathways = levels(cell(row, "pathway"));
         let superclasses = levels(cell(row, "superclass"));
-        let classes = levels(cell(row, "class"));
-        for pathway in levels(cell(row, "pathway")) {
-            let by_superclass = classified.entry(pathway.to_string()).or_default();
-            for (i, superclass) in superclasses.iter().enumerate() {
-                let members = by_superclass.entry((*superclass).to_string()).or_default();
-                let bucket = match classes.get(i) {
-                    Some(class) if *class != UNCLASSIFIED => {
-                        members.classes.entry((*class).to_string()).or_default()
-                    }
-                    _ => &mut members.unclassified,
-                };
-                bucket.insert(smiles.to_string());
+        let classes: Vec<&str> = levels(cell(row, "class"))
+            .into_iter()
+            .filter(|c| *c != UNCLASSIFIED)
+            .collect();
+
+        // superclass → the row's classes under it.
+        let mut placed: BTreeMap<&str, BTreeSet<&str>> =
+            superclasses.iter().map(|s| (*s, BTreeSet::new())).collect();
+        for class in &classes {
+            for superclass in parents(ontology.superclasses_of.get(class), &superclasses) {
+                placed.entry(superclass).or_default().insert(class);
+            }
+        }
+        for (superclass, its_classes) in placed {
+            for pathway in parents(ontology.pathways_of.get(superclass), &pathways) {
+                let members = classified
+                    .entry(pathway.to_string())
+                    .or_default()
+                    .entry(superclass.to_string())
+                    .or_default();
+                if its_classes.is_empty() {
+                    members.unclassified.insert(smiles.to_string());
+                }
+                for class in &its_classes {
+                    members
+                        .classes
+                        .entry((*class).to_string())
+                        .or_default()
+                        .insert(smiles.to_string());
+                }
             }
         }
     }

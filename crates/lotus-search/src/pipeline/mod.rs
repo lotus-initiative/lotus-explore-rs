@@ -6,6 +6,7 @@ mod fold;
 mod inputs;
 mod model;
 mod runner;
+mod stream;
 mod taxon;
 
 pub use fold::{
@@ -20,5 +21,9 @@ pub use model::{
 pub use runner::{
     build_base_query, build_execution_query, build_execution_query_with, counts, search,
     search_columnar,
+};
+pub use stream::{
+    MAX_IN_PLACE_WAIT, SplitHooks, StreamedColumnar, fallback_target, in_place_wait,
+    retry_rate_limited_in_place, stream_columnar,
 };
 pub use taxon::resolve_taxon;

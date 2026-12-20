@@ -357,6 +357,42 @@ fn a_formula_filter_is_searched_on_its_own_column() {
 }
 
 #[test]
+fn a_formula_filter_compares_element_counts_not_text() {
+    let mut glucose = entry("Q1", "Q2", "Q3");
+    glucose.formula = Some(arc("C₆H₁₂O₆"));
+    let mut longer = entry("Q4", "Q5", "Q6");
+    longer.formula = Some(arc("C16H12O6"));
+    let set = ColumnarResultSet::from_entries(&[glucose, longer]);
+
+    for (input, survivors) in [
+        ("C6H12O6", 1),
+        ("C6H", 0),
+        ("C6", 1),
+        ("H12O6", 2),
+        ("C16", 1),
+    ] {
+        let plan = set.plan_filter(&lotus_model::FilterSpec {
+            formula: input.to_string(),
+            ..Default::default()
+        });
+        assert_eq!(plan.surviving_count(&set), survivors, "filter {input:?}");
+    }
+}
+
+#[test]
+fn formulas_sort_by_element_counts_not_as_text() {
+    let mut ten = entry("Q1", "Q2", "Q3");
+    ten.formula = Some(arc("C10H16"));
+    let mut nine = entry("Q4", "Q5", "Q6");
+    nine.formula = Some(arc("C9H8O4"));
+    let mut odd = entry("Q7", "Q8", "Q9");
+    odd.formula = Some(arc("not a formula"));
+    let set = ColumnarResultSet::from_entries(&[odd, ten, nine]);
+
+    assert_eq!(set.sort_by_formula().as_ref(), &[2, 1, 0]);
+}
+
+#[test]
 fn a_reference_filter_searches_title_and_doi() {
     let set = ColumnarResultSet::from_entries(&[entry("Q1", "Q2", "Q3")]);
 
@@ -1152,87 +1188,94 @@ fn filtering_by_qid_is_correct_in_either_interning_order() {
     }
 }
 
-/// A second value for the same entity is dropped, on purpose.
+/// A second value for the same entity is dropped, and which one survives does
+/// not depend on row order.
 ///
-/// The store keeps **one value per entity**, filled by the first row that mentions
-/// it, and ignores later values even when they differ. That was once documented as
-/// an invariant of the data ("the query asks for the property the same way each
-/// time"); it is a decision about what a cell can hold, and the graph disagrees
-/// often enough to record: on `Q21754`, 1,850 of 32,160 rows carry a reference
-/// title differing from the first row for that reference, 1,315 an `InChIKey`, 1,142
-/// a connection-table SMILES.
+/// The store keeps **one value per entity**. The graph disagrees often enough to
+/// matter: on `Q21754`, 1,850 of 32,160 rows carry a reference title differing
+/// from another row's for that reference, 1,315 an `InChIKey`, 1,142 a
+/// connection-table SMILES. The value kept used to be the first row's, and row
+/// order is whatever the endpoint chose that day, so the same search could show a
+/// different title tomorrow. The rule is now order-independent: the least
+/// string, the smallest mass, the earliest year.
 ///
 /// Three separable things are pinned, each a different mistake:
 ///
 /// - the **rows** survive, so a disagreeing value never merges or drops a row;
-/// - the **first** value wins, which is the rule;
-/// - the second value is **unreachable**, which is the cost, and is why this is
-///   not merely a tie-break.
+/// - the kept value is the **same in either order**, and is the least;
+/// - the other value is **unreachable**, which is the cost of one value per cell.
 #[test]
-fn a_second_value_for_the_same_entity_is_dropped_and_that_is_deliberate() {
+fn a_second_value_for_the_same_entity_is_dropped_whatever_the_row_order() {
     let mut first = entry("Q1", "Q2", "Q3");
     first.ref_title = Some(arc("Determination of phenolic acids"));
     first.inchikey = Some(arc("FIRSTKEY-AAAAAA-BBBBBBBB"));
-    first.mass = Some(154.027);
+    first.mass = Some(155.042);
+    first.pub_year = Some(2003);
 
     let mut second = entry("Q1", "Q9", "Q3");
     second.ref_title = Some(arc("Bestimmung von Phenolsäuren"));
     second.inchikey = Some(arc("SECONDKEY-CCCCCC-DDDDDDDD"));
-    second.mass = Some(155.042);
+    second.mass = Some(154.027);
+    second.pub_year = Some(1998);
 
-    let set = ColumnarResultSet::from_entries(&[first, second]);
+    let forward = ColumnarResultSet::from_entries(&[first.clone(), second.clone()]);
+    let backward = ColumnarResultSet::from_entries(&[second, first]);
 
-    assert_eq!(
-        set.row_count(),
-        2,
-        "a disagreeing value must not merge the rows"
-    );
-    assert_eq!(
-        set.stats().n_references,
-        1,
-        "both rows cite the same reference"
-    );
-
-    for row in 0..2 {
+    for (label, set) in [("forward", &forward), ("backward", &backward)] {
         assert_eq!(
-            set.reference_title(row),
-            Some("Determination of phenolic acids"),
-            "row {row} should read the first title for the shared reference"
+            set.row_count(),
+            2,
+            "{label}: a disagreeing value must not merge the rows"
         );
         assert_eq!(
-            set.inchikey(row),
-            Some("FIRSTKEY-AAAAAA-BBBBBBBB"),
-            "row {row} should read the first InChIKey for the shared compound"
+            set.stats().n_references,
+            1,
+            "{label}: both rows cite one reference"
         );
-        assert_eq!(
-            set.mass(row),
-            Some(154.027),
-            "row {row} should read the first mass for the shared compound"
+        for row in 0..2 {
+            assert_eq!(
+                set.reference_title(row),
+                Some("Bestimmung von Phenolsäuren"),
+                "{label} row {row}: the least title"
+            );
+            assert_eq!(
+                set.inchikey(row),
+                Some("FIRSTKEY-AAAAAA-BBBBBBBB"),
+                "{label} row {row}: the least InChIKey"
+            );
+            assert_eq!(
+                set.mass(row),
+                Some(154.027),
+                "{label} row {row}: the smallest mass"
+            );
+            assert_eq!(
+                set.pub_year(row),
+                Some(1998),
+                "{label} row {row}: the earliest year"
+            );
+        }
+
+        // The lossiness, stated as an assertion. If a future change makes these
+        // reachable -- by storing a list per slot -- this fails, which is the
+        // point: the table, the exports and the row model would all have to grow
+        // a value they do not have today.
+        let everything: String = (0..set.row_count())
+            .filter_map(|row| set.entry(row))
+            .flat_map(|entry| {
+                [
+                    entry.ref_title.as_deref().map(ToOwned::to_owned),
+                    entry.inchikey.as_deref().map(ToOwned::to_owned),
+                ]
+            })
+            .flatten()
+            .collect::<Vec<String>>()
+            .join("|");
+        assert!(
+            !everything.contains("SECONDKEY") && !everything.contains("Determination"),
+            "{label}: the other values are reachable, so this no longer describes the \
+             store: {everything}"
         );
     }
-
-    // The lossiness, stated as an assertion. If a future change makes these
-    // reachable -- by storing a list per slot and indexing into it -- this fails,
-    // which is the point: the table's columns, the exports and the row model would
-    // all have to grow a value they do not have today.
-    // Collected as owned strings because `entry` hands back borrows of itself, so
-    // the array cannot outlive the closure's value.
-    let everything: String = (0..set.row_count())
-        .filter_map(|row| set.entry(row))
-        .flat_map(|entry| {
-            [
-                entry.ref_title.as_deref().map(ToOwned::to_owned),
-                entry.inchikey.as_deref().map(ToOwned::to_owned),
-            ]
-        })
-        .flatten()
-        .collect::<Vec<String>>()
-        .join("|");
-    assert!(
-        !everything.contains("SECONDKEY") && !everything.contains("Phenolsäuren"),
-        "the second values are reachable, so this no longer describes the store: \
-         {everything}"
-    );
 }
 
 #[test]
@@ -1372,4 +1415,38 @@ fn builder_enrichment_and_seeding_populate_all_dictionary_fields() {
     assert_eq!(set.reference_title(1), Some("Paper Two"));
     assert_eq!(set.reference_doi(1), Some("10.1000/TWO"));
     assert_eq!(set.pub_year(1), Some(2021));
+}
+
+#[test]
+fn stereoisomers_count_once_as_a_two_d_structure() {
+    // Two stereoisomers share their first InChIKey block; a third compound has
+    // its own; a fourth has no InChIKey and is not counted.
+    let mut a = entry("Q1", "Q10", "Q100");
+    a.inchikey = Some(arc("VGONTNSXDCQUGY-RRKCRQDMSA-N"));
+    let mut b = entry("Q2", "Q10", "Q100");
+    b.inchikey = Some(arc("VGONTNSXDCQUGY-UHFFFAOYSA-N"));
+    let mut c = entry("Q3", "Q10", "Q100");
+    c.inchikey = Some(arc("LFQSCWFLJHTTHZ-UHFFFAOYSA-N"));
+    let mut d = entry("Q4", "Q10", "Q100");
+    d.inchikey = None;
+    let entries = [a, b, c, d];
+
+    let set = ColumnarResultSet::from_entries(&entries);
+    assert_eq!(set.stats().n_compounds, 4);
+    assert_eq!(set.stats().n_skeletons, 2);
+    assert_eq!(
+        lotus_model::DatasetStats::from_entries(&entries).n_skeletons,
+        2,
+        "the row path and the columnar path agree"
+    );
+}
+
+#[test]
+fn only_a_well_formed_first_block_is_a_skeleton() {
+    assert_eq!(
+        lotus_model::inchikey_skeleton("VGONTNSXDCQUGY-RRKCRQDMSA-N"),
+        Some("VGONTNSXDCQUGY")
+    );
+    assert_eq!(lotus_model::inchikey_skeleton("not-a-key"), None);
+    assert_eq!(lotus_model::inchikey_skeleton(""), None);
 }

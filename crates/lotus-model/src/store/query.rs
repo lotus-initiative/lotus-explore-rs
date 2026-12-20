@@ -14,6 +14,25 @@ fn sparse_contains(col: &SparseStrings, slot: usize, needle: &[char]) -> bool {
 }
 
 impl ColumnarResultSet {
+    /// Compounds whose formula answers `input`: by element counts when the
+    /// input is a formula (`C6H` never matches `C16H…`), else by case-folded
+    /// substring, so free text such as `h12o6` still narrows the table.
+    fn formula_mask(&self, input: &str) -> Bitmask {
+        if let Some(query) = crate::FormulaQuery::parse(input) {
+            return build_bitmask(self.compounds.len(), |slot, _| {
+                self.compound_formulas
+                    .get(slot)
+                    .and_then(crate::parse_formula)
+                    .is_some_and(|formula| query.matches(&formula))
+            });
+        }
+        let normalized = crate::normalize_formula_subscripts(input);
+        let needle = folded(&normalized);
+        build_bitmask(self.compounds.len(), |slot, _| {
+            sparse_contains(&self.compound_formulas, slot, &needle)
+        })
+    }
+
     /// Compiles `spec` into per-dictionary bitmasks over this set.
     #[must_use]
     pub fn plan_filter(&self, spec: &FilterSpec) -> FilterPlan {
@@ -33,11 +52,7 @@ impl ColumnarResultSet {
         }
 
         if !spec.formula.trim().is_empty() {
-            let normalized = crate::normalize_formula_subscripts(&spec.formula);
-            let needle = folded(&normalized);
-            plan.formula = Some(build_bitmask(self.compounds.len(), |slot, _| {
-                sparse_contains(&self.compound_formulas, slot, &needle)
-            }));
+            plan.formula = Some(self.formula_mask(&spec.formula));
         }
 
         if let Some(range) = spec.mass {

@@ -32,33 +32,12 @@ fn endpoint_for(url: &str) -> Endpoint {
     }
 }
 
-/// Run a query and hand back its body to be read a chunk at a time.
-///
-/// This is what the browser uses for a whole result set. The alternative --
-/// [`execute_sparql_body`] -- assembles the payload first, and the widest search
-/// measures 2,990,730 edges at the 314 B/row a real export averages -- about
-/// 940 MB of decompressed CSV -- which is far more than the module has.
-///
-/// # Errors
-/// Propagates any transport or status failure. There is no empty-body check,
-/// because finding out whether the body is empty means reading it.
-pub async fn execute_sparql_chunks(sparql: &str) -> Result<lotus_search::ChunkedBody, FetchError> {
-    let http = ReqwestClient::new()?;
-    Ok(execute_streaming(
-        &http,
-        Endpoint::new(Service::Qlever),
-        sparql,
-        ResponseFormat::Csv,
-    )
-    .await?
-    .chunks)
-}
-
-/// The streaming body against an explicit endpoint URL, for the WDQS fallback
-/// and for exports in a format other than CSV.
+/// The streaming body against an explicit endpoint URL, for browser downloads
+/// in any format. Result sets are streamed by `lotus_search::stream_columnar`.
 ///
 /// # Errors
 /// Propagates any transport or status failure.
+#[cfg(target_arch = "wasm32")]
 pub async fn execute_sparql_chunks_at(
     sparql: &str,
     url: &str,

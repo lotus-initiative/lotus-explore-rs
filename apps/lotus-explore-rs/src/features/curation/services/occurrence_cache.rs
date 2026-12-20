@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-// Calls `CurationKnowledgeRepository`, whose `#[async_trait(?Send)]` methods return `?Send` futures.
+// Calls `CurationKnowledgeRepository`, whose methods return `BoxedFuture`s, which are not `Send`.
 #![expect(
     clippy::future_not_send,
     reason = "CurationKnowledgeRepository uses #[async_trait(?Send)] returning LocalBoxFuture"
