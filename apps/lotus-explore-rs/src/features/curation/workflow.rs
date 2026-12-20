@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-// Awaits `curate_rows`, which drives `?Send` `CurationKnowledgeRepository` futures
+// Awaits `curate_rows`, which drives the non-`Send` `CurationKnowledgeRepository` futures
 // and WebView `document::eval` calls across `.await`.
 #![expect(
     clippy::future_not_send,

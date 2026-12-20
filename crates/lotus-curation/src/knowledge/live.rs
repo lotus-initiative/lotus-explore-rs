@@ -8,7 +8,7 @@
 //! every `CREATE` this crate would emit is checked there first.
 //!
 //! The query is `haswbstatement:` through the Action API's `list=search`
-//! (`WikibaseCirrusSearch`). [verify] The response shape and the quoting of a
+//! (`WikibaseCirrusSearch`). Unverified live: the response shape and the quoting of a
 //! value with spaces are taken from the extension's documentation and have not
 //! been exercised live from this repository's CI.
 

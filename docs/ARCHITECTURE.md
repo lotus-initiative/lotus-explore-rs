@@ -120,8 +120,8 @@ Both `lotus_search::build_execution_query_with` and `lotus_explore_core::explore
 | Wildcard taxon (`"*"`), no structure | `all_compounds_query` | `select.rs` (inline) | Required |
 | Named taxon (`Q16521`), no structure | `compounds_by_taxon_query_with` | `taxon_closure_pattern` | Required |
 | Exact compound seed (`Q18216`), optional taxon | `exact_compounds_query` | `SEEDED_OCCURRENCE_CHAIN` | `OPTIONAL` without taxon; Required with taxon |
-| Structure search (Substructure / Similarity), no taxon | `structure_search_query_with(..., None, ...)` | `sachem_service_clause` | `OPTIONAL` |
-| Structure search (Substructure / Similarity), with taxon | `structure_search_query_with(..., Some(qid), ...)` | `sachem_service_clause`, `taxon_closure_pattern` | Required |
+| Structure search (Substructure / Similarity), no taxon | `structure_search_query_with(..., None, ...)` | `sachem_service_clause`, called once in a `SELECT DISTINCT` sub-select | `OPTIONAL` |
+| Structure search (Substructure / Similarity), with taxon | `structure_search_query_with(..., Some(qid), ...)` | `sachem_service_clause` (once, in a sub-select), `taxon_closure_pattern` | Required |
 
 Every base query embeds `COMPOUND_PROPS_BLOCK` and `REF_METADATA_BLOCK` near the outer `WHERE`, and `with_filters(&base, &criteria, year_max)` splices active server-side constraints before the closing `}`. See [`QUERY_MATRIX.md`](QUERY_MATRIX.md).
 
