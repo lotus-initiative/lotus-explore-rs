@@ -2,11 +2,11 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! CSV header mapping and columnar builder ingestion sink.
 
-use lotus_model::{ColumnarBuilder, RawRow, WIKIDATA_REFERENCE_BASE, non_empty};
+use lotus_model::{
+    ColumnarBuilder, RawRow, WIKIDATA_REFERENCE_BASE, WIKIDATA_REFERENCE_BASE_HTTPS, non_empty,
+};
 
 use super::ParseError;
-
-const WIKIDATA_REFERENCE_BASE_HTTPS: &str = "https://www.wikidata.org/reference/";
 
 #[derive(Debug, Clone, Copy)]
 pub(super) struct HeaderMap {

@@ -4,7 +4,8 @@
 //!
 //! Delegates to [`lotus_model::validate_criteria`] so the web explorer and the
 //! CLI enforce one set of rules, translating [`lotus_model::ValidationError`]
-//! into [`ValidationFault`].
+//! into [`ValidationFault`] (range, length, and format violations; empty
+//! unconstrained queries are permitted).
 
 use crate::explore::error::ValidationFault;
 use lotus_model::{SearchCriteria, ValidationError, validate_criteria};
@@ -16,8 +17,9 @@ use lotus_model::{SearchCriteria, ValidationError, validate_criteria};
 ///
 /// # Errors
 ///
-/// Returns the [`ValidationFault`] corresponding to the first
-/// [`lotus_model::ValidationError`] reported by [`lotus_model::validate_criteria`].
+/// Returns the [`ValidationFault`] (range, length, or format violation)
+/// corresponding to the first [`lotus_model::ValidationError`] reported by
+/// [`lotus_model::validate_criteria`].
 pub fn validate_dispatch_criteria(
     criteria: &SearchCriteria,
     year_max: u16,

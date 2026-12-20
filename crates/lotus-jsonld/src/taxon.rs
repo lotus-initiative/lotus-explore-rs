@@ -19,19 +19,12 @@ use serde_json::{Value, json};
 /// `rank` is the taxon rank as a schema.org term -- `"http://schema.org/Species"`,
 /// say -- passed rather than looked up because the explorer does not query P105,
 /// and a rank invented from a scientific name is a guess presented as a fact.
-///
-/// # Errors
-/// Never today; returns `Result` so a future profile check can fail without
-/// changing every call site.
-pub fn taxon_jsonld(
-    taxon_qid: &str,
-    taxon_name: &str,
-    rank: Option<&str>,
-) -> Result<Option<Value>, serde_json::Error> {
+#[must_use]
+pub fn taxon_jsonld(taxon_qid: &str, taxon_name: &str, rank: Option<&str>) -> Option<Value> {
     let qid = lotus_model::normalize_qid(taxon_qid);
     let name = taxon_name.trim();
     if qid.is_empty() || name.is_empty() {
-        return Ok(None);
+        return None;
     }
     let entity = wikidata_uri(&qid);
 
@@ -63,7 +56,7 @@ pub fn taxon_jsonld(
         object.insert("taxonRank".into(), rank.into());
     }
 
-    Ok(Some(crate::stamp(node, crate::Profile::Taxon)))
+    Some(crate::stamp(node, crate::Profile::Taxon))
 }
 
 #[cfg(test)]

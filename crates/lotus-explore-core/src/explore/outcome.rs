@@ -20,8 +20,6 @@ pub struct SearchOutcome {
     pub warnings: Vec<LookupNotice>,
     /// The SPARQL query that produced the result.
     pub query: String,
-    /// Whether the displayed rows are a capped subset of the full result.
-    pub display_capped_rows: bool,
     /// The endpoint that served the result.
     pub endpoint: SparqlEndpoint,
 }
@@ -30,12 +28,9 @@ impl SearchOutcome {
     /// Fold a REST response into the same shape the SPARQL path produces.
     ///
     /// Only called when the response holds the whole result set; see
-    /// `api_pipeline` for why a partial page is declined. Nothing is truncated,
-    /// so `display_capped_rows` is always false — the set cannot hide rows never
-    /// fetched.
+    /// `api_pipeline` for why a partial page is declined.
     #[must_use]
     pub fn from_api_response(response: SearchResponse) -> Self {
-        let display_capped_rows = false;
         // The API fast path still answers in rows. Folding them into a set here
         // rather than at the reducer keeps one representation downstream, so the
         // table cannot behave differently depending on which endpoint served it.
@@ -57,7 +52,6 @@ impl SearchOutcome {
             qid: response.resolved_taxon_qid,
             warnings,
             query: response.query,
-            display_capped_rows,
             endpoint: SparqlEndpoint::Qlever,
         }
     }

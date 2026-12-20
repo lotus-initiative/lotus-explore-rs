@@ -73,7 +73,7 @@ fn a_json_row_carries_its_statement() {
     entry.statement = Some(std::sync::Arc::from("Q1-ABC"));
     let set = ColumnarResultSet::from_entries(&[entry]);
     let mut out = String::new();
-    write_json_row(&mut out, 0, &set, 0, &mut String::new());
+    write_json_row(&mut out, &set, 0, &mut String::new());
     let statement = set.statement_text(0).unwrap_or_default();
     assert_ne!(statement, "");
     assert!(

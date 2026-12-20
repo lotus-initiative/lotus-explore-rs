@@ -8,9 +8,7 @@ use super::*;
 use crate::{Profile, Severity, check};
 
 fn node(rank: Option<&str>) -> Value {
-    taxon_jsonld("Q16521", "Gentiana lutea", rank)
-        .expect("serialises")
-        .expect("a node")
+    taxon_jsonld("Q16521", "Gentiana lutea", rank).expect("a node")
 }
 
 #[test]
@@ -28,7 +26,7 @@ fn a_taxon_conforms_on_the_profile() {
 fn a_row_with_no_organism_yields_no_taxon_node() {
     for (qid, name) in [("", "Gentiana lutea"), ("Q1", ""), ("", "")] {
         assert!(
-            taxon_jsonld(qid, name, None).expect("serialises").is_none(),
+            taxon_jsonld(qid, name, None).is_none(),
             "qid {qid:?} name {name:?}"
         );
     }
@@ -81,14 +79,10 @@ fn a_known_rank_is_carried_through() {
 #[test]
 fn invalid_taxon_qid_yields_none_and_lowercase_normalizes() {
     assert!(
-        taxon_jsonld("not-a-qid", "Gentiana lutea", None)
-            .expect("serialises")
-            .is_none(),
+        taxon_jsonld("not-a-qid", "Gentiana lutea", None).is_none(),
         "malformed QID must produce None"
     );
-    let normalized = taxon_jsonld("q16521", "Gentiana lutea", None)
-        .expect("serialises")
-        .expect("normalized taxon node");
+    let normalized = taxon_jsonld("q16521", "Gentiana lutea", None).expect("normalized taxon node");
     assert_eq!(
         normalized["@id"],
         json!("http://www.wikidata.org/entity/Q16521"),

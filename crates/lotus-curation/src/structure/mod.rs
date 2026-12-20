@@ -12,7 +12,7 @@ mod formula;
 #[cfg(test)]
 mod tests;
 
-pub use convert::{convert_structure, convert_structures};
+pub use convert::convert_structures;
 pub use formula::{
     extract_formula_from_inchi, has_stereo_marks, normalize_formula_for_wikidata,
     strip_stereo_marks,

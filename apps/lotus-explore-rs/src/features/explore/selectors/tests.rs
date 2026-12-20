@@ -7,7 +7,7 @@ use crate::ui::content_phase::ContentPhase;
 
 #[test]
 fn explore_ui_state_defaults_to_welcome_with_inactive_flags() {
-    let explore = ExploreState::default();
+    let explore = ExploreState::new(2026);
     let ui_state = ExploreUiState::from_state(&explore, false);
 
     assert_eq!(ui_state.phase, ContentPhase::Welcome);
@@ -26,7 +26,6 @@ fn toolbar_snapshot_copies_result_fields() {
         query_hash: Some(Arc::from("qh")),
         result_hash: Some(Arc::from("rh")),
         total_matches: Some(12),
-        display_capped_rows: true,
         ..ResultDataState::default()
     };
 
@@ -39,5 +38,4 @@ fn toolbar_snapshot_copies_result_fields() {
     assert_eq!(snapshot.query_hash.as_deref(), Some("qh"));
     assert_eq!(snapshot.result_hash.as_deref(), Some("rh"));
     assert_eq!(snapshot.total_matches, Some(12));
-    assert!(snapshot.display_capped_rows);
 }

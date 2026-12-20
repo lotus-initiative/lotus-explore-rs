@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Core 15-column SPARQL occurrence and exact-compound query builders.
 
-use super::shared::{
-    COMPOUND_PROPS_BLOCK, CORE_PREFIXES, MAIN_SELECT, REF_METADATA_BLOCK, sanitize_qid,
-};
+use lotus_model::sanitize_qid;
+
+use super::shared::{COMPOUND_PROPS_BLOCK, CORE_PREFIXES, MAIN_SELECT, REF_METADATA_BLOCK};
 use super::taxon::{Nomenclature, taxon_closure_pattern};
 
 const SEEDED_OCCURRENCE_CHAIN: &str = concat!(

@@ -191,7 +191,7 @@ fn every_relationship_is_included_unless_asked_otherwise() {
     assert!(names.basionyms, "basionym defaults on");
     assert!(names.protonyms, "original combination defaults on");
     assert!(names.replacements, "replacement name defaults on");
-    assert!(criteria.has_nomenclatural_relations());
+    assert!(criteria.taxon_names.any());
 
     assert_eq!(
         Nomenclature::default(),

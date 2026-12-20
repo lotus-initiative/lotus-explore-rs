@@ -233,12 +233,6 @@ impl SearchCriteria {
         self.formula_enabled && self.has_formula_criteria()
     }
 
-    /// True if any nomenclatural relation toggle is enabled.
-    #[must_use]
-    pub const fn has_nomenclatural_relations(&self) -> bool {
-        self.taxon_names.any()
-    }
-
     /// True if any filter other than taxon constrains the query.
     #[must_use]
     pub fn has_effective_filters(&self, year_max: u16) -> bool {

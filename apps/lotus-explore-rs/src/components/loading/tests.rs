@@ -66,7 +66,7 @@ fn LoaderSubject() -> Element {
 #[component]
 fn LoadingStateSubject() -> Element {
     use_context_provider(|| Signal::new(Locale::En));
-    let explore = use_signal(ExploreState::default);
+    let explore = use_signal(|| ExploreState::new(2026));
     let criteria = use_signal(|| SearchCriteria::up_to_year(2026));
     let baseline = use_signal(|| SearchCriteria::up_to_year(2026));
     let form = FormCriteriaContext::new(criteria, baseline);
@@ -92,7 +92,7 @@ fn DownloadDispatchSubject() -> Element {
 #[component]
 fn DownloadOnlySubject() -> Element {
     use_context_provider(|| Signal::new(Locale::En));
-    let explore = use_signal(ExploreState::default);
+    let explore = use_signal(|| ExploreState::new(2026));
     let criteria = use_signal(|| SearchCriteria::up_to_year(2026));
     let baseline = use_signal(|| SearchCriteria::up_to_year(2026));
     let form = FormCriteriaContext::new(criteria, baseline);

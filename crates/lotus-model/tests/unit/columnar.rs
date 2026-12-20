@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! The tests for `columnar` that need its private fields and functions.
+//! Unit tests for the columnar store primitives re-exported from `lotus-model`.
 
 #![allow(clippy::expect_used)]
 

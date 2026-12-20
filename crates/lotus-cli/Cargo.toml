@@ -21,6 +21,7 @@ bytes = { workspace = true }
 clap = { workspace = true }
 clap_complete = { workspace = true }
 clap_mangen = { workspace = true }
+log = { workspace = true }
 lotus-curation = { workspace = true }
 # Bulk export pipelines (frozen CSV, Wikidata archive, PubChem trees).
 lotus-export = { workspace = true }

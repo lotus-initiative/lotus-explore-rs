@@ -1,83 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! Unit tests for pure SPARQL inspection and limit-stripping helpers.
+//! Unit tests for pure SPARQL inspection helpers.
 
 use lotus_model::SearchCriteria;
 use lotus_query::{
     all_compounds_including_untaxonomised_query, all_compounds_query, compounds_by_taxon_query,
-    with_filters,
+    contains_taxon_qid, is_unnarrowed_query, needs_split_occurrences, with_filters,
 };
-use lotus_query::{
-    contains_taxon_qid, is_unnarrowed_query, needs_split_occurrences, strip_limit_clause,
-};
-
-#[test]
-fn strip_limit_removes_trailing_limit() {
-    let q = "SELECT ?s WHERE { ?s ?p ?o } LIMIT 500";
-    assert_eq!(
-        strip_limit_clause(q),
-        "SELECT ?s WHERE { ?s ?p ?o }",
-        "trailing LIMIT 500 must be stripped"
-    );
-}
-
-#[test]
-fn strip_limit_preserves_query_without_limit() {
-    let q = "SELECT ?s WHERE { ?s ?p ?o }";
-    assert_eq!(
-        strip_limit_clause(q),
-        "SELECT ?s WHERE { ?s ?p ?o }",
-        "query without LIMIT must be returned unchanged"
-    );
-}
-
-#[test]
-fn strip_limit_preserves_inner_limit() {
-    let q = "SELECT ?s WHERE { { SELECT ?s WHERE { ?s ?p ?o } LIMIT 10 } LIMIT 500";
-    assert_eq!(
-        strip_limit_clause(q),
-        "SELECT ?s WHERE { { SELECT ?s WHERE { ?s ?p ?o } LIMIT 10 }",
-        "only the outermost trailing LIMIT must be stripped"
-    );
-}
-
-#[test]
-fn strip_limit_handles_case_insensitive_and_newline() {
-    assert_eq!(
-        strip_limit_clause("SELECT ?s WHERE { ?s ?p ?o } limit 500"),
-        "SELECT ?s WHERE { ?s ?p ?o }",
-        "lowercase limit must be stripped"
-    );
-    assert_eq!(
-        strip_limit_clause("SELECT ?s WHERE { ?s ?p ?o }\nLIMIT 500  "),
-        "SELECT ?s WHERE { ?s ?p ?o }",
-        "newline-preceded LIMIT with trailing whitespace must be stripped"
-    );
-}
-
-#[test]
-fn strip_limit_handles_boundary_and_non_trailing_cases() {
-    assert_eq!(
-        strip_limit_clause("LIMIT 10"),
-        "",
-        "LIMIT at index 0 must be recognized and stripped"
-    );
-    assert_eq!(
-        strip_limit_clause("SELECT ?limit 10"),
-        "SELECT ?limit 10",
-        "LIMIT preceded by non-whitespace identifier char must not be stripped"
-    );
-    assert_eq!(
-        strip_limit_clause("SELECT ?s WHERE {} LIMIT abc"),
-        "SELECT ?s WHERE {} LIMIT abc",
-        "non-numeric LIMIT argument must not be stripped"
-    );
-    assert_eq!(
-        strip_limit_clause("SELECT ?s WHERE {} LIMIT 10 OFFSET 5"),
-        "SELECT ?s WHERE {} LIMIT 10 OFFSET 5",
-        "LIMIT followed by trailing OFFSET token must not be stripped"
-    );
-}
 
 #[test]
 fn contains_taxon_qid_checks_token_boundaries() {
@@ -171,21 +100,5 @@ fn needs_split_occurrences_only_for_unconstrained_and_broad_clades() {
     assert!(
         !needs_split_occurrences(&with_mass),
         "narrowed Plantae search with mass filter runs in a single POST"
-    );
-}
-
-#[test]
-fn strip_limit_preserves_non_whitespace_glued_digits_after_limit() {
-    let glued_alpha = "SELECT ?x WHERE { ?x ?p ?o } LIMITx10";
-    assert_eq!(
-        strip_limit_clause(glued_alpha),
-        glued_alpha,
-        "LIMITx10 must remain untouched"
-    );
-    let glued_digits = "SELECT ?x WHERE { ?x ?p ?o } LIMIT10";
-    assert_eq!(
-        strip_limit_clause(glued_digits),
-        glued_digits,
-        "LIMIT10 without whitespace must not be treated as a LIMIT clause"
     );
 }

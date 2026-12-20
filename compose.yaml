@@ -16,9 +16,6 @@ services:
       context: .
       target: runtime
       args:
-        # Overridable so `docker compose build --build-arg RUST_VERSION=...` can
-        # test the Dockerfile against another toolchain without editing it.
-        RUST_VERSION: "1.100.0"
         VCS_REF: "${VCS_REF:-local}"
     image: lotus-explore-rs:local
     container_name: lotus-explore-rs
@@ -49,14 +46,7 @@ services:
     # endpoint is the slow one, and a container that is not yet answering because
     # it is waiting on Wikidata is not unhealthy.
     healthcheck:
-      test:
-        [
-          "CMD",
-          "/usr/local/bin/lotus-healthcheck",
-          "127.0.0.1",
-          "8787",
-          "/health",
-        ]
+      test: ["CMD", "/usr/local/bin/lotus-healthcheck"]
       interval: 30s
       timeout: 5s
       start_period: 10s

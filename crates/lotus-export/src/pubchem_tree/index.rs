@@ -272,12 +272,12 @@ impl Hierarchy {
         qids.into_iter().collect()
     }
 
-    /// The parents in row order, a parent listed once per row.
+    /// The parents in deduplicated insertion order.
     pub(super) fn parents(&self, qid: &str) -> &[String] {
         self.parents_of.get(qid).map_or(&[], Vec::as_slice)
     }
 
-    /// The children in row order, a child listed once per row.
+    /// The children in deduplicated insertion order.
     pub(super) fn children(&self, qid: &str) -> &[String] {
         self.children_of.get(qid).map_or(&[], Vec::as_slice)
     }

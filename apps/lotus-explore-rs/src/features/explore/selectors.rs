@@ -119,7 +119,6 @@ pub struct ToolbarResultSnapshot {
     pub result_hash: Option<Arc<str>>,
     pub total_stats: Option<DatasetStats>,
     pub total_matches: Option<usize>,
-    pub display_capped_rows: bool,
     pub endpoint: lotus_model::SparqlEndpoint,
 }
 
@@ -131,7 +130,6 @@ pub fn toolbar_snapshot_from_result(result: &ResultDataState) -> ToolbarResultSn
         result_hash: result.result_hash.clone(),
         total_stats: result.total_stats.clone(),
         total_matches: result.total_matches,
-        display_capped_rows: result.display_capped_rows,
         endpoint: result.endpoint,
     }
 }

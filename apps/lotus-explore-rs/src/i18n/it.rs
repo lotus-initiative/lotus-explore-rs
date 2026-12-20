@@ -156,9 +156,6 @@ pub const fn it_t(key: TextKey) -> &'static str {
         TextKey::KetcherNotBundled => {
             "L'editor di strutture non è incluso in questa build. Esegui `cargo run -p lotus-web-assets --bin fetch-assets` e ricompila."
         }
-        TextKey::KetcherPreparing => {
-            "Preparazione dell'editor di strutture (solo al primo avvio)..."
-        }
         TextKey::DatasetStatistics => "Statistiche del dataset",
         TextKey::DownloadResults => "Scarica i risultati",
         TextKey::PreparingDownload => "Preparazione download...",
@@ -182,10 +179,8 @@ pub const fn it_t(key: TextKey) -> &'static str {
         TextKey::NoResults => "Nessun risultato. Prova ad ampliare la ricerca.",
         TextKey::StageTaxonSearch => "risoluzione del taxon",
         TextKey::StageStructureSearch => "risoluzione della struttura",
+        TextKey::StageReferenceSearch => "risoluzione del riferimento",
         TextKey::StageResultsQuery => "recupero risultati",
-        TextKey::DisplayCappedHint => {
-            "Per sicurezza di memoria su questo dispositivo vengono mostrate solo le prime righe. I conteggi restano esatti."
-        }
         TextKey::FilterColumn => "Filtra",
         TextKey::FilterTextPlaceholder => "Filtra…",
         TextKey::FilterShowing => "Visualizzate",
@@ -290,7 +285,6 @@ pub const fn it_t(key: TextKey) -> &'static str {
         TextKey::GraphWebglUnavailable => {
             "WebGL2 non è disponibile qui; esplora gli hub principali e i vicini nell'ispettore."
         }
-        TextKey::GraphPngSaved => "Istantanea PNG salvata:",
         TextKey::GraphContextLost => "Contesto WebGL2 sospeso; ripristino…",
         TextKey::TopConnectedEntities => "Entità più connesse",
         TextKey::FocusNeighborhood => "Focalizza vicinato",

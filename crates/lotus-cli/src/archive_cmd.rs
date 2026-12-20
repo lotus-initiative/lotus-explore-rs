@@ -78,11 +78,13 @@ pub fn zenodo_metadata(
 /// validates the plan without contacting Zenodo.
 pub async fn archive(args: ArchiveArgs) -> anyhow::Result<ExitCode> {
     let now = args.now.clone().unwrap_or_else(now_iso_utc);
-    let _ = parse_iso_utc(&now)?;
+    let fetched_at = parse_iso_utc(&now)?;
 
     let http = lotus_search::reqwest_client::ReqwestClient::new()?;
-    Box::pin(archive_with(
+    Box::pin(archive_with_time(
         args,
+        &now,
+        fetched_at,
         &http,
         root_deposition_id,
         source_code_url_env,
@@ -90,15 +92,34 @@ pub async fn archive(args: ArchiveArgs) -> anyhow::Result<ExitCode> {
     .await
 }
 
+#[cfg(test)]
 pub async fn archive_with(
     args: ArchiveArgs,
     http: &impl lotus_search::Http,
     read_root_id: impl FnOnce() -> anyhow::Result<Option<zenodo::DepositionId>>,
     read_source_url: impl FnOnce() -> anyhow::Result<String>,
 ) -> anyhow::Result<ExitCode> {
-    let now = args.now.unwrap_or_else(now_iso_utc);
+    let now = args.now.clone().unwrap_or_else(now_iso_utc);
     let fetched_at = parse_iso_utc(&now)?;
+    Box::pin(archive_with_time(
+        args,
+        &now,
+        fetched_at,
+        http,
+        read_root_id,
+        read_source_url,
+    ))
+    .await
+}
 
+async fn archive_with_time(
+    args: ArchiveArgs,
+    now: &str,
+    fetched_at: lotus_model::utc::UtcDateTime,
+    http: &impl lotus_search::Http,
+    read_root_id: impl FnOnce() -> anyhow::Result<Option<zenodo::DepositionId>>,
+    read_source_url: impl FnOnce() -> anyhow::Result<String>,
+) -> anyhow::Result<ExitCode> {
     let endpoint = lotus_search::Endpoint::new(lotus_search::Service::Qlever);
 
     let filename = archive_filename(fetched_at);
@@ -106,7 +127,7 @@ pub async fn archive_with(
         http,
         &lotus_export::archive::ArchiveOptions {
             endpoint,
-            fetched_at: &now,
+            fetched_at: now,
             archive_filename: &filename,
         },
     ))

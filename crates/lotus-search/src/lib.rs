@@ -13,8 +13,6 @@
     reason = "self dev-dependency activates the testing feature during test builds"
 )]
 
-#[cfg(target_arch = "wasm32")]
-mod execute;
 mod pipeline;
 mod transport;
 

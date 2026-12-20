@@ -28,9 +28,6 @@ pub(super) fn classify_sparql_error_text(message: &str) -> SparqlErrorClass {
     {
         return SparqlErrorClass::QuerySyntax;
     }
-    if normalized.contains("no results") || normalized.contains("query returned no results") {
-        return SparqlErrorClass::NoResults;
-    }
     SparqlErrorClass::Unknown
 }
 
@@ -43,8 +40,6 @@ pub(super) enum SparqlErrorClass {
     RateLimit,
     /// Query syntax error (permanent, do not retry).
     QuerySyntax,
-    /// No results for valid query (not an error, expected).
-    NoResults,
     /// Unclassified error.
     Unknown,
 }

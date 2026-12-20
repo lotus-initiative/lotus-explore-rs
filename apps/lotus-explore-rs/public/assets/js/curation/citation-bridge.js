@@ -16,21 +16,6 @@
 
   const CITATION_SCRIPT_GLOBAL = "__lotusCitationJs";
 
-  function safeSameOriginPath(candidate, fallbackPath) {
-    try {
-      const resolved = new URL(candidate, window.location.href);
-      if (
-        (resolved.protocol === "http:" || resolved.protocol === "https:") &&
-        resolved.origin === window.location.origin
-      ) {
-        return `${resolved.pathname}${resolved.search}${resolved.hash}`;
-      }
-    } catch (_error) {
-      // Ignore invalid URL and use fallback.
-    }
-    return fallbackPath;
-  }
-
   function safeSameOriginScriptSrc(candidate, fallbackSrc) {
     try {
       const resolved = new URL(candidate, window.location.href);

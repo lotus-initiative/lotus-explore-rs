@@ -34,7 +34,7 @@ fn supported_download_formats_allow_case_and_whitespace_variants() {
 
 #[test]
 fn integration_explore_snapshot_drives_loaded_phase_and_toolbar_data() {
-    let mut explore = ExploreState::default();
+    let mut explore = ExploreState::new(2026);
     explore.lifecycle.searched_once = true;
     explore.result.sparql_query = Some("SELECT * WHERE { ?s ?p ?o }".into());
     explore.result.total_matches = Some(3);

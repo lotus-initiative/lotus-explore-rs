@@ -23,7 +23,6 @@
 
 use crate::features::explore::service::{api_pipeline, results_pipeline};
 use crate::perf;
-use crate::repositories::AppRepository;
 use crate::services::search_telemetry as telemetry;
 use lotus_explore_core::explore::error::{DomainError, QueryPhase};
 use lotus_explore_core::explore::outcome::SearchOutcome;
@@ -32,10 +31,11 @@ use lotus_explore_core::explore::search_metrics::SearchMetrics;
 use lotus_explore_core::explore::service::{
     build_query::normalize_smiles, strategy::ExecutionStrategy,
 };
+use lotus_explore_core::ports::LotusRepository;
 
 pub struct SearchExecutor<R, P, G>
 where
-    R: AppRepository,
+    R: LotusRepository,
     P: Fn(QueryPhase),
     G: Fn(usize),
 {
@@ -47,7 +47,7 @@ where
 
 impl<R, P, G> SearchExecutor<R, P, G>
 where
-    R: AppRepository,
+    R: LotusRepository,
     P: Fn(QueryPhase),
     G: Fn(usize),
 {
@@ -88,6 +88,7 @@ where
             }
         }
 
+        let download_only = strategy == ExecutionStrategy::DownloadOnly;
         let outcome = match results_pipeline::execute(
             request,
             &smiles,
@@ -95,7 +96,7 @@ where
             &mut metrics,
             &self.on_phase,
             &self.on_progress,
-            strategy.is_download_only(),
+            download_only,
         )
         .await
         {
@@ -106,7 +107,7 @@ where
             }
         };
 
-        if strategy.is_download_only() {
+        if download_only {
             let total_elapsed = perf::end_timer("LOTUS:search_total", search_timer);
             telemetry::direct_download_ready(total_elapsed);
             return Ok(outcome);
@@ -124,7 +125,7 @@ where
 
 /// Execute the full search pipeline; returns a [`SearchOutcome`] or a
 /// [`DomainError`]. No locale strings are produced here.
-pub async fn do_search<R: AppRepository>(
+pub async fn do_search<R: LotusRepository>(
     request: &SearchRequest,
     repo: R,
     on_phase: impl Fn(QueryPhase),

@@ -38,7 +38,7 @@ src/
     results_graph/      WebGL2 network graph workspace, JS bridge, and entity inspector (`inspector/{selected_node,top_hubs}.rs`)
     results_table/      Virtualized results table, column headers, download actions, and 2D depictions
     ...
-  download/             Download delivery (`wasm.rs`, `native.rs`, `local_file.rs`, `file_sink.rs`, `browser_trigger.rs`, OPFS streaming)
+  download/             Download delivery (`wasm.rs`, `file_sink.rs`, `browser_trigger.rs`, OPFS streaming)
   features/
     explore/            Search orchestration, streaming pipeline, downloads, and error recovery
       orchestrator/     SearchTaskController (`controller.rs`), `start_search` (`runtime.rs`), and dispatch
@@ -46,7 +46,7 @@ src/
       url_state.rs      Browser URL query string sync via `CriteriaQueryDto`
       service/
         results_pipeline/  Execution plan builder (`plan.rs`) and split-stream / full orchestration
-        fetch_results/     Platform-specific CSV query execution (`wasm.rs` split-stream vs `native.rs`)
+        fetch_results/     Platform-specific CSV query execution (`wasm.rs` split-stream, inline `fetch_native` in `mod.rs`)
         resolve_taxon/     Taxon name / QID resolution and common-name fallback
         resolve_structure.rs Compound name / InChIKey / SMILES / QID resolution
         resolve_reference.rs Reference Wikidata QID and DOI resolution
@@ -57,7 +57,7 @@ src/
   hooks/                Dioxus reactive hooks (debounced inputs, theme, viewport)
   services/             Cross-feature browser/host services (clipboard, storage, error formatting, search telemetry)
   state/                Dioxus signal wrappers around application state
-  repositories/         Data access layer (`AppRepository` + `HybridRepository` streaming SPARQL CSV / JSON responses and native tempfile spool)
+  repositories/         Data access layer (`HybridRepository` implementing `LotusRepository`, streaming SPARQL CSV / JSON responses)
   clock.rs              The one place in the app that reads a wall clock
   sparql.rs             The app's SPARQL HTTP layer (wraps `lotus_search::reqwest_client::ReqwestClient`)
 ```
@@ -88,7 +88,7 @@ When a user submits the search form or loads a shared URL:
    ([`controller.rs`](../src/features/explore/orchestrator/controller.rs)) while
    cancelling any previous in-flight task, transitions `ExploreState` to loading
    via `reduce_mut`, and spawns `executor::do_search`
-   ([`features/explore/executor.rs`](../src/features/explore/executor.rs)) over `AppRepository`.
+   ([`features/explore/executor.rs`](../src/features/explore/executor.rs)) over `LotusRepository`.
 3. **Sequential input resolution ([`features/explore/service/results_pipeline/plan.rs`](../src/features/explore/service/results_pipeline/plan.rs)):**
    Before building the main occurrence query, `build_execution_plan` resolves
    free-text inputs in sequence:
@@ -106,8 +106,8 @@ When a user submits the search form or loads a shared URL:
      `lotus_query::occurrences_query` stream plus batched
      `lotus_query::dictionary_queries` hydration on timeout or truncation (and
      falling back to the 15-column WDQS query if QLever is unavailable).
-   - **Native spool ([`service/fetch_results/native.rs`](../src/features/explore/service/fetch_results/native.rs)):**
-     spools the 15-column CSV response to a temporary file and folds it into a
+   - **Native fetch ([`service/fetch_results/mod.rs`](../src/features/explore/service/fetch_results/mod.rs)):**
+     `fetch_native` reads the 15-column CSV response body and folds it into a
      `ColumnarResultSet` via `lotus_query::parse_compounds_columnar`.
 5. **Columnar state commit & rendering ([`components/results_table.rs`](../src/components/results_table.rs)):**
    Fetched rows live in an `Arc<lotus_model::ColumnarResultSet>`. Client-side

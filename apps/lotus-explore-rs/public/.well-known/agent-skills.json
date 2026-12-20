@@ -32,25 +32,25 @@
     },
     {
       "description": "Find references by DOI or Wikidata identifier",
-      "instructions": "Enter a DOI, reference title, or Wikidata QID to retrieve publication metadata",
+      "instructions": "Enter a DOI or Wikidata QID to filter occurrences by publication",
       "name": "Citation Lookup",
       "triggers": [
         "reference lookup",
         "DOI search",
-        "reference title search"
+        "QID lookup"
       ]
     },
     {
-      "description": "Execute structured SPARQL queries against the LOTUS dataset",
-      "instructions": "Write SPARQL queries to explore the compound-taxon-reference knowledge graph",
+      "description": "Inspect and copy the generated SPARQL query for any LOTUS search",
+      "instructions": "Run a search or copy the generated SPARQL query from the toolbar to execute it on QLever or Wikidata Query Service",
       "name": "SPARQL Query",
       "triggers": [
         "SPARQL",
-        "structured query"
+        "generated query"
       ]
     },
     {
-      "description": "Download search results as CSV, TSV, JSON, JSON-LD, or Turtle",
+      "description": "Download search results as CSV, JSON, or RDF/Turtle",
       "instructions": "After performing a search, use export options to download structured data",
       "name": "Export Results",
       "triggers": [

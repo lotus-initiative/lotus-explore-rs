@@ -3,9 +3,9 @@
 //! The tests for the build script, in their own file.
 //!
 //! `build.rs` writes the files the deployed site serves -- `llms.txt`,
-//! `robots.txt`, the `OpenAPI` document, the 404 page -- and rewrites the host and
-//! base path in them from the build environment. A wrong value here is a
-//! published page, so the checks are on the output rather than on the call.
+//! `robots.txt`, `_headers`, `_redirects`, and `.well-known/*` -- and rewrites
+//! the host and base path in them from the build environment. A wrong value here
+//! is a published page, so the checks are on the output rather than on the call.
 
 use super::*;
 use std::path::Path;
@@ -140,6 +140,7 @@ fn index_html_agrees_with_base_url() -> Result<(), Box<dyn Error>> {
 
     for (what, needle) in [
         ("og:url", format!(r#"content="{base}""#)),
+        ("JSON-LD @id", format!(r#""@id": "{base}""#)),
         ("JSON-LD url", format!(r#""url":"{base}""#)),
     ] {
         assert!(
@@ -293,12 +294,11 @@ fn the_csp_carries_the_digest_of_every_inline_script() -> Result<(), Box<dyn Err
 
 #[test]
 fn the_trusted_types_policy_is_created_before_any_sink() -> Result<(), Box<dyn Error>> {
-    // The CSP ships `require-trusted-types-for 'script'`, so `script.src` and
-    // `innerHTML` are sinks: with no default policy they throw, and a throw
-    // inside this IIFE ends it. The policy used to be created at the bottom,
-    // after `setAssetBase`, which always threw first -- so the policy never
-    // existed, the WASM client's `innerHTML` sinks threw too, and Lighthouse
-    // measured a permanent boot screen.
+    // `index.html` creates the default Trusted Types policy before any sink so
+    // enforcing `require-trusted-types-for 'script'` remains a clean flip once
+    // `document::eval` calls are removed (see `build/headers.rs`). The policy
+    // used to be created after `setAssetBase`, which threw first and left the
+    // page behind the boot screen.
     let index_html =
         fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("index.html"))?;
     let script = inline_script_texts(&index_html)
@@ -333,6 +333,16 @@ fn every_headers_path_starts_its_line() -> Result<(), Box<dyn Error>> {
     // with no rule behind it, and `cache-insight` reported the hashed glue the
     // same way.
     let headers = build_headers_txt(&real_metadata()?, &real_index_script_hashes()?);
+    let assets_pos = headers
+        .find("\n/assets/*\n")
+        .ok_or("missing /assets/* rule")?;
+    let ketcher_cache_pos = headers
+        .rfind("\n/assets/ketcher/*\n")
+        .ok_or("missing /assets/ketcher/* cache rule")?;
+    assert!(
+        ketcher_cache_pos > assets_pos,
+        "/assets/ketcher/* cache revalidation rule must appear after /assets/* immutable"
+    );
     for (number, line) in headers.lines().enumerate() {
         let line_number = number + 1;
         if line.trim().is_empty() || line.trim_start().starts_with('#') {
@@ -779,6 +789,16 @@ fn unknown_routes_resolve_wasm_loader_and_root_fallback() -> Result<(), Box<dyn 
 #[test]
 fn headers_allow_qlever_form_action_and_vary_on_lang_param() -> Result<(), Box<dyn Error>> {
     let headers = build_headers_txt(&real_metadata()?, &real_index_script_hashes()?);
+    let assets_pos = headers
+        .find("\n/assets/*\n")
+        .ok_or("missing /assets/* rule")?;
+    let ketcher_cache_pos = headers
+        .rfind("\n/assets/ketcher/*\n")
+        .ok_or("missing /assets/ketcher/* cache rule")?;
+    assert!(
+        ketcher_cache_pos > assets_pos,
+        "/assets/ketcher/* cache revalidation rule must appear after /assets/* immutable"
+    );
     let csp = headers
         .lines()
         .find(|line| line.contains("Content-Security-Policy:"))

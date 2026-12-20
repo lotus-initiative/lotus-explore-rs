@@ -10,7 +10,7 @@
 # parses the file without complaint and loads none of the task files, so every
 # task is "not found" and the gate appears to have no tasks at all. Verified
 # against cargo-make 0.37.24. Only one file can be named, which is why
-# `make/all.toml` exists -- a one-line indirection over the eight task files.
+# `make/all.toml` exists -- a one-line indirection over the six task files.
 extend = "make/all.toml"
 
 [config]
@@ -34,28 +34,14 @@ CARGO_TERM_COLOR = "always"
 REPO_ROOT = "${CARGO_MAKE_WORKSPACE_WORKING_DIRECTORY}"
 CARGO_MAKE_EXTEND_WORKSPACE_MAKEFILE = "true"
 
-# ── Inner loop ───────────────────────────────────────────────────────────────
-# `./mk ci` runs the full local gate (including `.mk/catalog.sh` checks and
-# `LOCAL_CI_GATES` from `mk.local`). `gate` omits slow doc/wasm-bundle steps for
-# fast edit-test iteration.
-[tasks."gate"]
+[tasks."license-headers"]
 cwd = "${REPO_ROOT}"
-description = "The fast inner loop: everything that can break the change you just made."
-dependencies = [
-  "fmt-check",
-  "tombi-check",
-  "tombi-lint",
-  "typos",
-  "license-headers",
-  "check",
-  "lint",
-  "test-nextest",
-  # Individual `cargo check` targets omit the full `dx build --release` bundle
-  # step (`check-wasm-build`) kept in `./mk ci`.
-  "check-wasm-pure",
-  "check-wasm-search",
-  "check-wasm-app",
-]
+description = "Check that every .rs file carries both AGPL SPDX headers."
+script = """
+#!/usr/bin/env bash
+set -euo pipefail
+exec bash make/scripts/license-headers.sh
+"""
 
 [tasks."setup-extra"]
 cwd = "${REPO_ROOT}"

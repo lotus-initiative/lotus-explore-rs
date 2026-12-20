@@ -20,14 +20,10 @@ fn StatBadge(
     secondary_value: Option<usize>,
     secondary_label: Option<&'static str>,
     noun: CountNoun,
-    plus: bool,
     stripe: StatStripe,
 ) -> Element {
     let locale = crate::hooks::use_locale::use_locale();
-    let mut display_value = format_count(locale, value);
-    if plus {
-        display_value.push('+');
-    }
+    let display_value = format_count(locale, value);
     let label = count_label(locale, noun, value);
     let secondary_inline = secondary_value.map(|secondary| {
         secondary_label.map_or_else(
@@ -107,7 +103,6 @@ pub fn StatBar() -> Element {
                 secondary_value: (entries_unique_value != entries_value).then_some(entries_unique_value),
                 secondary_label: Some(t(locale, TextKey::Unique)),
                 noun: CountNoun::Entry,
-                plus: false,
                 stripe: StatStripe::Entries,
             }
             // "1,234 entries / 800 unique" reads as a bug until you know a row is one
@@ -142,7 +137,6 @@ pub fn StatBar() -> Element {
                     .then_some(stats.n_skeletons),
                 secondary_label: Some(t(locale, TextKey::TwoDStructures)),
                 noun: CountNoun::Compound,
-                plus: false,
                 stripe: StatStripe::Compound,
             }
             StatBadge {
@@ -150,7 +144,6 @@ pub fn StatBar() -> Element {
                 secondary_value: None,
                 secondary_label: None,
                 noun: CountNoun::Taxon,
-                plus: false,
                 stripe: StatStripe::Taxon,
             }
             StatBadge {
@@ -158,27 +151,7 @@ pub fn StatBar() -> Element {
                 secondary_value: None,
                 secondary_label: None,
                 noun: CountNoun::Reference,
-                plus: false,
                 stripe: StatStripe::Reference,
-            }
-        }
-    }
-}
-
-#[component]
-pub fn CappedRowsNotice() -> Element {
-    let locale = crate::hooks::use_locale::use_locale();
-    let explore = use_results_context().explore;
-    let toolbar_snapshot = use_toolbar_result_snapshot(explore);
-
-    rsx! {
-        if toolbar_snapshot.read().display_capped_rows {
-            div {
-                class: "mt-2 flex items-center gap-2 rounded-xl border border-warning/35 bg-warning/10 p-2.5 text-ui font-medium text-warning shadow-xs",
-                role: "status",
-                aria_live: "polite",
-                span { class: "text-sm font-bold", aria_hidden: "true", "⚠️" },
-                span { "{t(locale, TextKey::DisplayCappedHint)}" }
             }
         }
     }

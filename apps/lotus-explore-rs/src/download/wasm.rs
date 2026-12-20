@@ -32,7 +32,7 @@ use std::sync::Arc;
 /// - **The query is not run twice.** The export is not a second execution of the
 ///   search; it is a walk over the answer to it.
 ///
-/// Streamed through [`RowExporter`] and handed to the browser a chunk at a time, so a
+/// Streamed through [`RowExporter`] (reusing internal scratch buffers) and handed to the browser a chunk at a time, so a
 /// three-million-row export does not need three million rows' worth of CSV in memory
 /// on top of the rows themselves. Each chunk is copied into JavaScript-owned storage
 /// and the Rust buffer dropped before the next is produced, which is the same

@@ -27,12 +27,6 @@ impl ExecutionStrategy {
             Self::Direct
         }
     }
-
-    /// Whether this strategy only builds a query for download.
-    #[must_use]
-    pub fn is_download_only(self) -> bool {
-        self == Self::DownloadOnly
-    }
 }
 
 #[cfg(test)]

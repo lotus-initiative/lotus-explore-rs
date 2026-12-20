@@ -154,7 +154,6 @@ pub const fn de_t(key: TextKey) -> &'static str {
         TextKey::KetcherNotBundled => {
             "Der Struktureditor war in diesem Build nicht enthalten. Führen Sie `cargo run -p lotus-web-assets --bin fetch-assets` aus und bauen Sie neu."
         }
-        TextKey::KetcherPreparing => "Struktureditor wird vorbereitet (nur beim ersten Start)...",
         TextKey::DatasetStatistics => "Datensatz-Statistiken",
         TextKey::DownloadResults => "Ergebnisse herunterladen",
         TextKey::PreparingDownload => "Download wird vorbereitet...",
@@ -176,10 +175,8 @@ pub const fn de_t(key: TextKey) -> &'static str {
         TextKey::NoResults => "Keine Ergebnisse. Bitte erweitern Sie die Suche.",
         TextKey::StageTaxonSearch => "Taxon-Auflösung",
         TextKey::StageStructureSearch => "Strukturauflösung",
+        TextKey::StageReferenceSearch => "Referenz-Auflösung",
         TextKey::StageResultsQuery => "Ergebnisabruf",
-        TextKey::DisplayCappedHint => {
-            "Aus Speichergründen werden auf diesem Gerät nur die ersten Zeilen angezeigt. Die Gesamtzahlen bleiben exakt."
-        }
         TextKey::FilterColumn => "Filtern",
         TextKey::FilterTextPlaceholder => "Filtern…",
         TextKey::FilterShowing => "Angezeigt",
@@ -284,7 +281,6 @@ pub const fn de_t(key: TextKey) -> &'static str {
         TextKey::GraphWebglUnavailable => {
             "WebGL2 ist hier nicht verfügbar; nutzen Sie den Inspektor für Top-Hubs und Nachbarn."
         }
-        TextKey::GraphPngSaved => "PNG-Schnappschuss gespeichert:",
         TextKey::GraphContextLost => "WebGL2-Kontext pausiert; wird wiederhergestellt…",
         TextKey::TopConnectedEntities => "Meistverknüpfte Entitäten",
         TextKey::FocusNeighborhood => "Nachbarschaft fokussieren",

@@ -9,8 +9,8 @@
 #
 # Several settings that used to live here are command-line flags in current
 # nextest and nextest warns about them as unknown keys: `junit-path`,
-# `no-fail-fast` and `default-test-threads`. The flags are on the `test` and
-# `ci` tasks in `make/*.toml` instead, and the JUnit path is the `junit.path`
+# `no-fail-fast` and `default-test-threads`. The flags are passed by the
+# standard `./mk test` runner instead, and the JUnit path is the `junit.path`
 # key below. Matches cargo-nextest 0.9.151 pinned in `mk.versions`.
 
 # The everyday loop: stop at the first failure, and do not spend the time a

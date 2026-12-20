@@ -79,6 +79,9 @@
 /assets/lotus-explore.css
   Cache-Control: public, max-age=3600, must-revalidate
 
+/assets/ketcher/*
+  Cache-Control: public, max-age=3600, must-revalidate
+
 /assets/js/*
   Cache-Control: public, max-age=3600, must-revalidate
 

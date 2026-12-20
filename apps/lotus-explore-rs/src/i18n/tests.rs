@@ -6,14 +6,14 @@ use super::{
     CountNoun, Locale, TextKey, aria_chemical_structure, aria_graph_kind_toggle,
     aria_search_inchikey, aria_sort_toggle, aria_wikidata_statement, count_label,
     err_api_not_configured, err_compound_not_found, err_element_count_too_high,
-    err_element_range_invalid, err_invalid_search_input, err_mass_out_of_range,
-    err_mass_range_invalid, err_query_stage_failed, err_reference_not_an_identifier,
-    err_reference_not_found, err_similarity_threshold_invalid, err_structure_not_a_molecule,
-    err_structure_too_long, err_taxon_not_found, err_taxon_parse_failed, err_taxon_too_long,
-    err_truncated_by_endpoint, err_unsupported_format, err_year_out_of_range,
-    err_year_range_invalid, format_count, graph_two_type_note, msg_tsv_missing_column, t,
-    warn_ambiguous_compound, warn_ambiguous_taxon, warn_compound_resolved, warn_input_standardized,
-    warn_salt_or_mixture, warn_taxon_common_name, warn_wdqs_fallback,
+    err_element_range_invalid, err_mass_out_of_range, err_mass_range_invalid,
+    err_query_stage_failed, err_reference_not_an_identifier, err_reference_not_found,
+    err_similarity_threshold_invalid, err_structure_not_a_molecule, err_structure_too_long,
+    err_taxon_not_found, err_taxon_parse_failed, err_taxon_too_long, err_truncated_by_endpoint,
+    err_unsupported_format, err_year_out_of_range, err_year_range_invalid, format_count,
+    graph_two_type_note, msg_tsv_missing_column, t, warn_ambiguous_compound, warn_ambiguous_taxon,
+    warn_compound_resolved, warn_input_standardized, warn_salt_or_mixture, warn_taxon_common_name,
+    warn_wdqs_fallback,
 };
 use lotus_explore_core::explore::truncation::Reason;
 
@@ -276,9 +276,9 @@ const ALL_TEXT_KEYS: &[TextKey] = &[
     TextKey::KetcherIframeTitle,
     TextKey::KetcherClickToLoad,
     TextKey::KetcherNotBundled,
-    TextKey::KetcherPreparing,
     TextKey::StageTaxonSearch,
     TextKey::StageStructureSearch,
+    TextKey::StageReferenceSearch,
     TextKey::StageResultsQuery,
     TextKey::DatasetStatistics,
     TextKey::DownloadResults,
@@ -300,7 +300,6 @@ const ALL_TEXT_KEYS: &[TextKey] = &[
     TextKey::OpenInEndpoint,
     TextKey::OpenInEndpointTitle,
     TextKey::NoResults,
-    TextKey::DisplayCappedHint,
     TextKey::ResetSearchFilters,
     TextKey::WholeGraphSearchWarning,
     TextKey::FilterColumn,
@@ -384,7 +383,6 @@ const ALL_TEXT_KEYS: &[TextKey] = &[
     TextKey::GraphNoOccurrenceEdges,
     TextKey::GraphCenterNotInRows,
     TextKey::GraphWebglUnavailable,
-    TextKey::GraphPngSaved,
     TextKey::GraphContextLost,
     TextKey::TopConnectedEntities,
     TextKey::FocusNeighborhood,
@@ -519,9 +517,9 @@ const fn assert_exhaustive_text_key(key: TextKey) -> TextKey {
         | TextKey::KetcherIframeTitle
         | TextKey::KetcherClickToLoad
         | TextKey::KetcherNotBundled
-        | TextKey::KetcherPreparing
         | TextKey::StageTaxonSearch
         | TextKey::StageStructureSearch
+        | TextKey::StageReferenceSearch
         | TextKey::StageResultsQuery
         | TextKey::DatasetStatistics
         | TextKey::DownloadResults
@@ -543,7 +541,6 @@ const fn assert_exhaustive_text_key(key: TextKey) -> TextKey {
         | TextKey::OpenInEndpoint
         | TextKey::OpenInEndpointTitle
         | TextKey::NoResults
-        | TextKey::DisplayCappedHint
         | TextKey::ResetSearchFilters
         | TextKey::WholeGraphSearchWarning
         | TextKey::FilterColumn
@@ -627,7 +624,6 @@ const fn assert_exhaustive_text_key(key: TextKey) -> TextKey {
         | TextKey::GraphNoOccurrenceEdges
         | TextKey::GraphCenterNotInRows
         | TextKey::GraphWebglUnavailable
-        | TextKey::GraphPngSaved
         | TextKey::GraphContextLost
         | TextKey::TopConnectedEntities
         | TextKey::FocusNeighborhood
@@ -734,8 +730,7 @@ type DynamicErrMsg = (&'static str, fn(Locale) -> String);
 
 #[test]
 fn all_static_and_formatted_error_messages_are_localized_across_every_locale() {
-    let static_fns: [DynamicErrMsg; 14] = [
-        ("err_invalid_search_input", err_invalid_search_input),
+    let static_fns: [DynamicErrMsg; 13] = [
         ("err_api_not_configured", err_api_not_configured),
         ("err_taxon_too_long", err_taxon_too_long),
         ("err_structure_too_long", err_structure_too_long),

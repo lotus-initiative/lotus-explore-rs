@@ -9,9 +9,9 @@ pub use builder::build_metadata_json;
 use lotus_model::{SearchCriteria, SparqlEndpoint};
 
 /// The version the metadata document reports.
-pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub(crate) const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The name the metadata document reports.
-pub const APP_NAME: &str = "LOTUS Explorer";
+pub(crate) const APP_NAME: &str = "LOTUS Explorer";
 /// From the manifest, so the URL is declared once for the whole workspace.
 const APP_URL: &str = env!("CARGO_PKG_REPOSITORY");
 

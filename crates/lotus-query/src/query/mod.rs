@@ -15,7 +15,7 @@ mod transform;
 pub use chem_query::{
     base_query_for_criteria, plan_base_query, structure_search_query, structure_search_query_with,
 };
-pub use clause::{limit_query, strip_limit_clause, with_filters};
+pub use clause::{limit_query, with_filters};
 pub use enrich::{
     DICTIONARY_VALUES_LIMIT, compound_dictionary_query, counts_query, dictionary_queries,
     entity_dictionary_query, occurrences_query, reference_dictionary_query,

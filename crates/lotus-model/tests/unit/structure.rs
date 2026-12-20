@@ -172,18 +172,18 @@ fn a_molfile_is_never_a_name() {
 
 #[test]
 fn a_qid_is_recognised_by_its_own_shape() {
-    assert!(looks_like_a_compound_qid("Q18216"));
+    assert!(looks_like_reference_qid("Q18216"));
     assert!(
-        looks_like_a_compound_qid("q18216"),
+        looks_like_reference_qid("q18216"),
         "case is forgiven, as for taxa"
     );
-    assert!(looks_like_a_compound_qid("  Q18216  "));
+    assert!(looks_like_reference_qid("  Q18216  "));
 }
 
 #[test]
 fn a_structure_is_never_mistaken_for_a_qid() {
     for input in ["CCC", "C", "c1ccccc1", "Q", "Q18a16", "CCQ", "quinine"] {
-        assert!(!looks_like_a_compound_qid(input), "{input} is not a QID");
+        assert!(!looks_like_reference_qid(input), "{input} is not a QID");
     }
 }
 

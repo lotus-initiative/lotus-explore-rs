@@ -49,6 +49,8 @@ pub struct RowExporter<'a> {
     total_rows: usize,
     phase: ExportPhase,
     buf: String,
+    scratch_a: String,
+    scratch_b: String,
 }
 
 impl<'a> RowExporter<'a> {
@@ -62,6 +64,8 @@ impl<'a> RowExporter<'a> {
             total_rows: set.row_count(),
             phase: ExportPhase::Preamble,
             buf: String::with_capacity(CHUNK_INIT_CAP),
+            scratch_a: String::new(),
+            scratch_b: String::new(),
         }
     }
 
@@ -79,8 +83,6 @@ impl<'a> RowExporter<'a> {
     }
 
     fn fill_next_chunk(&mut self) -> bool {
-        let mut scratch_a = String::new();
-        let mut scratch_b = String::new();
         loop {
             match self.phase {
                 ExportPhase::Done => return false,
@@ -101,7 +103,7 @@ impl<'a> RowExporter<'a> {
                     }
                     let row = self.cursor;
                     self.cursor += 1;
-                    self.write_row(row, &mut scratch_a, &mut scratch_b);
+                    self.write_row(row);
                     if self.buf.len() >= CHUNK_TARGET_BYTES {
                         return true;
                     }
@@ -139,12 +141,20 @@ impl<'a> RowExporter<'a> {
         }
     }
 
-    fn write_row(&mut self, row: usize, scratch_a: &mut String, scratch_b: &mut String) {
+    fn write_row(&mut self, row: usize) {
+        self.scratch_a.clear();
+        self.scratch_b.clear();
         match self.format {
-            ExportFormat::Csv => write_csv_row(&mut self.buf, self.set, row, scratch_a),
-            ExportFormat::Json => write_json_row(&mut self.buf, row, self.set, row, scratch_a),
+            ExportFormat::Csv => write_csv_row(&mut self.buf, self.set, row, &mut self.scratch_a),
+            ExportFormat::Json => write_json_row(&mut self.buf, self.set, row, &mut self.scratch_a),
             ExportFormat::Rdf => {
-                write_turtle_row(&mut self.buf, self.set, row, scratch_a, scratch_b);
+                write_turtle_row(
+                    &mut self.buf,
+                    self.set,
+                    row,
+                    &mut self.scratch_a,
+                    &mut self.scratch_b,
+                );
             }
         }
     }

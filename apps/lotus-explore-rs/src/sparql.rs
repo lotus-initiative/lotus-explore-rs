@@ -16,10 +16,10 @@
 //! which is routing rather than transport.
 
 use lotus_model::{WDQS_SCHOLARLY, WDQS_WIKIDATA};
+#[cfg(target_arch = "wasm32")]
+use lotus_search::execute_streaming;
 use lotus_search::reqwest_client::ReqwestClient;
-use lotus_search::{
-    Endpoint, FetchError, ResponseBody, ResponseFormat, Service, execute, execute_streaming,
-};
+use lotus_search::{Endpoint, FetchError, ResponseBody, ResponseFormat, Service, execute};
 
 /// The endpoint for a service name, so a caller can pass a URL it already had.
 fn endpoint_for(url: &str) -> Endpoint {
@@ -49,26 +49,6 @@ pub async fn execute_sparql_chunks_at(
         .chunks)
 }
 
-// Only the native and server paths reach this; the browser client has its
-// own fetch path, so a wasm build has no caller for it.
-#[cfg(not(target_arch = "wasm32"))]
-/// Run a query on `QLever` and return the body as text.
-///
-/// # Errors
-/// Propagates any transport, status or decode failure, including after the
-/// built-in retries are exhausted.
-pub async fn execute_query(sparql: &str) -> Result<String, FetchError> {
-    let http = ReqwestClient::new()?;
-    let answer = execute(
-        &http,
-        Endpoint::new(Service::Qlever),
-        sparql,
-        ResponseFormat::Csv,
-    )
-    .await?;
-    answer.text()
-}
-
 /// Run a query on `QLever` and return the body undecoded.
 ///
 /// # Errors
@@ -85,23 +65,6 @@ pub async fn execute_sparql_body(sparql: &str) -> Result<ResponseBody, FetchErro
     Ok(answer.body.into())
 }
 
-// Only the native and server paths reach this; the browser client has its
-// own fetch path, so a wasm build has no caller for it.
-#[cfg(not(target_arch = "wasm32"))]
-/// Run a query on `QLever`, asking for a specific representation.
-///
-/// # Errors
-/// Propagates any transport, status or decode failure.
-pub async fn execute_sparql_format(
-    sparql: &str,
-    format: ResponseFormat,
-) -> Result<String, FetchError> {
-    let http = ReqwestClient::new()?;
-    execute(&http, Endpoint::new(Service::Qlever), sparql, format)
-        .await?
-        .text()
-}
-
 /// Run a query on a named endpoint and return the body undecoded.
 ///
 /// The endpoint is given as a URL so that a caller which already chose
@@ -114,45 +77,6 @@ pub async fn execute_sparql_body_at(sparql: &str, url: &str) -> Result<ResponseB
     let http = ReqwestClient::new()?;
     let answer = execute(&http, endpoint_for(url), sparql, ResponseFormat::Csv).await?;
     Ok(answer.body.into())
-}
-
-/// Run a query and write the answer to a file, for an export.
-///
-/// # Errors
-/// Propagates transport failures and any problem creating or writing the file.
-#[cfg(not(target_arch = "wasm32"))]
-pub async fn execute_sparql_tempfile_at(
-    sparql: &str,
-    url: &str,
-) -> Result<tempfile::NamedTempFile, FetchError> {
-    use std::io::{BufWriter, Seek as _, Write as _};
-
-    let http = ReqwestClient::new()?;
-    let mut answer =
-        execute_streaming(&http, endpoint_for(url), sparql, ResponseFormat::Csv).await?;
-    let file = tempfile::NamedTempFile::new()
-        .map_err(|e| FetchError::Network(format!("could not create a temporary file: {e}")))?;
-    let mut writer = BufWriter::new(file);
-    while let Some(chunk) = answer.chunks.next_chunk().await? {
-        writer
-            .write_all(&chunk)
-            .map_err(|e| FetchError::Network(format!("could not write the export: {e}")))?;
-    }
-    let mut file = writer
-        .into_inner()
-        .map_err(|e| FetchError::Network(format!("could not flush the export: {e}")))?;
-    file.flush()
-        .map_err(|e| FetchError::Network(format!("could not flush the export: {e}")))?;
-    file.rewind()
-        .map_err(|e| FetchError::Network(format!("could not rewind the export: {e}")))?;
-    Ok(file)
-}
-
-// Only the native and server paths reach this; the browser client has its
-// own fetch path, so a wasm build has no caller for it.
-#[cfg(not(target_arch = "wasm32"))]
-pub async fn execute_sparql_tempfile(sparql: &str) -> Result<tempfile::NamedTempFile, FetchError> {
-    execute_sparql_tempfile_at(sparql, lotus_model::QLEVER_WIKIDATA).await
 }
 
 /// Rewrite a query for `WDQS`, returning the endpoint URL to send it to.

@@ -83,7 +83,7 @@ impl Cooldowns {
         if let Some(stored) = self
             .storage_prefix
             .and_then(|prefix| storage::read(&storage_key(prefix, service)))
-            .and_then(|raw| parse_stored(&raw))
+            .and_then(|raw| parse_stored(&raw, now_ms))
         {
             slot.fetch_max(stored, Ordering::Relaxed);
         }
@@ -128,10 +128,10 @@ fn storage_key(prefix: &str, service: Service) -> String {
 /// A stored end time, as Unix milliseconds. Anything else -- a value written by
 /// another version, or edited by hand -- is ignored rather than trusted, and the
 /// cap still applies when it is used, so it cannot lock a service out for long.
-fn parse_stored(raw: &str) -> Option<u64> {
+fn parse_stored(raw: &str, now_ms: u64) -> Option<u64> {
     let until = raw.trim().parse::<u64>().ok()?;
     let cap = u64::try_from(MAX_COOLDOWN.as_millis()).unwrap_or(u64::MAX);
-    Some(until.min(now_ms().saturating_add(cap)))
+    Some(until.min(now_ms.saturating_add(cap)))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -149,7 +149,11 @@ mod storage {
 #[path = "cooldown/wasm.rs"]
 mod storage;
 #[cfg(target_arch = "wasm32")]
-use storage::now_ms;
+#[expect(
+    clippy::redundant_pub_crate,
+    reason = "satisfies -D unreachable-pub while re-exporting to reqwest_client::wasm"
+)]
+pub(crate) use storage::now_ms;
 
 #[cfg(not(target_arch = "wasm32"))]
 fn now_ms() -> u64 {

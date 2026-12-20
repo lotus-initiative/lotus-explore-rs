@@ -25,7 +25,6 @@ pub enum GraphEvent {
     Settled,
     ContextLost,
     ContextRestored,
-    PngData(String),
 }
 
 /// Parse one `CustomEvent.detail` payload received via `dioxus.send`.
@@ -40,10 +39,6 @@ pub fn parse_graph_event(value: &serde_json::Value) -> Option<GraphEvent> {
         "contextrestored" => Some(GraphEvent::ContextRestored),
         "select" => Some(GraphEvent::Select(parse_optional_index(value.get("index")))),
         "hover" => Some(GraphEvent::Hover(parse_optional_index(value.get("index")))),
-        "png_data" => value
-            .get("dataUrl")
-            .and_then(serde_json::Value::as_str)
-            .map(|url| GraphEvent::PngData(url.to_owned())),
         _ => None,
     }
 }
@@ -83,22 +78,14 @@ fn eval_gl_method(method: &str, args_js: &str) {
 }
 
 /// Initialize the WebGL2 renderer on `canvas_id` and attach DOM labels under `labels_id`.
-pub fn mount_graph(canvas_id: &str, labels_id: &str, native_download: bool) {
+pub fn mount_graph(canvas_id: &str, labels_id: &str) {
     let Ok(canvas_json) = serde_json::to_string(canvas_id) else {
         return;
     };
     let Ok(labels_json) = serde_json::to_string(labels_id) else {
         return;
     };
-    let opts_json = if native_download {
-        r#"{"nativeDownload":true}"#
-    } else {
-        r#"{"nativeDownload":false}"#
-    };
-    eval_gl_method(
-        "mount",
-        &format!("{canvas_json}, {labels_json}, {opts_json}"),
-    );
+    eval_gl_method("mount", &format!("{canvas_json}, {labels_json}"));
 }
 
 /// Upload a complete compact flat [`GraphPayload`] to the WebGL2 GPU buffers.

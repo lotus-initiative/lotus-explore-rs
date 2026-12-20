@@ -259,9 +259,7 @@ pub fn resolve_tagged_version(
         // survives in the path and would be pasted into the download URL.
         .map(|(_, tag)| tag.trim_end_matches('/'))
     else {
-        return Err(
-            format!("Ketcher latest URL {latest_url} did not resolve to a release tag").into(),
-        );
+        return Err(format!("latest URL {latest_url} did not resolve to a release tag").into());
     };
     Ok(normalize_version(tag))
 }

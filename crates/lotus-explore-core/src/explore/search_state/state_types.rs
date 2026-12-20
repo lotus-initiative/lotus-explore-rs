@@ -83,8 +83,6 @@ pub struct ResultDataState {
     pub total_matches: Option<usize>,
     /// Dataset statistics gathered while fetching.
     pub total_stats: Option<DatasetStats>,
-    /// Whether the displayed rows are a capped subset of the full result.
-    pub display_capped_rows: bool,
     /// The current sort order of the results table.
     pub sort: SortState,
     /// Client-side narrowing of the rows already fetched.
@@ -110,7 +108,6 @@ impl Default for ResultDataState {
             metadata_json: None,
             total_matches: None,
             total_stats: None,
-            display_capped_rows: false,
             sort: SortState::default(),
             filters: ColumnFilters::empty(),
             endpoint: lotus_model::SparqlEndpoint::Qlever,
@@ -136,12 +133,6 @@ impl UiChromeState {
     }
 }
 
-impl Default for UiChromeState {
-    fn default() -> Self {
-        Self::new(2026)
-    }
-}
-
 impl ExploreState {
     /// Create a new explore state with the given year.
     #[must_use]
@@ -155,7 +146,7 @@ impl ExploreState {
 }
 
 /// The complete Explore feature state: lifecycle, results, and UI chrome.
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ExploreState {
     /// Loading, errors, phases, and request bookkeeping.
     pub lifecycle: SearchLifecycleState,

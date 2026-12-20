@@ -42,12 +42,12 @@ pub use quickstatements::{
 pub use resolution::{DependencyResolution, MassResolution, WikidataCompound};
 pub use row::{CurationInputRow, CurationResultRow, CurationStatus, QuickStatementsBundle};
 pub use structure::{
-    ConvertedStructure, convert_structure, convert_structures, extract_formula_from_inchi,
-    has_stereo_marks, normalize_formula_for_wikidata, strip_stereo_marks,
+    ConvertedStructure, convert_structures, extract_formula_from_inchi, has_stereo_marks,
+    normalize_formula_for_wikidata, strip_stereo_marks,
 };
 pub use wikidata::{
-    CURATION_SPARQL_PREFIXES, WD_CHEMICAL_COMPOUND_QID, WD_OCCURS_IN_TAXON_PROP,
-    WD_STEREOISOMER_GROUP_QID, WD_TAXON_QID, WD_TYPE_CHEMICAL_ENTITY_QID,
+    CURATION_SPARQL_PREFIXES, WD_CHEMICAL_COMPOUND_QID, WD_STEREOISOMER_GROUP_QID, WD_TAXON_QID,
+    WD_TYPE_CHEMICAL_ENTITY_QID,
 };
 pub use wikidata_query::{
     build_compound_lookup_query, build_occurrence_query, build_occurrence_with_ref_query,

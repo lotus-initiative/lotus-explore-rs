@@ -3,7 +3,6 @@
 
 mod lifecycle;
 mod result_data;
-mod ui;
 
 use super::ExploreState;
 use crate::explore::actions::ExploreAction;
@@ -26,7 +25,7 @@ pub fn reduce_mut(state: &mut ExploreState, action: ExploreAction) {
         } => {
             lifecycle::search_requested(&mut state.lifecycle, command);
             result_data::reset_for_new_search(&mut state.result);
-            ui::search_requested(&mut state.ui, criteria_snapshot);
+            state.ui.executed_criteria = criteria_snapshot;
         }
         ExploreAction::SearchPhaseChanged(phase) => {
             lifecycle::phase_changed(&mut state.lifecycle, phase);
@@ -39,7 +38,6 @@ pub fn reduce_mut(state: &mut ExploreState, action: ExploreAction) {
             qid,
             warnings,
             query,
-            display_capped_rows,
             query_hash,
             result_hash,
             metadata_json,
@@ -53,7 +51,6 @@ pub fn reduce_mut(state: &mut ExploreState, action: ExploreAction) {
                     qid,
                     warnings,
                     query,
-                    display_capped_rows,
                     query_hash,
                     result_hash,
                     metadata_json,

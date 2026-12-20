@@ -6,14 +6,13 @@
 use crate::i18n::error_hint_memory;
 use crate::i18n::{
     Locale, TextKey, err_api_not_configured, err_compound_not_found, err_element_count_too_high,
-    err_element_range_invalid, err_invalid_search_input, err_mass_out_of_range,
-    err_mass_range_invalid, err_query_stage_failed, err_reference_not_an_identifier,
-    err_reference_not_found, err_similarity_threshold_invalid, err_structure_not_a_molecule,
-    err_structure_too_long, err_taxon_not_found, err_taxon_parse_failed, err_taxon_too_long,
-    err_truncated_by_endpoint, err_unsupported_format, err_year_out_of_range,
-    err_year_range_invalid, t, warn_ambiguous_compound, warn_ambiguous_taxon,
-    warn_compound_resolved, warn_input_standardized, warn_salt_or_mixture, warn_taxon_common_name,
-    warn_wdqs_fallback,
+    err_element_range_invalid, err_mass_out_of_range, err_mass_range_invalid,
+    err_query_stage_failed, err_reference_not_an_identifier, err_reference_not_found,
+    err_similarity_threshold_invalid, err_structure_not_a_molecule, err_structure_too_long,
+    err_taxon_not_found, err_taxon_parse_failed, err_taxon_too_long, err_truncated_by_endpoint,
+    err_unsupported_format, err_year_out_of_range, err_year_range_invalid, t,
+    warn_ambiguous_compound, warn_ambiguous_taxon, warn_compound_resolved, warn_input_standardized,
+    warn_salt_or_mixture, warn_taxon_common_name, warn_wdqs_fallback,
 };
 use lotus_explore_core::explore::error::{
     DomainError, ErrorKind, LookupNotice, ParseFault, QueryStage, ValidationFault,
@@ -99,6 +98,7 @@ const fn stage_display_label(locale: Locale, stage: QueryStage) -> &'static str 
     match stage {
         QueryStage::TaxonSearch => t(locale, TextKey::StageTaxonSearch),
         QueryStage::StructureSearch => t(locale, TextKey::StageStructureSearch),
+        QueryStage::ReferenceSearch => t(locale, TextKey::StageReferenceSearch),
         QueryStage::ResultsQuery => t(locale, TextKey::StageResultsQuery),
     }
 }
@@ -167,7 +167,6 @@ fn truncate_for_notice(text: &str) -> String {
 
 fn format_validation_fault(locale: Locale, fault: &ValidationFault) -> String {
     match fault {
-        ValidationFault::EmptyInput => err_invalid_search_input(locale),
         ValidationFault::TaxonTooLong => err_taxon_too_long(locale),
         ValidationFault::StructureTooLong => err_structure_too_long(locale),
         ValidationFault::StructureNotAMolecule => err_structure_not_a_molecule(locale),
@@ -195,6 +194,7 @@ fn format_parse_fault(locale: Locale, fault: &ParseFault) -> String {
     // the same helper the classifier uses, because the two must not disagree.
     let truncated = match fault {
         ParseFault::CompoundCsv { details }
+        | ParseFault::ReferenceCsv { details }
         | ParseFault::TaxonPick { details }
         | ParseFault::TaxonCsv { details }
         | ParseFault::ResultsCsv { details } => truncation_reason(details),
@@ -207,6 +207,7 @@ fn format_parse_fault(locale: Locale, fault: &ParseFault) -> String {
             return err_taxon_parse_failed(locale, &compact_error_text(details));
         }
         ParseFault::CompoundCsv { details } => (QueryStage::StructureSearch, details),
+        ParseFault::ReferenceCsv { details } => (QueryStage::ReferenceSearch, details),
         ParseFault::TaxonPick { details } => (QueryStage::TaxonSearch, details),
         ParseFault::ResultsCsv { details } => (QueryStage::ResultsQuery, details),
     };

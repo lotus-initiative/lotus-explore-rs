@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-// Generic `R: AppRepository` trait futures and `Fn` progress callbacks lack `Send`/`Sync` bounds.
+// Generic `R: LotusRepository` trait futures and `Fn` progress callbacks lack `Send`/`Sync` bounds.
 #![expect(
     clippy::future_not_send,
-    reason = "generic R: AppRepository trait futures and phase/progress callbacks are not Send/Sync across .await"
+    reason = "generic R: LotusRepository trait futures and phase/progress callbacks are not Send/Sync across .await"
 )]
 //! SPARQL-side results pipeline: the non-API execution path, after strategy
 //! selection.
@@ -11,13 +11,13 @@
 use super::fetch_results;
 mod plan;
 
-use crate::repositories::AppRepository;
 use lotus_explore_core::explore::error::{DomainError, QueryPhase};
 use lotus_explore_core::explore::outcome::SearchOutcome;
 use lotus_explore_core::explore::request::SearchRequest;
 use lotus_explore_core::explore::search_metrics::SearchMetrics;
+use lotus_explore_core::ports::LotusRepository;
 
-pub async fn execute<R: AppRepository>(
+pub async fn execute<R: LotusRepository>(
     request: &SearchRequest,
     normalized_smiles: &str,
     repo: &R,

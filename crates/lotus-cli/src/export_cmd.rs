@@ -195,7 +195,13 @@ fn sha256_of_file(path: &std::path::Path) -> anyhow::Result<String> {
 /// writing six files to an output directory. No network transport beyond the
 /// SPARQL endpoint and the `NPClassifier` cache fetch.
 pub async fn export_pubchem_tree(args: ExportPubchemTreeArgs) -> anyhow::Result<ExitCode> {
-    let now = now_iso_utc();
+    let now = match args.now {
+        Some(raw) => {
+            crate::clock::parse_iso_utc(&raw)?;
+            raw
+        }
+        None => now_iso_utc(),
+    };
 
     let http = lotus_search::reqwest_client::ReqwestClient::new()?;
     let endpoint = lotus_search::Endpoint::new(lotus_search::Service::Qlever);
@@ -208,7 +214,7 @@ pub async fn export_pubchem_tree(args: ExportPubchemTreeArgs) -> anyhow::Result<
         &PubchemTreeOptions {
             endpoint,
             now: &now,
-            npclassifier_cache_url: None,
+            npclassifier_cache_url: args.npclassifier_cache_url.as_deref(),
         },
         |table| progress.step(table),
     )

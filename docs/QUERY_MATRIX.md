@@ -92,10 +92,10 @@ columnar set, and takes its counts from that set rather than from a second query
 Rendering cost is decoupled from result size: the set holds a row as three
 dictionary ids and the table materialises only the thirty rows on screen.
 
-So for these cells there is deliberately **no `LIMIT`** and no `truncated` flag
-on the web path — `display_capped_rows` is a constant `false`, with the reason in
-`crates/lotus-explore-core/src/explore/outcome.rs`. What remains is a ceiling on a single request's
-payload, which belongs to the server rather than to the query.
+So for these cells there is deliberately **no `LIMIT`** and no `truncated` or
+display-cap flag on the web path — the browser holds every returned row in its
+columnar store. What remains is a ceiling on a single request's payload, which
+belongs to the server rather than to the query.
 
 Two things follow that are worth a human's attention rather than a change here:
 

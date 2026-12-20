@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use lotus_model::{
     SearchCriteria, SmilesSearchType, could_be_a_compound_name, is_qid, looks_like_inchikey,
-    looks_like_inchikey_skeleton, normalize_structure,
+    looks_like_inchikey_skeleton, names_a_compound, normalize_structure,
 };
 use lotus_query::{
     CompoundMatch, compound_alias_query, compound_by_qid_query, compound_inchikey_query,
@@ -18,13 +18,6 @@ use crate::transport::{FetchError, Http, ResponseFormat, execute_with_fallback};
 
 use super::model::{ResolvedInputs, StructureResolution};
 
-fn is_identifier_or_compound_name(trimmed: &str) -> bool {
-    is_qid(trimmed)
-        || looks_like_inchikey(trimmed)
-        || looks_like_inchikey_skeleton(trimmed)
-        || could_be_a_compound_name(trimmed)
-}
-
 /// Reports whether [`resolve_inputs`] must issue at least one upstream query for `criteria`.
 #[must_use]
 pub fn inputs_require_lookup(criteria: &SearchCriteria) -> bool {
@@ -34,7 +27,7 @@ pub fn inputs_require_lookup(criteria: &SearchCriteria) -> bool {
         && if criteria.structure_search == SmilesSearchType::Exact {
             !is_qid(structure)
         } else {
-            is_identifier_or_compound_name(structure)
+            names_a_compound(structure)
         };
     let reference = criteria.reference.trim();
     let reference_lookup = !reference.is_empty() && !is_qid(reference);
@@ -129,7 +122,7 @@ pub async fn resolve_inputs<H: Http>(
     let trimmed = normalized.trim();
     let is_exact = criteria.structure_search == SmilesSearchType::Exact;
 
-    if !trimmed.is_empty() && (is_exact || is_identifier_or_compound_name(trimmed)) {
+    if !trimmed.is_empty() && (is_exact || names_a_compound(trimmed)) {
         let found = resolve_structure(http, &normalized).await?;
         if found.compounds.is_empty()
             && (looks_like_inchikey(trimmed)

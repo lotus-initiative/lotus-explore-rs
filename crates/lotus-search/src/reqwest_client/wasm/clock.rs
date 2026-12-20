@@ -14,10 +14,10 @@ use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::JsFuture;
 
 use super::pacing::{
-    DeadlineClock, RESUME_GRACE_MS, current_epoch_ms, duration_to_millis, is_document_hidden,
-    is_missing_js,
+    DeadlineClock, RESUME_GRACE_MS, duration_to_millis, is_document_hidden, is_missing_js,
 };
 use super::primitives::{ChannelMacrotask, JsTimer};
+use crate::transport::now_ms as current_epoch_ms;
 
 type WaiterList = Rc<RefCell<Vec<mpsc::UnboundedSender<()>>>>;
 

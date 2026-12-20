@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! WebGL2 bridge lifecycle effects and PNG export handling for the graph workspace.
+//! WebGL2 bridge lifecycle effects for the graph workspace.
 
-use super::PngNotice;
 use super::actions::resolve_selected_index;
 use super::bridge::{self, CANVAS_ID, GraphEvent, LABELS_ID};
 use crate::app_state::AppState;
 use crate::features::explore::selectors::ExploreUiState;
-#[cfg(not(target_arch = "wasm32"))]
-use crate::ui::notice::NoticeTone;
 use dioxus::prelude::*;
 use lotus_explore_core::graph::{GraphModel, NodeKey};
 use std::sync::Arc;
@@ -25,7 +22,6 @@ pub(super) struct GraphBridgeEffects {
     pub mounted: Signal<bool>,
     pub webgl_unavailable: Signal<bool>,
     pub context_lost: Signal<bool>,
-    pub png_notice: Signal<Option<PngNotice>>,
     pub last_selected_key: Signal<Option<NodeKey>>,
     pub had_rendered_graph: Signal<bool>,
 }
@@ -43,7 +39,6 @@ fn attach_bridge_listener(ctx: &GraphBridgeEffects) {
         mut gl_ready,
         mut webgl_unavailable,
         mut context_lost,
-        png_notice,
         mut last_selected_key,
         ..
     } = *ctx;
@@ -72,9 +67,6 @@ fn attach_bridge_listener(ctx: &GraphBridgeEffects) {
                     GraphEvent::Hover(_) | GraphEvent::Settled => {}
                     GraphEvent::ContextLost => context_lost.set(true),
                     GraphEvent::ContextRestored => context_lost.set(false),
-                    GraphEvent::PngData(data_url) => {
-                        handle_png_data(&data_url, png_notice);
-                    }
                 }
             }
         });
@@ -105,7 +97,7 @@ fn attach_bridge_mount_and_sync(ctx: &GraphBridgeEffects) {
         let can_mount = show_canvas && *script_ready.read();
         if can_mount {
             if !*mounted.peek() {
-                bridge::mount_graph(CANVAS_ID, LABELS_ID, cfg!(not(target_arch = "wasm32")));
+                bridge::mount_graph(CANVAS_ID, LABELS_ID);
                 mounted.set(true);
             }
         } else if *mounted.peek() {
@@ -155,23 +147,3 @@ fn attach_bridge_mount_and_sync(ctx: &GraphBridgeEffects) {
         bridge::push_select_node(next_sel);
     });
 }
-
-#[cfg(not(target_arch = "wasm32"))]
-fn handle_png_data(data_url: &str, mut png_notice: Signal<Option<PngNotice>>) {
-    match crate::download::save_png_data_url(data_url, "lotus-network.png") {
-        Ok(path) => png_notice.set(Some(PngNotice {
-            tone: NoticeTone::Neutral,
-            message: path.display().to_string(),
-        })),
-        Err(err) => {
-            log::warn!("event=graph_png_export state=error reason={err}");
-            png_notice.set(Some(PngNotice {
-                tone: NoticeTone::Warning,
-                message: err.to_string(),
-            }));
-        }
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-const fn handle_png_data(_data_url: &str, _png_notice: Signal<Option<PngNotice>>) {}

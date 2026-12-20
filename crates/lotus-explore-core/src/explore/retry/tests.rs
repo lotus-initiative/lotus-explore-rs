@@ -82,3 +82,42 @@ fn plan_retry_reports_permanent_even_when_attempt_reaches_max_retries() {
     let plan = plan_retry(&error, 3, 3);
     assert_eq!(plan.eligibility, RetryEligibility::Permanent);
 }
+
+#[test]
+fn is_retryable_error_classifies_each_domain_variant() {
+    use crate::explore::error::ParseFault;
+    assert!(!is_retryable_error(&DomainError::Validation(
+        ValidationFault::TaxonTooLong
+    )));
+    assert!(is_retryable_error(&DomainError::Transport {
+        stage: QueryStage::ResultsQuery,
+        source: RepositoryError::network("timeout"),
+    }));
+    assert!(!is_retryable_error(&DomainError::Transport {
+        stage: QueryStage::ResultsQuery,
+        source: RepositoryError::Http {
+            status: 400,
+            body: "bad request".into(),
+        },
+    }));
+    assert!(is_retryable_error(&DomainError::Transport {
+        stage: QueryStage::ResultsQuery,
+        source: RepositoryError::Http {
+            status: 502,
+            body: "bad gateway".into(),
+        },
+    }));
+    assert!(!is_retryable_error(&DomainError::Parse(
+        ParseFault::ResultsCsv {
+            details: "invalid csv row".into(),
+        }
+    )));
+    assert!(!is_retryable_error(&DomainError::Transport {
+        stage: QueryStage::ResultsQuery,
+        source: RepositoryError::NotConfigured,
+    }));
+    assert!(is_retryable_error(&DomainError::Transport {
+        stage: QueryStage::ResultsQuery,
+        source: RepositoryError::parse("Trying to insert a cache key which was already present"),
+    }));
+}

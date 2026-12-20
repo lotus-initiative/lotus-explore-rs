@@ -634,7 +634,8 @@ fn a_repeated_statement_does_not_grow_the_fallback_column() {
 
 #[test]
 fn two_equality_semantics_the_table_depends_on() {
-    // `ResultDataState` derives `PartialEq`, so a new result set has to compare
+    // `ResultDataState` holds the full `Arc<ColumnarResultSet>` (without a
+    // display-cap flag) and derives `PartialEq`, so a new result set has to compare
     // unequal to the one it replaced or the table does not re-render. Comparing the
     // contents instead would mean walking millions of rows on every comparison,
     // which is why the identity is compared -- and that is only safe if a set is

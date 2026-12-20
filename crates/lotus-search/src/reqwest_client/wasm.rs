@@ -15,8 +15,9 @@ use futures::{FutureExt as _, Stream, StreamExt as _};
 use super::{CONNECTION_IDLE_TIMEOUT, STREAM_STALL_TIMEOUT, StreamMeter};
 use crate::{BodyChunks, ChunkFuture, FetchError, ResponseBody};
 
+use crate::transport::now_ms as current_epoch_ms;
 pub use clock::{sleep_wall_clock, wait_deadline, yield_to_browser};
-use pacing::{YieldCadence, current_epoch_ms, is_document_hidden};
+use pacing::{YieldCadence, is_document_hidden};
 
 async fn race_idle_timeout<T, F>(fut: F, phase: &str) -> Result<T, FetchError>
 where

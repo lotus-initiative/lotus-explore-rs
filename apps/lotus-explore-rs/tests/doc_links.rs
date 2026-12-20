@@ -22,9 +22,20 @@ use std::path::{Path, PathBuf};
 const DOCUMENTS: &[&str] = &[
     "README.md",
     "CONTRIBUTING.md",
+    "QUESTIONS.md",
+    "SECURITY.md",
+    ".github/PULL_REQUEST_TEMPLATE.md",
     "docs/ARCHITECTURE.md",
     "docs/cli.md",
     "docs/FRONTENDS.md",
+    "docs/QLEVER-POLITENESS.md",
+    "docs/QUERY_MATRIX.md",
+    "docs/SPARQL-VARIANTS.md",
+    "docs/STRUCTURE-SEARCH.md",
+    "docs/TAXON-SEARCH.md",
+    "docs/decisions/0001-offline-sparql-verification.md",
+    "docs/decisions/0002-nomenclature-subquery.md",
+    "docs/decisions/0003-sparql-projection-fidelity.md",
     "apps/lotus-explore-rs/README.md",
     "apps/lotus-explore-rs/docs/ARCHITECTURE.md",
     "apps/lotus-explore-rs/docs/CITATION.md",
@@ -41,6 +52,7 @@ const DOCUMENTS: &[&str] = &[
     "crates/lotus-server/README.md",
     "crates/lotus-curation/README.md",
     "crates/lotus-jsonld/README.md",
+    "crates/lotus-web-assets/README.md",
 ];
 
 /// The repository root, from this crate's manifest directory.
@@ -99,13 +111,37 @@ fn is_external(target: &str) -> bool {
         || target.starts_with("mailto:")
 }
 
+/// Strip inline backtick spans from a Markdown line so code examples are not
+/// parsed as live links.
+fn strip_inline_code(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut in_code = false;
+    for ch in line.chars() {
+        if ch == '`' {
+            in_code = !in_code;
+        } else if !in_code {
+            out.push(ch);
+        }
+    }
+    out
+}
+
 /// The `(text, target)` of every relative link in `document`, with line numbers.
 fn relative_targets(document: &str) -> Vec<(usize, String)> {
     let mut found = Vec::new();
+    let mut in_fence = false;
     for (index, line) in document.lines().enumerate() {
-        for link in relative_links(line)
+        if line.trim_start().starts_with("```") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence {
+            continue;
+        }
+        let cleaned = strip_inline_code(line);
+        for link in relative_links(&cleaned)
             .into_iter()
-            .chain(reference_definition(line))
+            .chain(reference_definition(&cleaned))
         {
             found.push((index + 1, link));
         }
@@ -221,22 +257,22 @@ fn every_documented_task_exists() -> Result<(), String> {
             continue;
         };
         for (index, line) in text.lines().enumerate() {
-            let Some(rest) = line.split("./mk ").nth(1) else {
-                continue;
-            };
-            let task: String = rest
-                .chars()
-                .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
-                .collect();
-            // `--list-all-steps` and friends are flags, not task names, and they
-            // are the one thing the docs tell a contributor to run instead of
-            // reading the list. Skipping anything starting with `-` covers the
-            // flags without a list that has to be kept up to date.
-            if task.is_empty() || task.starts_with('-') {
-                continue;
-            }
-            if !tasks.iter().any(|t| t == &task) {
-                missing.push(format!("{name}:{}: ./mk {task}", index + 1));
+            for rest in line.split("./mk ").skip(1) {
+                let raw: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == ':')
+                    .collect();
+                // `--list-all-steps` and friends are flags, not task names, and they
+                // are the one thing the docs tell a contributor to run instead of
+                // reading the list. Skipping anything starting with `-` covers the
+                // flags without a list that has to be kept up to date.
+                if raw.is_empty() || raw.starts_with('-') {
+                    continue;
+                }
+                let task = raw.strip_prefix("local:").unwrap_or(&raw);
+                if !tasks.iter().any(|t| t == task) {
+                    missing.push(format!("{name}:{}: ./mk {raw}", index + 1));
+                }
             }
         }
     }

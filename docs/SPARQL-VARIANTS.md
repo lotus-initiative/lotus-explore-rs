@@ -78,7 +78,7 @@ figures will drift as the graph changes.
 
 The saving is far larger on the full query (4,856 ms) than on the bare `COUNT`
 (528 ms), which is the interesting part. Removing a join _early_ in a query that
-then computes `DISTINCT` over fourteen projected columns saves a great deal of
+then computes `DISTINCT` over fifteen projected columns saves a great deal of
 duplicate intermediate work — the `COUNT` never pays that cost, so a count-based
 comparison would have understated this by an order of magnitude. **Compare on the
 query the application actually sends.**
@@ -128,7 +128,7 @@ multi-valued properties multiply them; it is benchmarked in
 `crates/lotus-query/tests/bench.rs`).
 
 - On the web path the query carries **no `LIMIT` and no cap** — see
-  `docs/QUERY_MATRIX.md`, where the deliberate removal of the old 500-row ceiling
+  [`QUERY_MATRIX.md`](QUERY_MATRIX.md), where the deliberate removal of the old 500-row ceiling
   is recorded. A blank taxon box asks for the whole graph unless constrained;
   whether to cap it or alter empty-box semantics is tracked in
   [`QUESTIONS.md`](../QUESTIONS.md#oq-1-unconstrained-web-search-policy).

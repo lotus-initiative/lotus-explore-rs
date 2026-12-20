@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-// Calls `CurationKnowledgeRepository`, whose methods return `BoxedFuture`s, which are not `Send`.
+// Calls `CurationKnowledgeRepository` across `.await`; trait futures are not `Send`.
 #![expect(
     clippy::future_not_send,
-    reason = "CurationKnowledgeRepository uses #[async_trait(?Send)] returning LocalBoxFuture"
+    reason = "CurationKnowledgeRepository trait futures are not Send across .await"
 )]
 
 use crate::features::curation::repositories::CurationKnowledgeRepository;

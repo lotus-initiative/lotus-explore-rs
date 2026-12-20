@@ -52,14 +52,7 @@ pub fn qid_from_uri(value: &str) -> Option<&str> {
         .filter(|last| last.starts_with('Q') && lotus_model::is_qid(last))
 }
 
-/// Numeric value of a Wikidata QID (`Q20` -> `20`), or `u64::MAX` for anything
-/// non-numeric so valid QIDs always sort before malformed placeholders.
-#[must_use]
-pub fn qid_number(qid: &str) -> u64 {
-    qid.strip_prefix('Q')
-        .and_then(|n| n.parse().ok())
-        .unwrap_or(u64::MAX)
-}
+pub use lotus_model::qid_number;
 
 /// The statements that would add a compound to Wikidata, given a structure.
 #[must_use]

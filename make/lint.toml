@@ -1,11 +1,6 @@
 # Linting. The rust lints live in `[workspace.lints]` in the root `Cargo.toml`
 # so every crate inherits them; this file is about running them.
 
-[tasks."lint"]
-cwd = "${REPO_ROOT}"
-description = "Clippy over the whole workspace, all targets, all features, warnings denied."
-script = "cargo clippy --workspace --all-targets --all-features --locked -- -D warnings"
-
 # Per-package WASM clippy (native-only crates such as `lotus-web-assets` cannot compile for wasm32).
 [tasks."lint-wasm"]
 cwd = "${REPO_ROOT}"
@@ -14,10 +9,10 @@ dependencies = ["lint-wasm-pure", "lint-wasm-search", "lint-wasm-app"]
 
 [tasks."lint-wasm-pure"]
 cwd = "${REPO_ROOT}"
-description = "Clippy the wasm-compatible library crates (`lotus-model`, `lotus-query`, `lotus-jsonld`, `lotus-curation`) for wasm32, warnings denied."
+description = "Clippy the wasm-compatible library crates (`lotus-model`, `lotus-query`, `lotus-jsonld`, `lotus-curation`, `lotus-explore-core`) for wasm32, warnings denied."
 script = """
 cargo clippy --target wasm32-unknown-unknown --locked \\
-  -p lotus-model -p lotus-query -p lotus-jsonld -p lotus-curation \\
+  -p lotus-model -p lotus-query -p lotus-jsonld -p lotus-curation -p lotus-explore-core \\
   -- -D warnings
 """
 

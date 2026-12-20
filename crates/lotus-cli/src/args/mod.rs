@@ -71,13 +71,21 @@ pub struct ExportArgs {
     pub now: Option<String>,
 }
 
-/// Where the `PubChem` tree `JSON` files are written.
+/// Where the `PubChem` tree `JSON` files are written, and optional metadata/cache overrides.
 #[derive(Debug, clap::Args)]
 pub struct ExportPubchemTreeArgs {
     /// Directory to write the six tree JSON files into.
     /// Defaults to the current working directory.
     #[arg(short, long, value_name = "DIR")]
     pub output: Option<std::path::PathBuf>,
+
+    /// ISO-8601 timestamp for the tree metadata. Defaults to now.
+    #[arg(long)]
+    pub now: Option<String>,
+
+    /// Override the `NPClassifier` cache URL (defaults to upstream cache).
+    #[arg(long, value_name = "URL")]
+    pub npclassifier_cache_url: Option<String>,
 }
 
 /// Archive LOTUS SMILES from Wikidata as a tar.gz with manifest and checksums.

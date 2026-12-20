@@ -9,17 +9,17 @@ use crate::download::{BrowserDownload, execute_download};
 use crate::features::explore::download_effects::{self, DispatchPhase, StartupTriggerMode};
 use crate::features::explore::orchestrator::{SearchTaskController, start_search};
 use crate::features::explore::search_state::dispatch_explore_action;
-use crate::repositories::AppRepository;
 use crate::services::search_telemetry as telemetry;
 use dioxus::prelude::*;
 use lotus_explore_core::explore::actions::ExploreAction;
 use lotus_explore_core::explore::command::SearchCommand;
 use lotus_explore_core::explore::error::{DomainError, ValidationFault};
 use lotus_explore_core::explore::search_state::ExploreState;
+use lotus_explore_core::ports::LotusRepository;
 use lotus_model::SearchCriteria;
 use std::sync::Arc;
 
-pub fn use_startup_effect<R: AppRepository>(
+pub fn use_startup_effect<R: LotusRepository>(
     mut app_state: Signal<AppState>,
     explore: Signal<ExploreState>,
     criteria: Signal<SearchCriteria>,
@@ -168,11 +168,6 @@ fn use_download_dispatch_effect_with<F, Fut>(
                 filename,
                 format,
                 has_fetched_rows,
-                // Unused on a desktop write, which asks the endpoint again rather
-                // than embedding the criteria in a file it builds in memory.
-                #[cfg(not(target_arch = "wasm32"))]
-                    criteria: _,
-                #[cfg(target_arch = "wasm32")]
                 criteria,
             } => {
                 // All preconditions met — clear pending download and start dispatch.
@@ -195,11 +190,7 @@ fn use_download_dispatch_effect_with<F, Fut>(
                 let rows = has_fetched_rows.then(|| Arc::clone(&explore.read().result.set));
                 spawn(async move {
                     telemetry::download_dispatch_started(format.log_name());
-                    #[cfg(target_arch = "wasm32")]
                     let browser = BrowserDownload::new(criteria, rows);
-
-                    #[cfg(not(target_arch = "wasm32"))]
-                    let browser = BrowserDownload::from_rows(rows);
 
                     if let Err(err) = run_download(format, browser, query, filename).await {
                         telemetry::download_dispatch_error(format.log_name(), &err.to_string());

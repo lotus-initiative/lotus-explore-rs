@@ -74,6 +74,8 @@ cd apps/lotus-explore-rs
 BROWSERSLIST='chrome >= 100, firefox >= 100, safari >= 15' \\
   dx build --release --package lotus-explore-rs --platform web --locked \\
   --debug-symbols=false --rustc-args=-Copt-level=z
+cd "${REPO_ROOT}"
+cargo run --locked --release --no-default-features -p lotus-web-assets --bin inject-wasm-preload
 """
 
 # Checked across Cargo.toml, Dioxus.toml, make/web.toml, and Dockerfile.
@@ -92,7 +94,7 @@ exec bash "make/scripts/opt-levels.sh"
 [tasks."preload-wasm"]
 cwd = "${REPO_ROOT}"
 description = "Inject the preload link for the content-hashed wasm module."
-script = "cargo run --locked --release -p lotus-web-assets --bin inject-wasm-preload"
+script = "cargo run --locked --release --no-default-features -p lotus-web-assets --bin inject-wasm-preload"
 
 # The compiled sheet is committed, because `asset!` reads it at compile time and
 # a checkout without it cannot build the app. That makes it possible for it to go

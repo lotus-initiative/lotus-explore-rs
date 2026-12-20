@@ -38,7 +38,11 @@ pub(super) fn write(key: &str, value: &str) {
     }
 }
 
-pub(super) fn now_ms() -> u64 {
+#[expect(
+    clippy::redundant_pub_crate,
+    reason = "satisfies -D unreachable-pub while re-exporting to reqwest_client::wasm"
+)]
+pub(crate) fn now_ms() -> u64 {
     // `SystemTime::now` panics on wasm32-unknown-unknown.
     let millis = js_sys::Date::now();
     if millis.is_finite() && millis > 0.0 {

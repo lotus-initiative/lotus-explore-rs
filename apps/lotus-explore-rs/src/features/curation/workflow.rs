@@ -14,8 +14,8 @@ use crate::i18n::{
     msg_second_pass_still_pending_count,
 };
 use lotus_curation::{
-    CurationError, CurationErrorKind, CurationInputRow, CurationResultRow, CurationStatus,
-    QuickStatementsBundle, build_quickstatements_bundle, row_uniqueness_key,
+    CurationError, CurationInputRow, CurationResultRow, CurationStatus, QuickStatementsBundle,
+    build_quickstatements_bundle, row_uniqueness_key,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -40,7 +40,7 @@ pub fn format_curation_error(locale: Locale, detail: &str) -> String {
 
 pub fn format_curation_error_typed(locale: Locale, err: &CurationError) -> String {
     let detail = err.to_string();
-    if matches!(err.kind(), CurationErrorKind::Transport) {
+    if err.is_recoverable() {
         return format_curation_error(locale, &detail);
     }
     msg_curation_failed(locale, &detail)

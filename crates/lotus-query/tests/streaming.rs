@@ -640,3 +640,19 @@ fn the_held_back_tail_names_the_endpoint_reason() {
         Some("the endpoint truncated the response")
     );
 }
+
+#[test]
+fn flush_stream_persists_unclosed_quote_error_until_next_feed() {
+    let mut reader = CsvColumnarReader::new();
+    reader
+        .feed(b"compound,compoundLabel\nQ1,\"unterminated")
+        .expect("feed incomplete quoted field");
+
+    let first = reader
+        .flush_stream()
+        .expect_err("first flush_stream must reject unclosed quote");
+    let second = reader
+        .flush_stream()
+        .expect_err("second flush_stream must still reject unclosed quote");
+    assert_eq!(first.message(), second.message());
+}

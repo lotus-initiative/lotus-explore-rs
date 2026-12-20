@@ -7,7 +7,7 @@ use lotus_explore_core::explore::error::QueryPhase;
 
 #[test]
 fn noop_detection_handles_phase_and_error_actions() {
-    let mut state = ExploreState::default();
+    let mut state = ExploreState::new(2026);
     state.lifecycle.query_phase = QueryPhase::Idle;
 
     assert!(is_noop(

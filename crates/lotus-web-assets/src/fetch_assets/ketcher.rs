@@ -417,19 +417,7 @@ fn install<R: io::Read + io::Seek>(
     fs::create_dir_all(&staging)?;
     match extract(archive, &staging) {
         Ok(tally) => {
-            if dir.exists() {
-                fs::rename(dir, &backup)?;
-            }
-            if let Err(err) = fs::rename(&staging, dir) {
-                if backup.exists() {
-                    let _ = fs::rename(&backup, dir);
-                }
-                let _ = fs::remove_dir_all(&staging);
-                return Err(err.into());
-            }
-            if backup.exists() {
-                let _ = fs::remove_dir_all(&backup);
-            }
+            super::atomic_swap_dir(&staging, dir, &backup)?;
             Ok(tally)
         }
         Err(e) => {

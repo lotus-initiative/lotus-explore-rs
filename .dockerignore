@@ -26,14 +26,26 @@ crates/lotus-web-assets/public/
 .github/
 .gitignore
 
-# Editor and OS state. `.DS_Store` in particular is copied into the bundle by a
-# local `dx build`, and `deploy.yml` has a step to delete it from the export;
-# excluding it here is the version of that fix that costs nothing.
+# Editor, agent, and OS state. `.DS_Store` in particular is copied into the
+# bundle by a local `dx build`, and `deploy.yml` has a step to delete it from
+# the export; excluding it here is the version of that fix that costs nothing.
 .DS_Store
 **/.DS_Store
 .idea/
 .vscode/
 *.swp
+.agent-work/
+.agents/
+.claude/
+.delta/
+.gemini/
+.kb/
+.opencode/
+.poolside/
+**/.claude/
+.agentignore
+.claudeignore
+.ignore
 
 # Documentation and generated site output. None of it is an input to any stage,
 # and the developer docs are in the repository rather than in the image.

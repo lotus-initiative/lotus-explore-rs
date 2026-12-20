@@ -12,7 +12,7 @@ mod taxon;
 pub use compound::compound_jsonld;
 pub use dataset::{ResultSet, data_catalog_jsonld, dataset_jsonld, result_set_jsonld};
 pub use profile::{Profile, Severity, ValidationIssue, check};
-pub use software::{Software, citation_cff, codemeta, software_jsonld};
+pub use software::{Paper, Software, citation_cff, codemeta, software_jsonld};
 pub use taxon::taxon_jsonld;
 
 /// The base `schema.org` `@context` URI.
@@ -137,7 +137,7 @@ pub const SOFTWARE: crate::software::Software = crate::software::Software {
     license_url: "https://www.gnu.org/licenses/agpl-3.0.html",
     language: "Rust",
     language_url: "https://www.rust-lang.org",
-    requires_rust: ">= 1.100.0",
+    requires_rust: concat!(">= ", env!("CARGO_PKG_RUST_VERSION")),
     // The first commit in this repository; there is no release tag to date from yet.
     date_published: "2026-09-22",
     application_category: "scientific data analysis",

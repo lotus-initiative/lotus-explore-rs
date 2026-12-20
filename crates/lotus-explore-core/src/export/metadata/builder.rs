@@ -177,7 +177,7 @@ fn build_about_terms(qid: Option<&str>, effective_taxon: &str) -> Vec<Value> {
     ];
     if let Some(q) = qid
         && q != "*"
-        && let Ok(Some(taxon_node)) = lotus_jsonld::taxon_jsonld(q, effective_taxon, None)
+        && let Some(taxon_node) = lotus_jsonld::taxon_jsonld(q, effective_taxon, None)
     {
         about_terms.push(taxon_node);
     }
@@ -242,7 +242,6 @@ fn build_structure_query(c: &Value) -> Map<String, Value> {
 
     let mut sq = Map::new();
     sq.insert("param_key".into(), "structure".into());
-    sq.insert("legacy_param_key".into(), "smiles".into());
     sq.insert(
         "search_type".into(),
         c.get("search_type")

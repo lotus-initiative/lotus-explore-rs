@@ -148,7 +148,6 @@ pub const fn en_t(key: TextKey) -> &'static str {
         TextKey::KetcherNotBundled => {
             "The structure editor was not included in this build. Run `cargo run -p lotus-web-assets --bin fetch-assets` and rebuild."
         }
-        TextKey::KetcherPreparing => "Preparing the structure editor (first launch only)...",
         TextKey::DatasetStatistics => "Dataset statistics",
         TextKey::DownloadResults => "Download results",
         TextKey::PreparingDownload => "Preparing download...",
@@ -170,10 +169,8 @@ pub const fn en_t(key: TextKey) -> &'static str {
         TextKey::NoResults => "No results. Try broadening your search.",
         TextKey::StageTaxonSearch => "taxon lookup",
         TextKey::StageStructureSearch => "structure lookup",
+        TextKey::StageReferenceSearch => "reference lookup",
         TextKey::StageResultsQuery => "results fetch",
-        TextKey::DisplayCappedHint => {
-            "Displaying the first rows only for memory safety on this device. Counts remain exact."
-        }
         TextKey::FilterColumn => "Filter",
         TextKey::FilterTextPlaceholder => "Filter…",
         TextKey::FilterShowing => "Showing",
@@ -278,7 +275,6 @@ pub const fn en_t(key: TextKey) -> &'static str {
         TextKey::GraphWebglUnavailable => {
             "WebGL2 is unavailable in this environment; browse top hubs and linked entities in the inspector."
         }
-        TextKey::GraphPngSaved => "Saved PNG snapshot:",
         TextKey::GraphContextLost => "WebGL2 context paused; restoring…",
         TextKey::TopConnectedEntities => "Top connected entities",
         TextKey::FocusNeighborhood => "Focus neighborhood",

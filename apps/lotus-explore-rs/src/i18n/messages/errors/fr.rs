@@ -3,10 +3,6 @@
 
 use lotus_explore_core::explore::truncation::Reason;
 
-pub fn err_invalid_search_input() -> String {
-    "Veuillez saisir un nom de taxon / QID, ou une structure SMILES.".to_string()
-}
-
 pub fn err_api_not_configured() -> String {
     "L'API LOTUS n'est pas configurée.".to_string()
 }

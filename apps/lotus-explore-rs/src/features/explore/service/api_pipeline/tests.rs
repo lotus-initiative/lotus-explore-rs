@@ -128,10 +128,6 @@ fn successful_api_path_normalizes_smiles_and_builds_search_outcome() {
             outcome.set.row_count(),
             "the counts are the rows that arrived"
         );
-        assert!(
-            !outcome.display_capped_rows,
-            "nothing was truncated, so nothing can be reported as truncated"
-        );
         assert_eq!(metrics.sparql_calls, 1);
     });
 }

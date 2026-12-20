@@ -85,24 +85,12 @@ const ASSET_DIR: &str = "assets";
 /// every asset 404s. A relative URL resolves against the document, so it is
 /// correct at any base path: `/` for a local dev server, `/lotus-explore-rs/`
 /// for the deployed site, and a preview build's own.
-#[cfg(any(target_arch = "wasm32", test))]
 fn web_asset_url(bundled: &str) -> String {
     let name = last_segment(bundled);
     if name == ASSET_DIR {
         format!("{ASSET_DIR}/")
     } else {
         format!("{ASSET_DIR}/{name}")
-    }
-}
-
-/// The URL a bundled folder is served at when rooted under `/assets/`.
-#[cfg(any(not(target_arch = "wasm32"), test))]
-fn native_asset_url(bundled: &str) -> String {
-    let name = last_segment(bundled);
-    if name == ASSET_DIR {
-        format!("/{ASSET_DIR}/")
-    } else {
-        format!("/{ASSET_DIR}/{name}")
     }
 }
 
@@ -114,38 +102,25 @@ fn last_segment(path: &str) -> &str {
         .unwrap_or(path)
 }
 
-/// The bundled folder's URL for the renderer being built.
-#[cfg(target_arch = "wasm32")]
-fn bundled_folder_url(bundled: &str) -> String {
-    web_asset_url(bundled)
-}
-
-/// The bundled folder's URL for the renderer being built.
-#[cfg(not(target_arch = "wasm32"))]
-fn bundled_folder_url(bundled: &str) -> String {
-    native_asset_url(bundled)
-}
-
-/// The bundled folder's URL, or `None` when it was never fetched.
-fn bundled_asset_url(asset: Option<&manganis::Asset>) -> Option<String> {
-    asset.map(asset_url_of)
-}
-
-/// [`bundled_folder_url`], from an asset rather than a path.
-fn asset_url_of(asset: &manganis::Asset) -> String {
-    bundled_folder_url(asset.bundled().bundled_path())
+/// The bundled folder's URL.
+fn bundled_asset_url(asset: &manganis::Asset) -> String {
+    web_asset_url(asset.bundled().bundled_path())
 }
 
 /// The URL of Ketcher's entry document, or `None` if it was never fetched.
 #[must_use]
 pub fn ketcher_url() -> Option<String> {
-    bundled_asset_url(KETCHER.as_ref()).map(|url| in_folder(&url, "index.html"))
+    KETCHER
+        .as_ref()
+        .map(|asset| in_folder(&bundled_asset_url(asset), "index.html"))
 }
 
 /// The URL of `RDKit`'s loader script, or `None` if it was never fetched.
 #[must_use]
 pub fn rdkit_script_url() -> Option<String> {
-    bundled_asset_url(RDKIT.as_ref()).map(|url| in_folder(&url, "RDKit_minimal.js"))
+    RDKIT
+        .as_ref()
+        .map(|asset| in_folder(&bundled_asset_url(asset), "RDKit_minimal.js"))
 }
 
 /// The URL of `RDKit`'s WebAssembly module.
@@ -155,13 +130,17 @@ pub fn rdkit_script_url() -> Option<String> {
 /// their original names in the bundle.
 #[must_use]
 pub fn rdkit_wasm_url() -> Option<String> {
-    bundled_asset_url(RDKIT.as_ref()).map(|url| in_folder(&url, "RDKit_minimal.wasm"))
+    RDKIT
+        .as_ref()
+        .map(|asset| in_folder(&bundled_asset_url(asset), "RDKit_minimal.wasm"))
 }
 
 /// The URL of `Citation.js`'s bundle, or `None` if it was never fetched.
 #[must_use]
 pub fn citation_script_url() -> Option<String> {
-    bundled_asset_url(CITATION_JS.as_ref()).map(|url| in_folder(&url, "citation.js"))
+    CITATION_JS
+        .as_ref()
+        .map(|asset| in_folder(&bundled_asset_url(asset), "citation.js"))
 }
 
 /// Join a file name onto a bundled folder path, tolerating either a trailing

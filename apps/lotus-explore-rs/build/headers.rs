@@ -101,6 +101,8 @@ pub fn build_headers_txt(meta: &Metadata, script_hashes: &str) -> String {
 # `/assets/*` above, so they override it.
 /assets/lotus-explore.css\n\
     \x20 Cache-Control: public, max-age=3600, must-revalidate\n\n\
+/assets/ketcher/*\n\
+    \x20 Cache-Control: public, max-age=3600, must-revalidate\n\n\
     /assets/js/*\n\
     \x20 Cache-Control: public, max-age=3600, must-revalidate\n\n\
     /assets/vendor/*\n\

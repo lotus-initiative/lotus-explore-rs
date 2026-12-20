@@ -29,10 +29,3 @@ fn api_enabled_flag_selects_api_first() {
         ExecutionStrategy::ApiFirst
     );
 }
-
-#[test]
-fn download_only_is_download_only() {
-    assert!(ExecutionStrategy::DownloadOnly.is_download_only());
-    assert!(!ExecutionStrategy::ApiFirst.is_download_only());
-    assert!(!ExecutionStrategy::Direct.is_download_only());
-}

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Error recovery coordination — intelligent retry decisions based on error classification.
 
-use crate::explore::error::{DomainError, QueryStage};
+use crate::explore::error::DomainError;
 use crate::explore::transport_classification::{TransportFailureKind, classify_transport_error};
 use crate::ports::RepositoryError;
 
@@ -199,15 +199,6 @@ fn rate_limit_backoff_ms(attempt: u32) -> u64 {
     // 1 000 * 2^attempt, capped at 10s.
     let exponent = attempt.min(4);
     (BASE_MS << exponent).min(MAX_MS)
-}
-
-/// Determine whether partial results should be cleared after error at given stage.
-#[must_use]
-pub(in crate::explore) const fn should_clear_state_on_error(error_stage: QueryStage) -> bool {
-    match error_stage {
-        QueryStage::TaxonSearch | QueryStage::StructureSearch => true, // Everything downstream is invalid
-        QueryStage::ResultsQuery => false, // Keep previous results visible
-    }
 }
 
 #[cfg(test)]

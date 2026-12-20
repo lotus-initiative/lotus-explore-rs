@@ -17,7 +17,7 @@ pub mod testing;
 
 pub use domain::{
     ADDUCTS, Adduct, CompoundEntry, DEFAULT_STRUCTURE_THRESHOLD, DatasetStats, ElementState,
-    IDSM_SACHEM_ENDPOINT, QLEVER_WIKIDATA, Rows, SearchCriteria, SmilesSearchType, SparqlEndpoint,
+    IDSM_SACHEM_ENDPOINT, QLEVER_WIKIDATA, SearchCriteria, SmilesSearchType, SparqlEndpoint,
     TaxonMatch, TaxonNameSource, TaxonNomenclature, ValidationError, WDQS_SCHOLARLY, WDQS_WIKIDATA,
     inchikey_skeleton, is_valid_structure_threshold, validate_criteria,
 };
@@ -28,10 +28,10 @@ pub use store::{
 pub use text::{
     Formula, FormulaQuery, REFERENCE_INPUT_EXAMPLES, STRUCTURE_INPUT_EXAMPLES, StructureKind,
     classify_structure, could_be_a_compound_name, encode_hex_lower, escape_double_quoted, is_qid,
-    looks_like_a_compound_qid, looks_like_doi, looks_like_inchikey, looks_like_inchikey_skeleton,
-    looks_like_reference_qid, names_a_compound, non_empty, normalize_doi,
-    normalize_formula_subscripts, normalize_qid, normalize_structure, parse_formula,
-    percent_decode, percent_encode, push_hex_lower, standardize_taxon_name, strip_doi_prefix,
+    looks_like_doi, looks_like_inchikey, looks_like_inchikey_skeleton, looks_like_reference_qid,
+    names_a_compound, non_empty, normalize_doi, normalize_formula_subscripts, normalize_qid,
+    normalize_structure, parse_formula, percent_decode, percent_encode, push_hex_lower, qid_number,
+    sanitize_qid, standardize_taxon_name, strip_doi_prefix,
 };
 
 /// HTTP base URI for Wikidata entities.
@@ -43,8 +43,14 @@ pub const WIKIDATA_ENTITY_BASE_HTTPS: &str = "https://www.wikidata.org/entity/";
 /// HTTP base URI for Wikidata statement nodes.
 pub const WIKIDATA_STATEMENT_BASE: &str = "http://www.wikidata.org/entity/statement/";
 
+/// HTTPS base URI for Wikidata statement nodes.
+pub const WIKIDATA_STATEMENT_BASE_HTTPS: &str = "https://www.wikidata.org/entity/statement/";
+
 /// HTTP base URI for Wikidata reference nodes.
 pub const WIKIDATA_REFERENCE_BASE: &str = "http://www.wikidata.org/reference/";
+
+/// HTTPS base URI for Wikidata reference nodes.
+pub const WIKIDATA_REFERENCE_BASE_HTTPS: &str = "https://www.wikidata.org/reference/";
 
 /// Upper molecular mass limit in daltons.
 pub const MASS_MAX: f64 = 10_000.0;

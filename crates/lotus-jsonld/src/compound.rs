@@ -7,12 +7,8 @@
 //! required properties, which is why this builds from a result row directly.
 
 use crate::{Profile, doi_uri, edam, property_value, pubchem_uri, wikidata_uri};
-use lotus_model::CompoundEntry;
+use lotus_model::{CompoundEntry, non_empty};
 use serde_json::{Value, json};
-
-fn non_empty_trimmed(value: Option<&str>) -> Option<&str> {
-    value.map(str::trim).filter(|s| !s.is_empty())
-}
 
 /// The identifiers a row contributes, as `identifier` and `sameAs` values.
 fn identifiers(entry: &CompoundEntry, entity: &str) -> Vec<Value> {
@@ -22,7 +18,7 @@ fn identifiers(entry: &CompoundEntry, entity: &str) -> Vec<Value> {
         "uri",
         "http://wikiba.se/ontology#WikidataItem",
     )];
-    if let Some(key) = non_empty_trimmed(entry.inchikey.as_deref()) {
+    if let Some(key) = entry.inchikey.as_deref().and_then(non_empty) {
         // `inChIKey` is the property the profile names. A second identifier under
         // a made-up `inchikey` propertyID, typed with an IUPAC vocabulary IRI as a
         // valueType, was also emitted: two identifiers for one value, neither of
@@ -50,7 +46,7 @@ pub fn compound_jsonld(entry: &CompoundEntry) -> Value {
         return Value::Null;
     }
     let entity = wikidata_uri(&qid);
-    let inchikey = non_empty_trimmed(entry.inchikey.as_deref());
+    let inchikey = entry.inchikey.as_deref().and_then(non_empty);
 
     let mut object = serde_json::Map::new();
     object.insert("@type".into(), json!("MolecularEntity"));
@@ -71,10 +67,10 @@ pub fn compound_jsonld(entry: &CompoundEntry) -> Value {
     }
     object.insert("sameAs".into(), json!(same_as));
 
-    if let Some(smiles) = non_empty_trimmed(entry.smiles.as_deref()) {
+    if let Some(smiles) = entry.smiles.as_deref().and_then(non_empty) {
         object.insert("smiles".into(), json!(smiles));
     }
-    if let Some(formula) = non_empty_trimmed(entry.formula.as_deref()) {
+    if let Some(formula) = entry.formula.as_deref().and_then(non_empty) {
         object.insert("molecularFormula".into(), json!(formula));
     }
     if let Some(mass) = entry.mass.filter(|m| m.is_finite()) {
@@ -85,7 +81,12 @@ pub fn compound_jsonld(entry: &CompoundEntry) -> Value {
         // is worse than the property being absent.
         object.insert("molecularWeight".into(), json!(mass));
     }
-    if let Some(doi) = non_empty_trimmed(entry.ref_doi.as_deref()).and_then(doi_uri) {
+    if let Some(doi) = entry
+        .ref_doi
+        .as_deref()
+        .and_then(non_empty)
+        .and_then(doi_uri)
+    {
         object.insert("citation".into(), json!(doi));
     }
 

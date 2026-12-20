@@ -182,10 +182,9 @@ fn rust_toolchain_version_is_consistent_across_manifests_and_workflows() -> Resu
     let checks = [
         ("Cargo.toml", format!("rust-version = \"{version}\"")),
         ("Dockerfile", format!("ARG RUST_VERSION={version}")),
-        ("compose.yaml", format!("RUST_VERSION: \"{version}\"")),
         (
             "crates/lotus-jsonld/src/lib.rs",
-            format!("requires_rust: \">= {version}\""),
+            "requires_rust: concat!(\">= \", env!(\"CARGO_PKG_RUST_VERSION\"))".to_owned(),
         ),
         (
             ".github/workflows/archive.yml",
@@ -197,6 +196,38 @@ fn rust_toolchain_version_is_consistent_across_manifests_and_workflows() -> Resu
         assert!(
             content.contains(&expected),
             "{file} is out of sync with rust-toolchain.toml ({version}): expected `{expected}`"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn dioxus_version_is_consistent_across_manifests_and_dockerfile() -> Result<()> {
+    let cargo_toml = read("Cargo.toml")?;
+    let version = cargo_toml
+        .lines()
+        .find_map(|line| {
+            let trimmed = line.trim();
+            if !trimmed.starts_with("dioxus = ") {
+                return None;
+            }
+            let (_, rest) = trimmed.split_once("version = \"=")?;
+            rest.split('"').next()
+        })
+        .ok_or("Cargo.toml does not pin `dioxus` with `version = \"=...\"`")?;
+    let checks = [
+        (
+            "Cargo.toml",
+            format!("dioxus-ssr = {{ version = \"={version}\""),
+        ),
+        ("mk.local", format!("dioxus-cli@{version}:dx")),
+        ("Dockerfile", format!("ARG DX_VERSION={version}")),
+    ];
+    for (file, expected) in checks {
+        let content = read(file)?;
+        assert!(
+            content.contains(&expected),
+            "{file} is out of sync with Cargo.toml dioxus ({version}): expected `{expected}`"
         );
     }
     Ok(())

@@ -226,7 +226,7 @@ so a repeat search says the same thing.
 
 | Surface | How                                                                                                                                                                                                      |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Model   | `names_a_compound` (the one gate the panel and the resolver share), `could_be_a_compound_name`, `looks_like_inchikey`, `looks_like_a_compound_qid`, `STRUCTURE_INPUT_EXAMPLES`, `SmilesSearchType`       |
+| Model   | `names_a_compound` (the one gate the panel and the resolver share), `could_be_a_compound_name`, `looks_like_inchikey`, `is_qid`, `STRUCTURE_INPUT_EXAMPLES`, `SmilesSearchType` |
 | Query   | `compound_by_qid_query`, `compound_inchikey_query`, `compound_label_query`, `compound_alias_query`, `structure_compound_lookup_query`, `NAME_LANGUAGES`, `exact_compound_query`                 |
 | Parse   | `parse_compound_lookup_csv`                                                                                                                                                                              |
 | Search  | `resolve_structure::resolve`, called in `build_execution_plan` before the query is built; it returns `ResolvedStructure { compound, structure }`, and `build_sparql_query` picks the route from the mode |
@@ -239,7 +239,7 @@ And where the mode itself is carried:
 | ------- | ----------------------------------------------------------------------------------------------------------- |
 | Model   | `SmilesSearchType::{Exact, Substructure, Similarity}`, `Exact` is `Default`                                 |
 | URL     | `structure_search_type=exact\|substructure\|similarity`, and `similarity_threshold` for the third                                   |
-| API     | `SearchRequest.structure_search`, plus `similarity_threshold`; `smiles_search_type`, `smiles_threshold`, and `structure_threshold` are also accepted |
+| API     | `SearchRequest.smiles_search_type` (alias `structure_search`), plus `similarity_threshold` (aliases `smiles_threshold`, `structure_threshold`); `smiles` also accepts `structure` |
 | CLI     | `--structure-search exact\|substructure\|similarity`, `--threshold`                                         |
 | UI      | three radios under the structure field; the cutoff appears only for similarity                              |
 

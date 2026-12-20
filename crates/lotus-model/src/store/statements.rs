@@ -2,15 +2,13 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Compact UUID and fallback encoding for Wikidata statement identifiers.
 
-use crate::WIKIDATA_STATEMENT_BASE;
+use crate::{WIKIDATA_STATEMENT_BASE, WIKIDATA_STATEMENT_BASE_HTTPS};
 
 use super::columns::SparseStrings;
 use super::interns::parse_numeric_qid;
 
 const HEX_UPPER: &[u8; 16] = b"0123456789ABCDEF";
 const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
-
-const WIKIDATA_STATEMENT_BASE_HTTPS: &str = "https://www.wikidata.org/entity/statement/";
 
 /// Compact representation of a Wikidata occurrence statement ID.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

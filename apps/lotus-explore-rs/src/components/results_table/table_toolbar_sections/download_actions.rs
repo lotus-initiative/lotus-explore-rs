@@ -37,7 +37,7 @@ pub(super) struct DownloadSignals {
 fn spawn_query_download(
     format: ExportFormat,
     status_message: String,
-    #[cfg(target_arch = "wasm32")] criteria_snapshot: Option<Arc<SearchCriteria>>,
+    criteria_snapshot: Option<Arc<SearchCriteria>>,
     filename: String,
     query: Arc<str>,
     signals: DownloadSignals,
@@ -64,22 +64,17 @@ fn spawn_query_download(
             query.contains("SERVICE"),
             query.len()
         );
-        #[cfg(target_arch = "wasm32")]
-        let browser = {
-            let Some(criteria_snapshot) = criteria_snapshot else {
-                log::warn!(
-                    "event=download phase=table_query state=error reason=missing_criteria_snapshot"
-                );
-                crate::download::clear_file_sink();
-                *download_busy.write() = false;
-                *download_status.write() = None;
-                return;
-            };
-            BrowserDownload::new(criteria_snapshot, Some(Arc::clone(&rows)))
+        let Some(criteria_snapshot) = criteria_snapshot else {
+            log::warn!(
+                "event=download phase=table_query state=error reason=missing_criteria_snapshot"
+            );
+            #[cfg(target_arch = "wasm32")]
+            crate::download::clear_file_sink();
+            *download_busy.write() = false;
+            *download_status.write() = None;
+            return;
         };
-
-        #[cfg(not(target_arch = "wasm32"))]
-        let browser = BrowserDownload::from_rows(Some(Arc::clone(&rows)));
+        let browser = BrowserDownload::new(criteria_snapshot, Some(Arc::clone(&rows)));
 
         let outcome = execute_download(format, browser, query, filename).await;
 
@@ -93,8 +88,6 @@ fn spawn_query_download(
                 format.log_name()
             ),
         }
-        // On desktop the message is the path written to: a window has no download
-        // shelf, so without it the UI looks like the click did nothing.
         *download_notice.write() = Some(outcome.unwrap_or_else(|e| e.to_string()));
         *download_busy.write() = false;
         *download_status.write() = None;
@@ -104,7 +97,7 @@ fn spawn_query_download(
 fn dispatch_query_download_spec(
     spec: DownloadQuerySpec,
     locale: crate::i18n::Locale,
-    #[cfg(target_arch = "wasm32")] criteria_snapshot: Option<Arc<SearchCriteria>>,
+    criteria_snapshot: Option<Arc<SearchCriteria>>,
     filename: String,
     query: Arc<str>,
     signals: DownloadSignals,
@@ -113,7 +106,6 @@ fn dispatch_query_download_spec(
     spawn_query_download(
         spec.format,
         t(locale, spec.status_key).to_string(),
-        #[cfg(target_arch = "wasm32")]
         criteria_snapshot,
         filename,
         query,
@@ -239,7 +231,6 @@ fn DownloadQueryButton(
                 // results on screen now.
                 move |_| {
                     let target_filename = filename.clone();
-                    #[cfg(target_arch = "wasm32")]
                     let criteria_snapshot = Some(Arc::new(criteria.read().clone()));
 
                     #[cfg(target_arch = "wasm32")]
@@ -249,7 +240,6 @@ fn DownloadQueryButton(
                     dispatch_query_download_spec(
                         spec,
                         locale,
-                        #[cfg(target_arch = "wasm32")]
                         criteria_snapshot,
                         target_filename,
                         sparql_query.clone(),
@@ -430,24 +420,21 @@ pub fn DownloadActionsGroup() -> Element {
                                 title: Some(format!("{open_in_title} ({endpoint_name})")),
                                 label: Some(open_in_label.to_string()),
                                 onclick: move |_| {
-                                    let Some(url) = ui_url_for_click.as_ref() else {
-                                        return;
-                                    };
                                     #[cfg(target_arch = "wasm32")]
-                                    if let Some(win) = web_sys::window() {
+                                    if let Some(url) = ui_url_for_click.as_ref()
+                                        && let Some(win) = web_sys::window()
+                                    {
                                         let _ = win.open_with_url_and_target_and_features(
                                             url,
                                             "_blank",
                                             "noopener,noreferrer",
                                         );
                                     }
-                                    // A desktop window is not a browser, so there is
-                                    // nothing to navigate: without this branch the
-                                    // button was a no-op in the window.
                                     #[cfg(not(target_arch = "wasm32"))]
-                                    if let Err(e) = crate::download::open_externally(url) {
+                                    {
+                                        let _ = &ui_url_for_click;
                                         log::warn!(
-                                            "event=open_external state=error reason={e}"
+                                            "event=open_external state=unsupported reason=browser_only"
                                         );
                                     }
                                 },

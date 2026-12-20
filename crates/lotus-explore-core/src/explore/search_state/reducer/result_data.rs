@@ -15,7 +15,6 @@ pub(super) struct SearchSuccessPayload {
     pub qid: Option<String>,
     pub warnings: Vec<LookupNotice>,
     pub query: String,
-    pub display_capped_rows: bool,
     pub query_hash: Arc<str>,
     pub result_hash: Arc<str>,
     pub metadata_json: Arc<str>,
@@ -38,7 +37,6 @@ pub(super) fn search_succeeded(state: &mut ResultDataState, payload: SearchSucce
     let set_stats = state.set.stats();
     state.total_stats = Some(set_stats.clone());
     state.total_matches = Some(set_stats.n_entries);
-    state.display_capped_rows = payload.display_capped_rows;
     state.lookup_notices = payload.warnings;
     state.resolved_qid = payload.qid.map(Arc::from);
     state.query_hash = Some(payload.query_hash);

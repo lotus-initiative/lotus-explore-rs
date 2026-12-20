@@ -143,19 +143,7 @@ impl VendoredAsset {
                 return Err(err);
             }
         }
-        if dir.exists() {
-            fs::rename(&dir, &backup)?;
-        }
-        if let Err(err) = fs::rename(&staging, &dir) {
-            if backup.exists() {
-                let _ = fs::rename(&backup, &dir);
-            }
-            let _ = fs::remove_dir_all(&staging);
-            return Err(err.into());
-        }
-        if backup.exists() {
-            let _ = fs::remove_dir_all(&backup);
-        }
+        super::atomic_swap_dir(&staging, &dir, &backup)?;
 
         state.insert(self.state_key.to_owned(), self.version.clone());
         write_state(state_path, state)?;
@@ -250,7 +238,7 @@ fn write_state(path: &Path, state: &BTreeMap<String, String>) -> io::Result<()> 
 /// Where to put the vendored curation assets and resolve their versions from.
 #[derive(Clone, Debug)]
 pub struct VendorTarget {
-    /// Root directory under which `rdkit/` and `scholia/` are placed.
+    /// Root directory under which `rdkit/` and `citation-js/` are placed.
     pub root: PathBuf,
     /// State file recording the cached versions.
     pub state_path: PathBuf,

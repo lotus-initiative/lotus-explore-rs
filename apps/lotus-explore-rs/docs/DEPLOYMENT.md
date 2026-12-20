@@ -42,7 +42,7 @@ artefact derives from: `llms.txt`, `robots.txt`'s `Sitemap:`, `sitemap.xml`,
 optional and defaults to the origin of `base_url`.
 
 `index.html` is hand-maintained rather than generated, so its `og:url` and the
-JSON-LD `url` are set by hand to match. Note the contrast with `rel=canonical`:
+JSON-LD `@id` / `url` are set by hand to match. Note the contrast with `rel=canonical`:
 that one is empty in the source and rewritten at runtime from
 `window.location.origin`, so it is always correct and never names the wrong
 host. `og:url` and JSON-LD have no such fallback, which is why they are the two
@@ -61,7 +61,7 @@ ripgrep skips it by default and the census looks smaller than it is.
 | File                          | Kind          | On a CNAME change                                                     |
 | ----------------------------- | ------------- | --------------------------------------------------------------------- |
 | `metadata/site-metadata.json` | **source**    | **Edit `base_url`. This is the change.**                              |
-| `index.html`                  | hand-written  | **Edit 2 URLs**: `og:url`, JSON-LD `url`. A test fails if you do not. |
+| `index.html`                  | hand-written  | **Edit 3 URLs**: `og:url`, JSON-LD `@id`, JSON-LD `url`. A test fails if you do not. |
 | `build.rs`                    | test fixtures | No action. Pinned to the real host on purpose.                        |
 | `docs/DEPLOYMENT.md`          | prose         | No action. A measurement of the old host is history.                  |
 
@@ -83,13 +83,13 @@ setting if the initiative ever moves to a host of its own.
 
 `index.html` is the one file that stays hand-written: it is what dx serves, and
 having build.rs write into it would fight the dev server's `watch_path` on that
-path. It matters because its `og:url` and JSON-LD `url` are precisely the two
+path. It matters because its `og:url` and JSON-LD `@id` / `url` are precisely the
 metadata fields with no runtime fallback --- `rel=canonical` and the `hreflang`
 alternates are rewritten from `window.location.origin`, so they cannot go stale.
 
 ```sh
 # 1. edit base_url in metadata/site-metadata.json
-# 2. edit og:url and the JSON-LD url in index.html
+# 2. edit og:url and the JSON-LD @id / url in index.html
 # 3. regenerate, and let the tests confirm nothing was missed
 cargo build -p lotus-explore-rs
 cargo nextest run -p lotus-explore-rs --test buildrs

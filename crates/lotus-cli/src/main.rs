@@ -35,6 +35,7 @@ mod clock;
 mod criteria;
 mod curate;
 mod export_cmd;
+mod logging;
 mod output;
 mod search_cmd;
 mod zenodo;
@@ -81,8 +82,14 @@ fn main() -> ExitCode {
 
 async fn run(cli: Cli) -> anyhow::Result<ExitCode> {
     match cli.command {
-        Command::Search(args) => search_cmd::search(args).await,
-        Command::Curate(args) => curate::run(&args).await,
+        Command::Search(args) => {
+            logging::install(args.log);
+            search_cmd::search(args).await
+        }
+        Command::Curate(args) => {
+            logging::install(args.log);
+            curate::run(&args).await
+        }
         Command::Completions(args) => {
             let mut command = <Cli as clap::CommandFactory>::command();
             let name = command.get_name().to_string();

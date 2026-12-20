@@ -155,7 +155,7 @@ where
             #[cfg(not(target_arch = "wasm32"))]
             pause_before_retry(RETRY_DELAY).await;
             #[cfg(target_arch = "wasm32")]
-            crate::execute::wasm::pause_before_retry(RETRY_DELAY).await;
+            pause_before_retry(RETRY_DELAY).await;
             op(http, url, query, format).await
         }
         result => result,
@@ -278,4 +278,24 @@ fn contains_subslice(haystack: &[u8], needle: &[u8]) -> bool {
 #[cfg(not(target_arch = "wasm32"))]
 async fn pause_before_retry(delay: Duration) {
     tokio::time::sleep(delay).await;
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn pause_before_retry(delay: Duration) {
+    use wasm_bindgen::{JsCast, JsValue};
+
+    let millis = i32::try_from(delay.as_millis()).unwrap_or(i32::MAX);
+    let promise = js_sys::Promise::new(&mut |resolve, _reject| {
+        let global = js_sys::global();
+        let timer = js_sys::Reflect::get(&global, &JsValue::from_str("setTimeout")).ok();
+        if let Some(set_timeout) = timer.as_ref().and_then(|f| f.dyn_ref::<js_sys::Function>())
+            && set_timeout
+                .call2(&global, &resolve, &JsValue::from(millis))
+                .is_ok()
+        {
+            return;
+        }
+        let _ = resolve.call0(&JsValue::UNDEFINED);
+    });
+    let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
 }

@@ -3,7 +3,6 @@
 //! Search examples shown below the search form.
 
 use crate::components::copy_button::CopyButton;
-use crate::components::ui::card::Card;
 use crate::features::explore::url_state::absolute_current_url_with_query;
 use crate::i18n::{TextKey, t};
 use dioxus::prelude::*;
@@ -18,8 +17,8 @@ pub fn SearchExamples() -> Element {
             "vocab": "https://schema.org/",
             "prefix": "wd: http://www.wikidata.org/entity/ wdt: http://www.wikidata.org/prop/direct/",
             class: "w-full",
-            Card {
-                        class: "flex flex-col gap-3 pb-4 sm:pb-6",
+            article {
+                class: "flex flex-col gap-3 rounded-xl border border-shell-border bg-shell-raised p-4 pb-4 sm:pb-6",
                         h2 { class: "text-body font-semibold text-text", "{t(locale, TextKey::SearchExamples)}" }
                         details {
                             class: "group",

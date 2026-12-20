@@ -117,28 +117,6 @@ impl LotusRepository for HybridRepository {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-impl super::AppRepository for HybridRepository {
-    async fn sparql_tempfile(
-        &self,
-        query: &str,
-    ) -> Result<tempfile::NamedTempFile, RepositoryError> {
-        match with_rate_limit_backoff(|| sparql::execute_sparql_tempfile(query)).await {
-            Err(err) if err.is_endpoint_unavailable() => {
-                log::warn!(
-                    "event=qlever_unavailable action=fallback_wdqs_scholarly reason={}",
-                    fallback_reason(&err)
-                );
-                let (endpoint, wdqs_query) = prepare_wdqs_fallback_query(query);
-                sparql::execute_sparql_tempfile_at(&wdqs_query, endpoint)
-                    .await
-                    .map_err(map_fetch_error)
-            }
-            result => result.map_err(map_fetch_error),
-        }
-    }
-}
-
 /// The browser's dictionary seed cache, stepped into the shared split stream.
 ///
 /// A whole-graph search leaves its dictionaries behind; a later one reuses them

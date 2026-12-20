@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Shared SPARQL prefix blocks, projection columns, and literal escaping.
 
-use lotus_model::{classify_structure, escape_double_quoted, looks_like_reference_qid};
+use lotus_model::{classify_structure, escape_double_quoted, sanitize_qid};
 
 /// Column names projected by the 15-column main result `SELECT` clause.
 pub const SELECT_COLUMNS: [&str; 15] = [
@@ -105,11 +105,6 @@ const SUBSCRIPT_MAP: [(char, char); 10] = [
     ('₈', '8'),
     ('₉', '9'),
 ];
-
-pub(super) fn sanitize_qid(value: &str) -> Option<String> {
-    let trimmed = value.trim();
-    looks_like_reference_qid(trimmed).then(|| trimmed.to_ascii_uppercase())
-}
 
 pub(super) fn sanitize_qid_or_q0(value: &str) -> String {
     sanitize_qid(value).unwrap_or_else(|| "Q0".to_owned())

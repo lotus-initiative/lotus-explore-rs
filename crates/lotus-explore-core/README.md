@@ -9,10 +9,9 @@ retry policy, the export formatting, the API wire format, and the transport
 port the host implements.
 
 The other half lives in `apps/lotus-explore-rs`: the Dioxus components, the
-routing, the server functions, and the HTTP, storage and timer code. The
-boundary between them is checked mechanically — `./mk boundary` fails the build
-if a `dioxus` dependency reaches this crate, or if the word appears in its
-sources.
+routing, and the HTTP, storage, and timer code. The boundary between them is
+checked mechanically — `./mk local:boundary` fails the build if a `dioxus`
+dependency reaches this crate, or if the word appears in its sources.
 
 ## The shape of the domain
 

@@ -64,7 +64,7 @@ use lotus_explore_core::explore::search_metrics::SearchMetrics;
 use lotus_explore_core::explore::service::build_query::ResolvedStructure;
 use lotus_explore_core::ports::LotusRepository;
 use lotus_model::{
-    looks_like_a_compound_qid, looks_like_inchikey, looks_like_inchikey_skeleton, names_a_compound,
+    looks_like_inchikey, looks_like_inchikey_skeleton, looks_like_reference_qid, names_a_compound,
 };
 
 /// What the structure field resolved to, plus whatever is worth telling the
@@ -273,7 +273,7 @@ async fn lookup<R: LotusRepository>(
 ) -> Result<Option<CachedCompound>, DomainError> {
     let queries = if !names_a_compound {
         vec![lotus_query::structure_compound_lookup_query(input)]
-    } else if looks_like_a_compound_qid(input) {
+    } else if looks_like_reference_qid(input) {
         vec![lotus_query::compound_by_qid_query(input)]
     } else if looks_like_inchikey(input) {
         vec![lotus_query::compound_inchikey_query(input)]

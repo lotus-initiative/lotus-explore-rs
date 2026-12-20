@@ -21,7 +21,7 @@ use lotus_model::SearchCriteria;
 #[component]
 fn Subject() -> Element {
     use_context_provider(|| Signal::new(Locale::En));
-    let explore = use_signal(ExploreState::default);
+    let explore = use_signal(|| ExploreState::new(2026));
     let criteria = use_signal(|| SearchCriteria::up_to_year(crate::clock::current_year()));
     let baseline = use_signal(|| SearchCriteria::up_to_year(crate::clock::current_year()));
     let form = FormCriteriaContext::new(criteria, baseline);
@@ -44,7 +44,7 @@ fn Subject() -> Element {
 #[component]
 fn FilteredSubject() -> Element {
     use_context_provider(|| Signal::new(Locale::En));
-    let explore = use_signal(ExploreState::default);
+    let explore = use_signal(|| ExploreState::new(2026));
     let filtered = use_signal(|| {
         let mut criteria = SearchCriteria::up_to_year(crate::clock::current_year());
         criteria.taxon = "Gentiana lutea".into();

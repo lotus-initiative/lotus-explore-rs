@@ -11,7 +11,7 @@ use lotus_model::SearchCriteria;
 use std::sync::Arc;
 
 fn default_state() -> ExploreState {
-    ExploreState::default()
+    ExploreState::new(2026)
 }
 
 #[test]
@@ -88,7 +88,6 @@ fn search_succeeded_clears_loading_and_stores_result() {
             qid: Some("Q123".into()),
             warnings: Vec::new(),
             query: "SELECT ?x WHERE {}".into(),
-            display_capped_rows: true,
             query_hash: "qh".into(),
             result_hash: "rh".into(),
             metadata_json: metadata.clone(),
@@ -104,7 +103,6 @@ fn search_succeeded_clears_loading_and_stores_result() {
         next.result.total_stats.map(|s| s.n_entries),
         Some(next.result.set.row_count())
     );
-    assert!(next.result.display_capped_rows);
     assert_eq!(next.result.query_hash.as_deref(), Some("qh"));
     assert_eq!(next.result.result_hash.as_deref(), Some("rh"));
     assert_eq!(next.result.metadata_json, Some(metadata));
@@ -115,7 +113,7 @@ fn search_succeeded_clears_loading_and_stores_result() {
 fn search_failed_stores_domain_error_and_clears_loading() {
     let mut state = default_state();
     state.lifecycle.loading = true;
-    let err = DomainError::Validation(ValidationFault::EmptyInput);
+    let err = DomainError::Validation(ValidationFault::TaxonTooLong);
     let next = reduce(
         state,
         ExploreAction::SearchFailed {
@@ -170,7 +168,7 @@ fn search_failed_preserves_results_for_results_stage_errors() {
 #[test]
 fn error_dismissed_clears_error_only() {
     let mut state = default_state();
-    state.lifecycle.error = Some(DomainError::Validation(ValidationFault::EmptyInput));
+    state.lifecycle.error = Some(DomainError::Validation(ValidationFault::TaxonTooLong));
     state.lifecycle.loading = true;
     let next = reduce(state, ExploreAction::ErrorDismissed);
     assert!(next.lifecycle.error.is_none());
@@ -265,7 +263,7 @@ fn search_progress_is_cleared_when_the_search_ends() {
     state = reduce(
         state,
         ExploreAction::SearchFailed {
-            error: DomainError::Validation(ValidationFault::EmptyInput),
+            error: DomainError::Validation(ValidationFault::TaxonTooLong),
             query: None,
         },
     );

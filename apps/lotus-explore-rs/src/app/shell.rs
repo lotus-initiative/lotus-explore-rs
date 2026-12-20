@@ -12,7 +12,6 @@ use crate::components::layout::simple_analytics_badge::SimpleAnalyticsBadge;
 use crate::components::layout::structured_data::StructuredDataHead;
 use crate::components::results_viewport::ResultsViewport;
 use crate::components::welcome::SearchExamples;
-use crate::document_head::AppStylesheet;
 use crate::features::explore::download_dispatch::{
     use_download_dispatch_effect, use_startup_effect,
 };
@@ -21,7 +20,7 @@ use crate::features::explore::orchestrator::SearchTaskController;
 use crate::features::explore::url_state::{build_shareable_url, initial_url_state};
 use crate::hooks::locale_provider::LocaleProvider;
 use crate::i18n::{Locale, TextKey, t};
-use crate::services::app_services::AppServices;
+use crate::repositories::hybrid::HybridRepository;
 use crate::state::form_context::{FormCriteriaContext, use_form_criteria_context};
 use crate::state::{AppStateContext, ResultsContext, use_app_state_context, use_results_context};
 use crate::ui::a11y_contract::{MAIN_PANEL_ID, PAGE_TITLE_ID, SKIP_TO_RESULTS_HREF};
@@ -90,23 +89,6 @@ fn resolve_startup_dark_mode(
     false
 }
 
-/// Whether the root links the application stylesheet from the component tree.
-///
-/// True for the native window, which has no `index.html` to link it from, and
-/// false for the browser, whose document links the sheet before the wasm module
-/// boots. See `AppStylesheet`.
-#[cfg(not(target_arch = "wasm32"))]
-#[cfg_attr(
-    test,
-    expect(
-        dead_code,
-        reason = "read inside AppRoot, whose launch entrypoint runs only on wasm32"
-    )
-)]
-const LINK_STYLESHEET: bool = true;
-#[cfg(target_arch = "wasm32")]
-const LINK_STYLESHEET: bool = false;
-
 #[component]
 pub fn AppRoot() -> Element {
     normalize_empty_query();
@@ -129,8 +111,7 @@ pub fn AppRoot() -> Element {
     let locale: Signal<Locale> = use_signal(move || initial_locale);
     let explore: Signal<ExploreState> = use_signal(move || initial_explore);
 
-    let services = use_context_provider(AppServices::new);
-    let repo = services.repository();
+    let repo = use_context_provider(|| HybridRepository);
     let _app_state_ctx = use_context_provider(move || AppStateContext::new(app_state));
     let form_ctx =
         use_context_provider(move || FormCriteriaContext::new(criteria, criteria_baseline));
@@ -142,14 +123,6 @@ pub fn AppRoot() -> Element {
     });
 
     rsx! {
-        // A window has no `index.html`, so its stylesheet link has to come from
-        // the tree. A browser does, and links the sheet at parse time so the
-        // first paint is styled -- so the link is native-only. A `const` rather
-        // than `#[cfg]` on the node, which rsx does not accept, and it keeps the
-        // two cases greppable.
-        if LINK_STYLESHEET {
-            AppStylesheet {}
-        }
         LocaleProvider { locale,
             Router::<Route> {}
         }
@@ -163,7 +136,7 @@ fn AppRuntimeEffects() -> Element {
     let explore = use_results_context().explore;
     let criteria = use_form_criteria_context().criteria;
     let search_task_controller = use_context::<SearchTaskController>();
-    let repo = use_context::<AppServices>().repository();
+    let repo = use_context::<HybridRepository>();
 
     use_effect(move || {
         normalize_empty_query();

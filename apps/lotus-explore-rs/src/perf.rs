@@ -13,6 +13,7 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
 /// What an open timer holds. Target-dependent by construction; see [`clock`].
+#[cfg(target_arch = "wasm32")]
 pub type TimerHandle = clock::Handle;
 
 /// The `console.time()` labels currently open, so a close can be checked.
@@ -66,7 +67,8 @@ fn label_is_open(label: &str) -> bool {
     open.contains(label)
 }
 
-/// Log a message with timing context. Works cross-platform (WASM console vs. native stdout).
+/// Log a message with timing context on WASM.
+#[cfg(target_arch = "wasm32")]
 pub fn log_timing(phase: &str, message: &str, duration: Option<Duration>) {
     if !log::log_enabled!(log::Level::Info) {
         return;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! `POST /v1/export-url` handler and single-flight cache lookup.
+//! `POST /v1/export-url` handler and cache lookup.
 
 use std::{sync::atomic::Ordering, time::Instant};
 
@@ -26,10 +26,6 @@ fn cached_export_urls(state: &AppState, prepared: &PreparedExportRequest) -> Exp
     state
         .metrics
         .export_cache_misses
-        .fetch_add(1, Ordering::Relaxed);
-    state
-        .metrics
-        .export_upstream_hits
         .fetch_add(1, Ordering::Relaxed);
     log::debug!("event=export state=cache_miss");
 
@@ -61,7 +57,7 @@ fn cached_export_urls(state: &AppState, prepared: &PreparedExportRequest) -> Exp
         (status = 400, description = "Invalid request", body = ErrorResponse),
         (status = 502, description = "Upstream SPARQL failure", body = ErrorResponse),
         (status = 503, description = "Server overloaded", body = ErrorResponse),
-        (status = 504, description = "Taxon-resolution timeout", body = ErrorResponse)
+        (status = 504, description = "Preparation timeout", body = ErrorResponse)
     )
 )]
 pub async fn export_urls(

@@ -36,7 +36,7 @@ pub fn bootstrap_app(startup: InitialUrlState) -> AppBootstrap {
         criteria,
         criteria_baseline,
         locale: startup.locale,
-        explore: ExploreState::default(),
+        explore: ExploreState::new(crate::clock::current_year()),
     }
 }
 

@@ -294,31 +294,6 @@ fn any_is_false_only_when_all_four_are_off() {
     }
 }
 
-/// The criteria-level spelling of the same question, which the query builder
-/// and the URL codec both go through.
-#[test]
-fn a_criteria_reports_whether_any_name_is_followed() {
-    let mut c = criteria();
-    assert!(
-        c.has_nomenclatural_relations(),
-        "the default follows all four"
-    );
-
-    c.taxon_names = TaxonNomenclature::ALL_OFF;
-    assert!(!c.has_nomenclatural_relations());
-
-    for relation in lotus_model::taxon_nomenclature::ALL {
-        let mut c = criteria();
-        c.taxon_names = TaxonNomenclature::ALL_OFF;
-        c.taxon_names.set_for_relation(&relation, true);
-        assert!(
-            c.has_nomenclatural_relations(),
-            "{} alone still counts",
-            relation.id
-        );
-    }
-}
-
 /// The four are independent, so a criteria built from one must be able to carry
 /// any of the sixteen combinations. `Default` is the all-on one, because that
 /// is what a search gets when nobody has said otherwise.

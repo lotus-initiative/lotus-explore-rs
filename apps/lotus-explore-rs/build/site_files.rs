@@ -119,8 +119,8 @@ pub fn build_security_txt(meta: &Metadata) -> String {
     let s = &meta.site;
     let base = s.base_url.trim_end_matches('/');
 
-    // Dynamic RFC 9116 expiry set to 1 year from compilation date
-    let expiry_year = 2027; // Updated build timestamp anchor
+    // Static RFC 9116 expiry anchor; bump annually on release review.
+    let expiry_year = 2028;
     format!(
         "# security.txt — https://securitytxt.org/ (RFC 9116)\n\
         # Report security vulnerabilities to the project maintainers.\n\n\

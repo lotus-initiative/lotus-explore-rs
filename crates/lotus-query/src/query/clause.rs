@@ -4,9 +4,11 @@
 
 use std::fmt::Write as _;
 
-use lotus_model::{ElementState, SearchCriteria, normalize_formula_subscripts, parse_formula};
+use lotus_model::{
+    ElementState, SearchCriteria, normalize_formula_subscripts, parse_formula, sanitize_qid,
+};
 
-use super::shared::{escape_sparql_string, fold_subscripts_sparql, sanitize_qid};
+use super::shared::{escape_sparql_string, fold_subscripts_sparql};
 
 fn push_element_count_bind(out: &mut String, symbol: &str) -> String {
     let var = format!("?_count_{}", symbol.to_ascii_lowercase());
@@ -141,43 +143,5 @@ pub fn limit_query(base: &str, limit: usize) -> String {
         trimmed.to_owned()
     } else {
         format!("{trimmed}\nLIMIT {limit}")
-    }
-}
-
-/// Strips a trailing ASCII-case-insensitive `LIMIT <digits>` clause while keeping inner/offset
-/// limits intact.
-#[must_use]
-pub fn strip_limit_clause(query: &str) -> String {
-    let trimmed = query.trim_end();
-    let digit_start = trimmed
-        .rfind(|ch: char| !ch.is_ascii_digit())
-        .map_or(0, |pos| {
-            pos + trimmed
-                .get(pos..)
-                .and_then(|s| s.chars().next())
-                .map_or(0, char::len_utf8)
-        });
-    let Some((before_digits, digits)) = trimmed.split_at_checked(digit_start) else {
-        return query.to_owned();
-    };
-    if digits.is_empty() {
-        return query.to_owned();
-    }
-    let before_num = before_digits.trim_end();
-    if before_num.len() == before_digits.len() {
-        return query.to_owned();
-    }
-    let Some(kw_pos) = before_num.len().checked_sub(5) else {
-        return query.to_owned();
-    };
-    let Some((prefix, kw)) = before_num.split_at_checked(kw_pos) else {
-        return query.to_owned();
-    };
-    let boundary_ok =
-        prefix.is_empty() || prefix.chars().next_back().is_some_and(char::is_whitespace);
-    if kw.eq_ignore_ascii_case("limit") && boundary_ok {
-        prefix.trim_end().to_owned()
-    } else {
-        query.to_owned()
     }
 }

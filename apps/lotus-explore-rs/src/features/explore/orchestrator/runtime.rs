@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 // `do_search` captures Dioxus `Signal`s, `SearchTaskController` (`Rc<RefCell<..>>`),
-// and `AppRepository` futures across `.await`, which are not `Send`.
+// and `LotusRepository` futures across `.await`, which are not `Send`.
 #![expect(
     clippy::future_not_send,
-    reason = "orchestrates SearchTaskController (Rc<RefCell<..>>), Dioxus Signals, and !Send AppRepository futures across .await"
+    reason = "orchestrates SearchTaskController (Rc<RefCell<..>>), Dioxus Signals, and !Send LotusRepository futures across .await"
 )]
 
 use super::controller::SearchTaskController;
 use crate::features::explore::executor::do_search;
 use crate::features::explore::lifecycle::{ErrorHandlingOutcome, SearchLifecycleCoordinator};
 use crate::features::explore::search_state::dispatch_explore_action;
-use crate::repositories::AppRepository;
 use crate::repositories::hybrid::reset_wdqs_fallback_flag;
 use crate::services::search_telemetry as telemetry;
 use dioxus::prelude::*;
@@ -22,14 +21,22 @@ use lotus_explore_core::explore::outcome::SearchOutcome;
 use lotus_explore_core::explore::request::SearchRequest;
 use lotus_explore_core::explore::search_state::ExploreState;
 use lotus_explore_core::explore::service::finalize;
+use lotus_explore_core::ports::LotusRepository;
 use lotus_model::SearchCriteria;
 use std::time::Duration;
 
 const MAX_RETRIES: u32 = 3;
 
+#[cfg(not(test))]
 struct RunFinishGuard {
     controller: SearchTaskController,
     run_id: u64,
+}
+
+#[cfg(test)]
+pub(super) struct RunFinishGuard {
+    pub(super) controller: SearchTaskController,
+    pub(super) run_id: u64,
 }
 
 impl Drop for RunFinishGuard {
@@ -47,7 +54,7 @@ impl Drop for RunFinishGuard {
     clippy::needless_pass_by_value,
     reason = "task_controller is a cheap Rc handle passed by value across callers"
 )]
-pub fn start_search<R: AppRepository>(
+pub fn start_search<R: LotusRepository>(
     criteria: Signal<SearchCriteria>,
     command: SearchCommand,
     explore: Signal<ExploreState>,
@@ -98,7 +105,7 @@ fn dispatch_search_request(explore: Signal<ExploreState>, request: SearchRequest
     request.with_request_token(explore.peek().lifecycle.search_request_token)
 }
 
-async fn execute_search_with_retries<R: AppRepository>(
+async fn execute_search_with_retries<R: LotusRepository>(
     request: SearchRequest,
     repo: R,
     coordinator: SearchLifecycleCoordinator,
@@ -155,6 +162,7 @@ async fn handle_search_error(
     }
 }
 
+#[cfg(not(test))]
 fn validate_search_criteria(criteria: &SearchCriteria) -> Result<(), DomainError> {
     lotus_explore_core::explore::form_validation::validate_dispatch_criteria(
         criteria,
@@ -163,13 +171,37 @@ fn validate_search_criteria(criteria: &SearchCriteria) -> Result<(), DomainError
     .map_err(DomainError::Validation)
 }
 
+#[cfg(test)]
+pub(super) fn validate_search_criteria(criteria: &SearchCriteria) -> Result<(), DomainError> {
+    lotus_explore_core::explore::form_validation::validate_dispatch_criteria(
+        criteria,
+        crate::clock::current_year(),
+    )
+    .map_err(DomainError::Validation)
+}
+
+#[cfg(not(test))]
 fn build_search_succeeded_action(request: &SearchRequest, outcome: SearchOutcome) -> ExploreAction {
+    build_search_succeeded_action_inner(request, outcome)
+}
+
+#[cfg(test)]
+pub(super) fn build_search_succeeded_action(
+    request: &SearchRequest,
+    outcome: SearchOutcome,
+) -> ExploreAction {
+    build_search_succeeded_action_inner(request, outcome)
+}
+
+fn build_search_succeeded_action_inner(
+    request: &SearchRequest,
+    outcome: SearchOutcome,
+) -> ExploreAction {
     let SearchOutcome {
         set,
         qid,
         warnings,
         query,
-        display_capped_rows,
         endpoint,
     } = outcome;
 
@@ -190,7 +222,6 @@ fn build_search_succeeded_action(request: &SearchRequest, outcome: SearchOutcome
         qid,
         warnings,
         query,
-        display_capped_rows,
         query_hash: meta.query_hash,
         result_hash: meta.result_hash,
         metadata_json: meta.metadata_json,
@@ -205,7 +236,3 @@ async fn delay_for(backoff: Duration) {
 
     lotus_search::reqwest_client::sleep_wall_clock(backoff).await;
 }
-
-#[cfg(test)]
-#[path = "runtime/test_exports.rs"]
-pub(super) mod test_exports;
