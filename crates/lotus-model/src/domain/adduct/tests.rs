@@ -81,15 +81,27 @@ fn exact(left: f64, right: f64) -> bool {
 }
 
 #[test]
-fn the_ions_that_differ_by_an_electron_are_told_apart() {
-    // Textbook values for aspirin: M = 180.042_258_7, e = 0.000_548_58,
-    // 35Cl = 34.968_852_68, HCOO = 44.997_654_0, H+ = 1.007_276_47.
+fn every_ion_has_its_exact_m_over_z() {
+    // Aspirin, M = 180.042_258_7, from textbook masses: e = 0.000_548_58,
+    // H+ = 1.007_276_47, Na = 22.989_769_28, K = 38.963_706_49,
+    // NH4 = 18.034_374_13, H2O = 18.010_564_68, 35Cl = 34.968_852_68,
+    // HCOO = 44.997_654_0. Exact to a millionth of a dalton, so an electron
+    // added on the wrong side, or a mass difference turned into a sum, shows.
     let expect = [
+        ("[M+H]+", 181.049_535_2),
+        ("[M+Na]+", 203.031_479_4),
+        ("[M+K]+", 219.005_416_6),
+        ("[M+NH4]+", 198.076_084_3),
+        ("[M+H-H2O]+", 163.038_970_5),
+        ("[M+2H]2+", 91.028_405_8),
+        ("[2M+H]+", 361.091_793_9),
         ("[M]+", 180.041_710_1),
+        ("[M-H]-", 179.034_982_2),
         ("[M+Cl]-", 215.011_660_0),
         ("[M+HCOO]-", 225.040_461_3),
-        ("[2M-H]-", 359.077_241_0),
+        ("[2M-H]-", 359.077_240_9),
     ];
+    assert_eq!(expect.len(), ADDUCTS.len(), "every ion is pinned");
     for (name, mz) in expect {
         let adduct = Adduct::named(name).expect(name);
         assert!(
