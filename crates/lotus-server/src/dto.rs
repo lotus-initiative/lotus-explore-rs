@@ -83,6 +83,8 @@ pub struct SearchStats {
     pub entries: usize,
     #[serde(rename = "n_entries_unique")]
     pub unique_entries: usize,
+    #[serde(rename = "n_skeletons")]
+    pub skeletons: usize,
 }
 
 impl From<DatasetStats> for SearchStats {
@@ -93,6 +95,7 @@ impl From<DatasetStats> for SearchStats {
             references: value.n_references,
             entries: value.n_entries,
             unique_entries: value.n_entries_unique,
+            skeletons: value.n_skeletons,
         }
     }
 }

@@ -37,6 +37,15 @@ fn prepare_search(
     if !lotus_model::is_valid_structure_threshold(args.threshold) {
         anyhow::bail!("--threshold {} must be in (0, 1]", args.threshold);
     }
+    if let Some(mz) = args.mz
+        && args.adduct.neutral_mass_range(mz, args.ppm).is_none()
+    {
+        anyhow::bail!(
+            "--mz {mz} with {} and --ppm {} does not give a positive neutral mass range",
+            args.adduct.name,
+            args.ppm
+        );
+    }
     let criteria = criteria_from_args(args, clock_year);
     lotus_model::validate_criteria(&criteria, clock_year)?;
 

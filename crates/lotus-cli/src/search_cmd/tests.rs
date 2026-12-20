@@ -35,6 +35,26 @@ http://www.wikidata.org/entity/Q2,Luteolin,IQPNAANSBPBGFQ-UHFFFAOYSA-N,O,286.2,C
 const COUNTS_CSV: &str = "n_compounds,n_taxa,n_references,n_entries,n_entries_unique\n2,1,1,2,2\n";
 
 #[tokio::test]
+async fn search_with_rejects_invalid_mz_and_ppm() {
+    let http = Scripted::new(vec![]);
+
+    for (mz, ppm) in [(0.5, 5.0), (-10.0, 5.0), (181.0, -1.0), (f64::NAN, 5.0)] {
+        let mut args = parse_search_args(&["--taxon", "*"]);
+        args.mz = Some(mz);
+        args.ppm = ppm;
+        let mut out = Vec::new();
+        let mut err_buf = Vec::new();
+        let err = search_with_err(args, &http, &mut out, &mut err_buf)
+            .await
+            .expect_err("invalid --mz/--ppm must fail");
+        assert!(
+            err.to_string().contains("--mz"),
+            "expected --mz error for mz={mz}, ppm={ppm}, got: {err}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn search_with_rejects_invalid_threshold_and_invalid_year_range() {
     let http = Scripted::new(vec![]);
 

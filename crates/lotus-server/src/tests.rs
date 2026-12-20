@@ -1432,8 +1432,16 @@ fn resolve_count_stats_propagates_errors_only_when_capped() {
         n_references: 1,
         n_entries: 3,
         n_entries_unique: 3,
-        n_skeletons: 0,
+        n_skeletons: 2,
     };
+
+    let stats_json = serde_json::to_value(crate::dto::SearchStats::from(sample.clone()))
+        .expect("SearchStats serializes");
+    assert_eq!(
+        stats_json.get("n_skeletons"),
+        Some(&serde_json::json!(2)),
+        "SearchStats JSON must expose n_skeletons: {stats_json}"
+    );
 
     let uncapped = resolve_count_stats(false, sample.clone(), Err(ApiError::timed_out("timeout")))
         .expect("uncapped search falls back to exact displayed counts");
@@ -1613,6 +1621,7 @@ fn cache_rejects_expired_entry_and_bounds_size_before_prune_interval() {
             references: 0,
             entries: 0,
             unique_entries: 0,
+            skeletons: 0,
         },
     });
     if let Ok(mut guard) = state.search_cache.lock() {
@@ -1692,6 +1701,7 @@ async fn search_cache_hit_preserves_caller_taxon_warning_and_qid() {
                 references: 0,
                 entries: 0,
                 unique_entries: 0,
+                skeletons: 0,
             },
         }),
     );
