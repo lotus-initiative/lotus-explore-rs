@@ -33,6 +33,7 @@ exclude_globs = [
 # - RowExporter::drain_chunk (== vs !=): `mem::take` vs `mem::replace` with `with_capacity` only.
 # - write_quoted_literal (< vs <=, && vs ||): pure fast-path pre-scan; char-by-char fallback emits identical output.
 # - write_wikidata_formula (* vs + / * vs /): pure `String::reserve` capacity hint.
+# - next_chunk_bounded -> Ok(Some(Default::default())): infinite empty-chunk loop hitting timeout.
 exclude_re = [
   "DomainError::memory_limit",
   "MemoryLimit",
@@ -61,6 +62,7 @@ exclude_re = [
   "export/mod.rs:.*replace == with != in RowExporter<'a>::drain_chunk",
   "export/tabular.rs:.*replace (< with <=|&& with \\|\\|) in write_quoted_literal",
   "export/triples.rs:.*replace \\* with (\\+|/) in write_wikidata_formula",
+  "handlers/export/stream.rs:.*replace next_chunk_bounded -> Result<Option<Bytes>, StreamOutcome> with Ok\\(Some",
 ]
 
 # Match the test runner used by CI and `./mk test`.

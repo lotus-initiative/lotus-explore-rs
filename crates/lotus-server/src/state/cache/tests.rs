@@ -25,3 +25,18 @@ fn ensure_capacity_preserves_existing_keys_and_evicts_only_at_or_above_limit() {
     ensure_capacity(&mut under, "new", ttl, 3, now, |t| *t);
     assert_eq!(under.len(), 1);
 }
+
+#[test]
+fn maybe_prune_locked_advances_prune_after_by_prune_interval() {
+    let interval = Duration::from_secs(60);
+    let cache: TimedCache<u32> = TimedCache::new("test", Duration::from_secs(120), 4, interval);
+    let mut inner = lock_or_recover(&cache.inner, cache.name);
+    let now = Instant::now();
+    inner.prune_after = now;
+    cache.maybe_prune_locked(&mut inner, now);
+    assert_eq!(
+        inner.prune_after,
+        now + interval,
+        "prune_after must advance forward by prune_interval"
+    );
+}
