@@ -1177,3 +1177,35 @@ fn biological_tree_ignores_half_empty_compound_taxon_rows() {
         "only the valid taxon Q101 must remain: {bio:?}"
     );
 }
+
+#[test]
+fn biological_tree_ignores_references_missing_any_key_field() {
+    let data = PubChemData {
+        compound_taxon: vec![ct("Q1", "IK1", "Q101")],
+        reference_doi: vec![
+            ref_row("Q1", "Q101", "R1", "10.1000/good"),
+            ref_row("", "Q101", "R2", "10.1000/no-compound"),
+            ref_row("Q1", "", "R3", "10.1000/no-taxon"),
+            ref_row("Q1", "Q101", "", "10.1000/no-ref"),
+        ],
+        ..Default::default()
+    };
+    let idx = Index::new(&data);
+    assert!(
+        idx.references("", "Q101").is_empty(),
+        "empty compound key must not be indexed"
+    );
+    assert!(
+        idx.references("Q1", "").is_empty(),
+        "empty taxon key must not be indexed"
+    );
+    let bio = trees::biological_tree(&data, &idx);
+    assert_eq!(bio.len(), 1);
+    let refs = &bio[0].compounds[0].references;
+    assert_eq!(
+        refs.len(),
+        1,
+        "references missing compound, taxon, or reference QID must be ignored: {refs:?}"
+    );
+    assert_eq!(refs[0].doi.as_deref(), Some("10.1000/good"));
+}

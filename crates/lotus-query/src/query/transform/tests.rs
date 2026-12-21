@@ -53,3 +53,15 @@ fn every_byte_keeps_its_place() {
     assert_eq!(masked.len(), query.len());
     assert!(!masked.contains("SERVICE"), "{masked}");
 }
+
+#[test]
+fn iris_are_skipped_until_closing_bracket_or_newline() {
+    assert_eq!(
+        mask_string_literals("<http://example.org/it's> \"ab\""),
+        "<http://example.org/it's> \"  \""
+    );
+    assert_eq!(
+        mask_string_literals("<http://example.org/unclosed\n'SERVICE' ?s"),
+        "<http://example.org/unclosed\n'       ' ?s"
+    );
+}

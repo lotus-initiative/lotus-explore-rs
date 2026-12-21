@@ -30,6 +30,9 @@ exclude_globs = [
 #   could return ("" or "xyzzy") is rejected by `parse_stored`, exactly like `None`.
 # - parse_uuid / percent_decode (| vs ^): disjoint 4-bit nibbles (0xF0 and 0x0F), mathematically equivalent.
 # - pins.rs allow_unpinned_from_env: thin `std::env::var` adapter over tested `allow_unpinned_from`.
+# - RowExporter::drain_chunk (== vs !=): `mem::take` vs `mem::replace` with `with_capacity` only.
+# - write_quoted_literal (< vs <=, && vs ||): pure fast-path pre-scan; char-by-char fallback emits identical output.
+# - write_wikidata_formula (* vs + / * vs /): pure `String::reserve` capacity hint.
 exclude_re = [
   "DomainError::memory_limit",
   "MemoryLimit",
@@ -55,6 +58,9 @@ exclude_re = [
   "store/statements.rs:.*replace \\| with \\^ in parse_uuid",
   "text/codec.rs:.*replace \\| with \\^ in percent_decode",
   "fetch_assets/pins.rs:.*replace allow_unpinned_from_env -> bool",
+  "export/mod.rs:.*replace == with != in RowExporter<'a>::drain_chunk",
+  "export/tabular.rs:.*replace (< with <=|&& with \\|\\|) in write_quoted_literal",
+  "export/triples.rs:.*replace \\* with (\\+|/) in write_wikidata_formula",
 ]
 
 # Match the test runner used by CI and `./mk test`.

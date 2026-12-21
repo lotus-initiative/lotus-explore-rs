@@ -192,10 +192,7 @@ fn mask_string_literals(query: &str) -> String {
             if rest.starts_with(delim) {
                 if long {
                     // Up to two extra quotes may belong to the literal body before the closing `"""`/`'''`.
-                    let mut run = 0usize;
-                    while rest.get(run) == Some(&b) {
-                        run += 1;
-                    }
+                    let run = rest.iter().take_while(|&&c| c == b).count();
                     let extra = run.saturating_sub(3);
                     out.extend(std::iter::repeat_n(b' ', extra));
                     out.extend_from_slice(delim);
