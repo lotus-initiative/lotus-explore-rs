@@ -225,7 +225,7 @@ fn render_state(state: &BTreeMap<String, String>) -> String {
 }
 
 fn write_state(path: &Path, state: &BTreeMap<String, String>) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
     let mut tmp = path.as_os_str().to_os_string();

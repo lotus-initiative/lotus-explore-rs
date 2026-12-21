@@ -62,15 +62,11 @@ fn is_unused_entry(name: &str) -> bool {
             || file_name.ends_with(".js.LICENSE.txt"))
 }
 
-/// Reject an archive entry that would be written outside the target directory.
-///
-/// This is the zip-slip guard. `fetch-assets` runs with the developer's
-/// privileges, so a `..` segment in a downloaded release would otherwise write
-/// anywhere on the machine.
 // 256 MiB
 const MAX_EXTRACTED_BYTES: u64 = 268_435_456;
 const MAX_ARCHIVE_ENTRIES: usize = 8_192;
 
+/// Reject an archive entry that would be written outside the target directory (zip-slip guard).
 fn is_unsafe_entry_path(relative: &str) -> bool {
     let has_drive_prefix = relative.len() >= 2
         && relative.as_bytes().get(1) == Some(&b':')
@@ -213,10 +209,7 @@ fn extract_with_limit<R: io::Read + io::Seek>(
         )
         .into());
     }
-    // `ZipFile::name()` now surfaces name-decoding errors as a `Result`, so every
-    // read of an entry's name is `?`-ed. Collecting names first keeps the
-    // common-prefix pass separate from the write pass (zip 8 did the same two
-    // passes; zip 9 only changes the name accessor's signature).
+    // Collect entry names first to compute the common root prefix before writing.
     let names: Result<Vec<String>, _> = (0..archive.len())
         .map(|index| {
             archive
