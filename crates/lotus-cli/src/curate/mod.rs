@@ -114,34 +114,9 @@ pub async fn run_with_err(
     args: &CurateArgs,
     err: &mut (impl Write + Send),
 ) -> anyhow::Result<ExitCode> {
-    let input = match args.input.as_deref() {
-        None | Some("-") => {
-            let mut buffer = String::new();
-            io::stdin().read_to_string(&mut buffer)?;
-            buffer
-        }
-        Some(path) => std::fs::read_to_string(path)
-            .map_err(|e| anyhow::anyhow!("could not read {path}: {e}"))?,
-    };
-
-    let findings = lotus_curation::parse_tabular(&input)?;
-    if findings.is_empty() {
-        let _ = writeln!(err, "lotus: no usable rows in the input");
+    let Some(unique) = load_unique_findings(args, err)? else {
         return Ok(ExitCode::FAILURE);
-    }
-
-    // A duplicate is a row twice in the same file, which is a spreadsheet
-    // accident rather than two findings.
-    let mut seen = std::collections::HashSet::new();
-    let total = findings.len();
-    let unique: Vec<lotus_curation::CurationInputRow> = findings
-        .into_iter()
-        .filter(|f| seen.insert(lotus_curation::row_uniqueness_key(f)))
-        .collect();
-    let duplicates = total - unique.len();
-    if duplicates > 0 {
-        let _ = writeln!(err, "lotus: {duplicates} duplicate row(s) ignored");
-    }
+    };
 
     if !args.quiet {
         let _ = writeln!(
@@ -174,36 +149,75 @@ pub async fn run_with_err(
         );
     }
 
-    // Worth saying out loud, because a bundle that reads like a finished curation
-    // is the one output of this command that can do damage. Under `--offline`
-    // this is every row.
     let unchecked = unchecked_count(&report);
     if should_warn_about_unchecked(unchecked, args.quiet) {
         let _ = writeln!(err, "lotus: {unchecked} row(s) were not looked up");
     }
 
+    write_curate_outputs(args, &report, ledger)?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn load_unique_findings(
+    args: &CurateArgs,
+    err: &mut impl Write,
+) -> anyhow::Result<Option<Vec<lotus_curation::CurationInputRow>>> {
+    let input = match args.input.as_deref() {
+        None | Some("-") => {
+            let mut buffer = String::new();
+            io::stdin().read_to_string(&mut buffer)?;
+            buffer
+        }
+        Some(path) => std::fs::read_to_string(path)
+            .map_err(|e| anyhow::anyhow!("could not read {path}: {e}"))?,
+    };
+
+    let findings = lotus_curation::parse_tabular(&input)?;
+    if findings.is_empty() {
+        let _ = writeln!(err, "lotus: no usable rows in the input");
+        return Ok(None);
+    }
+
+    let mut seen = std::collections::HashSet::new();
+    let total = findings.len();
+    let unique: Vec<lotus_curation::CurationInputRow> = findings
+        .into_iter()
+        .filter(|f| seen.insert(lotus_curation::row_uniqueness_key(f)))
+        .collect();
+    let duplicates = total - unique.len();
+    if duplicates > 0 {
+        let _ = writeln!(err, "lotus: {duplicates} duplicate row(s) ignored");
+    }
+    Ok(Some(unique))
+}
+
+fn write_curate_outputs(
+    args: &CurateArgs,
+    report: &CuratedReport,
+    ledger: Option<(&std::path::PathBuf, lotus_curation::CreationLedger)>,
+) -> anyhow::Result<()> {
     if let Some(path) = &args.output {
         crate::atomic_write::write_with_atomic(path, |writer| {
-            write_report(writer, &report, args.format)
+            write_report(writer, report, args.format)
         })?;
     } else {
         let stdout = io::stdout();
-        let mut handle = stdout.lock();
-        write_report(&mut handle, &report, args.format)?;
+        let mut handle = io::BufWriter::new(stdout.lock());
+        write_report(&mut handle, report, args.format)?;
         handle.flush()?;
     }
 
-    // Written last, so a run whose report could not be written does not
-    // claim its creations.
-    if let Some((path, ledger)) = ledger {
+    // Written last so a failed report never claims creations; skipped under --offline.
+    if !args.offline
+        && let Some((path, ledger)) = ledger
+    {
         crate::atomic_write::write_with_atomic(path, |writer| {
             writer.write_all(ledger.to_json().as_bytes())?;
             writer.write_all(b"\n")?;
             Ok(())
         })?;
     }
-
-    Ok(ExitCode::SUCCESS)
+    Ok(())
 }
 
 /// Hold back the rows an earlier run already creates, and record this run's.

@@ -53,7 +53,7 @@ pub(crate) use clock::now_iso_utc;
 #[cfg(test)]
 use clock::{current_year, iso_utc, parse_iso_utc};
 #[cfg(test)]
-use criteria::{apply_ranges, criteria_from_args, flags_ask_for_formula};
+use criteria::{apply_ranges, criteria_from_args};
 #[cfg(test)]
 use export_cmd::ExportProgress;
 

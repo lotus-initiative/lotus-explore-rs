@@ -123,11 +123,10 @@ impl ZenodoClient {
             .latest_draft
             .context("Zenodo newversion response is missing links.latest_draft")?;
 
+        ensure_same_origin(&self.base_url, &draft_url)?;
         for _ in 0..self.max_polls {
-            if let Ok(draft) = self.get_deposition_by_url(&draft_url).await
-                && !draft.submitted
-                && draft.links.bucket.is_some()
-            {
+            let draft = self.get_deposition_by_url(&draft_url).await?;
+            if !draft.submitted && draft.links.bucket.is_some() {
                 return Ok(draft);
             }
             tokio::time::sleep(self.poll_interval).await;
@@ -186,7 +185,8 @@ impl ZenodoClient {
     async fn upload_file(&self, bucket_url: &str, file: &UploadFile) -> anyhow::Result<()> {
         ensure_same_origin(&self.base_url, bucket_url)?;
         let bytes = bytes::Bytes::from(
-            std::fs::read(&file.path)
+            tokio::fs::read(&file.path)
+                .await
                 .with_context(|| format!("read upload file {}", file.path.display()))?,
         );
         let len = bytes.len();

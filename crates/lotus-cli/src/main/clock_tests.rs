@@ -21,38 +21,32 @@ fn each_formula_flag_asks_for_formula_filtering_on_its_own() {
     // was also given, so each of these has to turn it on by itself. The
     // chain is a row of `||`, and a test that set two flags at once would
     // pass with any single one of them removed.
-    assert!(!super::flags_ask_for_formula(&plain()), "nothing asked");
+    assert!(!plain().has_formula_criteria(), "nothing asked");
 
     let mut exact = plain();
     exact.formula_exact = "C6H6O".into();
-    assert!(super::flags_ask_for_formula(&exact), "--formula");
+    assert!(exact.has_formula_criteria(), "--formula");
 
     let mut blank = plain();
     blank.formula_exact = "   ".into();
     assert!(
-        !super::flags_ask_for_formula(&blank),
+        !blank.has_formula_criteria(),
         "a blank --formula is nothing"
     );
 
     let mut lower = plain();
     lower.c_min = 5;
-    assert!(
-        super::flags_ask_for_formula(&lower),
-        "--carbon with a lower bound"
-    );
+    assert!(lower.has_formula_criteria(), "--carbon with a lower bound");
 
     let mut upper = plain();
     upper.c_max = lotus_model::element_max::C - 1;
-    assert!(
-        super::flags_ask_for_formula(&upper),
-        "--carbon with an upper bound"
-    );
+    assert!(upper.has_formula_criteria(), "--carbon with an upper bound");
 
     let mut untouched = plain();
     untouched.c_min = 0;
     untouched.c_max = lotus_model::element_max::C;
     assert!(
-        !super::flags_ask_for_formula(&untouched),
+        !untouched.has_formula_criteria(),
         "the full carbon range is not a filter"
     );
 }
@@ -72,7 +66,7 @@ fn each_halogen_on_its_own_asks_for_formula_filtering() {
                 _ => criteria.i_state = state,
             }
             assert!(
-                super::flags_ask_for_formula(&criteria),
+                criteria.has_formula_criteria(),
                 "{state:?} on {which} is a filter"
             );
         }
@@ -86,7 +80,7 @@ fn each_halogen_on_its_own_asks_for_formula_filtering() {
         allowed.br_state = state;
         allowed.i_state = state;
     }
-    assert!(!super::flags_ask_for_formula(&allowed));
+    assert!(!allowed.has_formula_criteria());
 }
 
 #[test]

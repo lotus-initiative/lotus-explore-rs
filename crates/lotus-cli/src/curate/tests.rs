@@ -5,7 +5,8 @@
 #![allow(clippy::expect_used, clippy::indexing_slicing)]
 
 use super::{
-    CurateArgs, CuratedReport, convertible_smiles, should_warn_about_unchecked, unchecked_count,
+    CurateArgs, CuratedReport, LogLevel, ReportFormat, convertible_smiles,
+    should_warn_about_unchecked, unchecked_count,
 };
 use lotus_curation::{CurationInputRow, CurationResultRow, CurationStatus};
 
@@ -698,4 +699,31 @@ fn an_unreadable_ledger_is_an_error_and_an_offline_run_records_nothing() {
     let offline = super::apply_ledger(&dir.path().join("ledger.json"), &mut report(), true)
         .expect("an absent ledger is empty");
     assert_eq!(offline, lotus_curation::CreationLedger::default());
+}
+
+#[tokio::test]
+async fn offline_run_with_ledger_does_not_create_or_overwrite_ledger() {
+    let dir = tempfile::TempDir::new().expect("tempdir");
+    let input_path = dir.path().join("in.tsv");
+    std::fs::write(&input_path, "name\tsmiles\nEthanol\tCCO\n").expect("write input");
+    let ledger_path = dir.path().join("missing-ledger.json");
+    let out_path = dir.path().join("report.tsv");
+    let args = CurateArgs {
+        input: Some(input_path.to_string_lossy().into_owned()),
+        output: Some(out_path),
+        format: ReportFormat::Tsv,
+        quiet: true,
+        log: LogLevel::Error,
+        offline: true,
+        ledger: Some(ledger_path.clone()),
+    };
+    let mut err = Vec::new();
+    let code = super::run_with_err(&args, &mut err)
+        .await
+        .expect("offline run succeeds");
+    assert_eq!(code, std::process::ExitCode::SUCCESS);
+    assert!(
+        !ledger_path.exists(),
+        "--offline --ledger must not create a ledger file"
+    );
 }

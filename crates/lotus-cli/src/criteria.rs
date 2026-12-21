@@ -4,14 +4,9 @@
 
 use crate::args::{Range, SearchArgs};
 
-/// The criteria the flags describe.
+/// Maps CLI flags into [`lotus_model::SearchCriteria`].
 ///
-/// Split out of `search` so it is testable without a network, a terminal or a
-/// running binary. Not a cosmetic extraction: the four `--no-*` nomenclatural
-/// flags are negations, and nothing downstream can tell "not passed" from
-/// "passed, meaning the opposite" unless this is the thing under test. With the
-/// mapping inlined, a dropped `!` turned `--no-basionyms` into a way of
-/// *enabling* the basionym search and every test still passed.
+/// The four `--no-*` nomenclatural flags negate the model's `true` defaults.
 pub fn criteria_from_args(args: &SearchArgs, clock_year: u16) -> lotus_model::SearchCriteria {
     let mut criteria = lotus_model::SearchCriteria::up_to_year(clock_year);
 
@@ -54,7 +49,7 @@ pub fn criteria_from_args(args: &SearchArgs, clock_year: u16) -> lotus_model::Se
     criteria.br_state = args.bromine.into();
     criteria.i_state = args.iodine.into();
 
-    criteria.formula_enabled = flags_ask_for_formula(&criteria);
+    criteria.formula_enabled = criteria.has_formula_criteria();
 
     criteria
 }
@@ -110,15 +105,4 @@ pub fn apply_ranges(
         &mut criteria.s_max,
         lotus_model::element_max::S,
     );
-}
-
-/// Whether any formula/element CLI flag asked for formula filtering.
-///
-/// `--formula` and `--carbon` both filter by formula, and only the first sets
-/// `formula_enabled` on the criteria. This is not
-/// [`lotus_model::SearchCriteria::has_formula_filter`], which reports false
-/// until `formula_enabled` is set -- asking it here would be circular.
-#[must_use]
-pub fn flags_ask_for_formula(criteria: &lotus_model::SearchCriteria) -> bool {
-    criteria.has_formula_criteria()
 }
