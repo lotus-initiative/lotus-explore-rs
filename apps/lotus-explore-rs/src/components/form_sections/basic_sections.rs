@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
-use crate::features::explore::interactions::use_explore_interactions;
 use crate::features::explore::selectors::use_criteria_selector;
 use crate::i18n::{TextKey, t};
 use crate::state::form_context::use_form_criteria_context;
@@ -111,7 +110,6 @@ impl NomenclatureToggle {
 pub fn TaxonInput() -> Element {
     let locale = crate::hooks::use_locale::use_locale();
     let ctx = use_form_criteria_context();
-    let interactions = use_explore_interactions();
     let taxon = use_criteria_selector(ctx.criteria, |c| c.taxon.clone());
 
     rsx! {
@@ -136,12 +134,6 @@ pub fn TaxonInput() -> Element {
                 class: "resize-field w-full min-h-[44px] rounded-xl border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 list: "taxon-suggestions",
                 oninput: move |e| ctx.update(FormAction::Taxon(e.value())),
-                onkeydown: move |e| {
-                    if e.key() == Key::Enter {
-                        e.prevent_default();
-                        interactions.search();
-                    }
-                },
             }
             datalist { id: "taxon-suggestions",
                 for item in TAXON_SUGGESTIONS {

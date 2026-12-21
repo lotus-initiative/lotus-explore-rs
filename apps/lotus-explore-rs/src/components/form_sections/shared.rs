@@ -26,7 +26,7 @@ pub(super) struct FormulaSectionState {
 }
 
 pub(super) fn parse_f64_input(raw: &str) -> Option<f64> {
-    raw.parse::<f64>().ok()
+    raw.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
 pub(super) fn parse_u16_input(raw: &str) -> Option<u16> {

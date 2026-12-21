@@ -15,7 +15,7 @@
 //! search result, and from an agent that read the markup.
 
 use crate::app::routes::RouteQuery;
-use crate::components::layout::structured_data::escape_faq_script_element;
+use crate::components::layout::structured_data::escape_for_script_element;
 use crate::hooks::use_locale::use_locale;
 use crate::i18n::faq::{FaqEntry, faq_chrome};
 use crate::i18n::faq_guide::{FaqBlock, SECTIONS, untranslated_notice};
@@ -55,7 +55,7 @@ pub fn FaqPage(query: RouteQuery, hash: String) -> Element {
             // language switch. JSON-LD is valid in the body.
             script {
                 type: "application/ld+json",
-                dangerous_inner_html: escape_faq_script_element(&faq_json_ld(locale)),
+                dangerous_inner_html: escape_for_script_element(&faq_json_ld(locale)),
             }
 
             div { class: "mx-auto min-w-0 w-full max-w-3xl",

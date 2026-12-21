@@ -7,7 +7,6 @@
 use crate::app::routes::Route;
 use crate::hooks::use_locale::{use_locale, use_locale_signal};
 use crate::i18n::{Locale, TextKey, t};
-use crate::state::use_app_state_context;
 use crate::ui::segmented_control::{SegmentedControl, SegmentedControlItem};
 use dioxus::prelude::*;
 
@@ -18,7 +17,6 @@ pub fn LangSwitch() -> Element {
     let locale = use_locale();
     let route: Route = use_route();
     let navigator = dioxus::router::navigator();
-    let dark_mode = use_app_state_context().state.read().dark_mode;
 
     rsx! {
         nav {
@@ -30,7 +28,6 @@ pub fn LangSwitch() -> Element {
             SegmentedControl {
                 aria_label: "",
                 selected_value: locale.lang_code(),
-                dark: dark_mode,
                 wrap: false,
                 items: vec![
                     SegmentedControlItem { label: "EN", value: "en" },

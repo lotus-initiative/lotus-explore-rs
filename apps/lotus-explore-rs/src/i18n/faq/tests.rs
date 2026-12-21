@@ -264,17 +264,25 @@ fn the_answers_about_limits_and_privacy_say_what_the_code_does() {
 }
 
 #[test]
-fn json_string_escapes_control_chars_and_html_script_delimiters() {
-    let escaped = super::json_string("line1\nline2\r\t\x07\"\\</script>&");
-    assert_eq!(
-        escaped, "\"line1\\nline2\\r\\t\\u0007\\\"\\\\\\u003c/script\\u003e\\u0026\"",
-        "JSON-LD string escaping must cover newlines, tabs, controls, quotes, and HTML delimiters"
+fn faq_json_ld_is_valid_json_and_escapes_script_delimiters() {
+    let raw = serde_json::to_string(&serde_json::json!({
+        "text": "line1\nline2\r\t\x07\"\\</script>&"
+    }))
+    .unwrap_or_default();
+    assert!(!raw.is_empty(), "json serialization must succeed");
+    let escaped = crate::components::layout::structured_data::escape_for_script_element(&raw);
+    assert!(
+        !escaped.contains("</script") && !escaped.contains('<'),
+        "script-safe JSON-LD escaping must neutralize closing script delimiters: {escaped}"
     );
     let parsed: Result<serde_json::Value, _> = serde_json::from_str(&escaped);
     assert_eq!(
         parsed
             .ok()
-            .and_then(|v| v.as_str().map(str::to_owned))
+            .and_then(|v| v
+                .get("text")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned))
             .as_deref(),
         Some("line1\nline2\r\t\x07\"\\</script>&"),
         "JSON roundtrip must recover the exact original string"

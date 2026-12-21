@@ -1,22 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
-//! The one place in the app that reads a clock.
+//! The single clock boundary in the app.
 //!
-//! `lotus-model` is pure and takes the year as an argument, which is what lets
-//! its tests pin a year instead of freezing time. Something has to supply the
-//! real one, and the app is that something.
-//!
-//! Two implementations, because the two hosts do not have the same clock.
-//! `std::time::SystemTime` compiles for `wasm32-unknown-unknown` and panics
-//! when it is called — `time not implemented on this platform` — which is not
-//! visible from a build and takes the whole app down on first render. The
-//! browser has `Date`, and that is what the wasm build reads.
-//!
-//! The build succeeded and the app was broken. That is what the wasm job in CI
-//! cannot catch and a browser can, and it is why the two are separate functions
-//! rather than one behind a runtime check: a runtime check would still compile
-//! the branch that panics.
+//! `lotus-model` is pure and accepts the calendar year as a parameter. Native
+//! reads `std::time::SystemTime`; `wasm32` reads `js_sys::Date` because
+//! `SystemTime::now` panics at runtime on `wasm32-unknown-unknown`.
 
 /// The current instant, as an ISO-8601 stamp in UTC.
 ///
@@ -30,7 +19,7 @@ pub fn now_iso8601() -> String {
 
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs().cast_signed());
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX));
     lotus_model::utc::UtcDateTime::from_unix_seconds(secs).format_iso_utc()
 }
 
@@ -38,7 +27,16 @@ pub fn now_iso8601() -> String {
 #[cfg(target_arch = "wasm32")]
 #[must_use]
 pub fn now_iso8601() -> String {
-    js_sys::Date::new_0().to_iso_string().into()
+    let millis = js_sys::Date::now();
+    if !millis.is_finite() || !(0.0..=MAX_MILLIS).contains(&millis) {
+        return format!("{FALLBACK_YEAR}-01-01T00:00:00Z");
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "guarded by the 0.0..=MAX_MILLIS range check above"
+    )]
+    let secs = (millis / 1000.0) as i64;
+    lotus_model::utc::UtcDateTime::from_unix_seconds(secs).format_iso_utc()
 }
 
 /// The current calendar year.

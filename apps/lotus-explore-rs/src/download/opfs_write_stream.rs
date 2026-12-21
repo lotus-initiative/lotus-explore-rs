@@ -17,18 +17,16 @@ const SINK: &str = include_str!("file_sink.rs");
 fn the_writable_stream_is_awaited() {
     // Split so this assertion cannot match the needle it searches for.
     let create = "createWritable";
-    let awaited = concat!(
-        "JsFuture::from(pending",
-        ".unchecked_into::<js_sys::Promise>())"
-    );
+    let checked_promise = concat!(".dyn_into::<js_sys::", "Promise>()");
+    let awaited = concat!("JsFuture::from(", "pending)");
     assert!(
         SINK.contains(create),
         "the sink opens its stream through the writable-file method"
     );
     assert!(
-        SINK.contains(awaited),
-        "the writable stream must be awaited; a promise has no `write` method, so \
-         every write to it fails and the sink never works"
+        SINK.contains(checked_promise) && SINK.contains(awaited),
+        "the writable stream must be validated as a Promise and awaited; a promise \
+         has no `write` method, so every write to it fails and the sink never works"
     );
 }
 
@@ -41,11 +39,11 @@ fn the_writable_stream_is_awaited() {
 /// place.
 #[test]
 fn a_missing_capability_is_reported_as_a_capability() {
-    let probe = concat!("create.is_", "function()");
+    let probe = concat!(".dyn_into::<js_sys::", "Function>()");
     assert!(
         SINK.contains(probe),
-        "the method must be probed before it is called, so an old browser gets a \
-         reason rather than a TypeError"
+        "the method must be checked as a function before it is called, so an old \
+         browser gets a reason rather than a TypeError"
     );
 }
 

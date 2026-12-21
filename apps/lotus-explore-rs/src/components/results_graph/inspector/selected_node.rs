@@ -22,8 +22,8 @@ const INSPECTOR_ACTION_BUTTON_CLASS: &str = "inline-flex items-center justify-ce
 
 #[component]
 pub(super) fn SelectedNodeView(
-    model: Arc<GraphModel>,
-    set_arc: Arc<lotus_model::ColumnarResultSet>,
+    model: crate::features::explore::selectors::ArcPtrEq<GraphModel>,
+    set_arc: crate::features::explore::selectors::ArcPtrEq<lotus_model::ColumnarResultSet>,
     scope: GraphScope,
     node_idx: usize,
     node: GraphNode,
@@ -51,33 +51,33 @@ pub(super) fn SelectedNodeView(
     let scholia_aria = t(locale, scholia_aria_key(node.key.kind));
 
     let smiles = (node.key.kind == NodeKind::Compound)
-        .then(|| set_arc.smiles(node.sample_row))
+        .then(|| set_arc.0.smiles(node.sample_row))
         .flatten()
         .filter(|s| !s.trim().is_empty())
         .map(str::to_owned);
     let inchikey = (node.key.kind == NodeKind::Compound)
-        .then(|| set_arc.inchikey(node.sample_row))
+        .then(|| set_arc.0.inchikey(node.sample_row))
         .flatten()
         .filter(|s| !s.trim().is_empty())
         .map(str::to_owned);
     let depict_url = smiles.as_deref().and_then(depict_url_for_smiles);
 
     let doi = (node.key.kind == NodeKind::Reference)
-        .then(|| set_arc.reference_doi(node.sample_row))
+        .then(|| set_arc.0.reference_doi(node.sample_row))
         .flatten()
         .filter(|d| !d.trim().is_empty())
         .map(str::to_owned);
 
-    let mut neighbors = model.neighbors_of(node_idx);
+    let mut neighbors = model.0.neighbors_of(node_idx);
     let total_neighbors = neighbors.len();
     neighbors.truncate(MAX_RENDERED_NEIGHBORS);
-    let unit = corroboration_unit(locale, model.effective_projection);
+    let unit = corroboration_unit(locale, model.0.effective_projection);
 
     let deg_str = format_count(locale, usize::try_from(node.degree).unwrap_or(0));
     let occ_str = format_count(locale, usize::try_from(node.occurrence_count).unwrap_or(0));
     let qid_for_pivot = qid.clone();
     let node_for_filter = node.clone();
-    let set_for_filter = set_arc;
+    let set_for_filter = set_arc.0;
 
     rsx! {
         div { class: "flex flex-col gap-3",
@@ -230,7 +230,7 @@ pub(super) fn SelectedNodeView(
                 } else {
                     ul { class: "m-0 flex list-none flex-col gap-1 p-0",
                         for (n_idx, weight) in neighbors {
-                            if let Some(nbr) = model.nodes.get(n_idx) {
+                            if let Some(nbr) = model.0.nodes.get(n_idx) {
                                 NeighborRowButton {
                                     neighbor_idx: n_idx,
                                     neighbor: nbr.clone(),

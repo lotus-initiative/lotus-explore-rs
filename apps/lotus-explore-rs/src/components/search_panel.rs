@@ -381,7 +381,9 @@ fn StructureSearchOptions() -> Element {
                         aria_valuenow: "{similarity_threshold}",
                         class: "min-h-[44px] w-full bg-transparent accent-accent cursor-pointer focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                         oninput: move |e| {
-                            if let Ok(v) = e.value().parse::<f64>() {
+                            if let Ok(v) = e.value().parse::<f64>()
+                                && lotus_model::is_valid_structure_threshold(v)
+                            {
                                 ctx.update(FormAction::SimilarityThreshold(v));
                             }
                         },

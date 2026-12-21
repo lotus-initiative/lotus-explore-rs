@@ -11,7 +11,7 @@ use crate::components::layout::notices::{ErrorNotice, LookupNotice, ShareNotice}
 use crate::components::loading::LoadingState;
 use crate::features::explore::interactions::use_explore_interactions;
 use crate::features::explore::selectors::{
-    ExploreUiState, use_result_arc_selector, use_result_selector,
+    ArcPtrEq, ExploreUiState, use_result_arc_selector, use_result_selector,
 };
 use crate::features::explore::url_state::{
     build_network_shareable_url, network_query_params, read_url_query_params,
@@ -98,18 +98,19 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
                 .filter_map(|idx| u32::try_from(idx).ok())
                 .collect()
         };
-        Arc::new(rows)
+        ArcPtrEq(Arc::new(rows))
     });
 
     let graph_model = use_memo(move || {
         let set_guard = set_arc.read();
         let rows = filtered_rows.read();
-        let model = build_graph(&set_guard.0, &rows, *projection.read(), *scope.read());
-        Arc::new(model)
+        let model = build_graph(&set_guard.0, &rows.0, *projection.read(), *scope.read());
+        ArcPtrEq(Arc::new(model))
     });
 
     let current_view_params = use_memo(move || {
-        let model = graph_model.read();
+        let model_wrap = graph_model.read();
+        let model = &model_wrap.0;
         let has_data = model.empty_reason.is_none() && !model.nodes.is_empty();
         let selected_key = *last_selected_key.read();
         let selected = if has_data {
@@ -146,10 +147,11 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
 
     let ui_snap = *ui_state.read();
     let phase = ui_snap.phase;
-    let current_model = graph_model.read().clone();
+    let current_model_wrap = graph_model.read().clone();
+    let current_model = &current_model_wrap.0;
     let has_renderable_graph =
         current_model.empty_reason.is_none() && !current_model.nodes.is_empty();
-    let resolved_selected_idx = resolve_selected_index(&current_model, *last_selected_key.read());
+    let resolved_selected_idx = resolve_selected_index(current_model, *last_selected_key.read());
     let searched_ever = ui_snap.searched_once;
     let is_loading = ui_snap.is_loading();
     let show_canvas = has_renderable_graph || (is_loading && *had_rendered_graph.read());
@@ -203,7 +205,7 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
                 GraphToolbar {
                     criteria: form.criteria.read().clone(),
                     filters: filters.read().clone(),
-                    set_arc: set_arc.read().0.clone(),
+                    set_arc: set_arc.read().clone(),
                     filtered_rows: filtered_rows.read().clone(),
                     effective_projection: current_model.effective_projection,
                     is_3d: *is_3d.read(),
@@ -242,7 +244,7 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
                 if show_canvas {
                     div { class: "grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]",
                         GraphCanvasStage {
-                            model: current_model.clone(),
+                            model: current_model_wrap.clone(),
                             scope: *scope.read(),
                             dark_mode,
                             loading: is_loading,
@@ -262,8 +264,8 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
                             },
                         }
                         GraphInspector {
-                            model: current_model,
-                            set_arc: set_arc.read().0.clone(),
+                            model: current_model_wrap.clone(),
+                            set_arc: set_arc.read().clone(),
                             scope: *scope.read(),
                             selected_idx: resolved_selected_idx,
                             on_select: move |idx| {

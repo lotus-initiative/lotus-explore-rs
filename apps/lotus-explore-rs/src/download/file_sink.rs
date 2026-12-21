@@ -60,13 +60,6 @@ pub fn take_file_sink() -> Option<Picker> {
     PENDING_FILE_SINK.with(|slot| slot.borrow_mut().take())
 }
 
-/// Discard any armed picker without consuming it.
-pub fn clear_file_sink() {
-    PENDING_FILE_SINK.with(|slot| {
-        slot.borrow_mut().take();
-    });
-}
-
 fn show_save_file_picker(suggested_name: &str) -> Option<Picker> {
     let window = web_sys::window()?;
     let picker: js_sys::Function = Reflect::get(&window, &"showSaveFilePicker".into())
@@ -87,8 +80,8 @@ fn show_save_file_picker(suggested_name: &str) -> Option<Picker> {
 
 struct WritableHandle {
     writable: JsValue,
+    write_fn: js_sys::Function,
     target: &'static str,
-    unwritable_msg: &'static str,
     unclosable_msg: &'static str,
 }
 
@@ -103,37 +96,39 @@ impl WritableHandle {
     ) -> Result<Self, DownloadError> {
         let create = Reflect::get(handle, &"createWritable".into())
             .map_err(|_| DownloadError::Browser(no_create_msg.into()))?;
-        if !create.is_function() {
-            return Err(DownloadError::Browser(unsupported_msg.into()));
-        }
-        let create: js_sys::Function = create.unchecked_into();
+        let create = create
+            .dyn_into::<js_sys::Function>()
+            .map_err(|_| DownloadError::Browser(unsupported_msg.into()))?;
         let open_action = format!("opening {target}");
         let pending = create
             .call0(handle)
-            .map_err(|error| describe_js_error(&open_action, &error))?;
-        let writable = JsFuture::from(pending.unchecked_into::<js_sys::Promise>())
+            .map_err(|error| describe_js_error(&open_action, &error))?
+            .dyn_into::<js_sys::Promise>()
+            .map_err(|_| DownloadError::Browser(unsupported_msg.into()))?;
+        let writable = JsFuture::from(pending)
             .await
             .map_err(|error| describe_js_error(&open_action, &error))?;
+        let write_fn = Reflect::get(&writable, &"write".into())
+            .ok()
+            .and_then(|v| v.dyn_into::<js_sys::Function>().ok())
+            .ok_or_else(|| DownloadError::Browser(unwritable_msg.into()))?;
         Ok(Self {
             writable,
+            write_fn,
             target,
-            unwritable_msg,
             unclosable_msg,
         })
     }
 
     async fn write(&self, chunk: &[u8]) -> Result<(), DownloadError> {
-        let write: js_sys::Function = Reflect::get(&self.writable, &"write".into())
-            .ok()
-            .filter(JsValue::is_function)
-            .ok_or_else(|| DownloadError::Browser(self.unwritable_msg.into()))?
-            .unchecked_into();
         let array = js_sys::Uint8Array::from(chunk);
         let action = format!("writing to {}", self.target);
-        let written: js_sys::Promise = write
+        let written = self
+            .write_fn
             .call1(&self.writable, &array)
             .map_err(|error| describe_js_error(&action, &error))?
-            .unchecked_into();
+            .dyn_into::<js_sys::Promise>()
+            .map_err(|_| DownloadError::Browser(format!("{action} did not return a Promise")))?;
         JsFuture::from(written)
             .await
             .map_err(|error| describe_js_error(&action, &error))?;
@@ -141,20 +136,30 @@ impl WritableHandle {
     }
 
     async fn close(&self) -> Result<(), DownloadError> {
-        let close: js_sys::Function = Reflect::get(&self.writable, &"close".into())
+        let close = Reflect::get(&self.writable, &"close".into())
             .ok()
-            .filter(JsValue::is_function)
-            .ok_or_else(|| DownloadError::Browser(self.unclosable_msg.into()))?
-            .unchecked_into();
+            .and_then(|v| v.dyn_into::<js_sys::Function>().ok())
+            .ok_or_else(|| DownloadError::Browser(self.unclosable_msg.into()))?;
         let action = format!("closing {}", self.target);
-        let closed: js_sys::Promise = close
+        let closed = close
             .call0(&self.writable)
             .map_err(|error| describe_js_error(&action, &error))?
-            .unchecked_into();
+            .dyn_into::<js_sys::Promise>()
+            .map_err(|_| DownloadError::Browser(self.unclosable_msg.into()))?;
         JsFuture::from(closed)
             .await
             .map_err(|error| describe_js_error(&action, &error))?;
         Ok(())
+    }
+
+    async fn abort(&self) {
+        if let Ok(abort) = Reflect::get(&self.writable, &"abort".into())
+            && let Ok(abort_fn) = abort.dyn_into::<js_sys::Function>()
+            && let Ok(pending) = abort_fn.call0(&self.writable)
+            && let Ok(promise) = pending.dyn_into::<js_sys::Promise>()
+        {
+            let _ = JsFuture::from(promise).await;
+        }
     }
 }
 
@@ -199,6 +204,11 @@ impl FileSink {
     /// Returns [`DownloadError::Browser`] if closing fails.
     pub async fn close(self) -> Result<(), DownloadError> {
         self.stream.close().await
+    }
+
+    /// Abort the writable stream so partial data is discarded.
+    pub async fn abort(self) {
+        self.stream.abort().await;
     }
 }
 
@@ -284,30 +294,42 @@ impl OpfsSink {
         self.stream.close().await
     }
 
+    /// Abort the stream and remove the temporary OPFS entry after a failed export.
+    pub async fn abort(self) {
+        self.stream.abort().await;
+        if let Ok(root) = opfs_root().await
+            && let Ok(exports) = directory_handle(&root, EXPORTS_DIR, false).await
+        {
+            let _ = remove_entry(&exports, &self.name).await;
+        }
+    }
+
     /// Read the OPFS file back as a storage-backed `Blob` and trigger the browser download.
     ///
     /// # Errors
     /// Returns [`DownloadError::Browser`] if the finished file cannot be opened or triggered.
-    pub async fn hand_to_browser(&self, filename: &str, mime: &str) -> Result<(), DownloadError> {
+    pub async fn hand_to_browser(&self, filename: &str) -> Result<(), DownloadError> {
         let root = opfs_root().await?;
         let exports = directory_handle(&root, EXPORTS_DIR, false).await?;
         let entry = file_handle(&exports, &self.name, false).await?;
 
-        let get_file: js_sys::Function = Reflect::get(&entry, &"getFile".into())
+        let get_file = Reflect::get(&entry, &"getFile".into())
             .ok()
-            .filter(JsValue::is_function)
+            .and_then(|v| v.dyn_into::<js_sys::Function>().ok())
             .ok_or_else(|| {
                 DownloadError::Browser("the finished export cannot be read back".into())
-            })?
-            .unchecked_into();
-        let pending: JsValue = get_file
+            })?;
+        let pending = get_file
             .call0(&entry)
-            .map_err(|error| describe_js_error("reading the finished export", &error))?;
-        let file: JsValue = JsFuture::from(pending.unchecked_into::<js_sys::Promise>())
+            .map_err(|error| describe_js_error("reading the finished export", &error))?
+            .dyn_into::<js_sys::Promise>()
+            .map_err(|_| {
+                DownloadError::Browser("the finished export did not return a Promise".into())
+            })?;
+        let file: JsValue = JsFuture::from(pending)
             .await
             .map_err(|error| describe_js_error("reading the finished export", &error))?;
 
-        let _ = mime;
         let blob = file.dyn_into::<web_sys::Blob>().map_err(|_| {
             DownloadError::Browser(
                 "this browser returned something from the export file that is not a \

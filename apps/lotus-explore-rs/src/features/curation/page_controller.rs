@@ -249,36 +249,7 @@ pub fn import_tsv_rows(
     }
 }
 
-pub fn rows_to_tsv(rows: &[CurationInputRow]) -> String {
-    // Pre-allocate: header + proportional estimate per row
-    let mut out = String::with_capacity(24 + rows.len() * 64);
-    out.push_str("name\tsmiles\ttaxon\tdoi\n");
-    for row in rows {
-        push_tsv_cell(&mut out, &row.name);
-        out.push('\t');
-        push_tsv_cell(&mut out, &row.smiles);
-        out.push('\t');
-        push_tsv_cell(&mut out, row.taxon.as_deref().unwrap_or(""));
-        out.push('\t');
-        push_tsv_cell(&mut out, row.doi.as_deref().unwrap_or(""));
-        out.push('\n');
-    }
-    out
-}
-
-/// Append a sanitized TSV cell into `buf`. Replaces tab/CR/LF with spaces,
-/// then trims the result — without any intermediate heap allocation.
-fn push_tsv_cell(buf: &mut String, value: &str) {
-    // Trim ASCII whitespace on both ends first, avoiding inner allocations
-    let trimmed = value.trim();
-    for ch in trimmed.chars() {
-        if matches!(ch, '\t' | '\r' | '\n') {
-            buf.push(' ');
-        } else {
-            buf.push(ch);
-        }
-    }
-}
+pub use lotus_curation::rows_to_tsv;
 
 #[cfg(test)]
 #[path = "page_controller/tests.rs"]

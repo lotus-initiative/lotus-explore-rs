@@ -9,12 +9,10 @@ use super::presentation::{
 use crate::app::routes::Route;
 use crate::components::ui::button::Button;
 use crate::i18n::{TextKey, format_count, t};
-use crate::state::use_app_state_context;
 use crate::ui::segmented_control::{SegmentedControl, SegmentedControlItem};
 use dioxus::prelude::*;
 use lotus_explore_core::filters::ColumnFilters;
 use lotus_explore_core::graph::{GraphProjection, NodeKey, NodeMatch, search_all_nodes};
-use std::sync::Arc;
 
 /// DOM id of the node-finder search input (targeted by the `/` shortcut).
 pub(super) const NODE_FINDER_INPUT_ID: &str = "graph-node-finder";
@@ -31,8 +29,8 @@ const PROJECTIONS: [GraphProjection; 4] = [
 pub(super) fn GraphToolbar(
     criteria: lotus_model::SearchCriteria,
     filters: ColumnFilters,
-    set_arc: Arc<lotus_model::ColumnarResultSet>,
-    filtered_rows: Arc<Vec<u32>>,
+    set_arc: crate::features::explore::selectors::ArcPtrEq<lotus_model::ColumnarResultSet>,
+    filtered_rows: crate::features::explore::selectors::ArcPtrEq<Vec<u32>>,
     effective_projection: GraphProjection,
     is_3d: bool,
     paused: bool,
@@ -49,17 +47,17 @@ pub(super) fn GraphToolbar(
     on_export_png: EventHandler<()>,
 ) -> Element {
     let locale = crate::hooks::use_locale::use_locale();
-    let dark_mode = use_app_state_context().state.read().dark_mode;
     let mut finder_query = use_signal(String::new);
 
-    let matches: Vec<NodeMatch> = {
+    let matches_memo = use_memo(move || {
         let q = finder_query.read();
         if q.trim().is_empty() {
             Vec::new()
         } else {
-            search_all_nodes(&set_arc, &filtered_rows, &q, 12)
+            search_all_nodes(&set_arc.0, &filtered_rows.0, &q, 12)
         }
-    };
+    });
+    let matches: Vec<NodeMatch> = matches_memo.read().clone();
 
     let pause_label = if paused {
         t(locale, TextKey::GraphResumeMotion)
@@ -147,7 +145,6 @@ pub(super) fn GraphToolbar(
                     SegmentedControl {
                         aria_label: t(locale, TextKey::GraphViewModeAria),
                         selected_value: mode_value,
-                        dark: dark_mode,
                         wrap: false,
                         items: vec![
                             SegmentedControlItem {

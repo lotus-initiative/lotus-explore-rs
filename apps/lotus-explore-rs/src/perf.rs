@@ -14,6 +14,7 @@ use std::time::Duration;
 
 /// What an open timer holds. Target-dependent by construction; see [`clock`].
 #[cfg(target_arch = "wasm32")]
+#[allow(dead_code, reason = "kept for type parity with platform timer handles")]
 pub type TimerHandle = clock::Handle;
 
 /// The `console.time()` labels currently open, so a close can be checked.
@@ -87,7 +88,7 @@ pub fn log_timing(phase: &str, message: &str, duration: Option<Duration>) {
 
 /// Start a `console.time()` block on WASM, or start an [`std::time::Instant`] on native.
 #[must_use]
-pub fn start_timer(label: &str) -> clock::Handle {
+fn start_timer(label: &str) -> clock::Handle {
     if claim_timer(label) {
         clock::open(label);
     } else {
@@ -108,7 +109,7 @@ pub fn start_timer(label: &str) -> clock::Handle {
 /// Closing a label that is not open is a no-op for the console and still returns a
 /// duration measured from `started`, so an error path that closes early does not make
 /// the caller's own measurement wrong.
-pub fn end_timer(label: &str, started: clock::Handle) -> Duration {
+fn end_timer(label: &str, started: clock::Handle) -> Duration {
     if release_timer(label) {
         clock::close(label);
     }

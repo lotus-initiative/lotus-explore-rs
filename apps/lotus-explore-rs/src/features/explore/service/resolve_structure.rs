@@ -44,9 +44,7 @@
 //! literally spelled `aspirin` would return a confusingly empty result instead of
 //! saying the name is unknown. A structure is not a claim at all, so a structure
 //! Wikidata has no compound for is not a miss: it is a good structure absent from
-//! the database, and searching it is what the reader asked for. This is the one
-//! asymmetry with the other three routes, and it keeps every structure search that
-//! ever working still working.
+//! the database, and searching it is what the reader asked for.
 //!
 //! [`compound_by_qid_query`]: lotus_query::compound_by_qid_query
 //! [`compound_inchikey_query`]: lotus_query::compound_inchikey_query
@@ -300,16 +298,16 @@ async fn run<R: LotusRepository>(
     repo: &R,
     metrics: &mut SearchMetrics,
 ) -> Result<Vec<lotus_query::CompoundMatch>, DomainError> {
-    let timer = perf::start_timer("LOTUS:structure_resolution");
-    let csv = repo.sparql_body(query).await.map_err(|error| {
-        let _ = perf::end_timer("LOTUS:structure_resolution", timer);
-        DomainError::Transport {
+    let timer = perf::Timer::start("LOTUS:structure_resolution");
+    let csv = repo
+        .sparql_body(query)
+        .await
+        .map_err(|error| DomainError::Transport {
             stage: QueryStage::StructureSearch,
             source: error,
-        }
-    })?;
+        })?;
 
-    let elapsed = perf::end_timer("LOTUS:structure_resolution", timer);
+    let elapsed = timer.end();
     metrics.add_network(elapsed);
 
     lotus_query::parse_compound_lookup_csv(csv.as_ref()).map_err(|e| {

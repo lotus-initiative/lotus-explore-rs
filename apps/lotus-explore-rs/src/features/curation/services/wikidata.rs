@@ -59,21 +59,34 @@ fn insert_lowest_by_qid<T>(
     key: String,
     value: T,
     qid_of_item: impl Fn(&T) -> &str,
+    prefer_tie: impl Fn(&T, &T) -> bool,
 ) {
     match map.entry(key) {
         std::collections::hash_map::Entry::Vacant(slot) => {
             slot.insert(value);
         }
         std::collections::hash_map::Entry::Occupied(mut slot) => {
-            if qid_number(qid_of_item(&value)) < qid_number(qid_of_item(slot.get())) {
+            let incoming_qid = qid_number(qid_of_item(&value));
+            let existing_qid = qid_number(qid_of_item(slot.get()));
+            if incoming_qid < existing_qid
+                || (incoming_qid == existing_qid && prefer_tie(&value, slot.get()))
+            {
                 slot.insert(value);
             }
         }
     }
 }
 
+fn compound_completeness(compound: &WikidataCompound) -> u8 {
+    u8::from(compound.canonical_smiles.is_some())
+        + u8::from(compound.isomeric_smiles.is_some())
+        + u8::from(compound.mass.is_some())
+        + u8::from(compound.formula.is_some())
+        + u8::from(compound.inchi.is_some())
+}
+
 fn choose_lowest_qid(map: &mut HashMap<String, String>, key: String, qid: &str) {
-    insert_lowest_by_qid(map, key, qid.to_string(), |s| s.as_str());
+    insert_lowest_by_qid(map, key, qid.to_string(), |s| s.as_str(), |_, _| false);
 }
 
 fn extract_lowest_qid_from_json(json: &Value, var_name: &str) -> Option<String> {
@@ -102,7 +115,13 @@ pub async fn fetch_compounds_by_inchikeys<'a>(
     for chunk in keys.chunks(OCCURRENCE_CHUNK) {
         let json = execute_sparql_json(&build_compound_lookup_query(chunk)).await?;
         for (k, v) in compounds_by_key(&json) {
-            insert_lowest_by_qid(&mut resolved, k, v, |c| &c.qid);
+            insert_lowest_by_qid(
+                &mut resolved,
+                k,
+                v,
+                |c| &c.qid,
+                |a, b| compound_completeness(a) > compound_completeness(b),
+            );
         }
     }
     Ok(resolved)
@@ -139,12 +158,17 @@ fn compounds_by_key(json: &Value) -> HashMap<String, WikidataCompound> {
                 }
             }),
         };
-        insert_lowest_by_qid(&mut resolved, key, candidate, |c| &c.qid);
+        insert_lowest_by_qid(
+            &mut resolved,
+            key,
+            candidate,
+            |c| &c.qid,
+            |a, b| compound_completeness(a) > compound_completeness(b),
+        );
     }
     resolved
 }
 
-/// The number in a QID, for ordering; a malformed one sorts last.
 /// Resolve every `(compound, taxon)` occurrence question in a run with **one**
 /// query, returning which pairs Wikidata already records.
 ///

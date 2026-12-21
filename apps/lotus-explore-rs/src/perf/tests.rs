@@ -67,7 +67,7 @@ fn every_timer_label_is_started_from_exactly_one_place() {
     for path in sources() {
         let text = std::fs::read_to_string(&path).unwrap_or_default();
         for (index, line) in text.lines().enumerate() {
-            let Some(label) = label_on(line, "start_timer(") else {
+            let Some(label) = label_on(line, "Timer::start(") else {
                 continue;
             };
             starts.entry(label.to_owned()).or_default().push(format!(
@@ -96,32 +96,19 @@ fn every_timer_label_is_started_from_exactly_one_place() {
 
 #[test]
 fn every_started_label_is_also_ended() {
-    // A label that is opened and never closed leaves a timer running forever,
-    // and the next search to open it is the "already exists" case above.
+    // RAII `Timer::start` closes every opened label automatically on `.end()` or `Drop`.
     let text: String = sources()
         .iter()
         .map(|path| std::fs::read_to_string(path).unwrap_or_default())
         .collect::<Vec<_>>()
         .join("\n");
-    let mut started = BTreeMap::<String, usize>::new();
-    let mut ended = BTreeMap::<String, usize>::new();
-    for line in text.lines() {
-        if let Some(label) = label_on(line, "start_timer(") {
-            *started.entry(label.to_owned()).or_default() += 1;
-        }
-        if let Some(label) = label_on(line, "end_timer(") {
-            *ended.entry(label.to_owned()).or_default() += 1;
-        }
-    }
-
-    let unclosed: Vec<&String> = started
-        .keys()
-        .filter(|label| !ended.contains_key(*label))
+    let raw_starts: Vec<&str> = text
+        .lines()
+        .filter(|line| line.contains("start_timer(") || line.contains("end_timer("))
         .collect();
-
     assert!(
-        unclosed.is_empty(),
-        "these labels are opened and never closed: {unclosed:?}"
+        raw_starts.is_empty(),
+        "call sites must use RAII perf::Timer::start, not raw start_timer/end_timer: {raw_starts:?}"
     );
 }
 
@@ -149,11 +136,8 @@ fn runtime_built_labels_go_through_the_shared_helpers() {
             text.lines()
                 .enumerate()
                 .filter(|(_, line)| {
-                    (line.contains("start_timer(") || line.contains("end_timer("))
-                        && !line.contains("start_timer(\"")
-                        && !line.contains("end_timer(\"")
-                        // `format!` inline at the call site: a label spelled here
-                        // can drift from the same label spelled elsewhere.
+                    line.contains("Timer::start(")
+                        && !line.contains("Timer::start(\"")
                         && !line.contains("export_timer_label(")
                         && !line.contains("export_trigger_timer_label(")
                 })

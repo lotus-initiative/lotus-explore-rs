@@ -62,9 +62,7 @@ impl ResultsExecutionPlan {
         } else {
             SparqlEndpoint::Qlever
         };
-        // A fallback used to replace the taxon's notices rather than add to them, so a
-        // name that needed standardizing stopped being reported the moment the
-        // endpoint had to change.
+        // Preserve taxon and structure notices when WDQS fallback is also active.
         let mut warnings = self.taxon_resolution.warnings;
         warnings.extend(self.structure_resolution.notices.clone());
         if is_wdqs_fallback_used() {

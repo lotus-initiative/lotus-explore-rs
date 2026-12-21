@@ -192,7 +192,7 @@ fn StageAndInspectorHarness(props: SelectedInspectorHarnessProps) -> Element {
     rsx! {
         div {
             GraphCanvasStage {
-                model: props.model.clone(),
+                model: crate::features::explore::selectors::ArcPtrEq(props.model.clone()),
                 scope: props.scope,
                 dark_mode: false,
                 loading: false,
@@ -206,8 +206,8 @@ fn StageAndInspectorHarness(props: SelectedInspectorHarnessProps) -> Element {
                 on_projection_change: move |_| {},
             }
             GraphInspector {
-                model: props.model,
-                set_arc: props.set,
+                model: crate::features::explore::selectors::ArcPtrEq(props.model),
+                set_arc: crate::features::explore::selectors::ArcPtrEq(props.set),
                 scope: props.scope,
                 selected_idx: props.selected,
                 on_select: move |_| {},

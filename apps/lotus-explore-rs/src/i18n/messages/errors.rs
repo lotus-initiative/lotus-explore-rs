@@ -9,11 +9,7 @@ mod en;
 mod fr;
 mod it;
 
-/// The per-locale functions are reachable only through the wrapper this macro
-/// generates, normally the shape that wants a `dead_code` suppression. It needs
-/// none: this file carried `#[allow(dead_code)]` on all five arms and the lint
-/// fired on none of them on either target. An unnecessary `allow` reports nothing,
-/// which is how a suppression outlives whatever it was for.
+/// Generates a locale-dispatch wrapper forwarding to each per-locale submodule function.
 macro_rules! dispatch {
     // no args → String
     ($name:ident) => {

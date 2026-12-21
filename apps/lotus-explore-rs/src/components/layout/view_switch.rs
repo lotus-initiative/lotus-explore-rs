@@ -10,25 +10,21 @@ use crate::i18n::{
     view_label_curation_explorer, view_label_draw, view_label_explorer, view_label_network,
     view_switch_aria,
 };
-use crate::state::use_app_state_context;
 use crate::ui::segmented_control::{SegmentedControl, SegmentedControlItem};
 use dioxus::prelude::*;
 
 /// Five-button view switcher.
 #[component]
 pub fn ViewSwitch() -> Element {
-    let ctx = use_app_state_context();
     let locale = use_locale();
     let route: Route = use_route();
     let navigator = dioxus::router::navigator();
-    let dark_mode = ctx.state.read().dark_mode;
 
     rsx! {
         nav { class: "view-switch max-w-full", aria_label: "{view_switch_aria(locale)}",
             SegmentedControl {
                 aria_label: "",
                 selected_value: route.view_key(),
-                dark: dark_mode,
                 wrap: true,
                 active_aria_current: "page",
                 items: vec![

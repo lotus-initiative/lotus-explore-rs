@@ -9,7 +9,7 @@ use super::presentation::{
 };
 use crate::components::loading::{LotusLoader, query_phase_text, rows_so_far_text};
 use crate::components::ui::button::Button;
-use crate::features::explore::selectors::use_lifecycle_selector;
+use crate::features::explore::selectors::{ArcPtrEq, use_lifecycle_selector};
 use crate::i18n::{TextKey, aria_graph_kind_toggle, format_count, graph_two_type_note, t};
 use crate::state::use_results_context;
 use crate::ui::notice::{NoticeBar, NoticeTone};
@@ -18,12 +18,11 @@ use lotus_explore_core::explore::error::QueryPhase;
 use lotus_explore_core::graph::{
     GraphModel, GraphProjection, GraphScope, NodeKind, OVERVIEW_MAX_NODE_PRESETS,
 };
-use std::sync::Arc;
 
 /// WebGL2 graph canvas stage plus accessible legend and scope/cap controls.
 #[component]
 pub(super) fn GraphCanvasStage(
-    model: Arc<GraphModel>,
+    model: crate::features::explore::selectors::ArcPtrEq<GraphModel>,
     scope: GraphScope,
     dark_mode: bool,
     loading: bool,
@@ -41,15 +40,15 @@ pub(super) fn GraphCanvasStage(
     let query_phase = *use_lifecycle_selector(explore, |l| l.query_phase).read();
     let rows_so_far = *use_lifecycle_selector(explore, |l| l.rows_so_far).read();
 
-    let node_count = format_count(locale, model.nodes.len());
-    let edge_count = format_count(locale, model.edges.len());
+    let node_count = format_count(locale, model.0.nodes.len());
+    let edge_count = format_count(locale, model.0.edges.len());
     let canvas_aria = format!(
         "{} ({node_count}, {edge_count})",
         t(locale, TextKey::GraphCanvasAriaPrefix)
     );
 
     let ego_center_label = match scope {
-        GraphScope::Ego { .. } => model.nodes.first().map(|node| node.label.clone()),
+        GraphScope::Ego { .. } => model.0.nodes.first().map(|node| node.label.clone()),
         GraphScope::Overview { .. } => None,
     };
     let active_limit = match scope {
@@ -186,19 +185,19 @@ pub(super) fn GraphCanvasStage(
                         "{t(locale, TextKey::GraphCanvasHint)}"
                     }
                 }
-                if let Some(hidden_kind) = model.effective_projection.omitted_kind()
-                    && model.available_kind_count(hidden_kind) > 0
+                if let Some(hidden_kind) = model.0.effective_projection.omitted_kind()
+                    && model.0.available_kind_count(hidden_kind) > 0
                 {
                     p { class: "m-0 text-ui text-muted",
-                        "{graph_two_type_note(locale, entity_kind_label(locale, hidden_kind), model.available_kind_count(hidden_kind), &format_count(locale, model.available_kind_count(hidden_kind)), corroboration_unit(locale, model.effective_projection))}"
+                        "{graph_two_type_note(locale, entity_kind_label(locale, hidden_kind), model.0.available_kind_count(hidden_kind), &format_count(locale, model.0.available_kind_count(hidden_kind)), corroboration_unit(locale, model.0.effective_projection))}"
                     }
                 }
             }
 
-            if model.capped && matches!(scope, GraphScope::Overview { .. }) {
+            if model.0.capped && matches!(scope, GraphScope::Overview { .. }) {
                 div { class: "flex flex-wrap items-center justify-between gap-2 rounded-xl border border-panel-border bg-panel-soft px-3 py-2 text-ui",
                     span { class: "text-muted tabular-nums",
-                        "{t(locale, TextKey::GraphCappedNoticePrefix)} {format_count(locale, model.nodes.len())} / {format_count(locale, model.total_distinct_nodes)} {t(locale, TextKey::GraphCappedNoticeSuffix)}"
+                        "{t(locale, TextKey::GraphCappedNoticePrefix)} {format_count(locale, model.0.nodes.len())} / {format_count(locale, model.0.total_distinct_nodes)} {t(locale, TextKey::GraphCappedNoticeSuffix)}"
                     }
                     div { class: "flex flex-wrap items-center gap-2",
                         span { class: "text-micro font-semibold text-subtle",
@@ -222,17 +221,17 @@ pub(super) fn GraphCanvasStage(
 #[component]
 fn LegendPill(
     kind: NodeKind,
-    model: Arc<GraphModel>,
+    model: ArcPtrEq<GraphModel>,
     locale: crate::i18n::Locale,
     on_pick: EventHandler<GraphProjection>,
 ) -> Element {
-    let active = model.effective_projection.includes_kind(kind);
+    let active = model.0.effective_projection.includes_kind(kind);
     let count = if active {
-        model.kind_count(kind)
+        model.0.kind_count(kind)
     } else {
-        model.available_kind_count(kind)
+        model.0.available_kind_count(kind)
     };
-    let next_proj = GraphProjection::toggle_kind(model.effective_projection, kind)
+    let next_proj = GraphProjection::toggle_kind(model.0.effective_projection, kind)
         .filter(|_| active || count > 0);
     let can_toggle = next_proj.is_some();
 

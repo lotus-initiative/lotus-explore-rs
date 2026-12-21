@@ -10,7 +10,6 @@ use dioxus::prelude::*;
 use lotus_explore_core::graph::{
     DEFAULT_EGO_MAX_NEIGHBORS, GraphModel, GraphProjection, GraphScope, NodeKey,
 };
-use std::sync::Arc;
 
 #[derive(Clone, Copy)]
 pub(super) struct SearchRunnerSignals {
@@ -46,10 +45,10 @@ pub(super) fn run_search_criteria(
 
 pub(super) fn select_node_from_ui(
     idx: Option<usize>,
-    graph_model: Memo<Arc<GraphModel>>,
+    graph_model: Memo<crate::features::explore::selectors::ArcPtrEq<GraphModel>>,
     mut last_selected_key: Signal<Option<NodeKey>>,
 ) {
-    let key = idx.and_then(|i| graph_model.peek().nodes.get(i).map(|n| n.key));
+    let key = idx.and_then(|i| graph_model.peek().0.nodes.get(i).map(|n| n.key));
     last_selected_key.set(key);
     bridge::push_select_node(idx);
 }

@@ -162,14 +162,14 @@ async fn fetch_native<R: LotusRepository, OnProcessing: Fn()>(
     metrics: &mut SearchMetrics,
     on_processing: &OnProcessing,
 ) -> Result<FetchResult, DomainError> {
-    let fetch_timer = crate::perf::start_timer("LOTUS:results_fetch");
+    let fetch_timer = crate::perf::Timer::start("LOTUS:results_fetch");
     let body = repo.sparql_body(plan.execution_query).await;
-    metrics.add_network(crate::perf::end_timer("LOTUS:results_fetch", fetch_timer));
+    metrics.add_network(fetch_timer.end());
     let body = body.map_err(DomainError::transport_at(QueryStage::ResultsQuery))?;
     on_processing();
-    let parse_timer = crate::perf::start_timer("LOTUS:results_parse");
+    let parse_timer = crate::perf::Timer::start("LOTUS:results_parse");
     let parsed = lotus_query::parse_compounds_columnar(body.as_ref());
-    metrics.add_parse(crate::perf::end_timer("LOTUS:results_parse", parse_timer));
+    metrics.add_parse(parse_timer.end());
     let set = parsed.map_err(|err| {
         DomainError::Parse(ParseFault::ResultsCsv {
             details: err.to_string(),
