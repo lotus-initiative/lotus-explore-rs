@@ -650,3 +650,56 @@ fn ensure_same_origin_rejects_userinfo_and_each_origin_mismatch_independently() 
         "port mismatch alone must be rejected"
     );
 }
+
+#[tokio::test]
+async fn publish_dataset_waits_for_newversion_draft_bucket_before_editing() {
+    let draft_polls = Arc::new(Mutex::new(0usize));
+    let draft_polls_handler = Arc::clone(&draft_polls);
+    let (base, _log) = spawn_mock_server(move |req, api| match (req.method.as_str(), req.path.as_str()) {
+        ("GET", "/api/deposit/depositions/42") => (
+            200,
+            format!(
+                r#"{{"id":42,"submitted":true,"links":{{"self":"{api}/deposit/depositions/42"}}}}"#
+            ),
+        ),
+        ("POST", "/api/deposit/depositions/42/actions/newversion") => (
+            201,
+            format!(r#"{{"id":42,"links":{{"latest_draft":"{api}/deposit/depositions/43"}}}}"#),
+        ),
+        ("GET", "/api/deposit/depositions/43") => {
+            let mut count = draft_polls_handler.lock().expect("lock");
+            *count += 1;
+            if *count == 1 {
+                (200, r#"{"id":43,"submitted":false,"links":{}}"#.to_string())
+            } else {
+                (
+                    200,
+                    format!(
+                        r#"{{"id":43,"submitted":false,"files":[],"links":{{"bucket":"{api}/files/b43"}}}}"#
+                    ),
+                )
+            }
+        }
+        ("PUT", "/api/deposit/depositions/43") => (
+            200,
+            format!(
+                r#"{{"id":43,"submitted":false,"files":[],"links":{{"bucket":"{api}/files/b43"}}}}"#
+            ),
+        ),
+        ("POST", "/api/deposit/depositions/43/actions/publish") => {
+            (202, r#"{"id":43,"submitted":true,"record_id":43}"#.to_string())
+        }
+        other => (400, format!("unexpected request: {other:?}")),
+    })
+    .await;
+
+    let client = ZenodoClient::with_base_url(base, "secret-tok")
+        .expect("client")
+        .with_fast_timings();
+    let published = client
+        .publish_dataset(Some(DepositionId(42)), &sample_metadata(), &[])
+        .await
+        .expect("publish waits for bucket");
+    assert_eq!(published.record_id, DepositionId(43));
+    assert_eq!(*draft_polls.lock().expect("lock"), 2);
+}

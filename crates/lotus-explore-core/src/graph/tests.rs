@@ -1059,11 +1059,22 @@ fn search_all_nodes_ranks_prefix_and_formula_matches_ahead_of_substrings() {
         },
     ]);
     let ranked_rows = all_rows(&ranked_set);
+    let beta_matches = search_all_nodes(&ranked_set, &ranked_rows, "beta", 5);
+    assert_eq!(beta_matches.len(), 2);
     assert_eq!(
-        search_all_nodes(&ranked_set, &ranked_rows, "beta", 5)
-            .first()
-            .map(|m| m.key),
+        beta_matches.first().map(|m| m.key),
         Some(NodeKey::new(NodeKind::Compound, 11))
+    );
+    assert_eq!(
+        search_all_nodes(&ranked_set, &ranked_rows, "beta", 1)
+            .into_iter()
+            .map(|m| m.key)
+            .collect::<Vec<_>>(),
+        vec![NodeKey::new(NodeKind::Compound, 11)]
+    );
+    assert_eq!(
+        search_all_nodes(&ranked_set, &ranked_rows, "beta", beta_matches.len()).len(),
+        beta_matches.len()
     );
     assert_eq!(
         search_all_nodes(&ranked_set, &ranked_rows, "C9H12", 5)

@@ -1078,4 +1078,40 @@ mod networked {
         );
         assert_eq!(lookup.taxon_qid.as_deref(), Some("Q131841"));
     }
+
+    #[tokio::test]
+    async fn look_up_filters_non_finite_and_non_positive_compound_masses() {
+        let input = CurationInputRow {
+            name: "Quercetin".into(),
+            smiles: "CCO".into(),
+            taxon: None,
+            doi: None,
+            status: None,
+        };
+        let converted = crate::ConvertedStructure {
+            inchikey: Some("LFQSCWFLJHTTHZ-UHFFFAOYSA-N".into()),
+            canonical_smiles: Some("CCO".into()),
+            ..crate::ConvertedStructure::default()
+        };
+        for bad_mass in ["NaN", "INF", "0", "-5.0"] {
+            let body = format!(
+                r#"{{"results":{{"bindings":[{{"compound":{{"value":"http://www.wikidata.org/entity/Q1"}},"mass":{{"value":"{bad_mass}"}}}}]}}}}"#
+            );
+            let http = Scripted::new(vec![(200, body.as_str())]);
+            let found = look_up(&http, &input, &converted)
+                .await
+                .expect("lookup succeeds");
+            assert_eq!(
+                found.compound.expect("compound").mass,
+                None,
+                "bad mass {bad_mass:?} must be dropped"
+            );
+        }
+        let good_body = r#"{"results":{"bindings":[{"compound":{"value":"http://www.wikidata.org/entity/Q1"},"mass":{"value":"302.04"}}]}}"#;
+        let http = Scripted::new(vec![(200, good_body)]);
+        let found = look_up(&http, &input, &converted)
+            .await
+            .expect("lookup succeeds");
+        assert_eq!(found.compound.expect("compound").mass, Some(302.04));
+    }
 }
