@@ -137,15 +137,13 @@ fn read_status_head(reader: &mut impl Read) -> std::io::Result<String> {
         }
     }
 
-    // `filled` is what `read` reported, so it is in range; `.get` rather than a
-    // slice because a zero-length read is a real case here (a peer that closes
-    // without answering) and must be an error, not a panic.
-    let bytes = buf.get(..filled).ok_or_else(|| {
-        std::io::Error::new(
+    let bytes = buf.get(..filled).unwrap_or(&[]);
+    if filled == buf.len() && !bytes.contains(&b'\n') {
+        return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             "response header exceeded buffer",
-        )
-    })?;
+        ));
+    }
     let line_end = bytes
         .iter()
         .position(|&b| b == b'\n')

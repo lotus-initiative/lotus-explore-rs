@@ -181,19 +181,21 @@ fn insert_after_anchor(html: &str, link: &str) -> Result<String, PreloadError> {
 
 /// The JS glue file `index.html` actually loads, which is what names the module.
 fn module_script_name(html: &str) -> Option<String> {
-    let at = html.find(MODULE_SCRIPT)?;
-    let rest = &html[at..];
-    // Bounded by the end of the opening tag. Searching the rest of the document
-    // instead means a module script with its source inlined -- which is what dx
-    // emits for some bundles -- reports the `src` of whatever tag comes next, and
-    // that file then gets the wasm preload.
-    let tag_end = rest.find('>')?;
-    let tag = &rest[..tag_end];
-    let src_at = tag.find("src=\"")? + "src=\"".len();
-    let src = &tag[src_at..];
-    let end = src.find('"')?;
-    let src = &src[..end];
-    src.rsplit('/').next().map(str::to_owned)
+    let mut search_from = 0usize;
+    while let Some(rel) = html.get(search_from..)?.find(MODULE_SCRIPT) {
+        let at = search_from + rel;
+        let rest = html.get(at..)?;
+        let tag_end = rest.find('>')?;
+        let tag = rest.get(..tag_end)?;
+        if let Some(src_pos) = tag.find("src=\"") {
+            let src = tag.get(src_pos + "src=\"".len()..)?;
+            let end = src.find('"')?;
+            let src = src.get(..end)?;
+            return src.rsplit('/').next().map(str::to_owned);
+        }
+        search_from = at + tag_end + 1;
+    }
+    None
 }
 
 /// The `…/assets/` prefix dx wrote, so the injected link honours `--base-path`.

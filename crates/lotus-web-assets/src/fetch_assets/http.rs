@@ -147,7 +147,11 @@ pub fn get_bytes_capped(
             format!("response for {url} ({len} bytes) exceeds {max_bytes} byte limit").into(),
         );
     }
-    let mut bytes = Vec::new();
+    let initial_cap = response
+        .content_length()
+        .and_then(|len| usize::try_from(len).ok())
+        .map_or(0, |len| len.min(max_bytes));
+    let mut bytes = Vec::with_capacity(initial_cap);
     let limit = (max_bytes as u64).saturating_add(1);
     response.by_ref().take(limit).read_to_end(&mut bytes)?;
     if bytes.len() > max_bytes {
@@ -168,6 +172,7 @@ pub fn get_bytes_capped(
 /// # Errors
 /// Returns the transport failure, a non-2xx status, an empty body, or the
 /// filesystem failure from creating or writing the destination.
+#[cfg(test)]
 pub fn fetch_file(
     client: &Client,
     url: &str,
@@ -176,10 +181,10 @@ pub fn fetch_file(
     fetch_file_verified(client, url, destination, None)
 }
 
-/// [`fetch_file`], refusing to write a body whose SHA-256 is not `expected`.
+/// GET a URL, verify its SHA-256 against `expected` when provided, and write to `destination`.
 ///
 /// # Errors
-/// As [`fetch_file`], and a digest mismatch, in which case nothing is written.
+/// Returns transport, status, empty-body, digest-mismatch, or filesystem errors.
 pub fn fetch_file_verified(
     client: &Client,
     url: &str,
@@ -189,18 +194,14 @@ pub fn fetch_file_verified(
     println!("Downloading {url} ...");
     let bytes = get_bytes_capped(client, url, MAX_ASSET_BYTES)?;
     super::pins::verify(url, &bytes, expected)?;
-    if let Some(parent) = destination.parent() {
+    if let Some(parent) = destination.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
     fs::write(destination, bytes)?;
     Ok(())
 }
 
-/// A full 40-character git object id.
-///
-/// Shared because it answers two different questions -- "did the feed give me a
-/// commit id" and "was the caller pinning one" -- and the two had drifted into
-/// separate copies of the same check.
+/// Returns `true` for a full 40-character ASCII hex Git object id.
 fn is_commit_id(candidate: &str) -> bool {
     candidate.len() == 40 && candidate.chars().all(|c| c.is_ascii_hexdigit())
 }

@@ -373,3 +373,14 @@ fn read_status_head_ignores_non_utf8_bytes_after_status_line() {
     let head = read_status_head(&mut reader).expect("status line itself is valid ASCII/UTF-8");
     assert!(head.starts_with("HTTP/1.1 200 OK"));
 }
+
+#[test]
+fn read_status_head_rejects_oversized_line_without_newline() {
+    static OVERSIZED: [u8; 8192] = [b'A'; 8192];
+    let mut reader = ScriptedReader {
+        steps: std::collections::VecDeque::from([Ok(OVERSIZED.as_slice())]),
+    };
+    let err = read_status_head(&mut reader).expect_err("oversized header line must fail");
+    assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+    assert!(err.to_string().contains("exceeded buffer"), "{err}");
+}
