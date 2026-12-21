@@ -4,8 +4,6 @@
 
 #![allow(clippy::expect_used)]
 
-use std::sync::Arc;
-
 use lotus_model::*;
 
 /// A slot-keyed column holding `cells` in slots `0..cells.len()`.
@@ -43,27 +41,33 @@ fn each_compound_takes_exactly_one_slot_in_every_compound_column() {
 }
 
 #[test]
-fn materialising_an_entry_shares_interned_strings_by_arc() {
+fn duplicate_rows_share_the_same_arena_slice() {
     let set = ColumnarResultSet::from_entries(&[
         lotus_model::testing::full_row(),
         lotus_model::testing::full_row(),
     ]);
-    let first = set.entry(0).expect("row 0");
-    let second = set.entry(1).expect("row 1");
+    let c0 = set.compound_label(0).expect("compound label 0");
+    let c1 = set.compound_label(1).expect("compound label 1");
     assert!(
-        Arc::ptr_eq(&first.name, &second.name),
-        "compound name should be Arc-cloned from SparseStrings without reallocating"
+        std::ptr::eq(c0.as_ptr(), c1.as_ptr()) && c0 == c1,
+        "compound name should borrow the same arena slice"
     );
+    let t0 = set.taxon_label(0).expect("taxon label 0");
+    let t1 = set.taxon_label(1).expect("taxon label 1");
     assert!(
-        Arc::ptr_eq(&first.taxon_name, &second.taxon_name),
-        "taxon name should be Arc-cloned from SparseStrings without reallocating"
+        std::ptr::eq(t0.as_ptr(), t1.as_ptr()) && t0 == t1,
+        "taxon name should borrow the same arena slice"
     );
+    let k0 = set.inchikey(0).expect("inchikey 0");
+    let k1 = set.inchikey(1).expect("inchikey 1");
     assert!(
-        Arc::ptr_eq(
-            first.inchikey.as_ref().expect("inchikey"),
-            second.inchikey.as_ref().expect("inchikey")
-        ),
-        "inchikey should be Arc-cloned from SparseStrings without reallocating"
+        std::ptr::eq(k0.as_ptr(), k1.as_ptr()) && k0 == k1,
+        "inchikey should borrow the same arena slice"
+    );
+    assert_eq!(
+        set.entry(0).expect("row 0"),
+        set.entry(1).expect("row 1"),
+        "materialized duplicate rows must compare equal"
     );
 }
 
@@ -257,13 +261,12 @@ fn freezing_drops_the_interning_index_and_later_writes_still_deduplicate() {
     assert_eq!(strings.get(0), Some("alpha"));
     assert_eq!(strings.get(1), Some("beta"));
 
-    // A later write after freezing lazily rebuilds the index and reuses id 0 / Arc.
+    // A later write after freezing lazily rebuilds the index and reuses id 0 / arena slice.
     assert_eq!(strings.set(2, Some("alpha")), 0);
     assert_eq!(strings.distinct_len(), 2);
-    assert!(Arc::ptr_eq(
-        &strings.get_arc(0).expect("slot 0"),
-        &strings.get_arc(2).expect("slot 2"),
-    ));
+    let s0 = strings.get(0).expect("slot 0");
+    let s2 = strings.get(2).expect("slot 2");
+    assert!(std::ptr::eq(s0.as_ptr(), s2.as_ptr()) && s0 == s2);
     assert_eq!(strings.intern_text("beta"), 1);
     assert_eq!(strings.intern_text("gamma"), 2);
     assert_eq!(strings.distinct_len(), 3);

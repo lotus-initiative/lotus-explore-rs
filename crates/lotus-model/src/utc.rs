@@ -65,28 +65,33 @@ impl UtcDateTime {
     /// Formats as `YYYY-MM-DDTHH:MM:SSZ`.
     #[must_use]
     pub fn format_iso_utc(self) -> String {
-        let year = format_year(self.year);
-        format!(
-            "{year}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
-            self.month, self.day, self.hour, self.minute, self.second
-        )
+        let mut out = String::with_capacity(20);
+        let _ = write_iso_utc(self, &mut out);
+        out
     }
 
     /// Formats as compact filename stamp `YYYYMMDDTHHMMSSZ`.
     #[must_use]
     pub fn format_compact_utc(self) -> String {
-        let year = format_year(self.year);
-        format!(
-            "{year}{:02}{:02}T{:02}{:02}{:02}Z",
+        use fmt::Write as _;
+        let mut out = String::with_capacity(16);
+        let _ = write_year(self.year, &mut out);
+        let _ = write!(
+            out,
+            "{:02}{:02}T{:02}{:02}{:02}Z",
             self.month, self.day, self.hour, self.minute, self.second
-        )
+        );
+        out
     }
 
     /// Formats calendar date as `YYYY-MM-DD`.
     #[must_use]
     pub fn format_date(self) -> String {
-        let year = format_year(self.year);
-        format!("{year}-{:02}-{:02}", self.month, self.day)
+        use fmt::Write as _;
+        let mut out = String::with_capacity(10);
+        let _ = write_year(self.year, &mut out);
+        let _ = write!(out, "-{:02}-{:02}", self.month, self.day);
+        out
     }
 
     /// Parses an RFC 3339 timestamp with `Z`/`z` or `±HH:MM` offset and normalizes to
@@ -172,15 +177,24 @@ impl UtcDateTime {
 
 impl fmt::Display for UtcDateTime {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.format_iso_utc())
+        write_iso_utc(*self, f)
     }
 }
 
-fn format_year(year: i32) -> String {
+fn write_iso_utc(dt: UtcDateTime, f: &mut impl fmt::Write) -> fmt::Result {
+    write_year(dt.year, f)?;
+    write!(
+        f,
+        "-{:02}-{:02}T{:02}:{:02}:{:02}Z",
+        dt.month, dt.day, dt.hour, dt.minute, dt.second
+    )
+}
+
+fn write_year(year: i32, f: &mut impl fmt::Write) -> fmt::Result {
     if year < 0 {
-        format!("-{:04}", year.unsigned_abs())
+        write!(f, "-{:04}", year.unsigned_abs())
     } else {
-        format!("{year:04}")
+        write!(f, "{year:04}")
     }
 }
 
