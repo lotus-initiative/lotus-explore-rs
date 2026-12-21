@@ -31,9 +31,7 @@ pub(super) fn clear(state: &mut ResultDataState) {
 
 pub(super) fn search_succeeded(state: &mut ResultDataState, payload: SearchSuccessPayload) {
     state.set = payload.set;
-    // The set holds every row and deduplicates nothing, so these are the counts
-    // rather than an estimate of them. The endpoint's own `COUNT` query is not
-    // sent at all any more.
+    // Counts are taken directly from the materialized columnar set.
     let set_stats = state.set.stats();
     state.total_stats = Some(set_stats.clone());
     state.total_matches = Some(set_stats.n_entries);

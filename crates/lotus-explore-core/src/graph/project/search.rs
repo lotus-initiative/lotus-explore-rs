@@ -22,7 +22,7 @@ pub fn search_all_nodes(
 
     let (node_stats, _) = collect_node_stats(set, rows);
     let mut qid_buf = [0u8; 16];
-    let mut candidates: Vec<(bool, NodeMatch)> = Vec::new();
+    let mut ranked: Vec<(Reverse<bool>, Reverse<u32>, NodeKey, usize)> = Vec::new();
 
     for (key, stat) in node_stats {
         let qid_slice = qid_str(key.qid, &mut qid_buf);
@@ -31,24 +31,32 @@ pub fn search_all_nodes(
         if !matched {
             continue;
         }
-        let (qid_text, label, _) = materialize_node_text(set, key, stat.sample_row);
-        let label_starts = starts_with || starts_with_folded(&label, &needle);
-        candidates.push((
-            label_starts,
+        ranked.push((
+            Reverse(starts_with),
+            Reverse(stat.occurrence_count),
+            key,
+            stat.sample_row,
+        ));
+    }
+
+    if ranked.len() > limit {
+        ranked.select_nth_unstable(limit);
+        ranked.truncate(limit);
+    }
+    ranked.sort_unstable();
+    ranked
+        .into_iter()
+        .map(|(_, Reverse(occurrence_count), key, sample_row)| {
+            let (qid_text, label, _) = materialize_node_text(set, key, sample_row);
             NodeMatch {
                 key,
                 qid_text,
                 label,
-                occurrence_count: stat.occurrence_count,
-                sample_row: stat.sample_row,
-            },
-        ));
-    }
-
-    candidates
-        .sort_unstable_by_key(|(starts, m)| (Reverse(*starts), Reverse(m.occurrence_count), m.key));
-    candidates.truncate(limit);
-    candidates.into_iter().map(|(_, m)| m).collect()
+                occurrence_count,
+                sample_row,
+            }
+        })
+        .collect()
 }
 
 fn qid_str(qid: u32, buf: &mut [u8; 16]) -> &str {

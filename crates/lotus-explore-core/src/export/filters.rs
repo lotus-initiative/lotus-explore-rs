@@ -20,7 +20,9 @@ pub(in crate::export) fn criteria_to_filters_value(criteria: &SearchCriteria, ye
             "search_type".into(),
             Value::String(criteria.structure_search.as_str().into()),
         );
-        if criteria.structure_search == SmilesSearchType::Similarity {
+        if criteria.structure_search == SmilesSearchType::Similarity
+            && criteria.structure_threshold.is_finite()
+        {
             cs.insert(
                 "similarity_threshold".into(),
                 json!(criteria.structure_threshold),
@@ -29,7 +31,8 @@ pub(in crate::export) fn criteria_to_filters_value(criteria: &SearchCriteria, ye
         filters.insert("chemical_structure".into(), Value::Object(cs));
     }
 
-    if criteria.has_mass_filter() {
+    if criteria.has_mass_filter() && criteria.mass_min.is_finite() && criteria.mass_max.is_finite()
+    {
         filters.insert(
             "mass".into(),
             json!({ "min": criteria.mass_min, "max": criteria.mass_max }),

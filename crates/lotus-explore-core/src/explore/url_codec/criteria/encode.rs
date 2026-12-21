@@ -69,7 +69,9 @@ fn insert_reference_and_structure_params(criteria: &SearchCriteria, params: &mut
             "structure_search_type".to_string(),
             criteria.structure_search.as_str().to_string(),
         );
-        if criteria.structure_search == SmilesSearchType::Similarity {
+        if criteria.structure_search == SmilesSearchType::Similarity
+            && criteria.structure_threshold.is_finite()
+        {
             let scaled = criteria.structure_threshold * 100.0;
             let formatted = if (scaled.round() - scaled).abs() < 1e-9 {
                 format!("{:.2}", criteria.structure_threshold)
@@ -84,7 +86,8 @@ fn insert_reference_and_structure_params(criteria: &SearchCriteria, params: &mut
 fn insert_range_params(criteria: &SearchCriteria, year_max: u16, params: &mut QueryParams) {
     // A range that covers the whole domain carries no information, so it is
     // left out rather than written out and read back.
-    if criteria.has_mass_filter() {
+    if criteria.has_mass_filter() && criteria.mass_min.is_finite() && criteria.mass_max.is_finite()
+    {
         params.insert("mass_filter".to_string(), "true".to_string());
         params.insert("mass_min".to_string(), format!("{}", criteria.mass_min));
         params.insert("mass_max".to_string(), format!("{}", criteria.mass_max));

@@ -104,82 +104,49 @@ pub(in crate::explore) fn classify_error_recovery(
     }
 }
 
+impl RetryDecision {
+    const fn permanent(error_class: ErrorClass) -> Self {
+        Self {
+            should_retry: false,
+            backoff_ms: None,
+            error_class,
+        }
+    }
+}
+
 /// Classify a transport-layer error and determine retry strategy.
 fn classify_transport_error_recovery(repo_error: &RepositoryError, attempt: u32) -> RetryDecision {
     match classify_transport_error(repo_error) {
-        TransportFailureKind::Configuration => RetryDecision {
-            should_retry: false,
-            backoff_ms: None,
-            error_class: ErrorClass::Configuration,
-        },
+        TransportFailureKind::Configuration => RetryDecision::permanent(ErrorClass::Configuration),
         TransportFailureKind::Network => RetryDecision {
             should_retry: true,
             backoff_ms: Some(backoff_delay_ms(attempt)),
             error_class: ErrorClass::Network,
         },
-
         TransportFailureKind::Server => RetryDecision {
             should_retry: true,
             backoff_ms: Some(backoff_delay_ms(attempt)),
             error_class: ErrorClass::Server,
         },
-
         TransportFailureKind::CacheConflict => RetryDecision {
             should_retry: true,
             backoff_ms: Some(100),
             error_class: ErrorClass::CacheConflict,
         },
-
         TransportFailureKind::RateLimit => RetryDecision {
             should_retry: true,
-            // Qlever throttles over a short window and is pushed into a
-            // *permanent* IP block when hammered with the default 100 ms base
-            // backoff (which retries the whole pipeline ~4x in ~1.4s). Use a
-            // longer, capped backoff so the endpoint's window can reset between
-            // retries, and cap the number of retries in `plan_retry`.
             backoff_ms: Some(rate_limit_backoff_ms(attempt)),
             error_class: ErrorClass::RateLimit,
         },
-
-        // No retry, because this is not a busy endpoint. QLever cancels a query
-        // that outran its budget and answers 429; the pipeline below would re-run
-        // taxon resolution, the lookups and the results query for the same
-        // cancellation at the same cost. Only a narrower query changes the
-        // answer, and that is the reader's decision.
-        TransportFailureKind::QueryTooExpensive => RetryDecision {
-            should_retry: false,
-            backoff_ms: None,
-            error_class: ErrorClass::QueryTooExpensive,
-        },
-
-        TransportFailureKind::BadRequest => RetryDecision {
-            should_retry: false,
-            backoff_ms: None,
-            error_class: ErrorClass::BadRequest,
-        },
-
-        TransportFailureKind::QuerySyntax => RetryDecision {
-            should_retry: false,
-            backoff_ms: None,
-            error_class: ErrorClass::QuerySyntax,
-        },
-
-        TransportFailureKind::Parse => RetryDecision {
-            should_retry: false,
-            backoff_ms: None,
-            error_class: ErrorClass::Parse,
-        },
-
-        // No retry, and the reason is the whole point of the variant: the
-        // pipeline that produced this had already transferred most of a very
-        // large body by the time it stopped, and retrying restarts from byte
-        // zero. Three attempts is not resilience here, it is three times the
-        // wait the user already sat through.
-        TransportFailureKind::Truncated => RetryDecision {
-            should_retry: false,
-            backoff_ms: None,
-            error_class: ErrorClass::Truncated,
-        },
+        // Non-retryable: QLever cancels queries exceeding budget with 429; only narrowing helps.
+        TransportFailureKind::QueryTooExpensive => {
+            RetryDecision::permanent(ErrorClass::QueryTooExpensive)
+        }
+        TransportFailureKind::BadRequest => RetryDecision::permanent(ErrorClass::BadRequest),
+        TransportFailureKind::QuerySyntax => RetryDecision::permanent(ErrorClass::QuerySyntax),
+        TransportFailureKind::Parse => RetryDecision::permanent(ErrorClass::Parse),
+        // Non-retryable: truncated streams already transferred most of a large body.
+        TransportFailureKind::Truncated => RetryDecision::permanent(ErrorClass::Truncated),
     }
 }
 

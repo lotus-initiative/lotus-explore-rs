@@ -3,8 +3,9 @@
 //! Node selection, degree ranking, deterministic spherical seeding, and label materialisation.
 
 use std::cmp::Reverse;
-use std::collections::HashMap;
 use std::fmt::Write;
+
+use rustc_hash::FxHashMap;
 
 use super::super::model::{GraphNode, GraphScope, NodeKey, NodeKind};
 use super::edges::EdgeAccum;
@@ -20,8 +21,8 @@ pub(super) struct NodeStat {
 pub(super) fn collect_node_stats(
     set: &lotus_model::ColumnarResultSet,
     rows: &[u32],
-) -> (HashMap<NodeKey, NodeStat>, [usize; 3]) {
-    let mut stats: HashMap<NodeKey, NodeStat> = HashMap::new();
+) -> (FxHashMap<NodeKey, NodeStat>, [usize; 3]) {
+    let mut stats: FxHashMap<NodeKey, NodeStat> = FxHashMap::default();
     let mut counts = [0usize; 3];
 
     let mut record = |kind: NodeKind, qid: Option<u32>, row: usize| {
@@ -74,9 +75,9 @@ fn select_top_k<T: Ord>(items: &mut Vec<T>, cap: usize) -> bool {
 
 pub(super) fn select_scope_keys(
     scope: GraphScope,
-    node_stats: &HashMap<NodeKey, NodeStat>,
-    edge_map: &HashMap<(NodeKey, NodeKey), EdgeAccum>,
-    degree_map: &HashMap<NodeKey, u32>,
+    node_stats: &FxHashMap<NodeKey, NodeStat>,
+    edge_map: &FxHashMap<(NodeKey, NodeKey), EdgeAccum>,
+    degree_map: &FxHashMap<NodeKey, u32>,
 ) -> (Vec<NodeKey>, bool) {
     let rank_fields = |key: NodeKey| {
         let deg = degree_map.get(&key).copied().unwrap_or(0);
@@ -128,8 +129,8 @@ pub(super) fn select_scope_keys(
 pub(super) fn build_nodes(
     set: &lotus_model::ColumnarResultSet,
     selected_keys: &[NodeKey],
-    node_stats: &HashMap<NodeKey, NodeStat>,
-    degree_map: &HashMap<NodeKey, u32>,
+    node_stats: &FxHashMap<NodeKey, NodeStat>,
+    degree_map: &FxHashMap<NodeKey, u32>,
     is_ego: bool,
 ) -> Vec<GraphNode> {
     let total = selected_keys.len();
@@ -170,25 +171,20 @@ pub(super) fn build_nodes(
 }
 
 pub(super) fn compute_top_hubs(nodes: &[GraphNode]) -> Vec<usize> {
-    let mut ranked: Vec<usize> = (0..nodes.len()).collect();
-    ranked.sort_unstable_by_key(|&idx| {
-        nodes.get(idx).map_or(
+    let mut ranked: Vec<(Reverse<u32>, Reverse<u32>, NodeKey, usize)> = nodes
+        .iter()
+        .enumerate()
+        .map(|(idx, node)| {
             (
-                Reverse(0u32),
-                Reverse(0u32),
-                NodeKey::new(NodeKind::Compound, u32::MAX),
-            ),
-            |node| {
-                (
-                    Reverse(node.degree),
-                    Reverse(node.occurrence_count),
-                    node.key,
-                )
-            },
-        )
-    });
-    ranked.truncate(MAX_TOP_HUBS);
-    ranked
+                Reverse(node.degree),
+                Reverse(node.occurrence_count),
+                node.key,
+                idx,
+            )
+        })
+        .collect();
+    let _ = select_top_k(&mut ranked, MAX_TOP_HUBS);
+    ranked.into_iter().map(|(_, _, _, idx)| idx).collect()
 }
 
 pub(super) fn materialize_node_text(

@@ -8,9 +8,9 @@ use super::*;
 fn record_edge_canonicalizes_pair_order() {
     let comp = NodeKey::new(NodeKind::Compound, 1);
     let tax = NodeKey::new(NodeKind::Taxon, 10);
-    let mut forward = HashMap::new();
+    let mut forward = FxHashMap::default();
     record_edge(&mut forward, comp, tax, Some(100));
-    let mut reverse = HashMap::new();
+    let mut reverse = FxHashMap::default();
     record_edge(&mut reverse, tax, comp, Some(100));
 
     assert!(
