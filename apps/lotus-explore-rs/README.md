@@ -119,9 +119,10 @@ and npm are not required.
 ## Site metadata
 
 `public/llms.txt`, `public/humans.txt`, `public/robots.txt`,
-`public/.well-known/security.txt`, `public/_headers`, and
-`public/site.webmanifest` are generated from
-[`metadata/site-metadata.json`](./metadata/site-metadata.json).
+`public/sitemap.xml`, `public/site.webmanifest`, `public/_headers`,
+`public/_redirects`, `public/.well-known/ai-catalog.json`,
+`public/.well-known/agent-skills.json`, and `public/.well-known/security.txt`
+are generated from [`metadata/site-metadata.json`](./metadata/site-metadata.json).
 
 ## Explorer ⇄ API integration
 

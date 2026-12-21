@@ -65,15 +65,17 @@ ripgrep skips it by default and the census looks smaller than it is.
 | `build.rs`                    | test fixtures | No action. Pinned to the real host on purpose.                        |
 | `docs/DEPLOYMENT.md`          | prose         | No action. A measurement of the old host is history.                  |
 
-So a CNAME change is: edit `base_url`, edit the two `index.html` URLs, rebuild.
+So a CNAME change is: edit `base_url`, edit the 3 `index.html` URLs, rebuild.
 Nothing else in the tree names the host as a value.
 
-The generated files are `public/llms.txt` (9 URLs), `public/sitemap.xml` (4),
-`public/.well-known/ai-catalog.json` (4), `public/humans.txt` (2),
-`public/robots.txt`, `public/.well-known/security.txt` and `public/_redirects` --
-22 of the 43 hits. They are committed because the site is served from the
-working tree, not built at deploy time, so they must be checked in. They are
-regenerated from `base_url` on every build and never edited by hand.
+The 10 generated files listed in `GENERATED_METADATA` in `build.rs` are
+`public/llms.txt`, `public/humans.txt`, `public/robots.txt`,
+`public/sitemap.xml`, `public/site.webmanifest`, `public/_headers`,
+`public/_redirects`, `public/.well-known/ai-catalog.json`,
+`public/.well-known/agent-skills.json`, and `public/.well-known/security.txt`.
+They are committed because the site is served from the working tree, not built
+at deploy time, so they must be checked in. They are regenerated from
+`base_url` on every build and never edited by hand.
 
 `build.rs` derives the host from `base_url` with a single `hostname()` helper
 and generates every artefact that carries an absolute URL, so none of them

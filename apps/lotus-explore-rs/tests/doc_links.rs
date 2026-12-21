@@ -36,6 +36,7 @@ const DOCUMENTS: &[&str] = &[
     "docs/decisions/0001-offline-sparql-verification.md",
     "docs/decisions/0002-nomenclature-subquery.md",
     "docs/decisions/0003-sparql-projection-fidelity.md",
+    "docs/decisions/0004-parse-and-execute-queries-in-tests.md",
     "apps/lotus-explore-rs/README.md",
     "apps/lotus-explore-rs/docs/ARCHITECTURE.md",
     "apps/lotus-explore-rs/docs/CITATION.md",
@@ -103,12 +104,9 @@ fn reference_definition(line: &str) -> Option<String> {
     (!target.is_empty() && !is_external(target)).then(|| target.to_owned())
 }
 
-/// Whether a link points outside this repository: a fragment, or a URL.
+/// Whether a link points outside this repository (a URL scheme or `mailto:`).
 fn is_external(target: &str) -> bool {
-    target.is_empty()
-        || target.starts_with('#')
-        || target.contains("://")
-        || target.starts_with("mailto:")
+    target.is_empty() || target.contains("://") || target.starts_with("mailto:")
 }
 
 /// Strip inline backtick spans from a Markdown line so code examples are not
@@ -149,15 +147,133 @@ fn relative_targets(document: &str) -> Vec<(usize, String)> {
     found
 }
 
-/// The anchor target of `link`, with any `#fragment` removed.
-fn target_path(link: &str) -> &str {
-    link.split(['#', '?']).next().unwrap_or(link)
+/// Split `link` into `(path_without_query_or_fragment, optional_fragment)`.
+fn split_target(link: &str) -> (&str, Option<&str>) {
+    let without_query = link.split('?').next().unwrap_or(link);
+    match without_query.split_once('#') {
+        Some((path, frag)) if !frag.is_empty() => (path, Some(frag)),
+        Some((path, _)) => (path, None),
+        None => (without_query, None),
+    }
+}
+
+/// Convert a Markdown heading's text into a GitHub-style anchor slug.
+fn slugify_heading(raw: &str) -> String {
+    let mut plain = String::with_capacity(raw.len());
+    let mut chars = raw.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '`' => {}
+            '[' => {
+                // Keep link label, drop `(url)` target if present.
+                let mut label = String::new();
+                while let Some(c) = chars.next() {
+                    if c == ']' {
+                        if chars.peek() == Some(&'(') {
+                            for skip in chars.by_ref() {
+                                if skip == ')' {
+                                    break;
+                                }
+                            }
+                        }
+                        break;
+                    }
+                    label.push(c);
+                }
+                plain.push_str(&label);
+            }
+            _ => plain.push(ch),
+        }
+    }
+    let mut slug = String::with_capacity(plain.len());
+    for ch in plain.trim().chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' {
+            slug.push(ch.to_ascii_lowercase());
+        } else if ch.is_whitespace() {
+            slug.push('-');
+        }
+    }
+    slug
+}
+
+/// Collect GitHub-style heading anchors from a Markdown document, including
+/// `-1`, `-2` suffixes for duplicate headings.
+fn heading_anchors(document: &str) -> std::collections::HashSet<String> {
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut anchors = std::collections::HashSet::new();
+    let mut in_fence = false;
+    for line in document.lines() {
+        if line.trim_start().starts_with("```") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence {
+            continue;
+        }
+        let trimmed = line.trim_start();
+        let hashes = trimmed.bytes().take_while(|&b| b == b'#').count();
+        if (1..=6).contains(&hashes) && trimmed.as_bytes().get(hashes) == Some(&b' ') {
+            let heading_text = trimmed
+                .get(hashes..)
+                .unwrap_or_default()
+                .trim()
+                .trim_end_matches('#')
+                .trim();
+            let base = slugify_heading(heading_text);
+            if base.is_empty() {
+                continue;
+            }
+            let count = seen.entry(base.clone()).or_insert(0);
+            let slug = if *count == 0 {
+                base
+            } else {
+                format!("{base}-{count}")
+            };
+            *count += 1;
+            anchors.insert(slug);
+        }
+    }
+    anchors
 }
 
 #[test]
-fn every_relative_link_resolves() -> Result<(), String> {
+fn every_docs_markdown_is_listed() -> Result<(), String> {
+    let root = repo_root()?;
+    let mut missing = Vec::new();
+    let mut stack = vec![root.join("docs"), root.join("apps/lotus-explore-rs/docs")];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.extension().is_some_and(|e| e == "md")
+                && let Ok(rel) = path.strip_prefix(&root)
+            {
+                let rel_str = rel.to_string_lossy().replace('\\', "/");
+                if !DOCUMENTS.contains(&rel_str.as_str()) {
+                    missing.push(rel_str);
+                }
+            }
+        }
+    }
+    missing.sort();
+    assert!(
+        missing.is_empty(),
+        "docs markdown files missing from DOCUMENTS:\n  {}",
+        missing.join("\n  ")
+    );
+    Ok(())
+}
+
+#[test]
+fn every_relative_link_and_anchor_resolves() -> Result<(), String> {
     let root = repo_root()?;
     let mut broken: Vec<String> = Vec::new();
+    let mut anchor_cache: std::collections::HashMap<PathBuf, std::collections::HashSet<String>> =
+        std::collections::HashMap::new();
 
     for name in DOCUMENTS {
         let path = root.join(name);
@@ -168,13 +284,43 @@ fn every_relative_link_resolves() -> Result<(), String> {
                 continue;
             }
         };
+        anchor_cache
+            .entry(path.clone())
+            .or_insert_with(|| heading_anchors(&document));
         let parent = path.parent().unwrap_or(root.as_path());
         for (line, link) in relative_targets(&document) {
-            // A relative link is relative to the document that holds it, not to
-            // the repository root.
-            let resolved = parent.join(target_path(&link));
-            if !resolved.exists() {
-                broken.push(format!("{name}:{line}: {link}"));
+            let (file_part, fragment) = split_target(&link);
+            let resolved = if file_part.is_empty() {
+                path.clone()
+            } else {
+                let candidate = parent.join(file_part);
+                if !candidate.exists() {
+                    broken.push(format!("{name}:{line}: {link}"));
+                    continue;
+                }
+                candidate
+            };
+            if let Some(anchor) = fragment
+                && resolved.extension().is_some_and(|e| e == "md")
+            {
+                let canonical = resolved.canonicalize().unwrap_or_else(|_| resolved.clone());
+                let anchors = if let Some(cached) = anchor_cache.get(&canonical) {
+                    cached
+                } else {
+                    let text = match read(&canonical) {
+                        Ok(t) => t,
+                        Err(e) => {
+                            broken.push(format!("{name}:{line}: {link} ({e})"));
+                            continue;
+                        }
+                    };
+                    anchor_cache
+                        .entry(canonical.clone())
+                        .or_insert_with(|| heading_anchors(&text))
+                };
+                if !anchors.contains(anchor) {
+                    broken.push(format!("{name}:{line}: {link} (missing heading #{anchor})"));
+                }
             }
         }
     }

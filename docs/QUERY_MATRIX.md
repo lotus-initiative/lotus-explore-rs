@@ -99,29 +99,27 @@ belongs to the server rather than to the query.
 
 Two things follow that are worth a human's attention rather than a change here:
 
-- The **CLI** goes through `lotus-search::search`, which _does_ cap at
-  `DEFAULT_ROW_CAP` (500) and sets a `truncated` flag, because it is a library
-  default rather than the interactive path. The two front ends therefore have
-  genuinely different limits, which is defensible but should be known.
+- The **CLI** goes through `lotus-search::search` with
+  `args.limit.unwrap_or(usize::MAX)` (`crates/lotus-cli/src/search_cmd.rs`), so
+  without `--limit` it does **not** cap at `DEFAULT_ROW_CAP` (500). Only direct
+  library callers leaving `request.limit` as `None` hit `DEFAULT_ROW_CAP`
+  (`crates/lotus-search/src/pipeline/runner.rs`) and get `truncated = true`.
 - An empty taxon therefore really does ask the endpoint for the entire
   projection — 674,505 statement × reference edges counted on QLever on
   2026-12-19, and more rows than that where multi-valued properties multiply
-  them. The FAQ entry `empty-taxon-box` documents this cost;
-  whether to cap empty searches or alter their semantics is tracked in
-  [`QUESTIONS.md`](../QUESTIONS.md#oq-1-unconstrained-web-search-policy).
+  them. The FAQ entry `empty-taxon-box` documents this cost; whether to cap
+  empty searches or alter their semantics remains an open policy decision.
 
 ## What this table does not cover
 
 - **Row counts.** Nothing here was run against a live endpoint, deliberately: a
   test that reaches Wikidata fails when Wikidata is busy. The row counts for these
   twelve cells are **not measured** and no numbers are claimed for them.
-- **Real parse validation.** Every cell is checked for balanced braces and
-  parentheses and for scoped `^` in property paths, which catches a malformed
-  query, but it does not parse the query with a SPARQL grammar. Doing that
-  honestly needs a parser dependency (`oxigraph` or `spareval`). Neither is in the
-  tree, and adding one to a workspace that reaches the endpoint only through a
-  scripted `Http` trait is a decision worth making deliberately rather than taking
-  here; `spareval` (pure Rust, parse-only, much smaller) is the one to add.
+- **Endpoint execution coverage.** Generated queries are parsed with `spargebra`
+  and executed in-memory against `oxigraph` dev-dependencies in tests (see
+  [ADR 0004](decisions/0004-parse-and-execute-queries-in-tests.md)). That
+  validates standard SPARQL 1.1 syntax and semantics, not QLever-specific
+  extensions, planner behaviour, or live-dataset row counts.
 
 ## The distinct shapes
 

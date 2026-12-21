@@ -15,7 +15,35 @@
 # - `"Http"`: the transport trait gained a defaulted `pause` method (2026-12);
 #   every mention describes the trait's role as the transport seam, which did
 #   not change, and an existing implementation needs no edit.
-allow = ["contentUrl", "Http", "QLever", "ref_date", "turtle"]
+# - ExportRow column headers/SPARQL variables (`compound_cid`, `reference_date`,
+#   `reference_journal`, `reference_journal_label`, `reference_pmcid`,
+#   `taxon_gbif`, `taxon_ott`, `taxon_rank`, `taxon_rank_label`,
+#   `compound_smiles_can`, `compound_smiles_iso`): live wire column names
+#   unrelated to internal struct layout changes.
+# - `SparseStrings`, `RowExporter`, `write_turtle_row`: internal representation
+#   / private scratch-buffer changes only; public contracts and cited docs remain
+#   accurate.
+allow = [
+  "compound_cid",
+  "compound_smiles_can",
+  "compound_smiles_iso",
+  "contentUrl",
+  "Http",
+  "QLever",
+  "ref_date",
+  "reference_date",
+  "reference_journal",
+  "reference_journal_label",
+  "reference_pmcid",
+  "RowExporter",
+  "SparseStrings",
+  "taxon_gbif",
+  "taxon_ott",
+  "taxon_rank",
+  "taxon_rank_label",
+  "turtle",
+  "write_turtle_row",
+]
 scan-commented-code = true
 
 [changed]
