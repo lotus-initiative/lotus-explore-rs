@@ -195,6 +195,34 @@ fn finish_row(rows: &mut Vec<Vec<String>>, row: &mut Vec<String>, field: &mut St
     }
 }
 
+/// Serializes curation input rows to a 4-column TSV (`name`, `smiles`, `taxon`, `doi`).
+#[must_use]
+pub fn rows_to_tsv(rows: &[CurationInputRow]) -> String {
+    let mut out = String::with_capacity(24 + rows.len() * 64);
+    out.push_str("name\tsmiles\ttaxon\tdoi\n");
+    for row in rows {
+        push_tsv_cell(&mut out, &row.name);
+        out.push('\t');
+        push_tsv_cell(&mut out, &row.smiles);
+        out.push('\t');
+        push_tsv_cell(&mut out, row.taxon.as_deref().unwrap_or(""));
+        out.push('\t');
+        push_tsv_cell(&mut out, row.doi.as_deref().unwrap_or(""));
+        out.push('\n');
+    }
+    out
+}
+
+fn push_tsv_cell(buf: &mut String, value: &str) {
+    for ch in value.trim().chars() {
+        buf.push(if matches!(ch, '\t' | '\r' | '\n') {
+            ' '
+        } else {
+            ch
+        });
+    }
+}
+
 /// The key that decides whether two rows are the same finding.
 pub fn row_uniqueness_key(row: &CurationInputRow) -> String {
     // The taxon and the DOI are compared case-insensitively: `10.1/A` and

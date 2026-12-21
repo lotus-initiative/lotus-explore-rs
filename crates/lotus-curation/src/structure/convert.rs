@@ -132,14 +132,19 @@ pub async fn convert_structures<H: Http>(
             "there are no structures to convert".into(),
         ));
     }
-    let keys = convert_all(http, rows, "inchikey").await?;
-    let canonical = convert_all(http, rows, "canonicalsmiles").await?;
+    let mut keys = convert_all(http, rows, "inchikey").await?.into_iter();
+    let mut canonical = convert_all(http, rows, "canonicalsmiles")
+        .await?
+        .into_iter();
     // InChI enrichment is optional: an unavailable endpoint degrades to `None` rather than failing the batch.
-    let inchi = convert_all(http, rows, "inchi").await.unwrap_or_default();
+    let mut inchi = convert_all(http, rows, "inchi")
+        .await
+        .unwrap_or_default()
+        .into_iter();
 
     (0..rows.len())
-        .map(|index| {
-            let raw_smiles = row_value(canonical.get(index))?;
+        .map(|_| {
+            let raw_smiles = row_value(canonical.next())?;
             let (canonical_smiles, isomeric_smiles) = match raw_smiles {
                 Some(smiles) if has_stereo_marks(&smiles) => {
                     (Some(strip_stereo_marks(&smiles)), Some(smiles))
@@ -148,21 +153,17 @@ pub async fn convert_structures<H: Http>(
                 None => (None, None),
             };
             Ok(ConvertedStructure {
-                inchikey: row_value(keys.get(index))?,
+                inchikey: row_value(keys.next())?,
                 canonical_smiles,
                 isomeric_smiles,
-                inchi: row_value(inchi.get(index)).ok().flatten(),
+                inchi: row_value(inchi.next()).ok().flatten(),
             })
         })
         .collect()
 }
 
-fn row_value(converted: Option<&Converted>) -> Result<Option<String>, CurationError> {
-    match converted
-        .cloned()
-        .map(|c| c.into_result("output"))
-        .transpose()
-    {
+fn row_value(converted: Option<Converted>) -> Result<Option<String>, CurationError> {
+    match converted.map(|c| c.into_result("output")).transpose() {
         Err(CurationError::InvalidInput(_)) => Ok(None),
         other => other.map(Option::flatten),
     }

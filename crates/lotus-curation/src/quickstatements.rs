@@ -101,6 +101,12 @@ pub fn quickstatements_v1(text: &str) -> String {
     out
 }
 
+struct FirstCreate {
+    row_idx: usize,
+    create_idx: usize,
+    seen_lines: Option<HashSet<String>>,
+}
+
 /// Create each new compound once per batch, however many rows name it.
 ///
 /// A row for a compound Wikidata does not have carries a `CREATE` with its
@@ -114,62 +120,82 @@ pub fn quickstatements_v1(text: &str) -> String {
 /// Works on both shapes the front ends emit: one block per element (the CLI's
 /// `## name\nCREATE\n  LAST|...`) and one line per element (the web app's).
 pub fn merge_new_compound_creates(rows: &mut [CurationResultRow]) {
-    let mut first_for_key = std::collections::HashMap::<String, usize>::new();
+    let mut first_for_key = std::collections::HashMap::<String, FirstCreate>::new();
     for idx in 0..rows.len() {
-        let Some(row) = rows.get(idx) else { continue };
+        let Some((head, tail)) = rows.split_at_mut_checked(idx) else {
+            break;
+        };
+        let Some(later) = tail.first_mut() else {
+            break;
+        };
         if !matches!(
-            row.status,
+            later.status,
             crate::CurationStatus::NewCompound | crate::CurationStatus::PendingDependencies
-        ) || row.wikidata_qid.is_some()
+        ) || later.wikidata_qid.is_some()
         {
             continue;
         }
-        let Some(key) = row.inchikey.clone().filter(|k| !k.trim().is_empty()) else {
+        let Some(key_ref) = later.inchikey.as_deref().filter(|k| !k.trim().is_empty()) else {
             continue;
         };
-        if create_at(&row.quickstatements).is_none() {
-            continue;
-        }
-        let Some(&first) = first_for_key.get(&key) else {
-            first_for_key.insert(key, idx);
+        let Some(later_create_idx) = create_at(&later.quickstatements) else {
             continue;
         };
+        let Some(entry) = first_for_key.get_mut(key_ref) else {
+            first_for_key.insert(
+                key_ref.to_owned(),
+                FirstCreate {
+                    row_idx: idx,
+                    create_idx: later_create_idx,
+                    seen_lines: None,
+                },
+            );
+            continue;
+        };
+        let Some(first_row) = head.get_mut(entry.row_idx) else {
+            continue;
+        };
+        let seen = entry.seen_lines.get_or_insert_with(|| {
+            first_row
+                .quickstatements
+                .iter()
+                .flat_map(|element| element.lines())
+                .map(|line| line.trim().to_owned())
+                .collect()
+        });
 
-        let Some(later) = rows.get_mut(idx) else {
-            continue;
-        };
-        let moved: Vec<String> = later
+        let mut had_occurrence = false;
+        let mut new_lines = Vec::new();
+        for line in later
             .quickstatements
             .iter()
             .flat_map(|element| element.lines())
             .map(str::trim)
             .filter(|line| line.starts_with(OCCURRENCE_PREFIX))
-            .map(str::to_owned)
-            .collect();
-        let had_occurrence = !moved.is_empty();
-        later.quickstatements.clear();
-        let Some(first_row) = rows.get_mut(first) else {
-            continue;
-        };
-        let first_name = first_row.input.name.trim().to_owned();
-        for line in moved {
-            add_to_create(&mut first_row.quickstatements, &line);
+        {
+            had_occurrence = true;
+            if !seen.contains(line) {
+                let owned = line.to_owned();
+                seen.insert(owned.clone());
+                new_lines.push(owned);
+            }
         }
-        if let Some(later) = rows.get_mut(idx) {
-            if !later.note.is_empty() {
-                later.note.push_str("; ");
-            }
-            if had_occurrence {
-                let _ = write!(
-                    later.note,
-                    "the same new compound as \"{first_name}\"; its occurrence is in that row's statements"
-                );
-            } else {
-                let _ = write!(
-                    later.note,
-                    "the same new compound as \"{first_name}\"; duplicate CREATE omitted"
-                );
-            }
+        later.quickstatements.clear();
+        append_to_create(&mut first_row.quickstatements, entry.create_idx, new_lines);
+        let first_name = first_row.input.name.trim();
+        if !later.note.is_empty() {
+            later.note.push_str("; ");
+        }
+        if had_occurrence {
+            let _ = write!(
+                later.note,
+                "the same new compound as \"{first_name}\"; its occurrence is in that row's statements"
+            );
+        } else {
+            let _ = write!(
+                later.note,
+                "the same new compound as \"{first_name}\"; duplicate CREATE omitted"
+            );
         }
     }
 }
@@ -184,34 +210,27 @@ fn create_at(statements: &[String]) -> Option<usize> {
         .position(|element| element.lines().any(|line| line.trim() == "CREATE"))
 }
 
-/// Add `line` to the `CREATE` in `statements`, unless it is already there.
-fn add_to_create(statements: &mut Vec<String>, line: &str) {
-    let already = statements
-        .iter()
-        .flat_map(|element| element.lines())
-        .any(|existing| existing.trim() == line);
-    let Some(at) = create_at(statements) else {
-        return;
-    };
-    if already {
+/// Append pre-deduplicated `new_lines` to the `CREATE` at `create_idx`.
+fn append_to_create(statements: &mut Vec<String>, create_idx: usize, new_lines: Vec<String>) {
+    if new_lines.is_empty() {
         return;
     }
-    let Some(element) = statements.get_mut(at) else {
+    let Some(element) = statements.get_mut(create_idx) else {
         return;
     };
     if element.contains('\n') {
-        // Block form: the `LAST` lines are inside this element.
-        element.push_str("\n  ");
-        element.push_str(line);
+        for line in new_lines {
+            element.push_str("\n  ");
+            element.push_str(&line);
+        }
     } else {
-        // Line form: insert after the run of `LAST` lines that follows `CREATE`,
-        // before anything that might start another item.
         let run_end = statements
             .iter()
-            .skip(at + 1)
+            .skip(create_idx + 1)
             .take_while(|element| element.trim_start().starts_with("LAST|"))
             .count();
-        statements.insert(at + 1 + run_end, line.to_owned());
+        let insert_at = create_idx + 1 + run_end;
+        statements.splice(insert_at..insert_at, new_lines);
     }
 }
 

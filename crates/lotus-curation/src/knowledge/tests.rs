@@ -1055,4 +1055,27 @@ mod networked {
             .expect_err("malformed reference URI must return Parse error");
         assert!(matches!(err_ref, CurationError::Parse(_)), "{err_ref:?}");
     }
+
+    #[tokio::test]
+    async fn check_live_canonicalizes_taxon_with_author_citation() {
+        let input = CurationInputRow {
+            name: "Gentiopicroside".into(),
+            smiles: "CCO".into(),
+            taxon: Some("Gentiana lutea L.".into()),
+            doi: None,
+            status: None,
+        };
+        let converted = crate::ConvertedStructure::default();
+        let mut lookup = WikidataLookup::default();
+        let http = Scripted::new(vec![(200, r#"{"query":{"search":[{"title":"Q131841"}]}}"#)]);
+        let _ = check_live(&http, &input, &converted, &mut lookup).await;
+        let seen = http.endpoints();
+        assert_eq!(seen.len(), 1, "expected one live taxon lookup");
+        let url = &seen[0];
+        assert!(
+            url.contains("Gentiana%20lutea") && !url.contains("%20L."),
+            "author citation must be stripped before live P225 lookup: {url}"
+        );
+        assert_eq!(lookup.taxon_qid.as_deref(), Some("Q131841"));
+    }
 }

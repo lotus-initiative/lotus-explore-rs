@@ -93,7 +93,9 @@ pub async fn look_up<H: Http>(
                 isomeric_smiles: binding(bindings, "iso").map(std::borrow::ToOwned::to_owned),
                 inchi: binding(bindings, "inchi").map(std::borrow::ToOwned::to_owned),
                 formula: binding(bindings, "formula").map(std::borrow::ToOwned::to_owned),
-                mass: binding(bindings, "mass").and_then(|m| m.parse().ok()),
+                mass: binding(bindings, "mass")
+                    .and_then(|m| m.parse::<f64>().ok())
+                    .filter(|m| m.is_finite() && *m > 0.0),
             });
         }
     }

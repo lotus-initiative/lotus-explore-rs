@@ -26,7 +26,7 @@ mod wikidata;
 mod wikidata_query;
 
 pub use error::{CurationError, CurationErrorKind};
-pub use input::{parse_tabular, row_uniqueness_key};
+pub use input::{parse_tabular, row_uniqueness_key, rows_to_tsv};
 pub use knowledge::{
     LiveAnswer, LiveCheck, REVISED_ROW_NOTE, StructureKey, WIKIDATA_ACTION_API, WikidataLookup,
     check_live, is_revised_row, items_in_search_answer, live_items, look_up, revised_row_statement,

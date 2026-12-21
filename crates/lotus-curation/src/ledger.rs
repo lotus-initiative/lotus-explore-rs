@@ -87,18 +87,30 @@ impl CreationLedger {
 
 /// The identifiers of every item `row` would create, as `P…=value` keys.
 ///
-/// Read from the statements themselves, so a creation is recognised however
-/// the row came to emit it: a block with a `CREATE` line and a
-/// `LAST|P235|"…"`, `LAST|P225|"…"` or `LAST|P356|"…"` line.
+/// Accepts both block-per-element (CLI) and line-per-element (web) statement
+/// slices by tracking `CREATE` state sequentially across each slice.
 #[must_use]
 pub fn creation_keys(row: &CurationResultRow) -> Vec<String> {
     let mut keys = Vec::new();
-    for block in row.dependency_blocks.iter().chain(&row.quickstatements) {
-        if !block.lines().any(|line| line.trim() == "CREATE") {
-            continue;
-        }
-        for line in block.lines() {
-            let mut parts = line.trim().split('|');
+    for slice in [&row.dependency_blocks, &row.quickstatements] {
+        let mut in_create = false;
+        for line in slice.iter().flat_map(|element| element.lines()) {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            if trimmed == "CREATE" {
+                in_create = true;
+                continue;
+            }
+            if !in_create {
+                continue;
+            }
+            if !trimmed.starts_with("LAST|") {
+                in_create = false;
+                continue;
+            }
+            let mut parts = trimmed.split('|');
             let (Some("LAST"), Some(prop), Some(value)) =
                 (parts.next(), parts.next(), parts.next())
             else {
