@@ -19,7 +19,7 @@ pub fn apply_request(req: &SearchRequest) -> Result<SearchCriteria, ApiError> {
 
     apply_taxon_nomenclature(&mut c.taxon_names, req);
     apply_structure_and_ranges(&mut c, req)?;
-    apply_formula_fields(&mut c, req)?;
+    apply_formula_fields(&mut c, req);
 
     validated(c)
 }
@@ -66,7 +66,7 @@ fn apply_structure_and_ranges(c: &mut SearchCriteria, req: &SearchRequest) -> Re
     Ok(())
 }
 
-fn apply_formula_fields(c: &mut SearchCriteria, req: &SearchRequest) -> Result<(), ApiError> {
+fn apply_formula_fields(c: &mut SearchCriteria, req: &SearchRequest) {
     if let Some(v) = req.formula_exact.as_deref() {
         c.formula_exact = v.trim().to_string();
     }
@@ -91,17 +91,11 @@ fn apply_formula_fields(c: &mut SearchCriteria, req: &SearchRequest) -> Result<(
     apply_opt!(req.s_min => c.s_min);
     apply_opt!(req.s_max => c.s_max);
 
-    if c.element_ranges().iter().any(|(_, min, max, _)| min > max) {
-        return Err(ApiError::bad_request("Element min must be <= max"));
-    }
-
     apply_opt!(req.f_state.map(Into::into)  => c.f_state);
     apply_opt!(req.cl_state.map(Into::into) => c.cl_state);
     apply_opt!(req.br_state.map(Into::into) => c.br_state);
     apply_opt!(req.i_state.map(Into::into)  => c.i_state);
     c.formula_enabled = c.has_formula_criteria();
-
-    Ok(())
 }
 
 fn validated(criteria: SearchCriteria) -> Result<SearchCriteria, ApiError> {

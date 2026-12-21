@@ -10,7 +10,7 @@ mod metrics;
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use tokio::sync::{OnceCell, Semaphore};
@@ -19,12 +19,14 @@ use crate::{config::AppConfig, dto::SearchResponse, errors::ApiError};
 
 #[cfg(test)]
 pub use self::cache::MAX_CACHED_SEARCH_ROWS;
-pub use self::cache::{
-    CachedExportResponse, CachedTaxonResolution, export_cache_get, export_cache_put,
-    search_cache_get, search_cache_put, taxon_cache_get, taxon_cache_put,
-};
 #[cfg(test)]
-pub use self::cache::{CachedSearchResponse, maybe_prune_cache_at, prune_cache};
+pub use self::cache::{
+    CachedExportResponse, CachedTaxonResolution, maybe_prune_cache_at, prune_cache,
+};
+pub use self::cache::{
+    TimedCache, default_export_cache, default_search_cache, default_taxon_cache, export_cache_get,
+    export_cache_put, search_cache_get, search_cache_put, taxon_cache_get, taxon_cache_put,
+};
 pub use self::inflight::search_inflight_guard;
 #[cfg(test)]
 pub use self::inflight::{search_inflight_cell, search_inflight_remove};
@@ -51,13 +53,10 @@ pub struct AppState {
     pub request_permits: Arc<Semaphore>,
     /// Polite upstream budget for concurrent queries to `QLever`.
     pub upstream_permits: Arc<Semaphore>,
-    pub taxon_cache: Arc<Mutex<HashMap<String, CachedTaxonResolution>>>,
-    pub search_cache: Arc<Mutex<HashMap<String, self::cache::CachedSearchResponse>>>,
-    pub export_cache: Arc<Mutex<HashMap<String, CachedExportResponse>>>,
+    pub taxon_cache: TimedCache<(Option<String>, Option<String>)>,
+    pub search_cache: TimedCache<Arc<SearchResponse>>,
+    pub export_cache: TimedCache<crate::dto::ExportUrlResponse>,
     pub search_inflight: Arc<Mutex<HashMap<String, InFlightSearch>>>,
-    pub taxon_cache_prune_after: Arc<Mutex<Instant>>,
-    pub search_cache_prune_after: Arc<Mutex<Instant>>,
-    pub export_cache_prune_after: Arc<Mutex<Instant>>,
     pub metrics: Arc<RuntimeMetrics>,
 }
 
@@ -68,7 +67,6 @@ impl AppState {
     /// Returns [`lotus_search::FetchError`] if initializing the shared HTTP client fails.
     pub fn try_new(config: &AppConfig) -> Result<Self, lotus_search::FetchError> {
         let http = lotus_search::reqwest_client::ReqwestClient::new()?;
-        let prune_at = Instant::now() + CACHE_PRUNE_INTERVAL;
         Ok(Self {
             http,
             default_limit: config.default_limit,
@@ -76,13 +74,10 @@ impl AppState {
             upstream_queue_wait: config.upstream_queue_wait,
             request_permits: Arc::new(Semaphore::new(config.max_concurrency)),
             upstream_permits: Arc::new(Semaphore::new(config.upstream_concurrency)),
-            taxon_cache: Arc::new(Mutex::new(HashMap::new())),
-            search_cache: Arc::new(Mutex::new(HashMap::new())),
-            export_cache: Arc::new(Mutex::new(HashMap::new())),
+            taxon_cache: default_taxon_cache(),
+            search_cache: default_search_cache(),
+            export_cache: default_export_cache(),
             search_inflight: Arc::new(Mutex::new(HashMap::new())),
-            taxon_cache_prune_after: Arc::new(Mutex::new(prune_at)),
-            search_cache_prune_after: Arc::new(Mutex::new(prune_at)),
-            export_cache_prune_after: Arc::new(Mutex::new(prune_at)),
             metrics: Arc::new(RuntimeMetrics::new()),
         })
     }

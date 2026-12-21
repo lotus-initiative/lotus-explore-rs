@@ -312,16 +312,22 @@ async fn search_handler_covers_overload_cache_hit_and_error_paths() {
         Arc::new(sample_response(&prepared.execution_query)),
     );
 
-    let Json(resp) = search(State(state.clone()), Json(req_ok))
+    let response = search(State(state.clone()), Json(req_ok))
         .await
         .expect("cached search handler must succeed");
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("read cached search response body");
+    let resp: serde_json::Value =
+        serde_json::from_slice(&body).expect("deserialize cached search response");
     assert_eq!(
-        resp.resolved_taxon_qid.as_deref(),
+        resp.get("resolved_taxon_qid")
+            .and_then(serde_json::Value::as_str),
         Some("Q2598745"),
         "handler must return resolved taxon QID"
     );
     assert_eq!(
-        resp.warning.as_deref(),
+        resp.get("warning").and_then(serde_json::Value::as_str),
         Some("cached note"),
         "handler must return warning"
     );

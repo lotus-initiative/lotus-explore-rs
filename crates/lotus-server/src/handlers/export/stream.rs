@@ -194,6 +194,9 @@ where
         .map_err(ApiError::from)
 }
 
+/// Flush threshold for compressed export buffers so gzip avoids per-chunk sync flushes.
+const GZIP_FLUSH_THRESHOLD_BYTES: usize = 32 * 1024;
+
 enum PushStatus {
     Sent,
     ClientDisconnected,
@@ -202,6 +205,12 @@ enum PushStatus {
 
 enum PumpOutcome {
     Continue,
+    Aborted,
+    Failed,
+}
+
+enum StreamOutcome {
+    Finished,
     Aborted,
     Failed,
 }
@@ -218,6 +227,27 @@ async fn push_and_handle(
         PushStatus::CompressionError(err) => {
             log_pump_warn(format, "gzip_write_failed", &err);
             PumpOutcome::Failed
+        }
+    }
+}
+
+async fn push_owned_and_handle(
+    tx: &tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+    encoder: &mut Option<GzEncoder<Vec<u8>>>,
+    data: Bytes,
+    format: ExportFormat,
+) -> PumpOutcome {
+    if data.is_empty() {
+        return PumpOutcome::Continue;
+    }
+    match encoder {
+        Some(_) => push_and_handle(tx, encoder, &data, format).await,
+        None => {
+            if tx.send(Ok(data)).await.is_ok() {
+                PumpOutcome::Continue
+            } else {
+                PumpOutcome::Aborted
+            }
         }
     }
 }
@@ -286,7 +316,7 @@ async fn pump_export<H>(
 }
 
 async fn pump_export_with_limit<H>(
-    mut response: H,
+    response: H,
     tx: tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
     format: ExportFormat,
     compress: bool,
@@ -297,107 +327,171 @@ async fn pump_export_with_limit<H>(
     H: lotus_search::HttpResponse + Send + 'static,
 {
     let mut encoder = compress.then(|| GzEncoder::new(Vec::new(), Compression::default()));
-    let mut reader = (format != ExportFormat::Csv).then(CsvColumnarReader::new);
-    let mut buffered_bytes = 0usize;
-    let mut failed = false;
-    let mut aborted = false;
-    // CSV goes to the client unparsed, so the truncation notice `QLever`
-    // appends to a `200` would otherwise reach the user as the last line of an
-    // apparently complete file. The last window of bytes is held back and
-    // checked before it is released.
-    let mut held_tail: Vec<u8> = Vec::new();
     let deadline = tokio::time::sleep(max_duration);
     tokio::pin!(deadline);
 
-    loop {
-        tokio::select! {
-            biased;
-            () = tx.closed() => {
-                aborted = true;
-                break;
+    let outcome = if format == ExportFormat::Csv {
+        pump_csv_passthrough(
+            response,
+            &tx,
+            &mut encoder,
+            format,
+            chunk_timeout,
+            max_duration,
+            &mut deadline,
+        )
+        .await
+    } else {
+        pump_buffered_export(
+            response,
+            &tx,
+            &mut encoder,
+            format,
+            chunk_timeout,
+            max_duration,
+            max_buffered_bytes,
+            &mut deadline,
+        )
+        .await
+    };
+
+    match outcome {
+        StreamOutcome::Aborted => {}
+        StreamOutcome::Failed => finish_pump(&tx, encoder, format, true).await,
+        StreamOutcome::Finished => finish_pump(&tx, encoder, format, false).await,
+    }
+}
+
+async fn next_chunk_bounded<H: lotus_search::HttpResponse>(
+    response: &mut H,
+    tx: &tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+    deadline: &mut std::pin::Pin<&mut tokio::time::Sleep>,
+    chunk_timeout: std::time::Duration,
+    max_duration: std::time::Duration,
+    format: ExportFormat,
+) -> Result<Option<Bytes>, StreamOutcome> {
+    tokio::select! {
+        biased;
+        () = tx.closed() => Err(StreamOutcome::Aborted),
+        () = &mut *deadline => {
+            log_pump_warn(
+                format,
+                "export_deadline_exceeded",
+                &format!("export ran past {}s", max_duration.as_secs()),
+            );
+            Err(StreamOutcome::Failed)
+        }
+        chunk = timeout(chunk_timeout, response.chunk()) => match chunk {
+            Ok(Ok(next)) => Ok(next),
+            Ok(Err(e)) => {
+                log_pump_warn(format, "upstream_truncated", &e);
+                Err(StreamOutcome::Failed)
             }
-            () = &mut deadline => {
+            Err(_) => {
                 log_pump_warn(
                     format,
-                    "export_deadline_exceeded",
-                    &format!("export ran past {}s", max_duration.as_secs()),
+                    "upstream_chunk_timeout",
+                    &format!("chunk timed out after {}ms", chunk_timeout.as_millis()),
                 );
-                failed = true;
-                break;
+                Err(StreamOutcome::Failed)
             }
-            chunk = timeout(chunk_timeout, response.chunk()) => match chunk {
-                Ok(Ok(Some(chunk))) => match reader.as_mut() {
-                    Some(reader) => {
-                        let Some(next_total) = buffered_bytes.checked_add(chunk.len())
-                            .filter(|&total| total <= max_buffered_bytes)
-                        else {
-                            log_pump_warn(
-                                format,
-                                "buffered_export_limit_exceeded",
-                                &format!("raw export exceeded {max_buffered_bytes} bytes"),
-                            );
-                            failed = true;
-                            break;
-                        };
-                        buffered_bytes = next_total;
-                        if let Err(e) = reader.feed(&chunk) {
-                            log_pump_warn(format, "parse_failed", &e);
-                            failed = true;
-                            break;
-                        }
-                    }
-                    None => match forward_holding_tail(&tx, &mut encoder, &mut held_tail, &chunk, format).await {
-                        PumpOutcome::Continue => {}
-                        PumpOutcome::Aborted => {
-                            aborted = true;
-                            break;
-                        }
-                        PumpOutcome::Failed => {
-                            failed = true;
-                            break;
-                        }
-                    },
-                },
-                Ok(Ok(None)) => break,
-                Ok(Err(e)) => {
-                    log_pump_warn(format, "upstream_truncated", &e);
-                    failed = true;
-                    break;
+        }
+    }
+}
+
+async fn pump_csv_passthrough<H: lotus_search::HttpResponse>(
+    mut response: H,
+    tx: &tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+    encoder: &mut Option<GzEncoder<Vec<u8>>>,
+    format: ExportFormat,
+    chunk_timeout: std::time::Duration,
+    max_duration: std::time::Duration,
+    deadline: &mut std::pin::Pin<&mut tokio::time::Sleep>,
+) -> StreamOutcome {
+    let mut held_tail: Vec<u8> = Vec::new();
+    loop {
+        match next_chunk_bounded(
+            &mut response,
+            tx,
+            deadline,
+            chunk_timeout,
+            max_duration,
+            format,
+        )
+        .await
+        {
+            Ok(Some(chunk)) => {
+                match forward_holding_tail(tx, encoder, &mut held_tail, chunk, format).await {
+                    PumpOutcome::Continue => {}
+                    PumpOutcome::Aborted => return StreamOutcome::Aborted,
+                    PumpOutcome::Failed => return StreamOutcome::Failed,
                 }
-                Err(_) => {
+            }
+            Ok(None) => break,
+            Err(outcome) => return outcome,
+        }
+    }
+    match release_held_tail(tx, encoder, &held_tail, format).await {
+        PumpOutcome::Continue => StreamOutcome::Finished,
+        PumpOutcome::Aborted => StreamOutcome::Aborted,
+        PumpOutcome::Failed => StreamOutcome::Failed,
+    }
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "stream loop passes bounded timing, limit, and output channel explicitly"
+)]
+async fn pump_buffered_export<H: lotus_search::HttpResponse>(
+    mut response: H,
+    tx: &tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
+    encoder: &mut Option<GzEncoder<Vec<u8>>>,
+    format: ExportFormat,
+    chunk_timeout: std::time::Duration,
+    max_duration: std::time::Duration,
+    max_buffered_bytes: usize,
+    deadline: &mut std::pin::Pin<&mut tokio::time::Sleep>,
+) -> StreamOutcome {
+    let mut reader = CsvColumnarReader::new();
+    let mut buffered_bytes = 0usize;
+    loop {
+        match next_chunk_bounded(
+            &mut response,
+            tx,
+            deadline,
+            chunk_timeout,
+            max_duration,
+            format,
+        )
+        .await
+        {
+            Ok(Some(chunk)) => {
+                let Some(next_total) = buffered_bytes
+                    .checked_add(chunk.len())
+                    .filter(|&total| total <= max_buffered_bytes)
+                else {
                     log_pump_warn(
                         format,
-                        "upstream_chunk_timeout",
-                        &format!("chunk timed out after {}ms", chunk_timeout.as_millis()),
+                        "buffered_export_limit_exceeded",
+                        &format!("raw export exceeded {max_buffered_bytes} bytes"),
                     );
-                    failed = true;
-                    break;
+                    return StreamOutcome::Failed;
+                };
+                buffered_bytes = next_total;
+                if let Err(e) = reader.feed(&chunk) {
+                    log_pump_warn(format, "parse_failed", &e);
+                    return StreamOutcome::Failed;
                 }
             }
+            Ok(None) => break,
+            Err(outcome) => return outcome,
         }
     }
-
-    if aborted {
-        return;
+    match emit_buffered(reader, tx, encoder, format).await {
+        PumpOutcome::Continue => StreamOutcome::Finished,
+        PumpOutcome::Aborted => StreamOutcome::Aborted,
+        PumpOutcome::Failed => StreamOutcome::Failed,
     }
-
-    if !failed && reader.is_none() {
-        match release_held_tail(&tx, &mut encoder, &held_tail, format).await {
-            PumpOutcome::Continue => {}
-            PumpOutcome::Aborted => return,
-            PumpOutcome::Failed => failed = true,
-        }
-    }
-
-    if let (false, Some(reader)) = (failed, reader) {
-        match emit_buffered(reader, &tx, &mut encoder, format).await {
-            PumpOutcome::Continue => {}
-            PumpOutcome::Aborted => return,
-            PumpOutcome::Failed => failed = true,
-        }
-    }
-
-    finish_pump(&tx, encoder, format, failed).await;
 }
 
 /// Render a buffered (JSON or Turtle) export from the rows read, and send it.
@@ -430,16 +524,31 @@ async fn forward_holding_tail(
     tx: &tokio::sync::mpsc::Sender<Result<Bytes, std::io::Error>>,
     encoder: &mut Option<GzEncoder<Vec<u8>>>,
     held_tail: &mut Vec<u8>,
-    chunk: &[u8],
+    chunk: Bytes,
     format: ExportFormat,
 ) -> PumpOutcome {
-    held_tail.extend_from_slice(chunk);
+    if chunk.len() >= TRUNCATION_TAIL_WINDOW {
+        if !held_tail.is_empty() {
+            let previous = std::mem::take(held_tail);
+            match push_owned_and_handle(tx, encoder, Bytes::from(previous), format).await {
+                PumpOutcome::Continue => {}
+                other => return other,
+            }
+        }
+        let split_at = chunk.len() - TRUNCATION_TAIL_WINDOW;
+        let head = chunk.slice(..split_at);
+        if let Some(tail) = chunk.get(split_at..) {
+            held_tail.extend_from_slice(tail);
+        }
+        return push_owned_and_handle(tx, encoder, head, format).await;
+    }
+    held_tail.extend_from_slice(&chunk);
     let releasable = held_tail.len().saturating_sub(TRUNCATION_TAIL_WINDOW);
     if releasable == 0 {
         return PumpOutcome::Continue;
     }
     let release: Vec<u8> = held_tail.drain(..releasable).collect();
-    push_and_handle(tx, encoder, &release, format).await
+    push_owned_and_handle(tx, encoder, Bytes::from(release), format).await
 }
 
 /// Releases the held-back end of an unparsed CSV export, or fails the export
@@ -465,21 +574,31 @@ async fn push_chunk(
     if data.is_empty() {
         return PushStatus::Sent;
     }
+    if tx.is_closed() {
+        return PushStatus::ClientDisconnected;
+    }
     match encoder {
         Some(encoder) => {
             use std::io::Write as _;
-            if let Err(err) = encoder.write_all(data).and_then(|()| encoder.flush()) {
+            if let Err(err) = encoder.write_all(data) {
                 return PushStatus::CompressionError(err);
             }
-            let ready = std::mem::take(encoder.get_mut());
-            if tx.send(Ok(Bytes::from(ready))).await.is_ok() {
+            if encoder.get_ref().len() < GZIP_FLUSH_THRESHOLD_BYTES {
+                return PushStatus::Sent;
+            }
+            if let Err(err) = encoder.flush() {
+                return PushStatus::CompressionError(err);
+            }
+            let ready = Bytes::copy_from_slice(encoder.get_ref());
+            encoder.get_mut().clear();
+            if tx.send(Ok(ready)).await.is_ok() {
                 PushStatus::Sent
             } else {
                 PushStatus::ClientDisconnected
             }
         }
         None => {
-            if tx.send(Ok(Bytes::from(data.to_vec()))).await.is_ok() {
+            if tx.send(Ok(Bytes::copy_from_slice(data))).await.is_ok() {
                 PushStatus::Sent
             } else {
                 PushStatus::ClientDisconnected

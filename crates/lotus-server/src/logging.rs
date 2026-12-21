@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! Minimal stderr logger for the native HTTP API server, replacing
-//! `tracing-subscriber`.
+//! Minimal stderr logger for the native HTTP API server.
 
 struct StderrLogger;
 
