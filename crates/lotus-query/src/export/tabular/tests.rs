@@ -45,6 +45,7 @@ fn an_ascii_literal_escapes_exactly_what_json_requires() {
     assert_eq!(literal("\r"), "\"\\r\"");
     assert_eq!(literal("\t"), "\"\\t\"");
     assert_eq!(literal("\u{1}"), "\"\\u0001\"");
+    assert_eq!(literal("\u{10}"), "\"\\u0010\"");
     assert_eq!(literal("\u{1f}"), "\"\\u001f\"");
     assert_eq!(literal("\u{7f}"), "\"\\u007f\"");
     assert_eq!(

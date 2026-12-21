@@ -424,6 +424,7 @@ fn counts_csv_rejects_missing_n_entries_and_invalid_values() {
     let bad_val =
         parse_counts_csv(b"n_entries,n_compounds\nabc,5\n").expect_err("non-numeric must fail");
     assert!(bad_val.message().contains("n_entries"), "{bad_val}");
+    assert_eq!(bad_val.truncation_reason(), None);
 
     let bad_opt = parse_counts_csv(b"n_entries,n_compounds\n5,xyz\n")
         .expect_err("bad optional count must fail");
@@ -443,6 +444,10 @@ fn stream_reader_handles_bce_years_unknown_truncation_bom_whitespace_and_quote_e
     let err = lotus_query::parse_compounds_columnar(&unknown_trunc[..])
         .expect_err("unknown !!!!>># notice must still fail");
     assert!(err.message().contains("endpoint"), "{err}");
+    assert_eq!(
+        err.truncation_reason(),
+        Some("the endpoint truncated the response")
+    );
 
     let bom_ws = b"\xEF\xBB\xBF compound,taxon\nQ1,Q2\n";
     let bom_set =
@@ -466,4 +471,63 @@ fn stream_reader_handles_bce_years_unknown_truncation_bom_whitespace_and_quote_e
         "open quote at EOF is truncated"
     );
     assert_eq!(records.len(), 1);
+}
+
+#[test]
+fn parse_compounds_columnar_handles_wide_headers_and_retries_interrupted_reads() {
+    use std::io::{Error, ErrorKind, Read, Result as IoResult};
+
+    struct InterruptOnce<'a> {
+        interrupted: bool,
+        rest: &'a [u8],
+    }
+    impl Read for InterruptOnce<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> IoResult<usize> {
+            if !self.interrupted {
+                self.interrupted = true;
+                return Err(Error::new(ErrorKind::Interrupted, "retry me"));
+            }
+            let n = buf.len().min(self.rest.len());
+            if let (Some(dst), Some(src)) = (buf.get_mut(..n), self.rest.get(..n)) {
+                dst.copy_from_slice(src);
+            }
+            self.rest = self.rest.get(n..).unwrap_or_default();
+            Ok(n)
+        }
+    }
+    struct BrokenReader {
+        calls: usize,
+    }
+    impl Read for BrokenReader {
+        fn read(&mut self, _buf: &mut [u8]) -> IoResult<usize> {
+            self.calls += 1;
+            if self.calls <= 3 {
+                Err(Error::new(ErrorKind::BrokenPipe, "pipe broke"))
+            } else {
+                Ok(0)
+            }
+        }
+    }
+
+    // 17 columns forces ColumnarSink::ingest off the 16-slot stack fast path.
+    let mut header = vec!["compound", "taxon", "ref_qid"];
+    header.extend(std::iter::repeat_n("ignored", 13));
+    header.push("ref_year");
+    let mut row = vec!["Q1", "Q2", "Q3"];
+    row.extend(std::iter::repeat_n("x", 13));
+    row.push("2026");
+    let wide_csv = format!("{}\n{}\n", header.join(","), row.join(","));
+    let set = lotus_query::parse_compounds_columnar(wide_csv.as_bytes()).expect("17-col CSV");
+    assert_eq!(set.pub_year(0), Some(2026));
+
+    let set = lotus_query::parse_compounds_columnar(InterruptOnce {
+        interrupted: false,
+        rest: b"compound,taxon\nQ1,Q2\n",
+    })
+    .expect("EINTR must be retried");
+    assert_eq!(set.row_count(), 1);
+
+    let err = lotus_query::parse_compounds_columnar(BrokenReader { calls: 0 })
+        .expect_err("non-EINTR read error must surface");
+    assert!(err.message().contains("pipe broke"), "{err}");
 }

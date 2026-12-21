@@ -39,25 +39,12 @@ fn is_isomeric_smiles(smiles: &str) -> bool {
 fn write_wikidata_formula(formula: &str, out: &mut String) {
     out.clear();
     out.reserve(formula.len() * 2);
-    // Count trailing ASCII charge digits immediately before a final `+`/`-`/`−`.
-    let trailing_charge_start =
-        formula
-            .strip_suffix(['+', '-', '−'])
-            .map_or(formula.len(), |stem| {
-                let trimmed = stem.trim_end_matches(|ch: char| ch.is_ascii_digit());
-                if trimmed.len() == stem.len() {
-                    formula.len()
-                } else {
-                    // Keep a single digit on a single-atom/group tail only when preceded by another digit
-                    // (e.g. `SO42-` -> subscript `4`, leave `2-`) or a charge marker; for `Fe2+` leave `2+`.
-                    let digit_run = stem.len() - trimmed.len();
-                    if digit_run >= 2 {
-                        stem.len() - 1
-                    } else {
-                        trimmed.len()
-                    }
-                }
-            });
+    // Leave a single trailing ASCII charge digit immediately before `+`/`-`/`−` unsubscripted
+    // (e.g. `Fe2+` -> `Fe2+`, `SO42-` -> `SO₄2-`, `C5H6N+` -> `C₅H₆N+`).
+    let trailing_charge_start = formula
+        .strip_suffix(['+', '-', '−'])
+        .filter(|stem| stem.as_bytes().last().is_some_and(u8::is_ascii_digit))
+        .map_or(formula.len(), |stem| stem.len() - 1);
     let mut counting = false;
     let mut in_charge = false;
     for (idx, ch) in formula.char_indices() {
