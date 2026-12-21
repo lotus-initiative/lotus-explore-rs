@@ -181,10 +181,9 @@ fn insert_after_anchor(html: &str, link: &str) -> Result<String, PreloadError> {
 
 /// The JS glue file `index.html` actually loads, which is what names the module.
 fn module_script_name(html: &str) -> Option<String> {
-    let mut search_from = 0usize;
-    while let Some(rel) = html.get(search_from..)?.find(MODULE_SCRIPT) {
-        let at = search_from + rel;
-        let rest = html.get(at..)?;
+    let mut cursor = html;
+    while let Some(rel) = cursor.find(MODULE_SCRIPT) {
+        let rest = cursor.get(rel..)?;
         let tag_end = rest.find('>')?;
         let tag = rest.get(..tag_end)?;
         if let Some(src_pos) = tag.find("src=\"") {
@@ -193,7 +192,7 @@ fn module_script_name(html: &str) -> Option<String> {
             let src = src.get(..end)?;
             return src.rsplit('/').next().map(str::to_owned);
         }
-        search_from = at + tag_end + 1;
+        cursor = rest.get(tag_end..)?;
     }
     None
 }

@@ -82,6 +82,18 @@ pub async fn open_response<H: Http>(
 
 /// Fail without a request while `endpoint`'s service is cooling down.
 ///
+/// Ceiling-round a cooldown duration to whole seconds (minimum 1s) so callers
+/// sleeping `retry_after + margin` do not wake before expiry.
+const fn cooldown_retry_secs(left: Duration) -> u64 {
+    let base = left.as_secs();
+    let rounded = if left.subsec_nanos() > 0 {
+        base + 1
+    } else {
+        base
+    };
+    if rounded == 0 { 1 } else { rounded }
+}
+
 /// Emits the same 429 shape (with retry hint) as an upstream refusal so callers
 /// fall back to `WDQS` or wait identically.
 fn refuse_while_cooling_down(
@@ -92,15 +104,13 @@ fn refuse_while_cooling_down(
     cooldowns
         .and_then(|c| c.remaining(service))
         .map_or(Ok(()), |left| {
-            // Round up so callers sleeping `retry_after + margin` do not wake
-            // before the cooldown expires.
-            let secs = left.as_secs() + u64::from(left.subsec_nanos() > 0);
+            let secs = cooldown_retry_secs(left);
             Err(FetchError::Http {
                 status: 429,
                 message: format!(
                     "{} asked this client to slow down; not sending another query yet (retry in {}s)",
                     service.name(),
-                    secs.max(1)
+                    secs
                 ),
             })
         })
@@ -262,3 +272,7 @@ fn is_wdqs_timeout_body(status: u16, body: &[u8]) -> bool {
 fn contains_subslice(haystack: &[u8], needle: &[u8]) -> bool {
     haystack.windows(needle.len()).any(|win| win == needle)
 }
+
+#[cfg(test)]
+#[path = "dispatch/tests.rs"]
+mod tests;

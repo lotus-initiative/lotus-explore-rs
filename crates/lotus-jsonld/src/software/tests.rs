@@ -342,14 +342,23 @@ fn a_yaml_scalar_is_quoted_for_each_thing_that_needs_it() {
     // One case per clause of the `||` chain, because `&&` in place of `||`
     // quotes only the value that fails every test at once.
     for needs in [
-        "a: b", // a colon would start a mapping
-        "a #b", // a hash would start a comment
-        "a\nb", // a newline would end the scalar
-        "a\rb", // a carriage return would break the scalar
-        "a\tb", // a tab must be quoted and escaped
-        " a",   // leading space is significant in YAML
-        "a ",   // and so is trailing
-        "",     // an empty scalar has to be spelled out
+        "a: b",       // a colon would start a mapping
+        "a #b",       // a hash would start a comment
+        "a\nb",       // a newline would end the scalar
+        "a\rb",       // a carriage return would break the scalar
+        "a\tb",       // a tab must be quoted and escaped
+        " a",         // leading space is significant in YAML
+        "a ",         // and so is trailing
+        "",           // an empty scalar has to be spelled out
+        "0x1f",       // hex int literal
+        "0XFF",       // uppercase hex int literal
+        "0o77",       // octal int literal
+        "0O10",       // uppercase octal int literal
+        ".inf",       // YAML infinity
+        "-.inf",      // YAML negative infinity
+        ".nan",       // YAML NaN
+        "a\u{2028}b", // JS/YAML line separator
+        "a\u{2029}b", // JS/YAML paragraph separator
     ] {
         assert!(
             yaml_scalar(needs).starts_with('"'),
@@ -357,7 +366,16 @@ fn a_yaml_scalar_is_quoted_for_each_thing_that_needs_it() {
             yaml_scalar(needs)
         );
     }
-    for plain in ["CCO", "C6H6O", "10.1000/xyz", "Gentiana-lutea"] {
+    for plain in [
+        "CCO",
+        "C6H6O",
+        "10.1000/xyz",
+        "Gentiana-lutea",
+        "0x",
+        "0xzz",
+        "0o",
+        "0o89",
+    ] {
         assert_eq!(yaml_scalar(plain), plain, "an ordinary word stays readable");
     }
 }
