@@ -375,3 +375,15 @@ fn asset_prefix_stays_within_link_tag_and_unrelated_fetch_preload_does_not_skip(
         "got:\n{out}"
     );
 }
+
+#[test]
+fn module_script_name_skips_inline_module_script_before_external_src() {
+    let html = concat!(
+        r#"<html><head><script type="module">console.log("hi");</script>"#,
+        r#"<script type="module" src="/assets/lotus-explore-rs-dxh1e.js"></script></head></html>"#,
+    );
+    assert_eq!(
+        module_script_name(html).as_deref(),
+        Some("lotus-explore-rs-dxh1e.js")
+    );
+}

@@ -384,3 +384,19 @@ fn read_status_head_rejects_oversized_line_without_newline() {
     assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
     assert!(err.to_string().contains("exceeded buffer"), "{err}");
 }
+
+#[test]
+fn read_status_head_accepts_exact_buffer_size_line_ending_with_newline() {
+    static EXACT: [u8; 8192] = {
+        let mut buf = [b'A'; 8192];
+        buf[8191] = b'\n';
+        buf
+    };
+    let mut reader = ScriptedReader {
+        steps: std::collections::VecDeque::from([Ok(EXACT.as_slice())]),
+    };
+    let head =
+        read_status_head(&mut reader).expect("line filling buffer with trailing newline is valid");
+    assert_eq!(head.len(), 8192);
+    assert!(head.ends_with('\n'));
+}
