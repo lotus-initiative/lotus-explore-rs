@@ -2,11 +2,12 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Per-QID indexes and parent-child hierarchies for the `PubChem` trees.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 
-use super::fetch::PubChemData;
+use rustc_hash::FxHashMap;
+
+use super::fetch::{KeyValueRow, PubChemData, ReferenceRow};
 use super::nodes::{CompoundNode, Descriptors, Qid, Reference};
-pub(super) use crate::pipeline::{Row, cell, qid};
 
 /// An empty cell means "no value": the documents leave the key out.
 pub(super) fn non_empty_str(value: &str) -> Option<&str> {
@@ -73,102 +74,19 @@ struct ReferenceProps {
 /// Every table but the two hierarchies, indexed by QID.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Index {
-    pub(super) compounds: HashMap<String, CompoundProps>,
-    pub(super) taxa: HashMap<String, TaxonProps>,
+    pub(super) compounds: FxHashMap<String, CompoundProps>,
+    pub(super) taxa: FxHashMap<String, TaxonProps>,
     /// `compound` → `taxon` → reference QID → identifiers. Ordered by QID so
     /// references citing the same DOI and PMID always list in the same order.
-    references: HashMap<String, HashMap<String, BTreeMap<String, ReferenceProps>>>,
+    references: FxHashMap<String, FxHashMap<String, BTreeMap<String, ReferenceProps>>>,
 }
 
 impl Index {
     pub(super) fn new(data: &PubChemData) -> Self {
-        let mut compounds: HashMap<String, CompoundProps> = HashMap::new();
-        let columns: [Column<'_>; 5] = [
-            (&data.compound_smiles_can, "compound_smiles_can", |p, v| {
-                if let Some(s) = non_empty(v) {
-                    p.smiles_can = Some(s);
-                }
-            }),
-            (&data.compound_smiles_iso, "compound_smiles_iso", |p, v| {
-                if let Some(s) = non_empty(v) {
-                    p.smiles_iso = Some(s);
-                }
-            }),
-            (&data.compound_smarts, "compound_smarts", |p, v| {
-                if let Some(s) = non_empty(v) {
-                    p.smarts = Some(s);
-                }
-            }),
-            (&data.compound_cxsmiles, "compound_cxsmiles", |p, v| {
-                if let Some(s) = non_empty(v) {
-                    p.cxsmiles = Some(s);
-                }
-            }),
-            (&data.compound_taxon, "compound_inchikey", |p, v| {
-                p.inchikeys.extend(non_empty(v));
-            }),
-        ];
-        for (rows, column, set) in columns {
-            fill(&mut compounds, rows, "compound", column, set);
-        }
-        for row in &data.compound_label {
-            let entry = compounds.entry(qid(row, "compound")).or_default();
-            let is_mul = cell(row, "lang") == "mul";
-            if (is_mul || !entry.label_is_mul)
-                && let Some(label) = non_empty(cell(row, "compound_label"))
-            {
-                entry.label = Some(label);
-                entry.label_is_mul = is_mul;
-            }
-        }
-
-        let mut taxa: HashMap<String, TaxonProps> = HashMap::new();
-        fill(
-            &mut taxa,
-            &data.taxon_name,
-            "taxon",
-            "taxon_name",
-            |t, v| {
-                if let Some(name) = non_empty(v) {
-                    t.name = Some(name);
-                }
-            },
-        );
-        fill(
-            &mut taxa,
-            &data.taxon_ncbi,
-            "taxon",
-            "taxon_ncbi",
-            |t, v| {
-                if let Some(ncbi) = non_empty(v) {
-                    t.ncbi = Some(ncbi);
-                }
-            },
-        );
-
-        let mut references: HashMap<String, HashMap<String, BTreeMap<String, ReferenceProps>>> =
-            HashMap::new();
-        let mut cite = |rows: &[Row], column: &str, set: fn(&mut ReferenceProps, String)| {
-            for row in rows {
-                if let Some(val) = non_empty(cell(row, column)) {
-                    let reference = references
-                        .entry(qid(row, "compound"))
-                        .or_default()
-                        .entry(qid(row, "taxon"))
-                        .or_default()
-                        .entry(qid(row, "reference"))
-                        .or_default();
-                    set(reference, val);
-                }
-            }
-        };
-        cite(&data.reference_doi, "doi", |r, doi| r.doi = Some(doi));
-        cite(&data.reference_pmid, "pmid", |r, pmid| r.pmid = Some(pmid));
-
         Self {
-            compounds,
-            taxa,
-            references,
+            compounds: index_compounds(data),
+            taxa: index_taxa(data),
+            references: index_references(data),
         }
     }
 
@@ -212,44 +130,141 @@ impl Index {
     }
 }
 
-/// A table, the column it gives a compound, and where that value goes.
-type Column<'a> = (&'a [Row], &'static str, fn(&mut CompoundProps, &str));
+/// A two-column table and where each value goes on a compound.
+type Column<'a> = (&'a [KeyValueRow], fn(&mut CompoundProps, &str));
 
-/// Assign one column of every row to the properties of the row's key QID.
+fn index_compounds(data: &PubChemData) -> FxHashMap<String, CompoundProps> {
+    let mut compounds: FxHashMap<String, CompoundProps> = FxHashMap::default();
+    let columns: [Column<'_>; 4] = [
+        (&data.compound_smiles_can, |p, v| {
+            if let Some(s) = non_empty(v) {
+                p.smiles_can = Some(s);
+            }
+        }),
+        (&data.compound_smiles_iso, |p, v| {
+            if let Some(s) = non_empty(v) {
+                p.smiles_iso = Some(s);
+            }
+        }),
+        (&data.compound_smarts, |p, v| {
+            if let Some(s) = non_empty(v) {
+                p.smarts = Some(s);
+            }
+        }),
+        (&data.compound_cxsmiles, |p, v| {
+            if let Some(s) = non_empty(v) {
+                p.cxsmiles = Some(s);
+            }
+        }),
+    ];
+    for (rows, set) in columns {
+        fill(&mut compounds, rows, set);
+    }
+    for row in &data.compound_taxon {
+        if row.compound.is_empty() {
+            continue;
+        }
+        let entry = compounds.entry(row.compound.clone()).or_default();
+        if let Some(ik) = non_empty(&row.inchikey) {
+            entry.inchikeys.insert(ik);
+        }
+    }
+    for row in &data.compound_label {
+        if row.compound.is_empty() {
+            continue;
+        }
+        let is_mul = row.lang == "mul";
+        let entry = compounds.entry(row.compound.clone()).or_default();
+        if (is_mul || !entry.label_is_mul)
+            && let Some(label) = non_empty(&row.label)
+        {
+            entry.label = Some(label);
+            entry.label_is_mul = is_mul;
+        }
+    }
+    compounds
+}
+
+fn index_taxa(data: &PubChemData) -> FxHashMap<String, TaxonProps> {
+    let mut taxa: FxHashMap<String, TaxonProps> = FxHashMap::default();
+    fill(&mut taxa, &data.taxon_name, |t, v| {
+        if let Some(name) = non_empty(v) {
+            t.name = Some(name);
+        }
+    });
+    fill(&mut taxa, &data.taxon_ncbi, |t, v| {
+        if let Some(ncbi) = non_empty(v) {
+            t.ncbi = Some(ncbi);
+        }
+    });
+    taxa
+}
+
+fn index_references(
+    data: &PubChemData,
+) -> FxHashMap<String, FxHashMap<String, BTreeMap<String, ReferenceProps>>> {
+    let mut references: FxHashMap<String, FxHashMap<String, BTreeMap<String, ReferenceProps>>> =
+        FxHashMap::default();
+    let mut cite = |rows: &[ReferenceRow], set: fn(&mut ReferenceProps, String)| {
+        for row in rows {
+            if row.compound.is_empty() || row.taxon.is_empty() || row.reference.is_empty() {
+                continue;
+            }
+            if let Some(val) = non_empty(&row.value) {
+                let reference = references
+                    .entry(row.compound.clone())
+                    .or_default()
+                    .entry(row.taxon.clone())
+                    .or_default()
+                    .entry(row.reference.clone())
+                    .or_default();
+                set(reference, val);
+            }
+        }
+    };
+    cite(&data.reference_doi, |r, doi| r.doi = Some(doi));
+    cite(&data.reference_pmid, |r, pmid| r.pmid = Some(pmid));
+    references
+}
+
+/// Assign one typed key-value table to the properties of each row's key QID.
 fn fill<P: Default>(
-    index: &mut HashMap<String, P>,
-    rows: &[Row],
-    key: &str,
-    column: &str,
+    index: &mut FxHashMap<String, P>,
+    rows: &[KeyValueRow],
     set: impl Fn(&mut P, &str),
 ) {
     for row in rows {
-        set(index.entry(qid(row, key)).or_default(), cell(row, column));
+        if row.key.is_empty() {
+            continue;
+        }
+        set(index.entry(row.key.clone()).or_default(), &row.value);
     }
 }
 
 /// A `subclass of` / `parent taxon` hierarchy read from child-parent rows.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Hierarchy {
-    parents_of: HashMap<String, Vec<String>>,
-    children_of: HashMap<String, Vec<String>>,
+    parents_of: FxHashMap<String, Vec<String>>,
+    children_of: FxHashMap<String, Vec<String>>,
 }
 
 impl Hierarchy {
-    pub(super) fn new(rows: &[Row], child_column: &str, parent_column: &str) -> Self {
+    pub(super) fn new(rows: &[KeyValueRow]) -> Self {
         let mut hierarchy = Self::default();
         for row in rows {
-            let child = qid(row, child_column);
-            let parent = qid(row, parent_column);
-            if child.is_empty() || parent.is_empty() {
+            if row.key.is_empty() || row.value.is_empty() {
                 continue;
             }
             hierarchy
                 .parents_of
-                .entry(child.clone())
+                .entry(row.key.clone())
                 .or_default()
-                .push(parent.clone());
-            hierarchy.children_of.entry(parent).or_default().push(child);
+                .push(row.value.clone());
+            hierarchy
+                .children_of
+                .entry(row.value.clone())
+                .or_default()
+                .push(row.key.clone());
         }
         for list in hierarchy
             .parents_of
@@ -272,12 +287,12 @@ impl Hierarchy {
         qids.into_iter().collect()
     }
 
-    /// The parents in deduplicated insertion order.
+    /// The parents in sorted, deduplicated QID order.
     pub(super) fn parents(&self, qid: &str) -> &[String] {
         self.parents_of.get(qid).map_or(&[], Vec::as_slice)
     }
 
-    /// The children in deduplicated insertion order.
+    /// The children in sorted, deduplicated QID order.
     pub(super) fn children(&self, qid: &str) -> &[String] {
         self.children_of.get(qid).map_or(&[], Vec::as_slice)
     }

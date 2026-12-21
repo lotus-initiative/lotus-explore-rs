@@ -3,26 +3,29 @@
 //! The two trees read from Wikidata hierarchies: taxa under Biota (`P171`) with
 //! their compounds, and compounds under chemical compound (`Q11173`) via `P279`.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
+
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::fetch::PubChemData;
-use super::index::{Hierarchy, Index, qid};
+use super::index::{Hierarchy, Index};
 use super::nodes::{ChemicalNode, TaxonCompound, TaxonIdentifiers, TaxonNode, sort_by_name};
 
 /// Build the biological tree: every taxon with a compound, every ancestor of
 /// one, and the compounds with an `InChIKey` as leaves.
 pub(super) fn biological_tree(data: &PubChemData, index: &Index) -> Vec<TaxonNode> {
-    let mut taxon_compounds: HashMap<String, BTreeSet<String>> = HashMap::new();
+    let mut taxon_compounds: FxHashMap<String, BTreeSet<String>> = FxHashMap::default();
     for row in &data.compound_taxon {
-        let compound = qid(row, "compound");
-        let taxon = qid(row, "taxon");
-        if !compound.is_empty() && !taxon.is_empty() {
-            taxon_compounds.entry(taxon).or_default().insert(compound);
+        if !row.compound.is_empty() && !row.taxon.is_empty() {
+            taxon_compounds
+                .entry(row.taxon.clone())
+                .or_default()
+                .insert(row.compound.clone());
         }
     }
-    let taxa = Hierarchy::new(&data.taxon_parent, "taxon", "taxon_parent");
+    let taxa = Hierarchy::new(&data.taxon_parent);
 
-    let mut relevant: HashSet<&str> = HashSet::new();
+    let mut relevant: FxHashSet<&str> = FxHashSet::default();
     let mut stack: Vec<&str> = taxon_compounds
         .keys()
         .map(String::as_str)
@@ -55,7 +58,7 @@ pub(super) fn biological_tree(data: &PubChemData, index: &Index) -> Vec<TaxonNod
         taxa: &taxa,
         taxon_compounds: &taxon_compounds,
         relevant: &relevant,
-        visited: HashSet::new(),
+        visited: FxHashSet::default(),
     };
     let mut nodes: Vec<TaxonNode> = roots.into_iter().filter_map(|r| builder.node(r)).collect();
     // Deterministic cycle breaking: walk unvisited QIDs in ascending order
@@ -76,9 +79,9 @@ pub(super) fn biological_tree(data: &PubChemData, index: &Index) -> Vec<TaxonNod
 struct BiologicalTree<'a> {
     index: &'a Index,
     taxa: &'a Hierarchy,
-    taxon_compounds: &'a HashMap<String, BTreeSet<String>>,
-    relevant: &'a HashSet<&'a str>,
-    visited: HashSet<&'a str>,
+    taxon_compounds: &'a FxHashMap<String, BTreeSet<String>>,
+    relevant: &'a FxHashSet<&'a str>,
+    visited: FxHashSet<&'a str>,
 }
 
 impl<'a> BiologicalTree<'a> {
@@ -127,8 +130,8 @@ impl<'a> BiologicalTree<'a> {
 
 /// Build the chemical tree: every class with a compound that has taxa below it.
 pub(super) fn chemical_tree(data: &PubChemData, index: &Index) -> Vec<ChemicalNode> {
-    let classes = Hierarchy::new(&data.compound_parent, "compound", "compound_parent");
-    let mut visited = HashSet::new();
+    let classes = Hierarchy::new(&data.compound_parent);
+    let mut visited = FxHashSet::default();
     let mut nodes: Vec<ChemicalNode> = classes
         .roots()
         .into_iter()
@@ -151,7 +154,7 @@ fn chemical_node<'a>(
     compound: &'a str,
     classes: &'a Hierarchy,
     index: &Index,
-    visited: &mut HashSet<&'a str>,
+    visited: &mut FxHashSet<&'a str>,
 ) -> Option<ChemicalNode> {
     if !visited.insert(compound) {
         return None;

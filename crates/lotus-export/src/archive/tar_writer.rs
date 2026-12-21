@@ -6,7 +6,6 @@ use flate2::Compression;
 use flate2::write::GzEncoder;
 use lotus_query::{ARCHIVE_PAGE_SIZE, ARCHIVE_SMILES_QUERY, ARCHIVE_SMILES_WITHOUT_INCHIKEY_QUERY};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 use tar::Builder;
 
 use super::{
@@ -145,15 +144,12 @@ fn csv_bytes<T: Serialize>(headers: &[&str], records: &[T]) -> Result<Vec<u8>, A
 }
 
 fn write_checksums(files: &[(&[u8], &str)]) -> String {
-    let mut output = String::new();
-    for (contents, label) in files {
-        let mut hasher = Sha256::new();
-        hasher.update(contents);
-        let digest = hasher.finalize();
-        lotus_model::push_hex_lower(&mut output, &digest);
-        output.push_str("  ");
-        output.push_str(label);
-        output.push('\n');
-    }
-    output
+    let snapshots: Vec<crate::pipeline::SnapshotFile> = files
+        .iter()
+        .map(|(contents, label)| crate::pipeline::SnapshotFile {
+            name: (*label).to_owned(),
+            sha256: crate::pipeline::sha256_hex(contents),
+        })
+        .collect();
+    crate::pipeline::sha256sums(&snapshots)
 }

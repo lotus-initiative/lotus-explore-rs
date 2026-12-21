@@ -3,16 +3,17 @@
 //! The `NPClassifier` tree: pathway → superclass → class → compound, read from
 //! the classifier's cache and matched to Wikidata compounds by SMILES.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 
-use super::fetch::PubChemData;
-use super::index::{Index, cell, qid};
+use rustc_hash::FxHashMap;
+
+use super::index::Index;
 use super::nodes::{
     ClassMember, Classification, CompoundNode, Descriptors, Level, Pathway, Qid, Superclass,
     sort_by_name,
 };
-use crate::pipeline::Row;
+use crate::pipeline::{Row, cell};
 
 /// The class name the Python generator files a classless compound under. A
 /// class of that name is read the same way, and the name decides where those
@@ -33,14 +34,14 @@ pub(super) type Classified = BTreeMap<String, BTreeMap<String, SuperclassMembers
 /// of a superclass, from the classifier's `index_v1.json` (see the data file's
 /// header for the pinned commit and licence).
 struct Ontology {
-    superclasses_of: HashMap<&'static str, Vec<&'static str>>,
-    pathways_of: HashMap<&'static str, Vec<&'static str>>,
+    superclasses_of: FxHashMap<&'static str, Vec<&'static str>>,
+    pathways_of: FxHashMap<&'static str, Vec<&'static str>>,
 }
 
 static ONTOLOGY: std::sync::LazyLock<Ontology> = std::sync::LazyLock::new(|| {
     let mut ontology = Ontology {
-        superclasses_of: HashMap::new(),
-        pathways_of: HashMap::new(),
+        superclasses_of: FxHashMap::default(),
+        pathways_of: FxHashMap::default(),
     };
     let lines = include_str!("../../data/npclassifier-hierarchy.tsv")
         .lines()
@@ -157,27 +158,36 @@ struct SmilesEntry {
 
 /// SMILES → compound, for the compounds that have taxa.
 #[derive(Debug, Clone, Default)]
-pub(super) struct SmilesIndex(HashMap<String, SmilesEntry>);
+pub(super) struct SmilesIndex(FxHashMap<String, SmilesEntry>);
 
 impl SmilesIndex {
     /// A SMILES shared by several compounds names the lexicographically smallest
     /// QID and carries the `InChIKey`s of them all.
-    pub(super) fn new(data: &PubChemData, index: &Index) -> Self {
-        let mut entries: HashMap<String, SmilesEntry> = HashMap::new();
-        for row in &data.compound_taxon {
-            let compound = qid(row, "compound");
-            let Some(props) = index.compounds.get(&compound).filter(|p| p.has_taxa()) else {
+    pub(super) fn new(index: &Index) -> Self {
+        let mut entries: FxHashMap<String, SmilesEntry> = FxHashMap::default();
+        for (compound, props) in &index.compounds {
+            if !props.has_taxa() {
                 continue;
-            };
+            }
             for smiles in props.smiles() {
-                let entry = entries
-                    .entry(smiles.clone())
-                    .or_insert_with(|| SmilesEntry {
-                        qid: compound.clone(),
-                        inchikeys: BTreeSet::new(),
-                    });
-                if compound < entry.qid {
-                    entry.qid.clone_from(&compound);
+                let entry = if let Some(entry) = entries.get_mut(smiles.as_str()) {
+                    entry
+                } else {
+                    entries.insert(
+                        smiles.clone(),
+                        SmilesEntry {
+                            qid: compound.clone(),
+                            inchikeys: BTreeSet::new(),
+                        },
+                    );
+                    if let Some(entry) = entries.get_mut(smiles.as_str()) {
+                        entry
+                    } else {
+                        continue;
+                    }
+                };
+                if compound < &entry.qid {
+                    entry.qid.clone_from(compound);
                 }
                 entry.inchikeys.extend(props.inchikeys.iter().cloned());
             }

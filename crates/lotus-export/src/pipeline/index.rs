@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Per-QID indexing of the four LOTUS export tables.
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 
 use super::ExportError;
 
@@ -73,14 +73,15 @@ fn require_col(
     col_index(headers, column).ok_or(ExportError::MissingColumn { table, column })
 }
 
-/// Index a CSV payload by QID without allocating per-row `HashMap`s or rescanning headers.
+/// Index a CSV payload by QID reusing a single `csv::StringRecord` and avoiding
+/// per-row `HashMap`s or duplicate key allocations.
 fn index_csv_records<V: Default, C>(
     bytes: &[u8],
     table: &'static str,
     key_col: &'static str,
     resolve_cols: impl FnOnce(&csv::StringRecord) -> C,
     mut populate: impl FnMut(&mut V, &C, &csv::StringRecord),
-) -> Result<HashMap<String, V>, ExportError> {
+) -> Result<FxHashMap<String, V>, ExportError> {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let mut reader = csv::ReaderBuilder::new()
         .has_headers(true)
@@ -89,14 +90,20 @@ fn index_csv_records<V: Default, C>(
     let headers = reader.headers()?.clone();
     let key_idx = require_col(&headers, table, key_col)?;
     let cols = resolve_cols(&headers);
-    let mut index = HashMap::new();
-    for record in reader.records() {
-        let record = record?;
-        let key = lotus_query::extract_qid(cell(&record, Some(key_idx))).to_string();
-        if key.is_empty() {
+    let mut index = FxHashMap::default();
+    let mut record = csv::StringRecord::new();
+    while reader.read_record(&mut record)? {
+        let key_str = lotus_query::extract_qid(cell(&record, Some(key_idx)));
+        if key_str.is_empty() {
             continue;
         }
-        populate(index.entry(key).or_default(), &cols, &record);
+        if let Some(entry) = index.get_mut(key_str) {
+            populate(entry, &cols, &record);
+        } else {
+            let mut entry = V::default();
+            populate(&mut entry, &cols, &record);
+            index.insert(key_str.to_owned(), entry);
+        }
     }
     Ok(index)
 }
@@ -114,8 +121,8 @@ pub(super) fn read_triplets(bytes: &[u8]) -> Result<Vec<TripletRow>, ExportError
     let taxon_col = require_col(&headers, "compound_taxon_reference", "taxon")?;
     let reference_col = require_col(&headers, "compound_taxon_reference", "reference")?;
     let mut rows = Vec::new();
-    for record in reader.records() {
-        let record = record?;
+    let mut record = csv::StringRecord::new();
+    while reader.read_record(&mut record)? {
         rows.push(TripletRow {
             compound_qid: lotus_query::extract_qid(cell(&record, Some(compound_col))).to_string(),
             compound_inchikey: cell(&record, Some(inchikey_col)).to_string(),
@@ -129,7 +136,7 @@ pub(super) fn read_triplets(bytes: &[u8]) -> Result<Vec<TripletRow>, ExportError
 /// Build `compound QID → CompoundProps` from the consolidated compounds CSV.
 pub(super) fn build_compound_index(
     bytes: &[u8],
-) -> Result<HashMap<String, CompoundProps>, ExportError> {
+) -> Result<FxHashMap<String, CompoundProps>, ExportError> {
     index_csv_records(
         bytes,
         "compounds",
@@ -150,7 +157,9 @@ pub(super) fn build_compound_index(
 }
 
 /// Build `taxon QID → TaxonProps` from the consolidated taxa CSV.
-pub(super) fn build_taxon_index(bytes: &[u8]) -> Result<HashMap<String, TaxonProps>, ExportError> {
+pub(super) fn build_taxon_index(
+    bytes: &[u8],
+) -> Result<FxHashMap<String, TaxonProps>, ExportError> {
     index_csv_records(
         bytes,
         "taxa",
@@ -181,7 +190,7 @@ pub(super) fn build_taxon_index(bytes: &[u8]) -> Result<HashMap<String, TaxonPro
 /// Build `reference QID → ReferenceProps` from the consolidated references CSV.
 pub(super) fn build_reference_index(
     bytes: &[u8],
-) -> Result<HashMap<String, ReferenceProps>, ExportError> {
+) -> Result<FxHashMap<String, ReferenceProps>, ExportError> {
     index_csv_records(
         bytes,
         "references",

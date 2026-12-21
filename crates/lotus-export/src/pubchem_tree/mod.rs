@@ -119,7 +119,7 @@ pub async fn run_pubchem_tree<H: Http>(
     let npclassifier_rows = read_csv_rows(npclassifier_text.as_bytes())?;
     let npclassifier = npclassifier_tree(
         &classify(&npclassifier_rows),
-        &SmilesIndex::new(&data, &index),
+        &SmilesIndex::new(&index),
         &index,
     );
 

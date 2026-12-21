@@ -39,7 +39,7 @@ impl TreeKind {
                     "Descriptor values are strings when single, arrays when multiple values exist (very rare).",
                     "All nodes are sorted alphabetically by Name.",
                     "Only nodes with InChIKey associations (directly or via descendants) are included.",
-                    "Data queried from Wikidata via QLever SPARQL endpoint.",
+                    "Data queried from Wikidata over SPARQL.",
                 ],
                 root: "Biota (Q2382443)",
                 classification: "Wikidata",

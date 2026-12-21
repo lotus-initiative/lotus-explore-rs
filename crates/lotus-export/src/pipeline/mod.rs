@@ -23,7 +23,7 @@ use std::sync::Arc;
 
 use lotus_query::{
     COMPOUND_TAXON_REFERENCE_QUERY, EXPORT_COMPOUNDS_QUERY, EXPORT_REFERENCES_QUERY,
-    EXPORT_TAXA_QUERY, extract_qid,
+    EXPORT_TAXA_QUERY,
 };
 use lotus_search::{Endpoint, FetchError, Http, ResponseFormat, execute_streaming};
 use thiserror::Error;
@@ -116,7 +116,7 @@ pub(crate) fn read_csv_rows(bytes: &[u8]) -> Result<Vec<Row>, csv::Error> {
 }
 
 /// POST one SPARQL query and collect its streamed CSV bytes.
-async fn fetch_csv_bytes<H: Http>(
+pub(crate) async fn fetch_csv_bytes<H: Http>(
     http: &H,
     endpoint: &Endpoint,
     query: &str,
@@ -127,16 +127,6 @@ async fn fetch_csv_bytes<H: Http>(
         body.extend_from_slice(&bytes);
     }
     Ok(body)
-}
-
-/// POST one SPARQL query, read every chunk, and parse the CSV into rows.
-pub(crate) async fn fetch_csv_rows<H: Http>(
-    http: &H,
-    endpoint: &Endpoint,
-    query: &str,
-) -> Result<Vec<Row>, ExportError> {
-    let body = fetch_csv_bytes(http, endpoint, query).await?;
-    read_csv_rows(&body).map_err(ExportError::Csv)
 }
 
 /// Notify the caller before a table fetch, leaving presentation to its adapter.
@@ -156,11 +146,6 @@ pub(crate) fn cell<'a>(row: &'a Row, column: &str) -> &'a str {
     row.get(column).map_or("", String::as_str)
 }
 
-/// The QID in one entity column, stripped of its Wikidata entity IRI prefix.
-pub(crate) fn qid(row: &Row, column: &str) -> String {
-    extract_qid(cell(row, column)).to_string()
-}
-
 /// Serialize `frozen_metadata.csv` as `key,value` lines into a `String`.
 fn serialize_metadata_csv(lines: &[MetaLine]) -> Result<String, ExportError> {
     let mut buffer = Vec::new();
@@ -173,6 +158,19 @@ fn serialize_metadata_csv(lines: &[MetaLine]) -> Result<String, ExportError> {
     }
     String::from_utf8(buffer)
         .map_err(|e| ExportError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, e)))
+}
+
+/// Notify the caller before a table fetch and parse its CSV bytes directly.
+async fn fetch_and_parse<H: Http, T>(
+    http: &H,
+    options: &PipelineOptions<'_>,
+    query: &str,
+    table: &'static str,
+    on_progress: &mut impl FnMut(&'static str),
+    parse: impl FnOnce(&[u8]) -> Result<T, ExportError>,
+) -> Result<T, ExportError> {
+    let bytes = fetch_export_bytes(http, &options.endpoint, query, table, on_progress).await?;
+    parse(&bytes)
 }
 
 /// Run the full LOTUS export and stream `frozen.csv` directly into
@@ -194,54 +192,43 @@ pub async fn run_lotus_exporter_to_writer<H: Http, W: std::io::Write>(
     frozen_out: &mut W,
     mut on_progress: impl FnMut(&'static str),
 ) -> Result<(String, ExportSummary), ExportError> {
-    let triplets = {
-        let bytes = fetch_export_bytes(
-            http,
-            &options.endpoint,
-            COMPOUND_TAXON_REFERENCE_QUERY,
-            "compound_taxon_reference",
-            &mut on_progress,
-        )
-        .await?;
-        read_triplets(&bytes)?
-    };
+    let triplets = fetch_and_parse(
+        http,
+        options,
+        COMPOUND_TAXON_REFERENCE_QUERY,
+        "compound_taxon_reference",
+        &mut on_progress,
+        read_triplets,
+    )
+    .await?;
     let triplet_count = triplets.len();
-
-    let compounds = {
-        let bytes = fetch_export_bytes(
-            http,
-            &options.endpoint,
-            EXPORT_COMPOUNDS_QUERY,
-            "compounds",
-            &mut on_progress,
-        )
-        .await?;
-        build_compound_index(&bytes)?
-    };
-
-    let taxa = {
-        let bytes = fetch_export_bytes(
-            http,
-            &options.endpoint,
-            EXPORT_TAXA_QUERY,
-            "taxa",
-            &mut on_progress,
-        )
-        .await?;
-        build_taxon_index(&bytes)?
-    };
-
-    let references = {
-        let bytes = fetch_export_bytes(
-            http,
-            &options.endpoint,
-            EXPORT_REFERENCES_QUERY,
-            "references",
-            &mut on_progress,
-        )
-        .await?;
-        build_reference_index(&bytes)?
-    };
+    let compounds = fetch_and_parse(
+        http,
+        options,
+        EXPORT_COMPOUNDS_QUERY,
+        "compounds",
+        &mut on_progress,
+        build_compound_index,
+    )
+    .await?;
+    let taxa = fetch_and_parse(
+        http,
+        options,
+        EXPORT_TAXA_QUERY,
+        "taxa",
+        &mut on_progress,
+        build_taxon_index,
+    )
+    .await?;
+    let references = fetch_and_parse(
+        http,
+        options,
+        EXPORT_REFERENCES_QUERY,
+        "references",
+        &mut on_progress,
+        build_reference_index,
+    )
+    .await?;
 
     let rows_written = write_joined_rows(&triplets, &compounds, &taxa, &references, frozen_out)?;
     let summary = ExportSummary {
