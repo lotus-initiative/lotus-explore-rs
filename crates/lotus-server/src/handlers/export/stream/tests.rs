@@ -839,3 +839,39 @@ async fn forwarding_holds_back_exactly_the_tail_window() {
     assert_eq!(released.len(), 15);
     assert_eq!(held.len(), TRUNCATION_TAIL_WINDOW);
 }
+
+#[tokio::test]
+async fn push_chunk_gzip_buffers_below_threshold_and_flushes_at_exact_threshold() {
+    let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+    // Pre-seed the backing Vec so after the 10-byte gzip header is emitted, length lands in
+    // (1056, 32768) — defeating 32+1024, 32/1024, `==`, and `>` without waiting for a deflate block.
+    let mut enc = Some(GzEncoder::new(vec![0u8; 4096], Compression::fast()));
+    assert!(matches!(
+        push_chunk(&tx, &mut enc, b"a").await,
+        PushStatus::Sent
+    ));
+    let buffered_len = enc.as_ref().expect("encoder").get_ref().len();
+    assert!(
+        buffered_len > 32 + 1024 && buffered_len < GZIP_FLUSH_THRESHOLD_BYTES,
+        "expected compressed buffer in (1056, 32768), got {buffered_len}"
+    );
+    assert!(
+        rx.try_recv().is_err(),
+        "gzip buffer below 32 KiB must not flush early"
+    );
+
+    // Exact boundary: after the 10-byte gzip header, `get_ref().len() == GZIP_FLUSH_THRESHOLD_BYTES`
+    // must flush (kills `< -> <=`).
+    let mut exact = Some(GzEncoder::new(
+        vec![0u8; GZIP_FLUSH_THRESHOLD_BYTES - 10],
+        Compression::fast(),
+    ));
+    assert!(matches!(
+        push_chunk(&tx, &mut exact, b"a").await,
+        PushStatus::Sent
+    ));
+    assert!(
+        rx.try_recv().is_ok(),
+        "gzip buffer at exact 32 KiB threshold must flush"
+    );
+}
