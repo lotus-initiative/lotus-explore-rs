@@ -244,3 +244,31 @@ fn search_request_omits_none_fields_when_serialized() {
         "None field must be omitted: {value}"
     );
 }
+
+#[test]
+fn request_builder_omits_mass_bounds_when_either_is_non_finite() {
+    for (min, max) in [
+        (f64::NAN, 500.0),
+        (100.0, f64::INFINITY),
+        (f64::NEG_INFINITY, f64::INFINITY),
+    ] {
+        let criteria = SearchCriteria {
+            taxon: "*".into(),
+            mass_min: min,
+            mass_max: max,
+            ..SearchCriteria::up_to_year(YEAR)
+        };
+        let req = SearchRequest::from_criteria(&criteria, 10, false, YEAR);
+        assert_eq!(req.mass_min, None, "non-finite bound must omit mass_min");
+        assert_eq!(req.mass_max, None, "non-finite bound must omit mass_max");
+    }
+    let valid = SearchCriteria {
+        taxon: "*".into(),
+        mass_min: 100.0,
+        mass_max: 500.0,
+        ..SearchCriteria::up_to_year(YEAR)
+    };
+    let req = SearchRequest::from_criteria(&valid, 10, false, YEAR);
+    assert_eq!(req.mass_min, Some(100.0));
+    assert_eq!(req.mass_max, Some(500.0));
+}

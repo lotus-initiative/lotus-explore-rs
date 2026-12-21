@@ -167,6 +167,10 @@ impl SearchRequest {
         let has_smiles = !smiles.is_empty();
         let formula_exact = criteria.formula_exact.trim();
 
+        let has_finite_mass = criteria.has_mass_filter()
+            && criteria.mass_min.is_finite()
+            && criteria.mass_max.is_finite();
+
         Self {
             taxon: (!taxon.is_empty()).then(|| taxon.to_string()),
             reference: {
@@ -183,14 +187,8 @@ impl SearchRequest {
                 && has_smiles
                 && criteria.structure_threshold.is_finite())
             .then_some(criteria.structure_threshold),
-            mass_min: (criteria.has_mass_filter()
-                && criteria.mass_min.is_finite()
-                && criteria.mass_max.is_finite())
-            .then_some(criteria.mass_min),
-            mass_max: (criteria.has_mass_filter()
-                && criteria.mass_min.is_finite()
-                && criteria.mass_max.is_finite())
-            .then_some(criteria.mass_max),
+            mass_min: has_finite_mass.then_some(criteria.mass_min),
+            mass_max: has_finite_mass.then_some(criteria.mass_max),
             year_min: criteria.has_year_filter(year).then_some(criteria.year_min),
             year_max: criteria.has_year_filter(year).then_some(criteria.year_max),
             formula_exact: (criteria.formula_enabled && !formula_exact.is_empty())

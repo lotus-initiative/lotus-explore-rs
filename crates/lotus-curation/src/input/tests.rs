@@ -397,3 +397,28 @@ fn parse_records_limited_respects_row_cap_and_skips_blank_lines() {
         "cap 0 returns after finishing the first line rather than scanning the rest"
     );
 }
+
+#[test]
+fn rows_to_tsv_writes_header_and_sanitizes_control_whitespace() {
+    let rows = vec![
+        CurationInputRow {
+            name: "  A\tB\nC\r ".into(),
+            smiles: "CCO".into(),
+            taxon: Some("Gentiana\tlutea".into()),
+            doi: Some("10.1000/abc".into()),
+            status: None,
+        },
+        CurationInputRow {
+            name: "Quercetin".into(),
+            smiles: "O=C1C=C".into(),
+            taxon: None,
+            doi: None,
+            status: None,
+        },
+    ];
+    let tsv = rows_to_tsv(&rows);
+    assert_eq!(
+        tsv,
+        "name\tsmiles\ttaxon\tdoi\nA B C\tCCO\tGentiana lutea\t10.1000/abc\nQuercetin\tO=C1C=C\t\t\n"
+    );
+}

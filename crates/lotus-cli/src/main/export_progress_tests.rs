@@ -242,3 +242,26 @@ async fn run_export_to_dir_preserves_existing_files_and_cleans_up_on_fetch_error
         "failed fetch must not create a new output directory"
     );
 }
+
+#[test]
+#[allow(clippy::expect_used)]
+fn hashing_writer_forwards_flush_and_surfaces_flush_errors() {
+    use std::io::Write as _;
+
+    struct FailFlush;
+    impl std::io::Write for FailFlush {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Err(std::io::Error::other("flush failed"))
+        }
+    }
+
+    let mut writer = crate::export_cmd::HashingWriter::new(FailFlush);
+    writer.write_all(b"abc").expect("write succeeds");
+    assert!(
+        writer.flush().is_err(),
+        "HashingWriter::flush must propagate inner flush errors"
+    );
+}

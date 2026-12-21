@@ -115,4 +115,13 @@ fn only_a_create_block_names_creations_each_once_and_never_empty() {
         creation_keys(&row),
         vec!["P235=WEBKEY".to_owned(), "P225=Gentiana lutea".to_owned()]
     );
+
+    // Blank and comment lines inside a CREATE block must be skipped without breaking tracking.
+    row.quickstatements = vec![
+        "CREATE".into(),
+        String::new(),
+        "# comment inside create".into(),
+        "LAST|P235|\"AFTERCOMMENT\"".into(),
+    ];
+    assert_eq!(creation_keys(&row), vec!["P235=AFTERCOMMENT".to_owned()]);
 }

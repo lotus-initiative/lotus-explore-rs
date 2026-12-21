@@ -717,3 +717,60 @@ fn candidates_omit_non_finite_and_negative_mz_values() {
         "candidates must never emit NaN/inf m/z: {nan}"
     );
 }
+
+#[test]
+fn candidates_omit_zero_mass_and_zero_adduct_mz_cells() {
+    let zero_mh_mass = lotus_model::Adduct::named("[M-H]-")
+        .expect("[M-H]- adduct exists")
+        .neutral_mass(0.0);
+    let rows = [
+        CompoundEntry {
+            compound_qid: Arc::from("Q20"),
+            name: Arc::from("zero-mass"),
+            mass: Some(0.0),
+            ..CompoundEntry::default()
+        },
+        CompoundEntry {
+            compound_qid: Arc::from("Q21"),
+            name: Arc::from("zero-mz"),
+            mass: Some(zero_mh_mass),
+            ..CompoundEntry::default()
+        },
+    ];
+    let text = render(write_candidates, &rows);
+    let mut lines = text.lines();
+    let header: Vec<&str> = lines.next().expect("header").split(',').collect();
+    let mh_idx = header
+        .iter()
+        .position(|h| *h == "mz [M-H]-")
+        .expect("mz [M-H]- column");
+    let first_adduct_idx = header
+        .iter()
+        .position(|h| h.starts_with("mz "))
+        .expect("first adduct column");
+    let zero_mass: Vec<&str> = text
+        .lines()
+        .find(|line| line.starts_with("Q20,"))
+        .expect("Q20 row")
+        .split(',')
+        .collect();
+    assert!(
+        zero_mass
+            .get(first_adduct_idx..)
+            .expect("adduct columns")
+            .iter()
+            .all(|cell| cell.is_empty()),
+        "zero mass must emit no adduct m/z cells: {zero_mass:?}"
+    );
+    let zero_mz: Vec<&str> = text
+        .lines()
+        .find(|line| line.starts_with("Q21,"))
+        .expect("Q21 row")
+        .split(',')
+        .collect();
+    assert_eq!(
+        zero_mz.get(mh_idx).copied(),
+        Some(""),
+        "exact zero adduct m/z must be omitted: {zero_mz:?}"
+    );
+}

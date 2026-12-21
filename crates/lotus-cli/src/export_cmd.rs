@@ -112,13 +112,13 @@ pub async fn export(args: ExportArgs) -> anyhow::Result<ExitCode> {
 }
 
 /// Stream `frozen.csv` directly into a same-directory temporary file, sync and
-struct HashingWriter<W> {
+pub struct HashingWriter<W> {
     inner: W,
     hasher: sha2::Sha256,
 }
 
 impl<W> HashingWriter<W> {
-    fn new(inner: W) -> Self {
+    pub fn new(inner: W) -> Self {
         use sha2::Digest as _;
         Self {
             inner,
