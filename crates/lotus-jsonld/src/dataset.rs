@@ -3,11 +3,8 @@
 //! A result set, and the `LOTUS` source behind it, as `Dataset` and
 //! `DataCatalog`.
 //!
-//! The Dataset profile is what Google Dataset Search reads, and it needs a
-//! resolvable `url` and a real `distribution`. A `Dataset` with a
-//! `data:text/csv` placeholder in it — which is what this repository emitted
-//! before — is indexable and useless, so the distribution here is a description
-//! of how to obtain the data rather than a fake file.
+//! Distributions describe how to fetch the data from SPARQL endpoints rather
+//! than embedding inline data URIs.
 
 use crate::{
     CC0_LICENSE_URL, LOTUS_PAPER_TITLE, LOTUS_PAPER_URL, LOTUS_WIKIDATA_QID, LOTUS_WIKIDATA_URL,
@@ -25,7 +22,7 @@ pub struct ResultSet<'a> {
     pub taxon: &'a str,
     /// SHA-256 of the query, which makes the dataset's URI stable.
     pub query_hash: &'a str,
-    /// SHA-256 of the result, which makes the dataset's URI stable.
+    /// SHA-256 of the result payload, emitted as the dataset's `identifier`.
     pub result_hash: &'a str,
     /// The total the endpoint reported, which may exceed the rows returned.
     pub total_entries: usize,
@@ -49,10 +46,11 @@ fn slug(name: &str) -> String {
 /// The `Dataset` for a result set, conforming to the Bioschemas Dataset profile.
 #[must_use]
 pub fn result_set_jsonld(set: &ResultSet<'_>) -> Value {
-    let raw_slug = slug(if set.taxon.is_empty() || set.taxon == "*" {
+    let taxon = set.taxon.trim();
+    let raw_slug = slug(if taxon.is_empty() || taxon == "*" {
         "all-taxa"
     } else {
-        set.taxon
+        taxon
     });
     let taxon_slug = if raw_slug.is_empty() {
         "query".to_string()
@@ -61,27 +59,24 @@ pub fn result_set_jsonld(set: &ResultSet<'_>) -> Value {
     };
     let url = result_dataset_url(&taxon_slug, set.query_hash);
 
-    let description = if set.taxon.is_empty() {
+    let description = if taxon.is_empty() {
         format!("{} occurrences", set.total_entries)
     } else {
         format!(
             "{} occurrences in {}",
             set.total_entries,
-            display_taxon(set.taxon)
+            display_taxon(taxon)
         )
     };
 
     let mut node = json!({
         "@type": "Dataset",
         "@id": url,
-        "name": format!("LOTUS occurrences — {}", display_taxon(set.taxon)),
+        "name": format!("LOTUS occurrences — {}", display_taxon(taxon)),
         "description": description,
         "url": url,
         "identifier": [
-            // A checksum of the result, which is what it is. Rejected as a second
-            // identifier under a `query` propertyID typed with an ARK namespace: a
-            // hash is not an ARK, and `identifiers.org/ark:/` is not one either.
-            // `sha256` with `encodingFormat` is a real pairing.
+            // Result checksum as a typed SHA-256 PropertyValue.
             json!({
                 "@type": "PropertyValue",
                 "propertyID": "sha256",

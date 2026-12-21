@@ -3,6 +3,8 @@
 //! The project itself, as a Bioschemas `SoftwareApplication`, plus the two
 //! citation files that say the same thing in the formats registries read.
 
+use std::fmt::Write as _;
+
 use crate::{LOTUS_PAPER_DOI, LOTUS_WIKIDATA_URL, Profile, doi_uri, edam, property_value};
 use serde_json::{Value, json};
 
@@ -90,7 +92,7 @@ pub struct Paper {
     pub year: u16,
 }
 
-/// The project as a conforming `SoftwareApplication`.
+/// Organization JSON-LD node for the LOTUS Initiative.
 #[must_use]
 fn author_organization() -> Value {
     json!({
@@ -334,7 +336,6 @@ pub fn citation_cff(software: &Software) -> String {
         yaml_scalar(software.url)
     );
     if let Some(doi) = bare_software_doi {
-        use std::fmt::Write as _;
         let _ = writeln!(
             identifiers,
             "  - type: doi\n    value: {}",
@@ -343,36 +344,21 @@ pub fn citation_cff(software: &Software) -> String {
     }
     fields.push(identifiers.trim_end().to_string());
 
-    // One `keywords:` key with every value under it. Emitting a key per keyword
-    // parses as valid YAML and silently keeps only the last one, so a document
-    // listing five keywords described the software by one of them.
     if !software.keywords.is_empty() {
-        // The key carries its own newline, so the first list item starts on its
-        // own line rather than continuing the key's.
         let mut list = String::from("keywords:\n");
         for keyword in software.keywords {
-            use std::fmt::Write as _;
-            // Writing into the buffer rather than allocating a `String` per
-            // keyword: this runs on every CI check.
-            let _ = writeln!(list, "  - {}", yaml_scalar(keyword));
+            list.push_str("  - ");
+            push_yaml_scalar(keyword, &mut list);
+            list.push('\n');
         }
         fields.push(list.trim_end().to_string());
     }
 
-    // The consortium is a Wikidata item, not a person, so it is named with a
-    // `name` and a `website` rather than invented given and family names. A
-    // citation that attributes the software to a person who did not write it is
-    // worse than one that attributes it to the group that did.
     fields.push(format!(
         "authors:\n  - name: \"The LOTUS consortium\"\n    website: \"{LOTUS_WIKIDATA_URL}\""
     ));
 
-    // The paper this tool exists to serve. `references` rather than
-    // `preferred-citation`: the citable work is the software, and the LOTUS
-    // paper is what it queries, so asking a reader to cite that instead would
-    // point them at the wrong artefact.
     if let Some(paper) = software.paper {
-        use std::fmt::Write as _;
         let bare_paper_doi = lotus_model::strip_doi_prefix(paper.doi.trim());
         let mut reference = format!(
             "references:\n  - type: article\n    title: {}\n    year: {}",
@@ -383,20 +369,20 @@ pub fn citation_cff(software: &Software) -> String {
             reference.push_str("\n    journal: eLife");
         }
         if !bare_paper_doi.is_empty() {
-            let _ = write!(reference, "\n    doi: {}", yaml_scalar(bare_paper_doi));
+            reference.push_str("\n    doi: ");
+            push_yaml_scalar(bare_paper_doi, &mut reference);
             if let Some(url) = doi_uri(bare_paper_doi) {
-                let _ = write!(reference, "\n    url: {}", yaml_scalar(&url));
+                reference.push_str("\n    url: ");
+                push_yaml_scalar(&url, &mut reference);
             }
         }
         reference.push_str("\n    authors:");
         if bare_paper_doi.eq_ignore_ascii_case(LOTUS_PAPER_DOI) {
             for (family, given) in ELIFE_PAPER_AUTHORS {
-                let _ = write!(
-                    reference,
-                    "\n      - family-names: {}\n        given-names: {}",
-                    yaml_scalar(family),
-                    yaml_scalar(given),
-                );
+                reference.push_str("\n      - family-names: ");
+                push_yaml_scalar(family, &mut reference);
+                reference.push_str("\n        given-names: ");
+                push_yaml_scalar(given, &mut reference);
             }
         } else {
             reference.push_str("\n      - name: \"The LOTUS consortium\"");
@@ -407,40 +393,62 @@ pub fn citation_cff(software: &Software) -> String {
     format!("{}\n", fields.join("\n"))
 }
 
-/// Quote a scalar only when it needs it, so an ordinary word stays readable.
-fn yaml_scalar(value: &str) -> String {
+/// Quote a scalar only when YAML requires it, appending directly to `out`.
+fn push_yaml_scalar(value: &str, out: &mut String) {
     let starts_with_indicator = value.starts_with([
         '"', '\'', '-', '?', '[', ']', '{', '}', '&', '*', '!', '|', '>', '%', '@', '`', ',',
     ]);
-    let is_reserved_literal = matches!(
-        value.to_ascii_lowercase().as_str(),
-        "true" | "false" | "null" | "~" | "yes" | "no" | "on" | "off" | "y" | "n"
-    );
+    let is_reserved_literal = [
+        "true", "false", "null", "~", "yes", "no", "on", "off", "y", "n", ".inf", "+.inf", "-.inf",
+        ".nan",
+    ]
+    .iter()
+    .any(|lit| value.eq_ignore_ascii_case(lit));
+    let is_radix_int = value
+        .strip_prefix("0x")
+        .or_else(|| value.strip_prefix("0X"))
+        .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_hexdigit()))
+        || value
+            .strip_prefix("0o")
+            .or_else(|| value.strip_prefix("0O"))
+            .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| matches!(b, b'0'..=b'7')));
     let needs_quotes = value.is_empty()
         || value.contains(':')
         || value.contains('#')
-        || value.chars().any(char::is_control)
+        || value
+            .chars()
+            .any(|ch| ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}'))
         || value.starts_with(char::is_whitespace)
         || value.ends_with(char::is_whitespace)
         || starts_with_indicator
         || is_reserved_literal
+        || is_radix_int
         || value.parse::<f64>().is_ok();
     if needs_quotes {
-        use std::fmt::Write as _;
-        let mut out = String::with_capacity(value.len() + 2);
         out.push('"');
-        for ch in lotus_model::escape_double_quoted(value).chars() {
-            if ch.is_control() {
-                let _ = write!(out, "\\u{:04x}", ch as u32);
-            } else {
-                out.push(ch);
+        for ch in value.chars() {
+            match ch {
+                '"' => out.push_str("\\\""),
+                '\\' => out.push_str("\\\\"),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                c if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') => {
+                    let _ = write!(out, "\\u{:04x}", u32::from(c));
+                }
+                other => out.push(other),
             }
         }
         out.push('"');
-        out
     } else {
-        value.to_string()
+        out.push_str(value);
     }
+}
+
+fn yaml_scalar(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    push_yaml_scalar(value, &mut out);
+    out
 }
 
 #[cfg(test)]

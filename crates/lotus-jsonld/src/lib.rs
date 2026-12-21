@@ -32,13 +32,8 @@ pub fn jsonld_context() -> serde_json::Value {
 
 /// Stamps `@context` and `dct:conformsTo` onto a node.
 ///
-/// Both together: a document carrying a context but not saying which profile it
-/// claims is not checkable, since a validator cannot know which required
-/// properties apply. Bioschemas lists `dct:conformsTo` as mandatory for that
-/// reason, and this crate once emitted the context without it.
-///
-/// The value is the profile's own `@id`, so a consumer resolves the exact profile
-/// version instead of guessing from the document's shape.
+/// The `dct:conformsTo` value is the profile's own `@id`, so validators check
+/// the exact profile version.
 pub(crate) fn stamp(mut node: serde_json::Value, profile: Profile) -> serde_json::Value {
     // A no-op for a document that is not an object, rather than a panic:
     // indexing a `Value` panics on a non-object, and this is called on
@@ -56,7 +51,7 @@ pub(crate) fn wikidata_uri(qid: &str) -> String {
     format!("{}{qid}", lotus_model::WIKIDATA_ENTITY_BASE)
 }
 
-/// The canonical URL for a LOTUS concept, as a `sameAs` target.
+/// The `PubChem` compound URL for an `InChIKey`, as a `sameAs` target.
 #[must_use]
 pub(crate) fn pubchem_uri(inchikey: &str) -> String {
     format!("https://pubchem.ncbi.nlm.nih.gov/compound/{inchikey}")
@@ -128,9 +123,7 @@ pub const SOFTWARE: crate::software::Software = crate::software::Software {
     url: "https://lotus-initiative.github.io/lotus-explore-rs",
     repository: env!("CARGO_PKG_REPOSITORY"),
     issue_tracker: concat!(env!("CARGO_PKG_REPOSITORY"), "/issues"),
-    // None: the software has no DOI of its own. `LOTUS_PAPER_DOI` is the
-    // LOTUS article, credited under `references`; claiming it here told citation
-    // tools that this program is that paper.
+    // None: the software has no DOI of its own; `LOTUS_PAPER_DOI` is the article.
     doi: None,
     version: env!("CARGO_PKG_VERSION"),
     license: "AGPL-3.0-only",
