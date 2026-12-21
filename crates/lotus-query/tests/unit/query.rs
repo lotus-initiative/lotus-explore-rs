@@ -39,6 +39,20 @@ fn has_data_row_detects_non_empty_row_after_header() {
 }
 
 #[test]
+fn has_data_row_ignores_multiline_truncation_notice() {
+    let truncated = b"compound,taxon\n!!!!>>#\nOperation timed out\n";
+    assert!(
+        !has_data_row(truncated),
+        "truncation notice lines after header must not count as a data row"
+    );
+    let with_row = b"compound,taxon\nQ1,Q2\n!!!!>>#\nOperation timed out\n";
+    assert!(
+        has_data_row(with_row),
+        "real row before truncation notice must still count"
+    );
+}
+
+#[test]
 fn occurrence_queries_exclude_deprecated_p703_statements() {
     let taxon_query = compounds_by_taxon_query("Q158572");
     assert!(taxon_query.contains("wikibase:DeprecatedRank"));

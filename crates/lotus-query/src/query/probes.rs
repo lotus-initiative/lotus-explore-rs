@@ -67,12 +67,14 @@ pub fn taxon_has_compounds_query(taxon_qid: &str) -> String {
     limit_query(&occurrences_query(&compounds_by_taxon_query(taxon_qid)), 1)
 }
 
-/// Returns `true` when `csv` has at least one non-empty non-notice row after the header line.
+/// Returns `true` when `csv` has at least one non-empty row after the header line and before any
+/// `QLever` truncation notice (`!!!!>>#`).
 #[must_use]
 pub fn has_data_row(csv: &[u8]) -> bool {
     csv.split(|&byte| byte == b'\n')
         .map(<[u8]>::trim_ascii)
-        .filter(|line| !line.is_empty() && !line.starts_with(b"!!!!>>#"))
+        .take_while(|line| !line.starts_with(b"!!!!>>#"))
+        .filter(|line| !line.is_empty())
         .nth(1)
         .is_some()
 }

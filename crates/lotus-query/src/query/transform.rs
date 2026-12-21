@@ -4,11 +4,12 @@
 
 use lotus_model::WDQS_SCHOLARLY;
 
-use super::shared::{REF_METADATA_BLOCK, fold_subscripts_sparql};
+use super::shared::{
+    DICT_REF_BLOCK_2, DICT_REF_BLOCK_4, REF_METADATA_BLOCK, YEAR_REBIND_TRIPLE,
+    fold_subscripts_sparql,
+};
 
 use std::fmt::Write as _;
-
-const YEAR_REBIND_TRIPLE: &str = "?_year_ref wdt:P577 ?ref_date .";
 
 const BROAD_CLADE_QIDS: [&str; 63] = [
     "Q2382443",  // Biota
@@ -149,16 +150,29 @@ pub fn is_reference_lookup(query: &str) -> bool {
         && !structure.contains("OPTIONAL")
 }
 
-/// Returns `query` with the contents of every string literal replaced by spaces.
+/// Returns `query` with string literal contents replaced by spaces, leaving
+/// IRIs (`<...>`), keywords, and punctuation intact.
 ///
-/// Handles the four SPARQL literal forms (`"…"`, `'…'`, `"""…"""`, `'''…'''`) and
-/// backslash escapes inside them, and leaves IRIs, comments and keywords alone.
-/// Comments are not recognised, which is safe for the queries this crate builds:
-/// they carry none.
+/// Handles `"..."`, `'...'`, `"""..."""`, and `'''...'''` with backslash
+/// escapes and extra trailing quotes on triple-quoted literals. Comments are
+/// not stripped (queries built by this crate contain none).
 fn mask_string_literals(query: &str) -> String {
     let mut out: Vec<u8> = Vec::with_capacity(query.len());
     let mut rest = query.as_bytes();
     while let Some(&b) = rest.first() {
+        if b == b'<' {
+            // Skip `<...>` IRIs so an apostrophe inside an IRIREF does not start a literal.
+            out.push(b);
+            rest = rest.get(1..).unwrap_or_default();
+            while let Some(&c) = rest.first() {
+                out.push(c);
+                rest = rest.get(1..).unwrap_or_default();
+                if c == b'>' || c == b'\n' {
+                    break;
+                }
+            }
+            continue;
+        }
         if b != b'"' && b != b'\'' {
             out.push(b);
             rest = rest.get(1..).unwrap_or_default();
@@ -170,28 +184,35 @@ fn mask_string_literals(query: &str) -> String {
         rest = rest.get(delim.len()..).unwrap_or_default();
         while let Some(&c) = rest.first() {
             if c == b'\\' {
-                // The backslash and the byte it escapes.
                 let escape = rest.get(..2).unwrap_or(rest);
                 out.extend(escape.iter().map(|_| b' '));
                 rest = rest.get(escape.len()..).unwrap_or_default();
                 continue;
             }
             if rest.starts_with(delim) {
-                out.extend_from_slice(delim);
-                rest = rest.get(delim.len()..).unwrap_or_default();
+                if long {
+                    // Up to two extra quotes may belong to the literal body before the closing `"""`/`'''`.
+                    let mut run = 0usize;
+                    while rest.get(run) == Some(&b) {
+                        run += 1;
+                    }
+                    let extra = run.saturating_sub(3);
+                    out.extend(std::iter::repeat_n(b' ', extra));
+                    out.extend_from_slice(delim);
+                    rest = rest.get(run..).unwrap_or_default();
+                } else {
+                    out.extend_from_slice(delim);
+                    rest = rest.get(delim.len()..).unwrap_or_default();
+                }
                 break;
             }
             if !long && (c == b'\n' || c == b'\r') {
                 break;
             }
-            // One output byte per input byte: a multi-byte UTF-8 char becomes
-            // as many spaces as it has bytes.
             out.push(if c == b'\n' { b'\n' } else { b' ' });
             rest = rest.get(1..).unwrap_or_default();
         }
     }
-    // Only whole characters inside literals are replaced with ASCII, so the
-    // bytes stay UTF-8; the input itself is the fallback if they ever did not.
     String::from_utf8(out).unwrap_or_else(|_| query.to_owned())
 }
 
@@ -247,34 +268,30 @@ const REFERENCE_PROPERTIES: [(&str, &str); 3] = [
 /// else to the main one with reference metadata read from both graphs.
 #[must_use]
 pub fn wdqs_fallback(query: &str) -> (FallbackService, String) {
-    const DICT_REF_2: &str = concat!(
-        "OPTIONAL { ?r wdt:P1476 ?ref_title . }\n",
-        "  OPTIONAL { ?r wdt:P356 ?ref_doi . }\n",
-        "  OPTIONAL { ?r wdt:P577 ?ref_date . }",
-    );
-    const DICT_REF_4: &str = concat!(
-        "OPTIONAL { ?r wdt:P1476 ?ref_title . }\n",
-        "    OPTIONAL { ?r wdt:P356 ?ref_doi . }\n",
-        "    OPTIONAL { ?r wdt:P577 ?ref_date . }",
-    );
-
     if is_reference_lookup(query) {
         return (FallbackService::Scholarly, query.to_owned());
     }
 
-    let fed_ref_meta = format!(
-        "\n  BIND(COALESCE(?r, wd:Q0) AS ?_ref_source)\n  {}\n",
-        federated_reference_metadata("?_ref_source", "  ", &REFERENCE_PROPERTIES)
-    );
-    let fed_dict_2 = federated_reference_metadata("?r", "  ", &REFERENCE_PROPERTIES);
-    let fed_dict_4 = federated_reference_metadata("?r", "    ", &REFERENCE_PROPERTIES);
-    let fed_year = federated_reference_metadata("?_year_ref", "", &[("P577", "ref_date")]);
-
-    let rewritten = query
-        .replace(REF_METADATA_BLOCK, &fed_ref_meta)
-        .replace(DICT_REF_4, &fed_dict_4)
-        .replace(DICT_REF_2, &fed_dict_2)
-        .replace(YEAR_REBIND_TRIPLE, &fed_year);
+    let mut rewritten = query.to_owned();
+    if rewritten.contains(REF_METADATA_BLOCK) {
+        let fed_ref_meta = format!(
+            "\n  BIND(COALESCE(?r, wd:Q0) AS ?_ref_source)\n  {}\n",
+            federated_reference_metadata("?_ref_source", "  ", &REFERENCE_PROPERTIES)
+        );
+        rewritten = rewritten.replace(REF_METADATA_BLOCK, &fed_ref_meta);
+    }
+    if rewritten.contains(DICT_REF_BLOCK_4) {
+        let fed_dict_4 = federated_reference_metadata("?r", "    ", &REFERENCE_PROPERTIES);
+        rewritten = rewritten.replace(DICT_REF_BLOCK_4, &fed_dict_4);
+    }
+    if rewritten.contains(DICT_REF_BLOCK_2) {
+        let fed_dict_2 = federated_reference_metadata("?r", "  ", &REFERENCE_PROPERTIES);
+        rewritten = rewritten.replace(DICT_REF_BLOCK_2, &fed_dict_2);
+    }
+    if rewritten.contains(YEAR_REBIND_TRIPLE) {
+        let fed_year = federated_reference_metadata("?_year_ref", "", &[("P577", "ref_date")]);
+        rewritten = rewritten.replace(YEAR_REBIND_TRIPLE, &fed_year);
+    }
     (FallbackService::Main, rewritten)
 }
 

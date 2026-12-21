@@ -3,7 +3,7 @@
 SPARQL construction and result parsing for LOTUS.
 
 Four modules, none needing HTTP, an async runtime, or a clock: `query` builds
-SPARQL strings from a `lotus-model::SearchCriteria`, `parse` streams `text/csv`
+SPARQL strings from a `lotus_model::SearchCriteria`, `parse` streams `text/csv`
 payloads back into model types, `export` serializes `ColumnarResultSet` values
 as chunked CSV/JSON/RDF, and `bulk` holds fixed dump/lookup queries plus QID
 extraction.

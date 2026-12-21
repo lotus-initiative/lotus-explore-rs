@@ -108,10 +108,16 @@ const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
 
 pub(super) fn write_quoted_literal(out: &mut String, value: &str) {
     let bytes = value.as_bytes();
-    // `0xC2` leads every U+0080..=U+00BF char, the C1 controls among them.
-    let needs_escape = bytes
-        .iter()
-        .any(|&b| matches!(b, 0x00..=0x1F | b'"' | b'\\' | 0x7F | 0xC2));
+    let needs_escape = bytes.iter().enumerate().any(|(i, &b)| {
+        b < 0x20
+            || b == b'"'
+            || b == b'\\'
+            || b == 0x7F
+            || (b == 0xC2
+                && bytes
+                    .get(i + 1)
+                    .is_some_and(|&n| (0x80..=0x9F).contains(&n)))
+    });
     if !needs_escape {
         out.push('"');
         out.push_str(value);
@@ -121,44 +127,6 @@ pub(super) fn write_quoted_literal(out: &mut String, value: &str) {
 
     out.push('"');
     let mut plain_start = 0usize;
-    if !bytes.contains(&0xC2) {
-        for (idx, &b) in bytes.iter().enumerate() {
-            let escaped = match b {
-                b'"' => "\\\"",
-                b'\\' => "\\\\",
-                b'\n' => "\\n",
-                b'\r' => "\\r",
-                b'\t' => "\\t",
-                b if b < 0x20 || b == 0x7F => {
-                    if let Some(plain) = value.get(plain_start..idx) {
-                        out.push_str(plain);
-                    }
-                    out.push_str("\\u00");
-                    if let (Some(&hi), Some(&lo)) = (
-                        HEX_LOWER.get(usize::from(b >> 4)),
-                        HEX_LOWER.get(usize::from(b & 0x0F)),
-                    ) {
-                        out.push(char::from(hi));
-                        out.push(char::from(lo));
-                    }
-                    plain_start = idx + 1;
-                    continue;
-                }
-                _ => continue,
-            };
-            if let Some(plain) = value.get(plain_start..idx) {
-                out.push_str(plain);
-            }
-            out.push_str(escaped);
-            plain_start = idx + 1;
-        }
-        if let Some(tail) = value.get(plain_start..) {
-            out.push_str(tail);
-        }
-        out.push('"');
-        return;
-    }
-
     for (idx, ch) in value.char_indices() {
         let escaped = match ch {
             '"' => "\\\"",
@@ -170,7 +138,18 @@ pub(super) fn write_quoted_literal(out: &mut String, value: &str) {
                 if let Some(plain) = value.get(plain_start..idx) {
                     out.push_str(plain);
                 }
-                let _ = write!(out, "\\u{:04x}", u32::from(ctrl));
+                if let Ok(byte) = u8::try_from(u32::from(ctrl))
+                    && let (Some(&hi), Some(&lo)) = (
+                        HEX_LOWER.get(usize::from(byte >> 4)),
+                        HEX_LOWER.get(usize::from(byte & 0x0F)),
+                    )
+                {
+                    out.push_str("\\u00");
+                    out.push(char::from(hi));
+                    out.push(char::from(lo));
+                } else {
+                    let _ = write!(out, "\\u{:04x}", u32::from(ctrl));
+                }
                 plain_start = idx + ch.len_utf8();
                 continue;
             }
