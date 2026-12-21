@@ -33,17 +33,50 @@ fn is_isomeric_smiles(smiles: &str) -> bool {
             .any(|atom| atom.starts_with(|ch: char| ch.is_ascii_digit()))
 }
 
-/// A formula in the form Wikidata stores in `P274`: counts as subscripts.
-///
-/// The store folds subscripts to ASCII so a filter can match typed input;
-/// writing the folded text back as `P274` would state a value Wikidata does
-/// not hold. A digit after an element or a closing group is a count; a digit
-/// that starts a part (`·5H2O`) is a multiplier and stays as it is.
-fn wikidata_formula(formula: &str) -> String {
-    let mut out = String::with_capacity(formula.len() * 2);
-    // True right after an element symbol, a closing group, or a count digit.
+/// Writes `formula` in the form Wikidata stores in `P274`: atom/group counts
+/// as subscripts, leaving multipliers (`·5H2O`) and trailing charges (`Fe2+`,
+/// `SO42-`, `C5H6N+`) unsubscripted.
+fn write_wikidata_formula(formula: &str, out: &mut String) {
+    out.clear();
+    out.reserve(formula.len() * 2);
+    // Count trailing ASCII charge digits immediately before a final `+`/`-`/`−`.
+    let trailing_charge_start =
+        formula
+            .strip_suffix(['+', '-', '−'])
+            .map_or(formula.len(), |stem| {
+                let trimmed = stem.trim_end_matches(|ch: char| ch.is_ascii_digit());
+                if trimmed.len() == stem.len() {
+                    formula.len()
+                } else {
+                    // Keep a single digit on a single-atom/group tail only when preceded by another digit
+                    // (e.g. `SO42-` -> subscript `4`, leave `2-`) or a charge marker; for `Fe2+` leave `2+`.
+                    let digit_run = stem.len() - trimmed.len();
+                    if digit_run >= 2 {
+                        stem.len() - 1
+                    } else {
+                        trimmed.len()
+                    }
+                }
+            });
     let mut counting = false;
-    for ch in formula.chars() {
+    let mut in_charge = false;
+    for (idx, ch) in formula.char_indices() {
+        if matches!(ch, '^' | '+' | '-' | '−' | '⁺' | '⁻') || idx >= trailing_charge_start {
+            in_charge = true;
+            counting = false;
+            out.push(ch);
+            continue;
+        }
+        if matches!(ch, '.' | '·' | '•' | '⋅' | '*') {
+            in_charge = false;
+            counting = false;
+            out.push(ch);
+            continue;
+        }
+        if in_charge {
+            out.push(ch);
+            continue;
+        }
         match ch.to_digit(10) {
             Some(digit) if counting => {
                 out.push(char::from_u32(u32::from('₀') + digit).unwrap_or(ch));
@@ -54,6 +87,12 @@ fn wikidata_formula(formula: &str) -> String {
             }
         }
     }
+}
+
+#[cfg(test)]
+fn wikidata_formula(formula: &str) -> String {
+    let mut out = String::new();
+    write_wikidata_formula(formula, &mut out);
     out
 }
 
@@ -125,6 +164,7 @@ pub(super) fn write_turtle_row(
     row: usize,
     stmt_iri: &mut String,
     ref_node_iri: &mut String,
+    scratch: &mut String,
 ) {
     let Some(compound_id) = set.compound_qid(row) else {
         return;
@@ -146,13 +186,15 @@ pub(super) fn write_turtle_row(
         write_finite_mass(out, mass);
         out.push_str("\"^^xsd:decimal .\n");
     }
-    let formula = set.formula(row).map(wikidata_formula);
-    write_literal_triple(out, subj, "wdt:P274", formula.as_deref());
+    if let Some(formula) = set.formula(row) {
+        write_wikidata_formula(formula, scratch);
+        write_literal_triple(out, subj, "wdt:P274", Some(scratch.as_str()));
+    }
     write_literal_triple(out, subj, "rdfs:label", set.compound_label(row));
 
-    ref_node_iri.clear();
-    let has_stmt = if set.write_statement(row, ref_node_iri) {
-        let trimmed = ref_node_iri.trim();
+    scratch.clear();
+    let has_stmt = if set.write_statement(row, scratch) {
+        let trimmed = scratch.trim();
         if trimmed.is_empty() {
             false
         } else {

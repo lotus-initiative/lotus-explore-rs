@@ -18,18 +18,38 @@ pub use stream::{
 
 /// Error returned when a response payload cannot be parsed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("could not parse the response: {0}")]
-pub struct ParseError(String);
+#[error("could not parse the response: {message}")]
+pub struct ParseError {
+    message: String,
+    truncation_reason: Option<&'static str>,
+}
 
 impl ParseError {
     /// Creates a `ParseError` from a displayable diagnostic message.
     pub fn new(message: impl std::fmt::Display) -> Self {
-        Self(message.to_string())
+        Self {
+            message: message.to_string(),
+            truncation_reason: None,
+        }
+    }
+
+    /// Creates a `ParseError` representing an endpoint truncation notice.
+    pub fn truncated(reason: &'static str, message: impl std::fmt::Display) -> Self {
+        Self {
+            message: message.to_string(),
+            truncation_reason: Some(reason),
+        }
     }
 
     /// Returns the underlying diagnostic message without the outer prefix.
     #[must_use]
     pub fn message(&self) -> &str {
-        &self.0
+        &self.message
+    }
+
+    /// Returns the endpoint's truncation reason when this error came from a truncation notice.
+    #[must_use]
+    pub const fn truncation_reason(&self) -> Option<&'static str> {
+        self.truncation_reason
     }
 }

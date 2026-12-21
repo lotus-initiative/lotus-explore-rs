@@ -83,6 +83,20 @@ pub(super) const REF_METADATA_BLOCK: &str = concat!(
     "  OPTIONAL { ?_ref_source wdt:P577 ?ref_date. }\n",
 );
 
+pub(super) const DICT_REF_BLOCK_2: &str = concat!(
+    "OPTIONAL { ?r wdt:P1476 ?ref_title . }\n",
+    "  OPTIONAL { ?r wdt:P356 ?ref_doi . }\n",
+    "  OPTIONAL { ?r wdt:P577 ?ref_date . }",
+);
+
+pub(super) const DICT_REF_BLOCK_4: &str = concat!(
+    "OPTIONAL { ?r wdt:P1476 ?ref_title . }\n",
+    "    OPTIONAL { ?r wdt:P356 ?ref_doi . }\n",
+    "    OPTIONAL { ?r wdt:P577 ?ref_date . }",
+);
+
+pub(super) const YEAR_REBIND_TRIPLE: &str = "?_year_ref wdt:P577 ?ref_date .";
+
 pub(super) const COMPOUND_PROPS_BLOCK: &str = concat!(
     "\n  OPTIONAL { ?c rdfs:label ?compoundLabelEn. FILTER(LANG(?compoundLabelEn) = \"en\") }\n",
     "  OPTIONAL { ?c rdfs:label ?compoundLabelMul. FILTER(LANG(?compoundLabelMul) = \"mul\") }\n",

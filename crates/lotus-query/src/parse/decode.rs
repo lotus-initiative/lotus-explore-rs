@@ -70,12 +70,26 @@ pub(super) struct ColumnarSink {
 impl ColumnarSink {
     pub(super) fn ingest(&mut self, record: &[Vec<u8>]) -> Result<(), ParseError> {
         if let Some(cols) = self.cols {
-            for field in record {
-                if std::str::from_utf8(field).is_err() {
-                    return Err(ParseError::new("invalid UTF-8 in CSV payload"));
+            if record.len() <= 16 {
+                let mut stack = [""; 16];
+                for (dst, field) in stack.iter_mut().zip(record) {
+                    let text = std::str::from_utf8(field)
+                        .map_err(|_| ParseError::new("invalid UTF-8 in CSV payload"))?;
+                    *dst = text.trim();
                 }
+                self.fold_row(build_raw_row(
+                    stack.get(..record.len()).unwrap_or(&stack),
+                    cols,
+                ));
+            } else {
+                let mut fields = Vec::with_capacity(record.len());
+                for field in record {
+                    let text = std::str::from_utf8(field)
+                        .map_err(|_| ParseError::new("invalid UTF-8 in CSV payload"))?;
+                    fields.push(text.trim());
+                }
+                self.fold_row(build_raw_row(&fields, cols));
             }
-            self.fold_row(build_raw_row(record, cols));
             return Ok(());
         }
         let mut names = Vec::with_capacity(record.len());
@@ -112,10 +126,8 @@ impl ColumnarSink {
     }
 }
 
-fn raw_field(record: &[Vec<u8>], idx: Option<usize>) -> &str {
-    idx.and_then(|i| record.get(i))
-        .and_then(|bytes| std::str::from_utf8(bytes).ok())
-        .map_or("", str::trim)
+fn raw_field<'a>(fields: &[&'a str], idx: Option<usize>) -> &'a str {
+    idx.and_then(|i| fields.get(i)).copied().unwrap_or("")
 }
 
 const fn opt_non_empty(value: &str) -> Option<&str> {
@@ -142,24 +154,26 @@ fn parse_pub_year(value: &str) -> Option<i16> {
     token.parse().ok()
 }
 
-fn build_raw_row(record: &[Vec<u8>], cols: HeaderMap) -> RawRow<'_> {
-    let iso = raw_field(record, cols.smiles_iso);
-    let conn = raw_field(record, cols.smiles_conn);
+fn build_raw_row<'a>(fields: &[&'a str], cols: HeaderMap) -> RawRow<'a> {
+    let iso = raw_field(fields, cols.smiles_iso);
+    let conn = raw_field(fields, cols.smiles_conn);
     let smiles = if iso.is_empty() { conn } else { iso };
     RawRow {
-        compound_qid: raw_field(record, cols.compound),
-        name: raw_field(record, cols.label),
-        inchikey: opt_non_empty(raw_field(record, cols.inchikey)),
+        compound_qid: raw_field(fields, cols.compound),
+        name: raw_field(fields, cols.label),
+        inchikey: opt_non_empty(raw_field(fields, cols.inchikey)),
         smiles: opt_non_empty(smiles),
-        mass: opt_non_empty(raw_field(record, cols.mass)).and_then(|v| v.parse().ok()),
-        formula: opt_non_empty(raw_field(record, cols.formula)),
-        taxon_qid: raw_field(record, cols.taxon),
-        taxon_name: raw_field(record, cols.taxon_name),
-        reference_qid: raw_field(record, cols.reference),
-        reference_node: strip_ref_node_base(raw_field(record, cols.ref_node)),
-        ref_title: opt_non_empty(raw_field(record, cols.ref_title)),
-        ref_doi: opt_non_empty(raw_field(record, cols.ref_doi)),
-        pub_year: opt_non_empty(raw_field(record, cols.ref_year)).and_then(parse_pub_year),
-        statement: opt_non_empty(raw_field(record, cols.statement)),
+        mass: opt_non_empty(raw_field(fields, cols.mass))
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|m| m.is_finite()),
+        formula: opt_non_empty(raw_field(fields, cols.formula)),
+        taxon_qid: raw_field(fields, cols.taxon),
+        taxon_name: raw_field(fields, cols.taxon_name),
+        reference_qid: raw_field(fields, cols.reference),
+        reference_node: strip_ref_node_base(raw_field(fields, cols.ref_node)),
+        ref_title: opt_non_empty(raw_field(fields, cols.ref_title)),
+        ref_doi: opt_non_empty(raw_field(fields, cols.ref_doi)),
+        pub_year: opt_non_empty(raw_field(fields, cols.ref_year)).and_then(parse_pub_year),
+        statement: opt_non_empty(raw_field(fields, cols.statement)),
     }
 }

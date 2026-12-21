@@ -4,7 +4,10 @@
 
 use std::fmt::Write as _;
 
-use super::shared::{COMPOUND_PROPS_BLOCK, CORE_PREFIXES, MAIN_SELECT, REF_METADATA_BLOCK};
+use super::shared::{
+    COMPOUND_PROPS_BLOCK, CORE_PREFIXES, DICT_REF_BLOCK_2, DICT_REF_BLOCK_4, MAIN_SELECT,
+    REF_METADATA_BLOCK, YEAR_REBIND_TRIPLE,
+};
 
 /// Maximum `VALUES` list size for a single dictionary enrichment query before falling back to a
 /// full scan.
@@ -19,18 +22,16 @@ const NARROW_SELECT: &str = concat!(
 );
 
 const YEAR_FILTER_PREFIX: &str = "FILTER(BOUND(?ref_date)";
-const YEAR_REBIND_HEADER: &str = concat!(
-    "BIND(COALESCE(?r, wd:Q0) AS ?_year_ref)\n",
-    "?_year_ref wdt:P577 ?ref_date .\n",
-    "FILTER(BOUND(?ref_date)",
-);
 
 fn strip_display_blocks_for_narrow(fragment: &str) -> String {
     let stripped = fragment
         .replace(REF_METADATA_BLOCK, "")
         .replace(COMPOUND_PROPS_BLOCK, "");
     if stripped.contains(YEAR_FILTER_PREFIX) {
-        stripped.replacen(YEAR_FILTER_PREFIX, YEAR_REBIND_HEADER, 1)
+        let header = format!(
+            "BIND(COALESCE(?r, wd:Q0) AS ?_year_ref)\n{YEAR_REBIND_TRIPLE}\n{YEAR_FILTER_PREFIX}"
+        );
+        stripped.replacen(YEAR_FILTER_PREFIX, &header, 1)
     } else {
         stripped
     }
@@ -175,13 +176,12 @@ pub fn reference_dictionary_query(qids: &[u32]) -> String {
             "  (YEAR(?ref_date) AS ?ref_year)\n",
             "WHERE {{\n",
             "  {scope}\n",
-            "  OPTIONAL {{ ?r wdt:P1476 ?ref_title . }}\n",
-            "  OPTIONAL {{ ?r wdt:P356 ?ref_doi . }}\n",
-            "  OPTIONAL {{ ?r wdt:P577 ?ref_date . }}\n",
+            "  {dict_ref}\n",
             "}}",
         ),
         prefixes = CORE_PREFIXES,
         scope = scope,
+        dict_ref = DICT_REF_BLOCK_2,
     )
 }
 
@@ -220,15 +220,14 @@ pub fn entity_dictionary_query(compound_qids: &[u32], reference_qids: &[u32]) ->
             "  UNION\n",
             "  {{\n",
             "    {references}\n",
-            "    OPTIONAL {{ ?r wdt:P1476 ?ref_title . }}\n",
-            "    OPTIONAL {{ ?r wdt:P356 ?ref_doi . }}\n",
-            "    OPTIONAL {{ ?r wdt:P577 ?ref_date . }}\n",
+            "    {dict_ref}\n",
             "  }}\n",
             "}}",
         ),
         prefixes = CORE_PREFIXES,
         compounds = compounds,
         references = references,
+        dict_ref = DICT_REF_BLOCK_4,
     )
 }
 

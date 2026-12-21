@@ -51,6 +51,7 @@ pub struct RowExporter<'a> {
     buf: String,
     scratch_a: String,
     scratch_b: String,
+    scratch_c: String,
 }
 
 impl<'a> RowExporter<'a> {
@@ -66,6 +67,7 @@ impl<'a> RowExporter<'a> {
             buf: String::with_capacity(CHUNK_INIT_CAP),
             scratch_a: String::new(),
             scratch_b: String::new(),
+            scratch_c: String::new(),
         }
     }
 
@@ -113,7 +115,11 @@ impl<'a> RowExporter<'a> {
     }
 
     fn drain_chunk(&mut self) -> String {
-        std::mem::replace(&mut self.buf, String::with_capacity(CHUNK_INIT_CAP))
+        if self.phase == ExportPhase::Done {
+            std::mem::take(&mut self.buf)
+        } else {
+            std::mem::replace(&mut self.buf, String::with_capacity(CHUNK_INIT_CAP))
+        }
     }
 
     fn write_preamble(&mut self) {
@@ -154,6 +160,7 @@ impl<'a> RowExporter<'a> {
                     row,
                     &mut self.scratch_a,
                     &mut self.scratch_b,
+                    &mut self.scratch_c,
                 );
             }
         }

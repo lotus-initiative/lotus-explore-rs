@@ -174,11 +174,14 @@ impl CsvColumnarReader {
         }
         let result = (|| {
             if let Some(reason) = detect_truncation_notice(&self.tail) {
-                return Err(ParseError::new(format!(
-                    "the endpoint stopped sending before the result was complete, so these rows \
-                     are only part of the answer and are not being reported as if they were all \
-                     of it (the endpoint said: {reason}); re-run the search, or narrow it"
-                )));
+                return Err(ParseError::truncated(
+                    reason,
+                    format!(
+                        "the endpoint stopped sending before the result was complete, so these rows \
+                         are only part of the answer and are not being reported as if they were all \
+                         of it (the endpoint said: {reason}); re-run the search, or narrow it"
+                    ),
+                ));
             }
             let unclosed = self.ingest_first_err(None)?;
             if unclosed {
@@ -230,7 +233,11 @@ pub fn parse_compounds_columnar<R: Read>(mut reader: R) -> Result<ColumnarResult
     let mut columnar = CsvColumnarReader::new();
     let mut buf = vec![0u8; READ_CHUNK_SIZE];
     loop {
-        let n = reader.read(&mut buf).map_err(ParseError::new)?;
+        let n = match reader.read(&mut buf) {
+            Ok(n) => n,
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(err) => return Err(ParseError::new(err)),
+        };
         if n == 0 {
             break;
         }
