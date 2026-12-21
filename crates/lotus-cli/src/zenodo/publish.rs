@@ -184,9 +184,11 @@ impl ZenodoClient {
 
     async fn upload_file(&self, bucket_url: &str, file: &UploadFile) -> anyhow::Result<()> {
         ensure_same_origin(&self.base_url, bucket_url)?;
+        let path = file.path.clone();
         let bytes = bytes::Bytes::from(
-            tokio::fs::read(&file.path)
+            tokio::task::spawn_blocking(move || std::fs::read(&path))
                 .await
+                .context("join upload file reader")?
                 .with_context(|| format!("read upload file {}", file.path.display()))?,
         );
         let len = bytes.len();
