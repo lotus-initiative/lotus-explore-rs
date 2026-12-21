@@ -35,7 +35,8 @@ pub fn build_reference_lookup_query(dois: &[String]) -> String {
            VALUES (?lookup ?doi) {{\n    \
              {values}\n  \
            }}\n  \
-           ?ref wdt:P356 ?doi .\n\
-         }}"
+           ?ref wdt:{doi_prop} ?doi .\n\
+         }}",
+        doi_prop = property::DOI,
     )
 }

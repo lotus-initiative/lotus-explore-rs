@@ -102,4 +102,17 @@ fn only_a_create_block_names_creations_each_once_and_never_empty() {
     row.quickstatements =
         vec!["CREATE\nLAST|P235|\"KEY\"\nLAST|P235|\"KEY\"\nLAST|P356|\"\"".into()];
     assert_eq!(creation_keys(&row), vec!["P235=KEY".to_owned()]);
+
+    // Line-per-element shape emitted by the web app.
+    row.quickstatements = vec![
+        "CREATE".into(),
+        "LAST|P235|\"WEBKEY\"".into(),
+        "LAST|P225|\"Gentiana lutea\"".into(),
+        "Q1|P703|Q2".into(),
+        "LAST|P356|\"10.1000/SHOULD-NOT-MATCH\"".into(),
+    ];
+    assert_eq!(
+        creation_keys(&row),
+        vec!["P235=WEBKEY".to_owned(), "P225=Gentiana lutea".to_owned()]
+    );
 }

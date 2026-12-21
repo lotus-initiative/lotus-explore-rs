@@ -40,12 +40,18 @@ pub fn build_compound_lookup_query(keys: &[String]) -> String {
         "{CURATION_SPARQL_PREFIXES}\n\
          SELECT ?key ?compound ?canonical ?iso ?inchi ?formula ?mass WHERE {{\n  \
            VALUES ?key {{ {values} }}\n  \
-           ?compound wdt:P235 ?key .\n  \
-           OPTIONAL {{ ?compound wdt:P233 ?canonical . }}\n  \
-           OPTIONAL {{ ?compound wdt:P2017 ?iso . }}\n  \
-           OPTIONAL {{ ?compound wdt:P234 ?inchi . }}\n  \
-           OPTIONAL {{ ?compound wdt:P274 ?formula . }}\n  \
-           OPTIONAL {{ ?compound wdt:P2067 ?mass . }}\n\
-         }}"
+           ?compound wdt:{inchikey_prop} ?key .\n  \
+           OPTIONAL {{ ?compound wdt:{canonical} ?canonical . }}\n  \
+           OPTIONAL {{ ?compound wdt:{iso} ?iso . }}\n  \
+           OPTIONAL {{ ?compound wdt:{inchi} ?inchi . }}\n  \
+           OPTIONAL {{ ?compound wdt:{formula} ?formula . }}\n  \
+           OPTIONAL {{ ?compound wdt:{mass} ?mass . }}\n\
+         }}",
+        inchikey_prop = property::INCHIKEY,
+        canonical = property::CANONICAL_SMILES,
+        iso = property::ISOMERIC_SMILES,
+        inchi = property::INCHI,
+        formula = property::FORMULA,
+        mass = property::EXACT_MASS,
     )
 }

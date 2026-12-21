@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Taxon name lookup queries (`taxon_by_name_query`, batched and single candidate lookups).
 
-use super::statements::escape_sparql_string;
+use super::statements::{escape_sparql_string, property};
 use super::taxon_name::extract_canonical_taxon_name;
 use crate::CURATION_SPARQL_PREFIXES;
 
@@ -29,7 +29,7 @@ pub fn taxon_by_name_query(name: &str) -> String {
                  ?nameProperty ?taxonName .\n  \
            FILTER({filter_expr})\n\
          }} ORDER BY ?taxon LIMIT 1",
-        scientific = "P225",
+        scientific = property::SCIENTIFIC_NAME,
         common = "P1843",
         entity = crate::WD_TAXON_QID,
     )
@@ -107,9 +107,11 @@ pub fn build_single_taxon_lookup_query(name: &str) -> Option<String> {
         "{CURATION_SPARQL_PREFIXES}\n\
          SELECT ?taxon WHERE {{\n  \
            VALUES ?taxonName {{ {values} }}\n  \
-           ?taxon wdt:P225 ?taxonName ;\n        \
-                  wdt:P31 wd:Q16521 .\n\
-         }} ORDER BY ?taxon LIMIT 1"
+           ?taxon wdt:{scientific} ?taxonName ;\n        \
+                  wdt:P31 wd:{entity} .\n\
+         }} ORDER BY ?taxon LIMIT 1",
+        scientific = property::SCIENTIFIC_NAME,
+        entity = crate::WD_TAXON_QID,
     ))
 }
 
@@ -133,8 +135,10 @@ pub fn build_taxon_lookup_query(lookups: &[(String, String)]) -> String {
            VALUES (?lookup ?taxonName) {{\n    \
              {values}\n  \
            }}\n  \
-           ?taxon wdt:P225 ?taxonName ;\n        \
-                  wdt:P31 wd:Q16521 .\n\
-         }}"
+           ?taxon wdt:{scientific} ?taxonName ;\n        \
+                  wdt:P31 wd:{entity} .\n\
+         }}",
+        scientific = property::SCIENTIFIC_NAME,
+        entity = crate::WD_TAXON_QID,
     )
 }

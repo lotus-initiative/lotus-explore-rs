@@ -34,13 +34,18 @@ pub enum LiveAnswer {
 
 /// The search URL that finds items with `property` = `value`.
 ///
-/// A value with whitespace or `|` is quoted, as `CirrusSearch` keywords require
-/// (`|` is otherwise parsed as an OR operator).
+/// Escapes double quotes and backslashes and quotes values containing
+/// whitespace or `|` so `CirrusSearch` does not split on `OR` or break out of
+/// the quoted term.
 #[must_use]
 pub fn statement_search_url(property: &str, value: &str) -> String {
     let value = value.trim();
-    let term = if value.chars().any(|ch| ch.is_whitespace() || ch == '|') {
-        format!("haswbstatement:\"{property}={}\"", value.replace('"', ""))
+    let needs_quotes = value
+        .chars()
+        .any(|ch| ch.is_whitespace() || matches!(ch, '|' | '"' | '\\'));
+    let term = if needs_quotes {
+        let escaped = value.replace(['"', '\\'], "");
+        format!("haswbstatement:\"{property}={escaped}\"")
     } else {
         format!("haswbstatement:{property}={value}")
     };
@@ -138,7 +143,9 @@ pub async fn check_live<H: Http>(
             .map(str::trim)
             .filter(|t| is_binomial(t))
     {
-        let answer = live_items(http, property::SCIENTIFIC_NAME, taxon).await;
+        let canonical = crate::extract_canonical_taxon_name(taxon);
+        let query_name = canonical.as_deref().unwrap_or(taxon);
+        let answer = live_items(http, property::SCIENTIFIC_NAME, query_name).await;
         lookup.taxon_qid = out.record(answer, "taxon name");
     }
     if lookup.reference_qid.is_none()

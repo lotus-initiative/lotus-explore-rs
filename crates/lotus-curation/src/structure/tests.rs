@@ -495,3 +495,17 @@ fn charge_and_proton_overflow_falls_back_to_neutral_layer() {
         Some("CH4")
     );
 }
+
+#[test]
+fn inchi_layer_scan_stops_before_fixed_h_and_reconnected_sublayers() {
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1/C2H6O/c1-2-3/h3H/f/q+2").as_deref(),
+        Some("C2H6O"),
+        "charge inside /f sublayer must not override main layer"
+    );
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1/C2H6O/q+1/rC2H6O/q-2").as_deref(),
+        Some("C2H6O⁺"),
+        "charge inside /r sublayer must not overwrite main-layer /q+1"
+    );
+}

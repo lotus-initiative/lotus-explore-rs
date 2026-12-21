@@ -29,6 +29,9 @@ pub fn extract_formula_from_inchi(inchi: &str) -> Option<String> {
     let mut charge = 0_i32;
     let mut protons = 0_i32;
     for layer in layers {
+        if layer.starts_with('f') || layer.starts_with('r') {
+            break;
+        }
         let (slot, value) = match layer.split_at_checked(1) {
             Some(("q", value)) => (&mut charge, value),
             Some(("p", value)) => (&mut protons, value),
