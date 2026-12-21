@@ -34,12 +34,12 @@ fn sparse_strings_byte_footprint_matches_exact_accounting() {
     col.set(2, Some("abc"));
     col.set(3, None);
 
-    let ptr = std::mem::size_of::<Arc<str>>();
     let u32_sz = std::mem::size_of::<u32>();
-    let expected_unfrozen = 2 * ptr + 5 + 4 * u32_sz + 2 * (ptr + u32_sz + 8);
+    let bucket_sz = std::mem::size_of::<Bucket>();
+    let expected_unfrozen = 5 + 2 * u32_sz + 4 * u32_sz + INITIAL_BUCKETS * bucket_sz;
     assert_eq!(col.byte_footprint(), expected_unfrozen);
 
     col.freeze();
-    let expected_frozen = 2 * ptr + 5 + 4 * u32_sz;
+    let expected_frozen = 5 + 2 * u32_sz + 4 * u32_sz;
     assert_eq!(col.byte_footprint(), expected_frozen);
 }

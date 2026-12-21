@@ -58,10 +58,8 @@ impl fmt::Display for SparqlEndpoint {
 
 /// Default Tanimoto threshold for similarity matching (`0.85`).
 ///
-/// The threshold is only read in similarity mode. It used to be `1.0`, which
-/// made a similarity search a slower exact search: switching modes returned the
-/// query compound and its fingerprint twins, and nothing similar. `0.85` is the
-/// customary cut-off for "structurally similar" with path-based fingerprints.
+/// Read only in similarity mode; `0.85` is the standard cut-off for
+/// structurally similar compounds under path-based fingerprints.
 pub const DEFAULT_STRUCTURE_THRESHOLD: f64 = 0.85;
 
 /// Checks whether a Tanimoto similarity threshold is finite and in `(0.0, 1.0]`.

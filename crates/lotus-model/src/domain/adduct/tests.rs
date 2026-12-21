@@ -55,6 +55,15 @@ fn notation_is_matched_loosely() {
     assert_eq!(Adduct::named("[m+na]+"), Adduct::named("[M+Na]+"));
     assert_eq!(Adduct::named(" M+Na "), Adduct::named("[M+Na]+"));
     assert_eq!(Adduct::named("[M+Xe]+"), None);
+    for invalid in ["[M+H]-", "[M-H]+", "[M+2H]+", "[M+H]2+", "[M+H]garbage"] {
+        assert_eq!(Adduct::named(invalid), None, "{invalid}");
+    }
+}
+
+#[test]
+fn overflow_mz_has_no_range() {
+    let doubly = Adduct::named("[M+2H]2+").expect("known");
+    assert_eq!(doubly.neutral_mass_range(1e308, 0.0), None);
 }
 
 #[test]

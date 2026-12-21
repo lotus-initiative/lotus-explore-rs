@@ -185,13 +185,14 @@ fn element_symbol(text: &str) -> Option<&'static str> {
 /// trailing charge per part (`+`, `2-`, `+2`, `⁺`, `²⁻`, `^2+`).
 #[must_use]
 pub fn parse_formula(input: &str) -> Option<Formula> {
-    let chars: Vec<char> = input.trim().chars().collect();
-    if chars.is_empty() {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
         return None;
     }
     let mut counts: Vec<(&'static str, u32)> = Vec::new();
     let mut charge = 0i32;
-    for part in chars.split(|ch| PART_SEPARATORS.contains(ch)) {
+    for part in trimmed.split(|ch| PART_SEPARATORS.contains(&ch)) {
+        let part = part.trim();
         let (part_counts, part_charge) = parse_part(part)?;
         for (element, count) in part_counts {
             add_count(&mut counts, element, count)?;
@@ -216,12 +217,12 @@ fn add_count(
 
 type Counts = Vec<(&'static str, u32)>;
 
-fn parse_part(part: &[char]) -> Option<(Counts, i32)> {
+fn parse_part(part: &str) -> Option<(Counts, i32)> {
     let mut cursor = Cursor {
-        chars: part,
+        input: part,
         pos: 0,
     };
-    let multiplier = cursor.ascii_number().unwrap_or(1);
+    let multiplier = cursor.ascii_number().ok()?.unwrap_or(1);
     let counts = cursor.sequence(None)?;
     let charge = cursor.charge()?;
     if cursor.pos != part.len() || counts.is_empty() || multiplier == 0 {
@@ -236,50 +237,60 @@ fn parse_part(part: &[char]) -> Option<(Counts, i32)> {
 }
 
 struct Cursor<'a> {
-    chars: &'a [char],
+    input: &'a str,
     pos: usize,
 }
 
 impl Cursor<'_> {
+    fn rest(&self) -> &str {
+        self.input.get(self.pos..).unwrap_or_default()
+    }
+
     fn peek(&self) -> Option<char> {
-        self.chars.get(self.pos).copied()
+        self.rest().chars().next()
     }
 
-    fn peek_at(&self, offset: usize) -> Option<char> {
-        self.chars.get(self.pos.checked_add(offset)?).copied()
+    const fn bump_char(&mut self, ch: char) {
+        self.pos = self.pos.saturating_add(ch.len_utf8());
     }
 
-    const fn bump(&mut self) {
-        self.pos = self.pos.saturating_add(1);
-    }
-
-    /// Reads digits that `digit` maps; `None` when there are none.
-    fn digits(&mut self, digit: fn(char) -> Option<u32>) -> Option<u32> {
-        let run: Vec<u32> = self
-            .chars
-            .get(self.pos..)?
-            .iter()
-            .map_while(|&ch| digit(ch))
-            .collect();
-        if run.is_empty() {
-            return None;
+    /// Reads consecutive digits accepted by `digit`.
+    ///
+    /// Returns `Ok(None)` when no digit is present, `Ok(Some(n))` on success,
+    /// and `Err(())` on `u32` overflow.
+    fn digits(&mut self, digit: fn(char) -> Option<u32>) -> Result<Option<u32>, ()> {
+        let mut iter = self.rest().chars();
+        let mut value = 0u32;
+        let mut saw_any = false;
+        let mut consumed = 0usize;
+        for ch in &mut iter {
+            let Some(d) = digit(ch) else {
+                break;
+            };
+            saw_any = true;
+            consumed = consumed.saturating_add(ch.len_utf8());
+            value = value
+                .checked_mul(10)
+                .and_then(|v| v.checked_add(d))
+                .ok_or(())?;
         }
-        self.pos = self.pos.saturating_add(run.len());
-        run.iter()
-            .try_fold(0u32, |acc, &d| acc.checked_mul(10)?.checked_add(d))
+        if !saw_any {
+            return Ok(None);
+        }
+        self.pos = self.pos.saturating_add(consumed);
+        Ok(Some(value))
     }
 
-    fn ascii_number(&mut self) -> Option<u32> {
+    fn ascii_number(&mut self) -> Result<Option<u32>, ()> {
         self.digits(|ch| ch.to_digit(10))
     }
 
     /// A count after an atom or group: ASCII or subscript digits, at least 1.
     fn count(&mut self) -> Option<u32> {
-        let count = self.digits(|ch| ch.to_digit(10).or_else(|| subscript_digit(ch)));
-        match count {
-            None => Some(1),
-            Some(0) => None,
-            Some(n) => Some(n),
+        match self.digits(|ch| ch.to_digit(10).or_else(|| subscript_digit(ch))) {
+            Ok(None) => Some(1),
+            Ok(Some(0)) | Err(()) => None,
+            Ok(Some(n)) => Some(n),
         }
     }
 
@@ -292,24 +303,27 @@ impl Cursor<'_> {
                 return closer.is_none().then_some(counts);
             };
             if Some(ch) == closer {
-                self.bump();
+                self.bump_char(ch);
                 return Some(counts);
             }
             match ch {
                 '(' | '[' => {
-                    self.bump();
+                    self.bump_char(ch);
                     if ch == '[' && self.peek().is_some_and(|c| c.is_ascii_digit()) {
                         // `[13C]`: a leading number inside brackets is an isotope label.
-                        let _ = self.ascii_number();
+                        let _ = self.ascii_number().ok()?;
                     }
                     let inner = self.sequence(Some(if ch == '(' { ')' } else { ']' }))?;
+                    if inner.is_empty() {
+                        return None;
+                    }
                     let times = self.count()?;
                     for (element, count) in inner {
                         add_count(&mut counts, element, count.checked_mul(times)?)?;
                     }
                 }
                 _ if superscript_digit(ch).is_some() && self.isotope_follows() => {
-                    let _ = self.digits(superscript_digit);
+                    let _ = self.digits(superscript_digit).ok()?;
                 }
                 'A'..='Z' => {
                     let element = self.element()?;
@@ -331,56 +345,60 @@ impl Cursor<'_> {
 
     /// True when superscript digits at the cursor are followed by an atom.
     fn isotope_follows(&self) -> bool {
-        let mut offset = 0usize;
-        while self.peek_at(offset).and_then(superscript_digit).is_some() {
-            offset = offset.saturating_add(1);
+        let chars = self.rest().chars();
+        for ch in chars {
+            if superscript_digit(ch).is_none() {
+                return ch.is_ascii_uppercase();
+            }
         }
-        self.peek_at(offset)
-            .is_some_and(|ch| ch.is_ascii_uppercase())
+        false
     }
 
     fn element(&mut self) -> Option<&'static str> {
-        let first = self.peek()?;
-        if let Some(second) = self.peek_at(1).filter(char::is_ascii_lowercase) {
-            let pair: String = [first, second].iter().collect();
-            if let Some(symbol) = element_symbol(&pair) {
-                self.pos = self.pos.saturating_add(2);
-                return Some(symbol);
-            }
+        let rest = self.rest();
+        if let Some(pair) = rest.get(..2)
+            && pair.as_bytes().get(1).is_some_and(u8::is_ascii_lowercase)
+            && let Some(symbol) = element_symbol(pair)
+        {
+            self.pos = self.pos.saturating_add(2);
+            return Some(symbol);
         }
+        let first = rest.chars().next()?;
         let symbol = element_symbol(first.encode_utf8(&mut [0u8; 4]))?;
-        self.bump();
+        self.bump_char(first);
         Some(symbol)
     }
 
     /// A trailing charge: `+`, `++`, `2-`, `+2`, `^2+`, `⁺`, `²⁻`; 0 when absent.
     fn charge(&mut self) -> Option<i32> {
-        if self.peek() == Some('^') {
-            self.bump();
+        let has_caret = self.peek() == Some('^');
+        if has_caret {
+            self.bump_char('^');
         }
-        let leading = self
-            .digits(superscript_digit)
-            .or_else(|| self.ascii_number());
+        let leading = match self.digits(superscript_digit) {
+            Ok(Some(n)) => Some(n),
+            Ok(None) => self.ascii_number().ok()?,
+            Err(()) => return None,
+        };
         let mut signs = 0i32;
         let mut sign = 0i32;
-        while let Some(s) = self.peek().and_then(charge_sign) {
+        while let Some(ch) = self.peek() {
+            let Some(s) = charge_sign(ch) else {
+                break;
+            };
             if sign != 0 && s != sign {
                 return None;
             }
             sign = s;
             signs = signs.checked_add(1)?;
-            let before = self.pos;
-            self.bump();
-            if self.pos == before {
-                return None;
-            }
+            self.bump_char(ch);
         }
         if sign == 0 {
-            return leading.is_none().then_some(0);
+            return (!has_caret && leading.is_none()).then_some(0);
         }
-        let trailing = self.ascii_number();
+        let trailing = self.ascii_number().ok()?;
         let magnitude = match (leading, trailing) {
-            (Some(n), None) | (None, Some(n)) if signs == 1 => i32::try_from(n).ok()?,
+            (Some(n), None) | (None, Some(n)) if signs == 1 && n > 0 => i32::try_from(n).ok()?,
             (None, None) => signs,
             _ => return None,
         };

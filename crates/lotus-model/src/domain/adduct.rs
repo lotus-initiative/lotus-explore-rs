@@ -2,11 +2,10 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Mass-spectrometry ions: turning a measured m/z into a neutral mass range.
 //!
-//! Wikidata's `P2067` on a compound holds its monoisotopic mass (checked
-//! against known compounds: aspirin is stored as 180.042, the monoisotopic
-//! value, not 180.16), so an m/z read from a spectrum is converted to the
-//! neutral monoisotopic mass of the molecule it came from, and the mass filter
-//! runs on that.
+//! LOTUS and `PubChem` imports store monoisotopic mass in Wikidata's `P2067`
+//! (e.g. aspirin as 180.042 rather than 180.16), though individual Wikidata
+//! items may carry average molecular weight. An m/z read from a spectrum is
+//! converted to the neutral monoisotopic mass and filtered against `P2067`.
 
 /// Mass of an electron, in daltons.
 const ELECTRON: f64 = 0.000_548_579_909;
@@ -104,14 +103,17 @@ pub const ADDUCTS: [Adduct; 12] = [
 ];
 
 impl Adduct {
-    /// Looks an ion up by its notation, ignoring case and spaces
+    /// Looks an ion up by its notation, ignoring ASCII case and whitespace
     /// (`[m+na]+`, `M+Na`), or `None` when it is not one of [`ADDUCTS`].
+    ///
+    /// Explicit brackets or charge suffixes are matched strictly so `[M+H]-`
+    /// and `[M+2H]+` never alias to an ion of a different polarity or charge.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
-        let wanted = squeeze(name);
+        let bare_input = !name.contains(['[', ']']);
         ADDUCTS.iter().copied().find(|adduct| {
-            let canonical = squeeze(adduct.name);
-            canonical == wanted || bare(&canonical) == bare(&wanted)
+            eq_squeezed_ascii(adduct.name, name)
+                || (bare_input && eq_squeezed_ascii(bare(adduct.name), name))
         })
     }
 
@@ -129,7 +131,7 @@ impl Adduct {
 
     /// The neutral mass range an m/z measured within `ppm` parts per million
     /// can come from, as `(min, max)`; `None` for a non-positive or
-    /// non-finite m/z or tolerance, or an ion lighter than what it adds.
+    /// non-finite m/z, tolerance, or resulting neutral mass.
     #[must_use]
     pub fn neutral_mass_range(&self, mz: f64, ppm: f64) -> Option<(f64, f64)> {
         if !(mz.is_finite() && mz > 0.0 && ppm.is_finite() && ppm >= 0.0) {
@@ -138,18 +140,23 @@ impl Adduct {
         let tolerance = mz * ppm / 1e6;
         let low = self.neutral_mass(mz - tolerance);
         let high = self.neutral_mass(mz + tolerance);
-        (low > 0.0).then_some((low, high))
+        (low.is_finite() && high.is_finite() && low > 0.0).then_some((low, high))
     }
 }
 
-fn squeeze(text: &str) -> String {
-    text.chars()
+fn eq_squeezed_ascii(left: &str, right: &str) -> bool {
+    let l = left
+        .chars()
         .filter(|ch| !ch.is_whitespace())
-        .map(|ch| ch.to_ascii_uppercase())
-        .collect()
+        .map(|ch| ch.to_ascii_uppercase());
+    let mut r = right
+        .chars()
+        .filter(|ch| !ch.is_whitespace())
+        .map(|ch| ch.to_ascii_uppercase());
+    l.eq(r.by_ref()) && r.next().is_none()
 }
 
-/// `[M+NA]+` → `M+NA`, so the brackets and a single trailing sign are optional.
+/// `[M+Na]+` -> `M+Na`. Applied only to canonical entries in [`ADDUCTS`].
 fn bare(text: &str) -> &str {
     let inner = text.trim_start_matches('[');
     inner.split(']').next().unwrap_or(inner)

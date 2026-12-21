@@ -200,3 +200,23 @@ fn a_repeated_sign_takes_no_number() {
         assert_eq!(parse_formula(input), None, "{input:?}");
     }
 }
+
+#[test]
+fn overflow_empty_groups_and_invalid_charges_are_refused() {
+    for input in [
+        "C99999999999999999999",
+        "99999999999999999999H2O",
+        "C6H12O6^99999999999999999999+",
+        "C6H12O6+99999999999999999999",
+        "C6H12O6^99999999999999999999",
+        "C6H12O6()",
+        "C6H12O6[]",
+        "C6H12O6[13]",
+        "C6H12O6^",
+        "C6H12O6+0",
+        "C6H12O6^0+",
+    ] {
+        assert_eq!(parse_formula(input), None, "{input:?}");
+    }
+    assert_eq!(hill("CuSO4 · 5H2O"), Some("CuH10O9S".to_owned()));
+}

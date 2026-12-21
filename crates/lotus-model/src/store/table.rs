@@ -11,6 +11,11 @@ use super::interns::QidDictionary;
 use super::statements::StatementId;
 
 /// Interned columnar representation of a LOTUS occurrence result set.
+///
+/// # Equality contract
+/// [`PartialEq`] compares only the monotonic build `generation` (O(1) identity
+/// check for UI memoization), not row contents. Two independently constructed
+/// sets with identical rows compare unequal.
 #[derive(Debug, Clone, Default)]
 pub struct ColumnarResultSet {
     pub(super) compound_ids: Vec<u32>,
