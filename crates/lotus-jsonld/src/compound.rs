@@ -19,10 +19,6 @@ fn identifiers(entry: &CompoundEntry, entity: &str) -> Vec<Value> {
         "http://wikiba.se/ontology#WikidataItem",
     )];
     if let Some(key) = entry.inchikey.as_deref().and_then(non_empty) {
-        // `inChIKey` is the property the profile names. A second identifier under
-        // a made-up `inchikey` propertyID, typed with an IUPAC vocabulary IRI as a
-        // valueType, was also emitted: two identifiers for one value, neither of
-        // them named by the profile. It is gone.
         out.push(json!({
             "@type": "PropertyValue",
             "propertyID": "inChIKey",
@@ -74,11 +70,8 @@ pub fn compound_jsonld(entry: &CompoundEntry) -> Value {
         object.insert("molecularFormula".into(), json!(formula));
     }
     if let Some(mass) = entry.mass.filter(|m| m.is_finite()) {
-        // Only `molecularWeight`. The row's mass is Wikidata `P2067`, which is the
-        // molecular mass and *not* the monoisotopic mass, and it was also being
-        // emitted under `monoisotopicMolecularWeight` with the same number. A second
-        // property asserting a quantity the data does not carry, carrying it wrong,
-        // is worse than the property being absent.
+        // Emitted as `molecularWeight`; Wikidata `P2067` stores monoisotopic
+        // mass for LOTUS/PubChem imports, though individual items vary.
         object.insert("molecularWeight".into(), json!(mass));
     }
     if let Some(doi) = entry

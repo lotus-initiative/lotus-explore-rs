@@ -120,12 +120,7 @@ impl Profile {
         }
     }
 
-    /// Every property name this profile knows about: required, recommended, and
-    /// whatever the type itself brings.
-    ///
-    /// Used by a test that asserts the emitters stay inside the profile. The
-    /// failure it exists to prevent is quiet: an extra property does not break
-    /// validation, it just asserts something nobody checked.
+    /// Every property name listed in `required()` or `recommended()` for this profile.
     #[must_use]
     pub fn declared_properties(self) -> Vec<&'static str> {
         let mut all: Vec<&'static str> = self
@@ -286,7 +281,7 @@ fn is_non_empty_value(value: &serde_json::Value) -> bool {
         serde_json::Value::Bool(_) | serde_json::Value::Number(_) => true,
         serde_json::Value::String(s) => !s.trim().is_empty(),
         serde_json::Value::Array(arr) => arr.iter().any(is_non_empty_value),
-        serde_json::Value::Object(map) => !map.is_empty(),
+        serde_json::Value::Object(map) => map.values().any(is_non_empty_value),
     }
 }
 
