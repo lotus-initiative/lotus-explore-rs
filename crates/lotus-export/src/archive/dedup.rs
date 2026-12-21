@@ -12,18 +12,14 @@ use super::{SmilesKind, SmilesRecord};
 /// source SMILES then Wikidata ID, so repeated pulls yield the same archive.
 #[must_use]
 pub(super) fn deduplicate_by_inchi_key(records: Vec<SmilesRecord>) -> Vec<SmilesRecord> {
-    let mut selected = BTreeMap::new();
+    let mut selected: BTreeMap<String, SmilesRecord> = BTreeMap::new();
     for record in records {
-        match selected.entry(record.inchi_key.clone()) {
-            std::collections::btree_map::Entry::Vacant(entry) => {
-                entry.insert(record);
+        if let Some(current) = selected.get_mut(record.inchi_key.as_str()) {
+            if preferred_over(&record, current) {
+                *current = record;
             }
-            std::collections::btree_map::Entry::Occupied(mut entry)
-                if preferred_over(&record, entry.get()) =>
-            {
-                entry.insert(record);
-            }
-            std::collections::btree_map::Entry::Occupied(_) => {}
+        } else {
+            selected.insert(record.inchi_key.clone(), record);
         }
     }
     selected.into_values().collect()

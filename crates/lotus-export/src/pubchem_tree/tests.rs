@@ -10,7 +10,42 @@ use lotus_search::Service;
 use lotus_search::testing::Scripted;
 use serde_json::{Value, json};
 
-use super::fetch::{PubChemData, fetch_all_pubchem_data};
+use super::fetch::{
+    CompoundLabelRow, CompoundTaxonRow, KeyValueRow, PubChemData, ReferenceRow,
+    fetch_all_pubchem_data,
+};
+
+fn ct(compound: &str, inchikey: &str, taxon: &str) -> CompoundTaxonRow {
+    CompoundTaxonRow {
+        compound: lotus_query::extract_qid(compound).to_string(),
+        inchikey: inchikey.to_string(),
+        taxon: lotus_query::extract_qid(taxon).to_string(),
+    }
+}
+
+fn kv(key: &str, value: &str) -> KeyValueRow {
+    KeyValueRow {
+        key: lotus_query::extract_qid(key).to_string(),
+        value: value.to_string(),
+    }
+}
+
+fn lbl(compound: &str, label: &str, lang: &str) -> CompoundLabelRow {
+    CompoundLabelRow {
+        compound: lotus_query::extract_qid(compound).to_string(),
+        label: label.to_string(),
+        lang: lang.to_string(),
+    }
+}
+
+fn ref_row(compound: &str, taxon: &str, reference: &str, value: &str) -> ReferenceRow {
+    ReferenceRow {
+        compound: lotus_query::extract_qid(compound).to_string(),
+        taxon: lotus_query::extract_qid(taxon).to_string(),
+        reference: lotus_query::extract_qid(reference).to_string(),
+        value: value.to_string(),
+    }
+}
 use super::index::Index;
 use super::nodes::{
     ChemicalNode, Class, ClassMember, Classification, CompoundNode, Descriptors, Level, Qid,
@@ -624,16 +659,16 @@ fn npclassifier_levels_identify_by_name() {
 fn index_keeps_inchikeys_of_compounds_with_taxa() {
     let data = PubChemData {
         compound_taxon: vec![
-            row_map(&[
-                ("compound", "http://www.wikidata.org/entity/Q1"),
-                ("compound_inchikey", "IK1"),
-                ("taxon", "http://www.wikidata.org/entity/Q2"),
-            ]),
-            row_map(&[
-                ("compound", "http://www.wikidata.org/entity/Q3"),
-                ("compound_inchikey", ""),
-                ("taxon", "http://www.wikidata.org/entity/Q4"),
-            ]),
+            ct(
+                "http://www.wikidata.org/entity/Q1",
+                "IK1",
+                "http://www.wikidata.org/entity/Q2",
+            ),
+            ct(
+                "http://www.wikidata.org/entity/Q3",
+                "",
+                "http://www.wikidata.org/entity/Q4",
+            ),
         ],
         ..Default::default()
     };
@@ -759,28 +794,17 @@ fn classify_puts_names_the_ontology_does_not_know_under_every_prediction() {
 
 #[test]
 fn superclass_places_unclassified_compounds_where_their_class_name_sorts() {
-    let structure =
-        |q: &str, smiles: &str| row_map(&[("compound", q), ("compound_smiles_can", smiles)]);
     let data = PubChemData {
         compound_taxon: ["Q1", "Q2", "Q3", "Q4"]
-            .map(|q| {
-                row_map(&[
-                    ("compound", q),
-                    ("compound_inchikey", &format!("IK-{q}")),
-                    ("taxon", "T"),
-                ])
-            })
+            .map(|q| ct(q, &format!("IK-{q}"), "T"))
             .into(),
         compound_smiles_can: vec![
-            structure("Q1", "S1"),
-            structure("Q2", "S2"),
-            structure("Q3", "S3"),
-            structure("Q4", "S4"),
+            kv("Q1", "S1"),
+            kv("Q2", "S2"),
+            kv("Q3", "S3"),
+            kv("Q4", "S4"),
         ],
-        compound_label: vec![
-            row_map(&[("compound", "Q1"), ("compound_label", "Zeta")]),
-            row_map(&[("compound", "Q2"), ("compound_label", "zeta")]),
-        ],
+        compound_label: vec![lbl("Q1", "Zeta", ""), lbl("Q2", "zeta", "")],
         ..Default::default()
     };
     let index = Index::new(&data);
@@ -799,7 +823,7 @@ fn superclass_places_unclassified_compounds_where_their_class_name_sorts() {
         row("S4", "zeta"),
         row("S5", "Gone"),
     ];
-    let tree = npclassifier_tree(&classify(&rows), &SmilesIndex::new(&data, &index), &index);
+    let tree = npclassifier_tree(&classify(&rows), &SmilesIndex::new(&index), &index);
     let leaf = |name: &str, q: &str, smiles: &str| json!({"Name": name, "Identifiers": {"QID": q}, "Descriptors": {"InChIKey": format!("IK-{q}"), "SMILES": smiles}});
     let class = |name: &str, child: Value| json!({"Name": name, "Identifiers": {"QID": name, "NPClassifier_Class": name}, "Children": [child]});
     // "Zeta" sorts before "_unclassified" and "zeta" after it, so the class
@@ -853,17 +877,14 @@ fn count_nodes_counts_children_not_compounds() {
 
 #[test]
 fn index_prefers_mul_compound_labels_over_english_regardless_of_row_order() {
-    let label_row = |q: &str, label: &str, lang: &str| {
-        row_map(&[("compound", q), ("compound_label", label), ("lang", lang)])
-    };
     let data = PubChemData {
         compound_label: vec![
-            label_row("Q1", "Caffeine (mul)", "mul"),
-            label_row("Q1", "Caffeine (en)", "en"),
-            label_row("Q2", "Theobromine (en)", "en"),
-            label_row("Q2", "Theobromine (mul)", "mul"),
-            label_row("Q3", "First en", "en"),
-            label_row("Q3", "Second en", "en"),
+            lbl("Q1", "Caffeine (mul)", "mul"),
+            lbl("Q1", "Caffeine (en)", "en"),
+            lbl("Q2", "Theobromine (en)", "en"),
+            lbl("Q2", "Theobromine (mul)", "mul"),
+            lbl("Q3", "First en", "en"),
+            lbl("Q3", "Second en", "en"),
         ],
         ..Default::default()
     };
@@ -875,27 +896,21 @@ fn index_prefers_mul_compound_labels_over_english_regardless_of_row_order() {
 
 #[test]
 fn biological_tree_walks_all_parents_when_a_taxon_has_multiple_parent_rows() {
-    let parent_row =
-        |child: &str, parent: &str| row_map(&[("taxon", child), ("taxon_parent", parent)]);
     let data = PubChemData {
-        compound_taxon: vec![row_map(&[
-            ("compound", "Q1"),
-            ("compound_inchikey", "IK1"),
-            ("taxon", "Q100"),
-        ])],
+        compound_taxon: vec![ct("Q1", "IK1", "Q100")],
         // Q100 has two parents: Q200 (which leads up to Biota Q10) and Q300
         // (which is in a two-node cycle Q300 <-> Q301 and comes last in row order).
         taxon_parent: vec![
-            parent_row("Q100", "Q200"),
-            parent_row("Q200", "Q10"),
-            parent_row("Q100", "Q300"),
-            parent_row("Q300", "Q301"),
-            parent_row("Q301", "Q300"),
+            kv("Q100", "Q200"),
+            kv("Q200", "Q10"),
+            kv("Q100", "Q300"),
+            kv("Q300", "Q301"),
+            kv("Q301", "Q300"),
         ],
         taxon_name: vec![
-            row_map(&[("taxon", "Q10"), ("taxon_name", "Biota")]),
-            row_map(&[("taxon", "Q200"), ("taxon_name", "Plantae")]),
-            row_map(&[("taxon", "Q100"), ("taxon_name", "Salvia")]),
+            kv("Q10", "Biota"),
+            kv("Q200", "Plantae"),
+            kv("Q100", "Salvia"),
         ],
         ..Default::default()
     };
@@ -1013,49 +1028,26 @@ async fn run_pubchem_tree_propagates_npclassifier_cache_errors() {
 fn trees_preserve_cycles_deduplicate_and_disambiguate_siblings() {
     let bio_data = PubChemData {
         compound_taxon: vec![
-            row_map(&[
-                ("compound", "Q4"),
-                ("compound_inchikey", "IK4B"),
-                ("taxon", "Q101"),
-            ]),
-            row_map(&[
-                ("compound", "Q4"),
-                ("compound_inchikey", "IK4A"),
-                ("taxon", "Q101"),
-            ]),
-            row_map(&[
-                ("compound", "Q1"),
-                ("compound_inchikey", "IK1"),
-                ("taxon", "Q102"),
-            ]),
+            ct("Q4", "IK4B", "Q101"),
+            ct("Q4", "IK4A", "Q101"),
+            ct("Q1", "IK1", "Q102"),
         ],
-        taxon_ncbi: vec![row_map(&[("taxon", "Q101"), ("taxon_ncbi", "999")])],
+        taxon_ncbi: vec![kv("Q101", "999")],
         taxon_name: vec![
-            row_map(&[("taxon", "Q101"), ("taxon_name", "Homonym")]),
-            row_map(&[("taxon", "Q101"), ("taxon_name", "")]),
-            row_map(&[("taxon", "Q102"), ("taxon_name", "Homonym")]),
-            row_map(&[("taxon", "Q900"), ("taxon_name", "Root")]),
+            kv("Q101", "Homonym"),
+            kv("Q101", ""),
+            kv("Q102", "Homonym"),
+            kv("Q900", "Root"),
         ],
         taxon_parent: vec![
-            row_map(&[("taxon", "Q101"), ("taxon_parent", "Q102")]),
-            row_map(&[("taxon", "Q102"), ("taxon_parent", "Q101")]),
-            row_map(&[("taxon", "Q101"), ("taxon_parent", "Q900")]),
-            row_map(&[("taxon", "Q102"), ("taxon_parent", "Q900")]),
+            kv("Q101", "Q102"),
+            kv("Q102", "Q101"),
+            kv("Q101", "Q900"),
+            kv("Q102", "Q900"),
         ],
-        compound_smiles_can: vec![
-            row_map(&[("compound", "Q4"), ("compound_smiles_can", "CCO")]),
-            row_map(&[("compound", "Q4"), ("compound_smiles_can", "")]),
-        ],
-        compound_parent: vec![
-            row_map(&[("compound", "Q4"), ("compound_parent", "Q50")]),
-            row_map(&[("compound", "Q50"), ("compound_parent", "Q4")]),
-        ],
-        reference_doi: vec![row_map(&[
-            ("compound", "Q4"),
-            ("taxon", "Q101"),
-            ("reference", "R1"),
-            ("doi", ""),
-        ])],
+        compound_smiles_can: vec![kv("Q4", "CCO"), kv("Q4", "")],
+        compound_parent: vec![kv("Q4", "Q50"), kv("Q50", "Q4")],
+        reference_doi: vec![ref_row("Q4", "Q101", "R1", "")],
         ..Default::default()
     };
     let idx = Index::new(&bio_data);
@@ -1141,27 +1133,13 @@ async fn empty_npclassifier_renders_valid_json_documents() {
 #[test]
 fn chemical_sibling_homonyms_disambiguate_by_qid() {
     let data = PubChemData {
-        compound_taxon: vec![
-            row_map(&[
-                ("compound", "Q51"),
-                ("compound_inchikey", "IK51"),
-                ("taxon", "Q101"),
-            ]),
-            row_map(&[
-                ("compound", "Q52"),
-                ("compound_inchikey", "IK52"),
-                ("taxon", "Q101"),
-            ]),
-        ],
+        compound_taxon: vec![ct("Q51", "IK51", "Q101"), ct("Q52", "IK52", "Q101")],
         compound_label: vec![
-            row_map(&[("compound", "Q50"), ("compound_label", "Parent")]),
-            row_map(&[("compound", "Q51"), ("compound_label", "Homonym")]),
-            row_map(&[("compound", "Q52"), ("compound_label", "Homonym")]),
+            lbl("Q50", "Parent", ""),
+            lbl("Q51", "Homonym", ""),
+            lbl("Q52", "Homonym", ""),
         ],
-        compound_parent: vec![
-            row_map(&[("compound", "Q51"), ("compound_parent", "Q50")]),
-            row_map(&[("compound", "Q52"), ("compound_parent", "Q50")]),
-        ],
+        compound_parent: vec![kv("Q51", "Q50"), kv("Q52", "Q50")],
         ..Default::default()
     };
     let idx = Index::new(&data);
@@ -1181,21 +1159,9 @@ fn chemical_sibling_homonyms_disambiguate_by_qid() {
 fn biological_tree_ignores_half_empty_compound_taxon_rows() {
     let data = PubChemData {
         compound_taxon: vec![
-            row_map(&[
-                ("compound", "Q1"),
-                ("compound_inchikey", "IK1"),
-                ("taxon", "Q101"),
-            ]),
-            row_map(&[
-                ("compound", ""),
-                ("compound_inchikey", "IK_EMPTY"),
-                ("taxon", "Q999"),
-            ]),
-            row_map(&[
-                ("compound", "Q1"),
-                ("compound_inchikey", "IK1"),
-                ("taxon", ""),
-            ]),
+            ct("Q1", "IK1", "Q101"),
+            ct("", "IK_EMPTY", "Q999"),
+            ct("Q1", "IK1", ""),
         ],
         ..Default::default()
     };
