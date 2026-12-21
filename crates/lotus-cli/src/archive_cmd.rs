@@ -120,6 +120,20 @@ async fn archive_with_time(
     read_root_id: impl FnOnce() -> anyhow::Result<Option<zenodo::DepositionId>>,
     read_source_url: impl FnOnce() -> anyhow::Result<String>,
 ) -> anyhow::Result<ExitCode> {
+    let publish_config = if args.publish {
+        let root_id = read_root_id()?;
+        let source_code_url = read_source_url()?;
+        if !args.dry_run
+            && std::env::var("ZENODO_SANDBOX_TOKEN").is_err()
+            && std::env::var("ZENODO_TOKEN").is_err()
+        {
+            anyhow::bail!("neither ZENODO_SANDBOX_TOKEN nor ZENODO_TOKEN is set");
+        }
+        Some((root_id, source_code_url))
+    } else {
+        None
+    };
+
     let endpoint = lotus_search::Endpoint::new(lotus_search::Service::Qlever);
 
     let filename = archive_filename(fetched_at);
@@ -146,12 +160,10 @@ async fn archive_with_time(
         archive_path.display(),
     );
 
-    if args.publish {
-        let root_id = read_root_id()?;
+    if let Some((root_id, source_code_url)) = publish_config {
         let title = format!("LOTUS Wikidata SMILES — {}", fetched_at.format_date());
         if args.dry_run {
-            // Validate the metadata + upload plan without contacting Zenodo.
-            let _metadata = zenodo_metadata(&title, &args.creator, fetched_at, &read_source_url()?);
+            let _metadata = zenodo_metadata(&title, &args.creator, fetched_at, &source_code_url);
             eprintln!(
                 "{}",
                 dry_run_zenodo(&archive_path, &manifest_path, &checksums_path, root_id)?

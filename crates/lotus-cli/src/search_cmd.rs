@@ -16,19 +16,20 @@ pub async fn search(args: SearchArgs) -> anyhow::Result<ExitCode> {
     let clock_year = current_year();
     let (criteria, request) = prepare_search(&args, clock_year)?;
 
+    let buffered_out = io::BufWriter::new(io::stdout());
     if args.explain {
         return explain_search_to(
             &args.taxon,
             &criteria,
             &request,
-            io::stdout(),
+            buffered_out,
             &mut io::stderr(),
         );
     }
 
     let http = lotus_search::reqwest_client::ReqwestClient::new()?;
     let mut stderr = io::stderr();
-    execute_search(&args, &criteria, &request, &http, io::stdout(), &mut stderr).await
+    execute_search(&args, &criteria, &request, &http, buffered_out, &mut stderr).await
 }
 
 fn prepare_search(
@@ -141,14 +142,8 @@ fn explain_search_to(
     mut out: impl Write,
     err: &mut impl Write,
 ) -> anyhow::Result<ExitCode> {
-    // `--explain` exists to print the query without waiting for an endpoint, so
-    // it must not touch the network even to resolve a taxon. That is why the
-    // resolved QID cannot be `None` for a bare QID: `--taxon Q21754 --explain`
-    // once printed the no-taxon query, with no `P171*` anywhere, and said
-    // nothing. A wrong query is worse than no flag.
-    //
-    // `*` and an empty box stay `None`, which `build_base_query` reads out of
-    // `criteria.taxon` precisely because neither resolves to a QID.
+    // `--explain` avoids network resolution, so bare QIDs pass directly while
+    // `*` and empty stay `None` for `build_base_query`.
     let resolved = resolve_explain_taxon(raw_taxon)?;
 
     // The reference has the same shape problem and a worse failure mode, so it
@@ -210,10 +205,7 @@ fn resolve_explain_taxon(raw_taxon: &str) -> anyhow::Result<Option<String>> {
     } else if lotus_model::is_qid(trimmed) {
         Ok(Some(trimmed.to_ascii_uppercase()))
     } else {
-        // A name has to be looked up to become a QID, and looking it up is
-        // the network call this flag exists to avoid. So it refuses rather
-        // than printing the query for the un-resolved request, which is the
-        // bug being fixed here.
+        // Taxon names require network lookup, which `--explain` avoids.
         anyhow::bail!(
             "--explain does not resolve taxon names, because that needs the \
              network. Pass a Wikidata QID (--taxon Q21754), or '*', or drop \

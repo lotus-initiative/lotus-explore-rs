@@ -58,6 +58,7 @@ impl Column {
             Self::Smiles => Cow::Borrowed(entry.smiles.as_deref().unwrap_or_default()),
             Self::Mass => entry
                 .mass
+                .filter(|m| m.is_finite())
                 .map_or(Cow::Borrowed(""), |m| Cow::Owned(format!("{m}"))),
             Self::Formula => Cow::Borrowed(entry.formula.as_deref().unwrap_or_default()),
             Self::TaxonQid => Cow::Borrowed(&entry.taxon_qid),
@@ -238,9 +239,10 @@ fn write_candidates<W: Write>(out: &mut W, rows: &[CompoundEntry]) -> anyhow::Re
             Cow::Owned(candidate.references.len().to_string()),
         ])
         .chain(lotus_model::ADDUCTS.iter().map(|adduct| {
-            mass.map_or(Cow::Borrowed(""), |m| {
-                Cow::Owned(format!("{:.5}", adduct.mz(m)))
-            })
+            mass.filter(|m| m.is_finite() && *m > 0.0)
+                .map(|m| adduct.mz(m))
+                .filter(|mz| mz.is_finite() && *mz > 0.0)
+                .map_or(Cow::Borrowed(""), |mz| Cow::Owned(format!("{mz:.5}")))
         }));
         join_into(&mut buf, cells, b',');
         out.write_all(buf.as_bytes())?;
@@ -330,31 +332,41 @@ fn write_table<W: Write>(out: &mut W, rows: &[CompoundEntry]) -> anyhow::Result<
     // the last one. Not padding the last value is not enough on its own: the
     // separator before it is still joined in, so an empty last column leaves the
     // line ending in spaces, visible in every diff and in every `cat -A`.
-    let render = |values: &[&str]| -> String {
-        let mut line = String::new();
+    let mut line_buf = String::new();
+    let render = |buf: &mut String, values: &[&str]| {
+        buf.clear();
         for (value, width) in values.iter().zip(widths) {
-            let _ = write!(line, "{value:<width$}  ");
+            let _ = write!(buf, "{value:<width$}  ");
         }
-        line.truncate(line.trim_end().len());
-        line
+        buf.truncate(buf.trim_end().len());
     };
 
-    writeln!(out, "{}", render(&headers))?;
+    render(&mut line_buf, &headers);
+    writeln!(out, "{line_buf}")?;
     for line in &body {
         let refs = line.each_ref().map(Cow::as_ref);
-        writeln!(out, "{}", render(&refs))?;
+        render(&mut line_buf, &refs);
+        writeln!(out, "{line_buf}")?;
     }
     writeln!(out, "\n{} row(s)", rows.len())?;
     Ok(())
 }
 
+#[derive(serde::Serialize)]
+struct JsonSearchResult<'a> {
+    query: &'a str,
+    rows: &'a [CompoundEntry],
+    stats: &'a Option<lotus_model::DatasetStats>,
+    truncated: bool,
+}
+
 fn write_json<W: Write>(out: &mut W, result: &SearchResult) -> anyhow::Result<()> {
-    let value = serde_json::json!({
-        "query": result.query,
-        "rows": result.rows,
-        "stats": result.stats,
-        "truncated": result.truncated,
-    });
+    let value = JsonSearchResult {
+        query: &result.query,
+        rows: &result.rows,
+        stats: &result.stats,
+        truncated: result.truncated,
+    };
     serde_json::to_writer_pretty(&mut *out, &value)?;
     writeln!(out)?;
     Ok(())

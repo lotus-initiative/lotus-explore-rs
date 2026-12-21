@@ -682,3 +682,38 @@ fn candidates_are_one_row_per_compound_with_the_mz_of_each_ion() {
         .expect("a compound without a mass is kept");
     assert!(empty.ends_with(",,"), "{empty}");
 }
+
+#[test]
+fn candidates_omit_non_finite_and_negative_mz_values() {
+    let rows = [
+        CompoundEntry {
+            compound_qid: Arc::from("Q10"),
+            name: Arc::from("tiny"),
+            mass: Some(0.5),
+            ..CompoundEntry::default()
+        },
+        CompoundEntry {
+            compound_qid: Arc::from("Q11"),
+            name: Arc::from("nan"),
+            mass: Some(f64::NAN),
+            ..CompoundEntry::default()
+        },
+    ];
+    let text = render(write_candidates, &rows);
+    let tiny = text
+        .lines()
+        .find(|line| line.starts_with("Q10,"))
+        .expect("tiny row");
+    assert!(
+        !tiny.contains(",-"),
+        "candidates must never emit negative m/z: {tiny}"
+    );
+    let nan = text
+        .lines()
+        .find(|line| line.starts_with("Q11,"))
+        .expect("nan row");
+    assert!(
+        !nan.contains("NaN") && !nan.contains("inf"),
+        "candidates must never emit NaN/inf m/z: {nan}"
+    );
+}

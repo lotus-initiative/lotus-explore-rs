@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! Minimal native Zenodo REST API v1 client for `lotus archive --publish`.
-//!
-//! Replaces `zenodo-rs` (which pulled `chrono` and a second rustls crypto backend)
-//! with the small subset of Zenodo's deposition API the archive subcommand uses:
+//! Minimal native Zenodo REST API v1 client for `lotus archive --publish`:
 //! creating or versioning a draft, updating metadata, replacing files in the
 //! draft bucket, and publishing.
 

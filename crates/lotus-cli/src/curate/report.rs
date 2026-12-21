@@ -2,9 +2,19 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Formatting helpers for `lotus curate` output reports.
 
+use std::borrow::Cow;
 use std::io::Write;
 
+use serde::Serialize;
+
 use super::{CuratedReport, ReportFormat};
+
+#[derive(Serialize)]
+struct JsonReport<'a> {
+    citation: &'a str,
+    rows: &'a [lotus_curation::CurationResultRow],
+    statements: &'a [String],
+}
 
 /// The short status name a report carries.
 ///
@@ -59,11 +69,11 @@ pub(super) fn write_report<W: Write>(
             }
         }
         ReportFormat::Json => {
-            let value = serde_json::json!({
-                "citation": report.citation,
-                "rows": report.rows,
-                "statements": report.statements,
-            });
+            let value = JsonReport {
+                citation: report.citation,
+                rows: &report.rows,
+                statements: &report.statements,
+            };
             serde_json::to_writer_pretty(&mut *out, &value)?;
             writeln!(out)?;
         }
@@ -77,15 +87,20 @@ pub(super) fn write_report<W: Write>(
     Ok(())
 }
 
-fn sanitize_tsv_cell(value: &str) -> String {
-    value
-        .chars()
-        .map(|c| {
-            if matches!(c, '\t' | '\r' | '\n') {
-                ' '
-            } else {
-                c
-            }
-        })
-        .collect()
+fn sanitize_tsv_cell(value: &str) -> Cow<'_, str> {
+    if !value.contains(['\t', '\r', '\n']) {
+        return Cow::Borrowed(value);
+    }
+    Cow::Owned(
+        value
+            .chars()
+            .map(|c| {
+                if matches!(c, '\t' | '\r' | '\n') {
+                    ' '
+                } else {
+                    c
+                }
+            })
+            .collect(),
+    )
 }

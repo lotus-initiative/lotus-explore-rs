@@ -112,6 +112,43 @@ pub async fn export(args: ExportArgs) -> anyhow::Result<ExitCode> {
 }
 
 /// Stream `frozen.csv` directly into a same-directory temporary file, sync and
+struct HashingWriter<W> {
+    inner: W,
+    hasher: sha2::Sha256,
+}
+
+impl<W> HashingWriter<W> {
+    fn new(inner: W) -> Self {
+        use sha2::Digest as _;
+        Self {
+            inner,
+            hasher: sha2::Sha256::new(),
+        }
+    }
+
+    fn finish(self) -> (W, String) {
+        use sha2::Digest as _;
+        let mut hex = String::with_capacity(64);
+        lotus_model::push_hex_lower(&mut hex, &self.hasher.finalize());
+        (self.inner, hex)
+    }
+}
+
+impl<W: Write> Write for HashingWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        use sha2::Digest as _;
+        let written = self.inner.write(buf)?;
+        if let Some(slice) = buf.get(..written) {
+            self.hasher.update(slice);
+        }
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
 /// persist it atomically, then write `frozen_metadata.csv` atomically.
 pub async fn run_export_to_dir<H: lotus_search::Http, W: Write>(
     http: &H,
@@ -122,7 +159,8 @@ pub async fn run_export_to_dir<H: lotus_search::Http, W: Write>(
     let frozen_path = output_dir.join("frozen.csv");
     let metadata_path = output_dir.join("frozen_metadata.csv");
 
-    let mut frozen_writer = crate::atomic_write::LazyAtomicWriter::new(&frozen_path);
+    let mut frozen_writer =
+        HashingWriter::new(crate::atomic_write::LazyAtomicWriter::new(&frozen_path));
     let (metadata_csv, summary) = lotus_export::pipeline::run_lotus_exporter_to_writer(
         http,
         options,
@@ -131,9 +169,17 @@ pub async fn run_export_to_dir<H: lotus_search::Http, W: Write>(
     )
     .await?;
 
-    frozen_writer.finish()?;
+    let (lazy_writer, frozen_sha256) = frozen_writer.finish();
+    lazy_writer.finish()?;
+    let metadata_sha256 = lotus_export::pipeline::sha256_hex(metadata_csv.as_bytes());
     crate::atomic_write::write_bytes_atomic(&metadata_path, metadata_csv.as_bytes())?;
-    write_snapshot_provenance(options, &summary, output_dir)?;
+    write_snapshot_provenance(
+        options,
+        &summary,
+        output_dir,
+        frozen_sha256,
+        metadata_sha256,
+    )?;
     Ok(summary)
 }
 
@@ -143,16 +189,21 @@ fn write_snapshot_provenance(
     options: &lotus_export::pipeline::PipelineOptions<'_>,
     summary: &lotus_export::pipeline::ExportSummary,
     output_dir: &std::path::Path,
+    frozen_sha256: String,
+    metadata_sha256: String,
 ) -> anyhow::Result<()> {
     use lotus_export::pipeline::SnapshotFile;
 
-    let mut files = Vec::new();
-    for name in ["frozen.csv", "frozen_metadata.csv"] {
-        files.push(SnapshotFile {
-            name: name.to_owned(),
-            sha256: sha256_of_file(&output_dir.join(name))?,
-        });
-    }
+    let mut files = vec![
+        SnapshotFile {
+            name: "frozen.csv".to_owned(),
+            sha256: frozen_sha256,
+        },
+        SnapshotFile {
+            name: "frozen_metadata.csv".to_owned(),
+            sha256: metadata_sha256,
+        },
+    ];
     let tool = concat!("lotus ", env!("CARGO_PKG_VERSION"));
     let manifest = lotus_export::pipeline::snapshot_manifest(options, summary, &files, tool);
     crate::atomic_write::write_bytes_atomic(
@@ -168,27 +219,6 @@ fn write_snapshot_provenance(
         lotus_export::pipeline::sha256sums(&files).as_bytes(),
     )?;
     Ok(())
-}
-
-/// Lowercase hex SHA-256 of a file, read in chunks: `frozen.csv` is large.
-fn sha256_of_file(path: &std::path::Path) -> anyhow::Result<String> {
-    use sha2::Digest as _;
-    use std::io::Read as _;
-
-    let mut file = std::fs::File::open(path)
-        .map_err(|e| anyhow::anyhow!("could not read {}: {e}", path.display()))?;
-    let mut hasher = sha2::Sha256::new();
-    let mut buffer = vec![0_u8; 1 << 16];
-    loop {
-        let read = file.read(&mut buffer)?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(buffer.get(..read).unwrap_or_default());
-    }
-    let mut out = String::with_capacity(64);
-    lotus_model::push_hex_lower(&mut out, &hasher.finalize());
-    Ok(out)
 }
 
 /// Build `PubChem`-format trees (biological, chemical, `NPClassifier`) as `JSON`,
