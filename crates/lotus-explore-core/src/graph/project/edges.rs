@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Undirected weighted edge aggregation and degree calculation.
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::super::model::{GraphEdge, GraphProjection, NodeKey, NodeKind};
 
@@ -12,7 +12,7 @@ enum Corroborators {
     Empty,
     One(u32),
     Two(u32, u32),
-    Many(HashSet<u32>),
+    Many(FxHashSet<u32>),
 }
 
 impl Corroborators {
@@ -25,11 +25,8 @@ impl Corroborators {
                 }
             }
             Self::Two(first, second) => {
-                // One test rather than `!=` twice: with `&&` turned into `||` a
-                // repeated id would also move to `Many`, holding the same two ids,
-                // so that mutant could never be told apart from the real code.
                 if ![*first, *second].contains(&id) {
-                    *self = Self::Many(HashSet::from([*first, *second, id]));
+                    *self = Self::Many(FxHashSet::from_iter([*first, *second, id]));
                 }
             }
             Self::Many(set) => {
@@ -71,8 +68,20 @@ pub(super) fn aggregate_edges(
     set: &lotus_model::ColumnarResultSet,
     rows: &[u32],
     projection: GraphProjection,
-) -> HashMap<(NodeKey, NodeKey), EdgeAccum> {
-    let mut edge_map: HashMap<(NodeKey, NodeKey), EdgeAccum> = HashMap::new();
+) -> FxHashMap<(NodeKey, NodeKey), EdgeAccum> {
+    let mut edge_map: FxHashMap<(NodeKey, NodeKey), EdgeAccum> = FxHashMap::default();
+    let include_compound_taxon = matches!(
+        projection,
+        GraphProjection::Auto | GraphProjection::CompoundTaxon | GraphProjection::Tripartite
+    );
+    let include_compound_reference = matches!(
+        projection,
+        GraphProjection::CompoundReference | GraphProjection::Tripartite
+    );
+    let include_taxon_reference = matches!(
+        projection,
+        GraphProjection::TaxonReference | GraphProjection::Tripartite
+    );
 
     for &row_u32 in rows {
         let row = row_u32 as usize;
@@ -80,63 +89,29 @@ pub(super) fn aggregate_edges(
         let t = set.taxon_qid(row);
         let r = set.reference_qid(row);
 
-        match projection {
-            GraphProjection::Auto | GraphProjection::CompoundTaxon => {
-                if let (Some(c_id), Some(t_id)) = (c, t) {
-                    record_edge(
-                        &mut edge_map,
-                        NodeKey::new(NodeKind::Compound, c_id),
-                        NodeKey::new(NodeKind::Taxon, t_id),
-                        r,
-                    );
-                }
-            }
-            GraphProjection::CompoundReference => {
-                if let (Some(c_id), Some(r_id)) = (c, r) {
-                    record_edge(
-                        &mut edge_map,
-                        NodeKey::new(NodeKind::Compound, c_id),
-                        NodeKey::new(NodeKind::Reference, r_id),
-                        t,
-                    );
-                }
-            }
-            GraphProjection::TaxonReference => {
-                if let (Some(t_id), Some(r_id)) = (t, r) {
-                    record_edge(
-                        &mut edge_map,
-                        NodeKey::new(NodeKind::Taxon, t_id),
-                        NodeKey::new(NodeKind::Reference, r_id),
-                        c,
-                    );
-                }
-            }
-            GraphProjection::Tripartite => {
-                if let (Some(c_id), Some(t_id)) = (c, t) {
-                    record_edge(
-                        &mut edge_map,
-                        NodeKey::new(NodeKind::Compound, c_id),
-                        NodeKey::new(NodeKind::Taxon, t_id),
-                        r,
-                    );
-                }
-                if let (Some(c_id), Some(r_id)) = (c, r) {
-                    record_edge(
-                        &mut edge_map,
-                        NodeKey::new(NodeKind::Compound, c_id),
-                        NodeKey::new(NodeKind::Reference, r_id),
-                        t,
-                    );
-                }
-                if let (Some(t_id), Some(r_id)) = (t, r) {
-                    record_edge(
-                        &mut edge_map,
-                        NodeKey::new(NodeKind::Taxon, t_id),
-                        NodeKey::new(NodeKind::Reference, r_id),
-                        c,
-                    );
-                }
-            }
+        if include_compound_taxon && let (Some(c_id), Some(t_id)) = (c, t) {
+            record_edge(
+                &mut edge_map,
+                NodeKey::new(NodeKind::Compound, c_id),
+                NodeKey::new(NodeKind::Taxon, t_id),
+                r,
+            );
+        }
+        if include_compound_reference && let (Some(c_id), Some(r_id)) = (c, r) {
+            record_edge(
+                &mut edge_map,
+                NodeKey::new(NodeKind::Compound, c_id),
+                NodeKey::new(NodeKind::Reference, r_id),
+                t,
+            );
+        }
+        if include_taxon_reference && let (Some(t_id), Some(r_id)) = (t, r) {
+            record_edge(
+                &mut edge_map,
+                NodeKey::new(NodeKind::Taxon, t_id),
+                NodeKey::new(NodeKind::Reference, r_id),
+                c,
+            );
         }
     }
 
@@ -144,7 +119,7 @@ pub(super) fn aggregate_edges(
 }
 
 fn record_edge(
-    edge_map: &mut HashMap<(NodeKey, NodeKey), EdgeAccum>,
+    edge_map: &mut FxHashMap<(NodeKey, NodeKey), EdgeAccum>,
     a: NodeKey,
     b: NodeKey,
     corroborator: Option<u32>,
@@ -154,9 +129,10 @@ fn record_edge(
 }
 
 pub(super) fn compute_degrees(
-    edge_map: &HashMap<(NodeKey, NodeKey), EdgeAccum>,
-) -> HashMap<NodeKey, u32> {
-    let mut degrees: HashMap<NodeKey, u32> = HashMap::with_capacity(edge_map.len().min(4096));
+    edge_map: &FxHashMap<(NodeKey, NodeKey), EdgeAccum>,
+) -> FxHashMap<NodeKey, u32> {
+    let mut degrees: FxHashMap<NodeKey, u32> = FxHashMap::default();
+    degrees.reserve(edge_map.len().min(4096));
     for &(a, b) in edge_map.keys() {
         *degrees.entry(a).or_insert(0) += 1;
         *degrees.entry(b).or_insert(0) += 1;
@@ -165,8 +141,8 @@ pub(super) fn compute_degrees(
 }
 
 pub(super) fn collect_retained_edges(
-    edge_map: &HashMap<(NodeKey, NodeKey), EdgeAccum>,
-    key_to_idx: &HashMap<NodeKey, u32>,
+    edge_map: &FxHashMap<(NodeKey, NodeKey), EdgeAccum>,
+    key_to_idx: &FxHashMap<NodeKey, u32>,
 ) -> Vec<GraphEdge> {
     let mut edges: Vec<GraphEdge> = edge_map
         .iter()

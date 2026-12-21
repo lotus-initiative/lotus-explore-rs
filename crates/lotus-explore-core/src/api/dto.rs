@@ -3,7 +3,7 @@
 //! Data Transfer Objects (DTOs) for the LOTUS API client.
 
 use lotus_model::WIKIDATA_STATEMENT_BASE;
-use lotus_model::{CompoundEntry, ElementState, SearchCriteria, SmilesSearchType};
+use lotus_model::{CompoundEntry, DatasetStats, ElementState, SearchCriteria, SmilesSearchType};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -180,10 +180,17 @@ impl SearchRequest {
             structure: has_smiles.then_some(smiles),
             structure_search: has_smiles.then_some(criteria.structure_search.into()),
             structure_threshold: (criteria.structure_search == SmilesSearchType::Similarity
-                && has_smiles)
-                .then_some(criteria.structure_threshold),
-            mass_min: criteria.has_mass_filter().then_some(criteria.mass_min),
-            mass_max: criteria.has_mass_filter().then_some(criteria.mass_max),
+                && has_smiles
+                && criteria.structure_threshold.is_finite())
+            .then_some(criteria.structure_threshold),
+            mass_min: (criteria.has_mass_filter()
+                && criteria.mass_min.is_finite()
+                && criteria.mass_max.is_finite())
+            .then_some(criteria.mass_min),
+            mass_max: (criteria.has_mass_filter()
+                && criteria.mass_min.is_finite()
+                && criteria.mass_max.is_finite())
+            .then_some(criteria.mass_max),
             year_min: criteria.has_year_filter(year).then_some(criteria.year_min),
             year_max: criteria.has_year_filter(year).then_some(criteria.year_max),
             formula_exact: (criteria.formula_enabled && !formula_exact.is_empty())
@@ -222,6 +229,43 @@ fn normalize_statement(value: Option<String>) -> Option<String> {
             .unwrap_or(trimmed)
             .to_string(),
     )
+}
+
+/// Dataset cardinality counters returned in search responses.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct SearchStats {
+    /// Distinct compounds in the result set.
+    #[serde(rename = "n_compounds")]
+    pub compounds: usize,
+    /// Distinct taxa in the result set.
+    #[serde(rename = "n_taxa")]
+    pub taxa: usize,
+    /// Distinct references in the result set.
+    #[serde(rename = "n_references")]
+    pub references: usize,
+    /// Total row count including duplicate occurrence statements.
+    #[serde(rename = "n_entries")]
+    pub entries: usize,
+    /// Unique `(compound, taxon, reference)` entry count.
+    #[serde(rename = "n_entries_unique")]
+    pub unique_entries: usize,
+    /// Distinct Murcko/connectivity skeletons (`InChIKey` block 1).
+    #[serde(rename = "n_skeletons")]
+    pub skeletons: usize,
+}
+
+impl From<DatasetStats> for SearchStats {
+    fn from(value: DatasetStats) -> Self {
+        Self {
+            compounds: value.n_compounds,
+            taxa: value.n_taxa,
+            references: value.n_references,
+            entries: value.n_entries,
+            unique_entries: value.n_entries_unique,
+            skeletons: value.n_skeletons,
+        }
+    }
 }
 
 /// The body of a `POST /v1/search` answer.

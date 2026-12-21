@@ -1,36 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! Recognising the endpoint's own truncation notice, and the reason it carries.
+//! Extracts the upstream reason from `lotus-query`'s truncation notice string.
 //!
-//! `lotus-query` writes one English sentence when a body ends in the notice
-//! `QLever` appends to a `200` whose query ran out of time. That sentence is a
-//! correct message for a log or a CLI, and it is the *only* thing that says the
-//! result set is partial rather than empty -- but it arrives here as a bare
-//! `String` through four layers, and every layer treated it as a generic parse
-//! failure. So a French or German reader got a translated frame with an English
-//! sentence inside it, and no `ErrorKind::Truncated`, so the retry decision and
-//! the truncation hint were both wrong as well.
-//!
-//! One function, used by both the classifier and the presenter, because the two
-//! must not be able to disagree: a truncation the presenter recognises as
-//! ordinary prose is exactly the bug this exists to fix. This is the same shape
-//! as `classify_http_error` reading "timed out" out of a `429` body -- the detail
-//! is prose, and the prose is all there is.
+//! Shared by both the error classifier and presenter so truncation detection
+//! stays consistent across layers.
 
-/// The clause that identifies the message, before the endpoint's reason.
-///
-/// Long enough to be unambiguous, and derived from the sentence
-/// `lotus_query` writes on streaming truncation. Both halves of
-/// that pair live in one file on purpose: a change to the wording in `lotus-query`
-/// has to change this string too, and the tests below fail when it does not.
+/// Substring identifying `lotus_query`'s truncation error message.
 const NOTICE_CLAUSE: &str = "the endpoint stopped sending before the result was complete";
 
-/// The clause the reason sits in, and what ends it.
-///
-/// The closing is a semicolon, not a parenthesis: `lotus-query` writes
-/// `... (the endpoint said: X); re-run the search ...` and never closes the
-/// bracket, so a `")"` terminator reads to the end of the message and returns
-/// the trailing advice as though it were the endpoint's reason.
+/// Delimiters wrapping the endpoint's reason (`... (the endpoint said: X); ...`).
 const REASON_OPEN: &str = "(the endpoint said: ";
 const REASON_CLOSE: &str = ");";
 

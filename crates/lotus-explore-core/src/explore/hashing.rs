@@ -12,7 +12,9 @@ use std::fmt::Write as _;
 /// Compute the query hash and the result hash for a search.
 ///
 /// The query hash covers the resolved QID, the taxon, and every serialized
-/// criterion; the result hash covers the ordered compound QIDs in `set`.
+/// criterion; the result hash streams the distinct compound QIDs in `set` in
+/// dictionary (first-seen arrival) order, so identical sets fetched in
+/// different row orders produce different hashes.
 #[must_use]
 pub(in crate::explore) fn compute_hashes(
     qid: &str,

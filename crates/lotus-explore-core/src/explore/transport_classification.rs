@@ -96,10 +96,12 @@ fn classify_http_error(status: u16, body: &str) -> TransportFailureKind {
     }
 }
 
-/// Whether a body asks the client to send less, rather than to send differently.
+/// Whether a body asks the client to slow down (rate limit or query-time budget).
 fn says_slow_down(body: &str) -> bool {
     let body = body.to_ascii_lowercase();
-    body.contains("too many") || body.contains("rate limit")
+    ["too many", "rate limit", "budget", "retry in", "quota"]
+        .iter()
+        .any(|needle| body.contains(needle))
 }
 
 /// Whether a body indicates an upstream query execution timeout.

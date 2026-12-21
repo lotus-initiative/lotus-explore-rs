@@ -5,25 +5,11 @@
 use crate::explore::error::DomainError;
 pub use crate::explore::error_recovery::ErrorClass;
 use crate::explore::error_recovery::classify_error_recovery;
-use crate::explore::transport_classification::classify_transport_error;
 
 /// Determines whether an error is recoverable and worth retrying.
 #[must_use]
 pub fn is_retryable_error(error: &DomainError) -> bool {
-    match error {
-        // Validation errors should NEVER retry — user input is wrong.
-        DomainError::Validation(_) => false,
-
-        // Network errors MAY be transient — connection issues, timeouts, 502s.
-        DomainError::Transport { source, .. } => classify_transport_error(source).is_retryable(),
-
-        // Parse errors indicate data corruption or format change — don't retry.
-        DomainError::Parse(_) => false,
-
-        // Memory limits are usually permanent in WASM — don't retry.
-        #[cfg(target_arch = "wasm32")]
-        DomainError::MemoryLimit { .. } => false,
-    }
+    classify_error_recovery(error, 0).should_retry
 }
 
 /// Normalized retry decision used by lifecycle/telemetry orchestration.

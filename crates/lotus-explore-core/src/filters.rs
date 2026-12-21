@@ -192,8 +192,9 @@ impl ColumnFilters {
         }
     }
 
-    /// Set one bound on a numeric column's filter.
-    pub const fn set_bound(&mut self, column: SortColumn, bound: Bound, value: Option<f64>) {
+    /// Set one bound on a numeric column's filter, ignoring non-finite floats.
+    pub fn set_bound(&mut self, column: SortColumn, bound: Bound, value: Option<f64>) {
+        let value = value.filter(|v| v.is_finite());
         match (column, bound) {
             (SortColumn::Mass, Bound::Min) => self.mass_min = value,
             (SortColumn::Mass, Bound::Max) => self.mass_max = value,
@@ -213,11 +214,10 @@ pub enum Bound {
     Max,
 }
 
-/// A range over the columnar store, or `None` when neither bound is set.
-///
-/// `None` for "neither" rather than for "a range with no bounds", because the
-/// second would match every row and silently do nothing the reader asked for.
+/// A range over the columnar store, or `None` when neither finite bound is set.
 fn range_spec(min: Option<f64>, max: Option<f64>) -> Option<Range> {
+    let min = min.filter(|v| v.is_finite());
+    let max = max.filter(|v| v.is_finite());
     (min.is_some() || max.is_some()).then_some(Range { min, max })
 }
 

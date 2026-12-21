@@ -93,7 +93,7 @@ impl From<crate::api::error::ApiClientError> for RepositoryError {
     reason = "the pipeline's futures hold a `RefCell`-backed signal and are never `Send`"
 )]
 pub trait LotusRepository: Clone + 'static {
-    /// Try the REST API fast path.  Returns:
+    /// Try the REST API fast path; returns `None` when no API base URL is configured.
     async fn api_search(
         &self,
         criteria: &SearchCriteria,
