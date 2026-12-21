@@ -130,8 +130,7 @@ multi-valued properties multiply them; it is benchmarked in
 - On the web path the query carries **no `LIMIT` and no cap** — see
   [`QUERY_MATRIX.md`](QUERY_MATRIX.md), where the deliberate removal of the old 500-row ceiling
   is recorded. A blank taxon box asks for the whole graph unless constrained;
-  whether to cap it or alter empty-box semantics is tracked in
-  [`QUESTIONS.md`](../QUESTIONS.md#oq-1-unconstrained-web-search-policy).
+  whether to cap it or alter empty-box semantics remains an open policy decision.
 - On the _library_ path `DEFAULT_ROW_CAP` (500) adds a `LIMIT` in the query.
 
 Trims dropping `rdfs:label`/`FILTER(LANG(…))` and `counts_query` vs full `SELECT`

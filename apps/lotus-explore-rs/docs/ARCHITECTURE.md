@@ -23,7 +23,7 @@ application is split across two crates:
 - **[`apps/lotus-explore-rs`](../README.md)** owns the Dioxus UI components and
   pages, curation UI state (`src/features/curation/page_controller.rs`), reactive hooks,
   browser/native effects (clipboard, `localStorage`, file downloads, URL
-  history, `navigator.deviceMemory`), the `reqwest` HTTP client
+  history), the `reqwest` HTTP client
   ([`src/sparql.rs`](../src/sparql.rs)), and the wall clock
   ([`src/clock.rs`](../src/clock.rs)).
 
@@ -54,8 +54,8 @@ src/
       download_dispatch.rs Formats and dispatches CSV/JSON/RDF/SPARQL downloads
     curation/           Interactive curation table, batch Wikidata prefetch, and QuickStatements preview
   i18n/                 Translations (`en`, `fr`, `de`, `it`), `faq_guide/sections.rs`, and `curation/` copy
-  hooks/                Dioxus reactive hooks (debounced inputs, theme, viewport)
-  services/             Cross-feature browser/host services (clipboard, storage, error formatting, search telemetry)
+  hooks/                Dioxus reactive hooks (`locale_provider.rs`, `use_add_row_form.rs`, `use_locale.rs`, `use_virtualization.rs`)
+  services/             Cross-feature browser/host services (`error_presenter.rs`, `event_log.rs`, `search_telemetry.rs`)
   state/                Dioxus signal wrappers around application state
   repositories/         Data access layer (`HybridRepository` implementing `LotusRepository`, streaming SPARQL CSV / JSON responses)
   clock.rs              The one place in the app that reads a wall clock
