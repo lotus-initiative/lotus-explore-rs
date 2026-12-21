@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! The one way a whole result set is streamed into a columnar store.
+//! Shared split-stream execution pipeline into [`ColumnarResultSet`].
 //!
-//! The browser, the server and the CLI used to each carry their own copy of
-//! this: one route choice, one `WDQS` fallback, one rate-limit wait. They drifted
-//! — the browser's dictionary queries had no fallback, the library's sent the
-//! occurrence query to `WDQS` where the browser sent the whole query. This is the
-//! surviving copy, and the front ends differ only in the [`SplitHooks`] they pass.
+//! Front ends differ only in the [`SplitHooks`] they pass.
 //!
 //! The route:
 //!

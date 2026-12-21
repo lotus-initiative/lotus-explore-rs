@@ -1,19 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! Per-service cooldowns, so that an endpoint which asked us to slow down is
-//! left alone until it said it would take queries again.
+//! Per-service cooldowns so an endpoint that returned `429` is skipped until
+//! its requested wait expires.
 //!
-//! `QLever` meters each client's query time (600 s per hour on the public
-//! instance) and answers `429` with "Please retry in Ns" once it is spent; the
-//! Wikidata Query Service answers `429` with a `Retry-After` header. Before
-//! this, the next query went to the same endpoint regardless, so one curation
-//! run or one search could send dozens of requests that were certain to be
-//! refused, each counted against the same client. Now the first refusal starts
-//! a cooldown for that service alone -- `QLever`, the `WDQS` main graph and the
-//! `WDQS` scholarly subgraph are separate services with separate limits -- and
-//! until it ends a query for it fails at once, without a request, as the same
-//! `429`. Callers that fall back to `WDQS` on an unavailable `QLever` then go
-//! straight there.
+//! `QLever`, the `WDQS` main graph, and the `WDQS` scholarly subgraph maintain
+//! independent cooldown timers. While cooling down, requests fail locally with
+//! a synthetic `429` so fallback callers route straight to `WDQS`.
 //!
 //! In a browser the shared set is also written to the tab's `sessionStorage`,
 //! so a reload -- which starts the app afresh -- does not ask a refusing

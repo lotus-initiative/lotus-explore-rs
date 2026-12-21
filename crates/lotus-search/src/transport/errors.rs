@@ -61,11 +61,21 @@ pub enum TruncationReason {
     /// Underlying connection failed mid-stream after yielding bytes.
     #[error("the connection closed before the query finished")]
     ClosedEarly,
+
+    /// The endpoint appended its own truncation notice to an otherwise `200 OK` body.
+    #[error("the endpoint stopped sending before the result was complete (the endpoint said: {0})")]
+    EndpointNotice(&'static str),
 }
 
 impl From<ParseError> for FetchError {
     fn from(err: ParseError) -> Self {
-        Self::Parse(err.message().to_owned())
+        err.truncation_reason().map_or_else(
+            || Self::Parse(err.message().to_owned()),
+            |reason| Self::Truncated {
+                bytes_read: 0,
+                reason: TruncationReason::EndpointNotice(reason),
+            },
+        )
     }
 }
 

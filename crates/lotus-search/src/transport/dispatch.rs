@@ -5,8 +5,6 @@
 use std::ops::AsyncFn;
 use std::time::Duration;
 
-use lotus_query::{FallbackService, wdqs_fallback};
-
 use super::cooldown::Cooldowns;
 use super::errors::{FetchError, ResponseFormat};
 use super::policy::{
@@ -15,8 +13,28 @@ use super::policy::{
 };
 use super::target::{Answer, Endpoint, Service, StreamAnswer};
 use super::traits::{Http, HttpResponse};
+use crate::pipeline::fallback_target;
 
 const RETRY_DELAY: Duration = Duration::from_millis(400);
+
+async fn dispatch_with_policy<H, T, Op>(
+    http: &H,
+    endpoint: &Endpoint,
+    query: &str,
+    format: ResponseFormat,
+    op: Op,
+) -> Result<T, FetchError>
+where
+    H: Http,
+    Op: AsyncFn(&H, &str, &str, ResponseFormat) -> Result<T, FetchError>,
+{
+    let cooldowns = http.cooldowns();
+    refuse_while_cooling_down(cooldowns, endpoint)?;
+    let url = endpoint.url().to_owned();
+    retry_once(http, &url, query, format, op)
+        .await
+        .inspect_err(|err| note_refusal(cooldowns, endpoint, err))
+}
 
 /// Executes `query` against `endpoint`, retrying once on transient failures.
 ///
@@ -28,12 +46,7 @@ pub async fn execute<H: Http>(
     query: &str,
     format: ResponseFormat,
 ) -> Result<Answer, FetchError> {
-    let cooldowns = http.cooldowns();
-    refuse_while_cooling_down(cooldowns, &endpoint)?;
-    let url = endpoint.url().to_owned();
-    let body = retry_once(http, &url, query, format, post_buffered)
-        .await
-        .inspect_err(|err| note_refusal(cooldowns, &endpoint, err))?;
+    let body = dispatch_with_policy(http, &endpoint, query, format, post_buffered).await?;
     Ok(Answer { endpoint, body })
 }
 
@@ -48,23 +61,13 @@ pub async fn execute_streaming<H: Http>(
     query: &str,
     format: ResponseFormat,
 ) -> Result<StreamAnswer, FetchError> {
-    let cooldowns = http.cooldowns();
-    refuse_while_cooling_down(cooldowns, &endpoint)?;
-    let url = endpoint.url().to_owned();
-    let response = retry_once(http, &url, query, format, post_headers)
-        .await
-        .inspect_err(|err| note_refusal(cooldowns, &endpoint, err))?;
+    let response = open_response(http, endpoint.clone(), query, format).await?;
     let chunks = response.into_chunks()?;
     Ok(StreamAnswer { endpoint, chunks })
 }
 
 /// Sends `query` to `endpoint` under the full request policy and returns the
 /// response with its body unread, for a caller that streams the body itself.
-///
-/// The policy is the one every other entry point applies: the endpoint's time
-/// budget, the `api-user-agent` and bearer headers, the cooldown check before
-/// sending and the cooldown record after a refusal, one retry on a transient
-/// failure, and the timeout/rate-limit classification of an error status.
 ///
 /// # Errors
 /// Returns [`FetchError`] on network failure, non-2xx status, or a cooldown.
@@ -74,19 +77,13 @@ pub async fn open_response<H: Http>(
     query: &str,
     format: ResponseFormat,
 ) -> Result<H::Response, FetchError> {
-    let cooldowns = http.cooldowns();
-    refuse_while_cooling_down(cooldowns, &endpoint)?;
-    let url = endpoint.url().to_owned();
-    retry_once(http, &url, query, format, post_headers)
-        .await
-        .inspect_err(|err| note_refusal(cooldowns, &endpoint, err))
+    dispatch_with_policy(http, &endpoint, query, format, post_headers).await
 }
 
 /// Fail without a request while `endpoint`'s service is cooling down.
 ///
-/// The error is the same 429 the endpoint itself sent, hint included, so a
-/// caller handles both alike -- falling back to `WDQS`, or telling the user to
-/// wait -- and the endpoint is not asked again for an answer it already gave.
+/// Emits the same 429 shape (with retry hint) as an upstream refusal so callers
+/// fall back to `WDQS` or wait identically.
 fn refuse_while_cooling_down(
     cooldowns: Option<&Cooldowns>,
     endpoint: &Endpoint,
@@ -95,12 +92,15 @@ fn refuse_while_cooling_down(
     cooldowns
         .and_then(|c| c.remaining(service))
         .map_or(Ok(()), |left| {
+            // Round up so callers sleeping `retry_after + margin` do not wake
+            // before the cooldown expires.
+            let secs = left.as_secs() + u64::from(left.subsec_nanos() > 0);
             Err(FetchError::Http {
                 status: 429,
                 message: format!(
                     "{} asked this client to slow down; not sending another query yet (retry in {}s)",
                     service.name(),
-                    left.as_secs().max(1)
+                    secs.max(1)
                 ),
             })
         })
@@ -152,10 +152,7 @@ where
     match op(http, url, query, format).await {
         Err(err) if err.is_retryable() => {
             drop(err);
-            #[cfg(not(target_arch = "wasm32"))]
-            pause_before_retry(RETRY_DELAY).await;
-            #[cfg(target_arch = "wasm32")]
-            pause_before_retry(RETRY_DELAY).await;
+            let _ = http.pause(RETRY_DELAY).await;
             op(http, url, query, format).await
         }
         result => result,
@@ -176,11 +173,7 @@ where
         Ok(answer) => Ok(answer),
         Err(err) if err.is_endpoint_unavailable() => {
             drop(err);
-            let (fallback_svc, rewritten) = wdqs_fallback(query);
-            let service = match fallback_svc {
-                FallbackService::Scholarly => Service::Scholarly,
-                FallbackService::Main => Service::Wdqs,
-            };
+            let (service, rewritten) = fallback_target(query);
             op(http, Endpoint::new(service), &rewritten, format).await
         }
         Err(err) => Err(err),
@@ -200,7 +193,7 @@ async fn post_buffered<H: Http>(
     if payload.is_empty() {
         return Err(FetchError::Empty);
     }
-    Ok(payload.to_vec())
+    Ok(payload.into())
 }
 
 async fn post_headers<H: Http>(
@@ -250,13 +243,8 @@ const fn is_ok_status(status: u16) -> bool {
     matches!(status, 200..300)
 }
 
-/// Whether a `QLever` 429 is a refusal of the client rather than a query that
-/// ran out of time.
-///
-/// `QLever` uses 429 for both. The per-client budget refusal reads "...have used
-/// up their budget of 600s of query time per 3600s ... Please retry in 46s";
-/// before "budget" was recognised it was reported as a query timeout, which
-/// neither falls back to `WDQS` nor waits, so a curation run failed outright.
+/// Returns `true` when a `QLever` 429 message indicates client throttling or
+/// query-time budget exhaustion rather than an individual query timeout.
 fn mentions_rate_limit(message: &str) -> bool {
     let lowered = message.to_ascii_lowercase();
     ["too many", "rate limit", "budget", "retry in", "quota"]
@@ -273,29 +261,4 @@ fn is_wdqs_timeout_body(status: u16, body: &[u8]) -> bool {
 
 fn contains_subslice(haystack: &[u8], needle: &[u8]) -> bool {
     haystack.windows(needle.len()).any(|win| win == needle)
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-async fn pause_before_retry(delay: Duration) {
-    tokio::time::sleep(delay).await;
-}
-
-#[cfg(target_arch = "wasm32")]
-async fn pause_before_retry(delay: Duration) {
-    use wasm_bindgen::{JsCast, JsValue};
-
-    let millis = i32::try_from(delay.as_millis()).unwrap_or(i32::MAX);
-    let promise = js_sys::Promise::new(&mut |resolve, _reject| {
-        let global = js_sys::global();
-        let timer = js_sys::Reflect::get(&global, &JsValue::from_str("setTimeout")).ok();
-        if let Some(set_timeout) = timer.as_ref().and_then(|f| f.dyn_ref::<js_sys::Function>())
-            && set_timeout
-                .call2(&global, &resolve, &JsValue::from(millis))
-                .is_ok()
-        {
-            return;
-        }
-        let _ = resolve.call0(&JsValue::UNDEFINED);
-    });
-    let _ = wasm_bindgen_futures::JsFuture::from(promise).await;
 }
