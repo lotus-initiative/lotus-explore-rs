@@ -11,6 +11,16 @@ use crate::transport::{ChunkedBody, FetchError};
 
 use super::model::StreamProgress;
 
+fn map_parse_err(err: &lotus_query::ParseError, bytes_read: u64) -> FetchError {
+    err.truncation_reason().map_or_else(
+        || FetchError::Parse(err.to_string()),
+        |reason| FetchError::Truncated {
+            bytes_read,
+            reason: crate::transport::TruncationReason::EndpointNotice(reason),
+        },
+    )
+}
+
 /// Feeds every chunk of `body` into `reader`, invoking `on_progress` after each chunk.
 ///
 /// # Errors
@@ -24,9 +34,10 @@ where
     F: FnMut(StreamProgress) + ?Sized,
 {
     while let Some(chunk) = body.next_chunk().await? {
+        let bytes = reader.byte_count() as u64;
         reader
             .feed(&chunk)
-            .map_err(|err| FetchError::Parse(err.to_string()))?;
+            .map_err(|err| map_parse_err(&err, bytes))?;
         on_progress(StreamProgress {
             rows: reader.row_count(),
             bytes: reader.byte_count(),
@@ -53,9 +64,10 @@ where
     if !reader.needs_enrichment() {
         return Ok(());
     }
+    let bytes = reader.byte_count() as u64;
     reader
         .flush_stream()
-        .map_err(|err| FetchError::Parse(err.to_string()))?;
+        .map_err(|err| map_parse_err(&err, bytes))?;
 
     let compound_qids: Vec<u32> = reader.compound_qids().collect();
     let reference_qids: Vec<u32> = reader.reference_qids().collect();
@@ -91,7 +103,6 @@ where
 {
     let mut reader = CsvColumnarReader::new();
     feed_chunks_reporting(&mut reader, &mut body, on_progress).await?;
-    reader
-        .finish()
-        .map_err(|err| FetchError::Parse(err.to_string()))
+    let bytes = reader.byte_count() as u64;
+    reader.finish().map_err(|err| map_parse_err(&err, bytes))
 }

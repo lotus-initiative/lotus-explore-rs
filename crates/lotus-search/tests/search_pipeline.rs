@@ -736,21 +736,11 @@ async fn a_rejected_query_is_sent_once_and_not_retried_when_streaming() {
     );
 }
 
-/// A retry waits before it happens.
-///
-/// The backoff is what keeps a failing endpoint from being asked twice in the
-/// same millisecond, which is the difference between a client that backs off and
-/// one that adds load exactly when the service is already in trouble. It is also
-/// the reason the retry above is not instantaneous.
-///
-/// The assertion is a lower bound on elapsed time rather than an equality: the
-/// scheduler is free to take longer, and a test that failed on a slow machine
-/// would be reporting the machine.
+/// A retry invokes `Http::pause` with the 400ms backoff before the second attempt.
 #[tokio::test]
 async fn a_retry_waits_before_it_happens() {
-    let http = Scripted::new(vec![(500, "boom"), (200, LOOKUP_CSV)]);
+    let http = Scripted::new(vec![(500, "boom"), (200, LOOKUP_CSV)]).with_pause();
 
-    let started = std::time::Instant::now();
     let answer = lotus_search::execute_streaming(
         &http,
         lotus_search::Endpoint::new(lotus_search::Service::Qlever),
@@ -758,12 +748,12 @@ async fn a_retry_waits_before_it_happens() {
         lotus_search::ResponseFormat::Csv,
     )
     .await;
-    let elapsed = started.elapsed();
 
     assert!(answer.is_ok(), "the second attempt succeeds");
-    assert!(
-        elapsed >= std::time::Duration::from_millis(400),
-        "a retry must wait out the backoff, but it took only {elapsed:?}"
+    assert_eq!(
+        http.pauses(),
+        vec![std::time::Duration::from_millis(400)],
+        "a retry must pause for the 400ms backoff before the second attempt"
     );
 }
 
