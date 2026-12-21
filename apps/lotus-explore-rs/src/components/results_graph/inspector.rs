@@ -16,7 +16,6 @@ use dioxus::prelude::*;
 use lotus_explore_core::filters::ColumnFilters;
 use lotus_explore_core::graph::{GraphModel, GraphNode, GraphScope, NodeKey, NodeKind};
 use selected_node::SelectedNodeView;
-use std::sync::Arc;
 use top_hubs::TopHubsList;
 
 /// Build table [`ColumnFilters`] isolating `node` when returning to `/search`.
@@ -51,8 +50,8 @@ pub(super) fn table_filter_for_node(
 /// Entity inspector (when a node is selected) or Top Connected Entities list.
 #[component]
 pub(super) fn GraphInspector(
-    model: Arc<GraphModel>,
-    set_arc: Arc<lotus_model::ColumnarResultSet>,
+    model: crate::features::explore::selectors::ArcPtrEq<GraphModel>,
+    set_arc: crate::features::explore::selectors::ArcPtrEq<lotus_model::ColumnarResultSet>,
     scope: GraphScope,
     selected_idx: Option<usize>,
     on_select: EventHandler<Option<usize>>,
@@ -62,7 +61,7 @@ pub(super) fn GraphInspector(
     on_pivot: EventHandler<(NodeKind, String)>,
 ) -> Element {
     let locale = crate::hooks::use_locale::use_locale();
-    let selected_node = selected_idx.and_then(|idx| model.nodes.get(idx).map(|n| (idx, n)));
+    let selected_node = selected_idx.and_then(|idx| model.0.nodes.get(idx).map(|n| (idx, n)));
 
     let primary_note = if let Some((_, node)) = selected_node {
         format!(
@@ -75,15 +74,15 @@ pub(super) fn GraphInspector(
         format!(
             "{}: {}",
             t(locale, TextKey::TopConnectedEntities),
-            format_count(locale, model.top_hubs.len())
+            format_count(locale, model.0.top_hubs.len())
         )
     };
     let mut announcement_parts = vec![
         primary_note,
-        String::from(projection_label(locale, model.effective_projection)),
+        String::from(projection_label(locale, model.0.effective_projection)),
     ];
     if matches!(scope, GraphScope::Ego { .. })
-        && let Some(center) = model.nodes.first()
+        && let Some(center) = model.0.nodes.first()
     {
         announcement_parts.push(format!(
             "{} {}",
@@ -91,12 +90,12 @@ pub(super) fn GraphInspector(
             center.label
         ));
     }
-    if model.capped {
+    if model.0.capped {
         announcement_parts.push(format!(
             "{} {} / {}",
             t(locale, TextKey::GraphCappedNoticePrefix),
-            format_count(locale, model.nodes.len()),
-            format_count(locale, model.total_distinct_nodes)
+            format_count(locale, model.0.nodes.len()),
+            format_count(locale, model.0.total_distinct_nodes)
         ));
     }
     let live_announcement = announcement_parts.join(" · ");

@@ -186,7 +186,7 @@ fn RangeFilter(
 /// a number the user meant to commit. Either way the row set widens rather than
 /// narrowing to nothing, so a mid-edit filter never blanks the table.
 fn parse_bound(raw: &str) -> Option<f64> {
-    raw.trim().parse::<f64>().ok()
+    raw.trim().parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
 fn format_bound(value: f64) -> String {

@@ -40,8 +40,7 @@ pub fn requires_remote_lookup(taxon: &str) -> bool {
     !taxon.is_empty() && taxon != "*" && !lotus_model::is_qid(taxon)
 }
 
-/// Resolve a free-text taxon name (or QID, or wildcard) to a Wikidata QID.
-/// Returns:
+/// Resolve a free-text taxon name, QID, or wildcard to a Wikidata QID.
 pub async fn resolve<R: LotusRepository>(
     taxon: &str,
     repo: &R,
@@ -50,10 +49,7 @@ pub async fn resolve<R: LotusRepository>(
     if let Some(resolution) = immediate_resolution(taxon) {
         return Ok(resolution);
     }
-    // Pass a bare Wikidata QID directly — no SPARQL round-trip needed.
-    // Accepts both 'Q' and 'q' prefix; the slice `&taxon[1..]` is safe since
-    // 'Q'/'q' are single-byte ASCII characters.
-    // At this point taxon is neither empty nor "*" (both handled above).
+    // Pass a bare Wikidata QID directly without a SPARQL round-trip.
     if !requires_remote_lookup(taxon) {
         return Ok(TaxonResolution {
             qid: Some(taxon.to_uppercase()),
@@ -61,11 +57,7 @@ pub async fn resolve<R: LotusRepository>(
         });
     }
 
-    // A guard rather than a handle: this function returns from three places below,
-    // and only the first closed the timer. The other two -- including the SPARQL
-    // path most searches take -- left `LOTUS:taxon_resolution` open for the rest
-    // of the session, so every later resolution found the label taken and
-    // reported a duration measured from here.
+    // RAII guard ensures `LOTUS:taxon_resolution` closes on every return path.
     let taxon_timer = perf::Timer::start("LOTUS:taxon_resolution");
     let sanitized = sanitize_taxon_input(taxon);
 
@@ -177,16 +169,16 @@ async fn lookup<R: LotusRepository>(
     // Its own label, not `LOTUS:taxon_resolution`: a `console.time` label holds one
     // timer document-wide, so a nested site sharing the outer label is refused by
     // the browser and its `timeEnd` closes the outer one instead.
-    let timer = perf::start_timer("LOTUS:taxon_lookup");
-    let csv = repo.sparql_body(&query).await.map_err(|error| {
-        let _ = perf::end_timer("LOTUS:taxon_lookup", timer);
-        DomainError::Transport {
+    let timer = perf::Timer::start("LOTUS:taxon_lookup");
+    let csv = repo
+        .sparql_body(&query)
+        .await
+        .map_err(|error| DomainError::Transport {
             stage: QueryStage::TaxonSearch,
             source: error,
-        }
-    })?;
+        })?;
 
-    let elapsed = perf::end_timer("LOTUS:taxon_lookup", timer);
+    let elapsed = timer.end();
     metrics.add_network(elapsed);
     telemetry::taxon_sparql_done(elapsed);
 

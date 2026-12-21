@@ -9,6 +9,13 @@ fn parse_f64_input_accepts_valid_numbers_and_rejects_invalid_text() {
     assert_eq!(parse_f64_input("42"), Some(42.0));
     assert_eq!(parse_f64_input("2.5"), Some(2.5));
     assert_eq!(parse_f64_input("abc"), None);
+    for non_finite in ["NaN", "inf", "-inf", "infinity"] {
+        assert_eq!(
+            parse_f64_input(non_finite),
+            None,
+            "{non_finite} must be rejected"
+        );
+    }
 }
 
 #[test]

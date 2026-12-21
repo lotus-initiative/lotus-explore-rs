@@ -25,21 +25,21 @@ pub async fn try_execute<R: LotusRepository>(
     api_criteria.structure.clear();
     api_criteria.structure.push_str(normalized_smiles);
     let display_limit = API_MAX_ROWS;
-    let api_timer = perf::start_timer("LOTUS:api_search");
+    let api_timer = perf::Timer::start("LOTUS:api_search");
 
     match repo.api_search(&api_criteria, display_limit, true).await {
         None | Some(Err(RepositoryError::NotConfigured)) => {
-            let _ = perf::end_timer("LOTUS:api_search", api_timer);
+            let _ = api_timer.end();
             telemetry::api_path_not_available("reason=not_configured");
             None
         }
         Some(Err(err)) => {
-            let api_elapsed = perf::end_timer("LOTUS:api_search", api_timer);
+            let api_elapsed = api_timer.end();
             telemetry::api_fallback_direct(api_elapsed, &err.to_string());
             None
         }
         Some(Ok(response)) => {
-            let api_elapsed = perf::end_timer("LOTUS:api_search", api_timer);
+            let api_elapsed = api_timer.end();
 
             // Only usable if what came back *is* the whole result set. The columnar set
             // derives its counts from the rows it holds, so a partial page would

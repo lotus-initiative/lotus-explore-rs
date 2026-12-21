@@ -6,11 +6,10 @@ use super::super::presentation::{EntityShapeIcon, entity_badge_classes};
 use crate::i18n::{Locale, TextKey, format_count, t};
 use dioxus::prelude::*;
 use lotus_explore_core::graph::{GraphModel, GraphNode, NodeKind};
-use std::sync::Arc;
 
 #[component]
 pub(super) fn TopHubsList(
-    model: Arc<GraphModel>,
+    model: crate::features::explore::selectors::ArcPtrEq<GraphModel>,
     locale: Locale,
     on_pick: EventHandler<usize>,
 ) -> Element {
@@ -19,12 +18,12 @@ pub(super) fn TopHubsList(
             h3 { class: "m-0 text-body font-semibold text-text",
                 "{t(locale, TextKey::TopConnectedEntities)}"
             }
-            if model.top_hubs.is_empty() {
+            if model.0.top_hubs.is_empty() {
                 p { class: "m-0 text-body text-muted", "{t(locale, TextKey::NoResults)}" }
             } else {
                 ul { class: "m-0 flex list-none flex-col gap-1.5 p-0",
-                    for &hub_idx in &model.top_hubs {
-                        if let Some(hub) = model.nodes.get(hub_idx) {
+                    for &hub_idx in &model.0.top_hubs {
+                        if let Some(hub) = model.0.nodes.get(hub_idx) {
                             HubButtonRow {
                                 hub_idx,
                                 node: hub.clone(),

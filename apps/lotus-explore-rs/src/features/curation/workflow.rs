@@ -84,12 +84,8 @@ fn done_message(locale: Locale, quickstatements: &QuickStatementsBundle) -> Stri
     }
 }
 
-/// Lead the notice with the failed rows, if any.
-///
-/// A run that ends with an error row used to report "Done. Review generated
-/// rows..." all the same, which reads as success when nothing was generated
-/// (issue #33). A pending-prerequisites notice is kept after it, since that
-/// still says what to do next; a bare "done" is dropped.
+/// Prefix the status notice with the count of failed rows when any errored.
+/// Pending-prerequisite notices are preserved after it; a bare "done" notice is dropped.
 fn with_failed_rows(locale: Locale, rows: &[CurationResultRow], status_message: String) -> String {
     let failed = rows
         .iter()

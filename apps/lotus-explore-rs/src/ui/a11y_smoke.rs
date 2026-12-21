@@ -1,17 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! The accessibility properties the app claims, checked where they are defined.
-//!
-//! This file used to read its own source and assert that the strings it found
-//! were the strings it expected -- `shell_src.contains("id: MAIN_PANEL_ID")`.
-//! That passes if the markup is right and also if a `sed` left the name
-//! behind in a comment, and it fails when rustfmt wraps a line, which is a
-//! change to a test with no change to the app.
-//!
-//! The checks below are the same facts, sourced from `a11y_contract` rather
-//! than from the text of a file. A constant that is defined but never applied
-//! would slip past both; that is caught by the render tests, which assert on
-//! the virtual DOM.
+//! Accessibility invariants verified against `a11y_contract` and rendered output.
 
 #[cfg(test)]
 #[path = "a11y_smoke/tests.rs"]

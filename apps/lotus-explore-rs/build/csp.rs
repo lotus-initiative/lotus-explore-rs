@@ -2,26 +2,8 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Inline-script extraction and SHA-256 CSP digest formatting for `index.html`.
 
-/// The `script-src` sources for the inline scripts in `index.html`, ready to be
-/// interpolated into the CSP as `'sha256-…' 'sha256-…'`.
-///
-/// A CSP digest is only ever right for one exact text, so this is computed from
-/// the file the build copies rather than written down. The digest that used to
-/// be written down had drifted from the script it described, and a stale digest
-/// does not degrade the page, it deletes the document's only inline script --
-/// the one that sets `rel=canonical`, the manifest link, the stylesheet, the
-/// base path and the Trusted Types policy. Measured against a host that honours
-/// `_headers` (Cloudflare Pages or Netlify), that is an unstyled boot screen
-/// forever: no stylesheet request is ever made, `webmcp.js`
-/// is never loaded, and with no default policy every `innerHTML` sink in the
-/// WASM client throws. So the hash is derived, and
-/// `the_csp_carries_the_digest_of_every_inline_script` in `build/tests.rs`
-/// ties the two files together.
-///
-/// `type="application/ld+json"` blocks are hashed along with the rest. CSP
-/// never executes them, so the extra source is inert; skipping it would mean
-/// carrying a list of "types that are not really scripts", which is a list that
-/// has to be updated when someone adds another.
+/// Compute sorted, deduplicated `'sha256-...'` `script-src` digests for all inline
+/// `<script>` blocks in `index.html` (including `application/ld+json`).
 pub fn inline_script_hashes(index_html: &str) -> String {
     let mut sources: Vec<String> = inline_script_texts(index_html)
         .into_iter()

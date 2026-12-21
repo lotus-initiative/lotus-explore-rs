@@ -4,31 +4,9 @@
 
 use super::metadata::{Metadata, hostname};
 
-/// `_headers`, with the CSP that this app can actually run under.
-///
-/// Two directives are shaped by what the client does at runtime, not by
-/// preference, and both were measured on a host that honours this file:
-///
-/// - `'unsafe-eval'` is in `script-src` because the WASM client evaluates
-///   strings: `document::eval` sets the theme and the `RDKit` bridge calls
-///   (`features/curation/services/http_client.rs`,
-///   `components/form_sections/field_examples.rs`,
-///   `document_head.rs`, `app/shell.rs`). `'wasm-unsafe-eval'` covers
-///   WebAssembly compilation and nothing else. Measured without it, the theme
-///   effect threw an `EvalError`, an effect in the same flush panicked
-///   (`RuntimeError: unreachable`), and the boot shell was never removed, so
-///   the page rendered behind "Loading the explorer…" forever.
-/// - `require-trusted-types-for 'script'` is gone, and could not be kept even
-///   with `'unsafe-eval'`: `eval` is a Trusted Types sink and a policy written
-///   in JavaScript cannot return a `TrustedScript`, so enforcement blocks the
-///   app's own code. `index.html` still creates the default policy, first thing
-///   in its inline script and ahead of every sink, so putting enforcement back
-///   is adding `require-trusted-types-for 'script'` here --- and
-///   `trusted-types default` with it, if policy names are to stay restricted
-///   --- once nothing in the client evaluates strings.
-///
-/// The rest is posture: no framing, no plugins, forms self-only, and a
-/// `connect-src` that names every third-party endpoint the client talks to.
+/// Generate Netlify/Cloudflare Pages `_headers` with the CSP required at runtime.
+/// `'unsafe-eval'` is required by `document::eval` calls (theme and `RDKit` bridge),
+/// so `require-trusted-types-for 'script'` cannot be enforced until those are removed.
 pub fn build_headers_txt(meta: &Metadata, script_hashes: &str) -> String {
     let base = &meta.site.base_url;
     // The Link relations are absolute, from `base_url`. They were root-relative

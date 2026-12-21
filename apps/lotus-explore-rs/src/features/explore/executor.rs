@@ -61,7 +61,7 @@ where
     }
 
     pub async fn execute(&self, request: &SearchRequest) -> Result<SearchOutcome, DomainError> {
-        let search_timer = perf::start_timer("LOTUS:search_total");
+        let search_timer = perf::Timer::start("LOTUS:search_total");
         let mut metrics = SearchMetrics::default();
         telemetry::search_start();
 
@@ -76,7 +76,7 @@ where
                 if let Some(outcome) =
                     api_pipeline::try_execute(request, &smiles, &self.repo, &mut metrics).await
                 {
-                    let _total_elapsed = perf::end_timer("LOTUS:search_total", search_timer);
+                    let _total_elapsed = search_timer.end();
                     return Ok(outcome);
                 }
             }
@@ -89,7 +89,7 @@ where
         }
 
         let download_only = strategy == ExecutionStrategy::DownloadOnly;
-        let outcome = match results_pipeline::execute(
+        let outcome = results_pipeline::execute(
             request,
             &smiles,
             &self.repo,
@@ -98,22 +98,15 @@ where
             &self.on_progress,
             download_only,
         )
-        .await
-        {
-            Ok(outcome) => outcome,
-            Err(error) => {
-                let _ = perf::end_timer("LOTUS:search_total", search_timer);
-                return Err(error);
-            }
-        };
+        .await?;
 
         if download_only {
-            let total_elapsed = perf::end_timer("LOTUS:search_total", search_timer);
+            let total_elapsed = search_timer.end();
             telemetry::direct_download_ready(total_elapsed);
             return Ok(outcome);
         }
 
-        let total_elapsed = perf::end_timer("LOTUS:search_total", search_timer);
+        let total_elapsed = search_timer.end();
         telemetry::search_complete(
             total_elapsed,
             outcome.set.row_count(),

@@ -156,25 +156,8 @@ fn AppRuntimeEffects() -> Element {
         }
     });
 
-    // Sync <html lang>, <html data-theme> and the tab icon in a single effect, so
-    // the theme lands in one write and the browser does not reflow between the
-    // two.
-    //
-    // `document::eval` rather than `web_sys`: the theme lives on an attribute of
-    // the root `<html>` element, which no rsx node in this tree owns, and
-    // `eval` is the one way to reach it that works on both renderers. The
-    // previous version reached for `web_sys` under `cfg(target_arch = "wasm32")`
-    // and did nothing on native, so the toggle moved the state and the window
-    // never changed colour.
-    //
-    // The icon is pinned here because a favicon is its own document and cannot
-    // see `data-theme`; `theme_icon_href` explains the rest and resolves
-    // through the deployment base, so a subpath deploy asks for the icon
-    // where the inline script put every other asset.
-    //
-    // `theme-color` moves for the same reason and is set here for the same
-    // reason: `index.html` can only express "follow the OS", and once the theme
-    // is the reader's choice the browser's own chrome has to follow the page.
+    // Sync <html lang>, <html data-theme>, favicon, and theme-color in one effect
+    // via `document::eval` so both web and native renderers can mutate root attributes.
     use_effect(move || {
         let lang = locale.read().lang_code();
         let dark_mode = app_state.read().dark_mode;

@@ -1,14 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! A group of buttons, one of which is selected.
+//! A button group (`role="group"`) with a single selected item.
 //!
-//! This is a `role="group"`, not a navigation landmark, and the two callers
-//! each wrap it in a `nav`. It used to carry its own `aria-label` as well,
-//! which gave the header two nested landmarks with the same accessible name --
-//! a screen reader announced "Search Curation Structure editor" twice. The
-//! label is still required here, on the group, because the group's name is what
-//! distinguishes it from the other group in the header once both are inside
-//! their own `nav`.
+//! Callers that already wrap the control in a labelled `<nav>` landmark pass
+//! `aria_label: ""` so screen readers do not announce nested duplicate names.
 
 use dioxus::prelude::*;
 
@@ -33,8 +28,6 @@ pub struct SegmentedControlProps {
     pub items: Vec<SegmentedControlItem>,
     pub on_select: EventHandler<String>,
     #[props(default = false)]
-    pub dark: bool,
-    #[props(default = false)]
     pub stretch: bool,
     #[props(default = true)]
     pub wrap: bool,
@@ -51,8 +44,7 @@ pub fn SegmentedControl(props: SegmentedControlProps) -> Element {
     rsx! {
         div {
             role: "group",
-            // An empty name is not a name: `aria-label=""` is what removes one,
-            // where a missing attribute would fall back to the contents.
+            // Omit `aria-label` when empty so the group inherits no duplicate landmark name.
             aria_label: if props.aria_label.is_empty() { None } else { Some(props.aria_label) },
             class: if wrap {
                 "flex max-w-full flex-wrap items-center gap-1.5"

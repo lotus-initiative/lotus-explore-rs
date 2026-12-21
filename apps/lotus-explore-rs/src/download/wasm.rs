@@ -6,8 +6,7 @@ use super::SinkPreference;
 use super::file_sink::{FileSink, OpfsSink, opfs_available, take_file_sink};
 use crate::api;
 use crate::download::{
-    api_export_url, append_filename_query, export_timer_label, export_trigger_timer_label,
-    log_download_timing,
+    api_export_url, append_filename_query, export_trigger_timer_label, log_download_timing,
 };
 use crate::perf;
 use crate::repositories::hybrid::is_wdqs_fallback_used;
@@ -41,7 +40,7 @@ pub(super) async fn execute_download_from_rows(
     format: ExportFormat,
     set: &ColumnarResultSet,
     filename: &str,
-    dl_timer: perf::TimerHandle,
+    dl_timer: perf::Timer,
 ) -> Result<(), DownloadError> {
     let safe = super::browser_trigger::sanitize_filename(filename);
     let rows = set.row_count();
@@ -55,15 +54,15 @@ pub(super) async fn execute_download_from_rows(
 
     let mut sink = open_sink(&safe, rows, format).await?;
 
-    // One chunk produced, handed over, and released before the next is asked for.
-    // Holding the exporter's buffer and the JavaScript copy at once is two copies of
-    // the same chunk, which is what the streaming exists to avoid.
     while let Some(chunk) = exporter.next_chunk() {
         bytes += chunk.len();
-        sink.write(chunk.as_bytes()).await?;
+        if let Err(err) = sink.write(chunk.as_bytes()).await {
+            sink.abort().await;
+            return Err(err);
+        }
     }
 
-    let elapsed = perf::end_timer(export_timer_label(format), dl_timer);
+    let elapsed = dl_timer.end();
     log_download_timing(
         format,
         "rows",
@@ -80,9 +79,9 @@ pub(super) async fn execute_download_from_rows(
         );
     }
 
-    let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
+    let trigger_timer = perf::Timer::start(&export_trigger_timer_label(format));
     let outcome = sink.finish(&safe, format.content_type()).await;
-    let trigger_elapsed = perf::end_timer(&export_trigger_timer_label(format), trigger_timer);
+    let trigger_elapsed = trigger_timer.end();
     if let Err(error) = outcome {
         log::error!(
             "event=download format={} phase=rows state=error error={error}",
@@ -101,21 +100,10 @@ pub(super) async fn execute_download_from_rows(
     Ok(())
 }
 
-/// Choose where the bytes will go, best available first.
-///
-/// Three tiers, and the order is the whole design:
-///
-/// 1. **A file the reader picks** (`showSaveFilePicker`). Chromium only. Best outcome:
-///    the reader chooses the location, no temporary is involved.
-/// 2. **The origin private file system.** Safari 15.2+ and Firefox 111+, which have no
-///    `showSaveFilePicker` at all. The export is written to private storage and then
-///    downloaded from there, so the bytes still never enter the tab's heap -- which is
-///    the case that used to kill the tab.
-/// 3. **A `Blob`.** Assembled in memory. This is the path that OOMs on a full-size
-///    export, so it is a last resort for a browser with neither of the others.
-///
-/// Every step down is logged with its reason, because "the download was slow" and "the
-/// browser made us buffer 600 MB" look identical from the outside.
+/// Choose where export bytes go, preferring disk-backed sinks:
+/// 1. User-chosen file (`showSaveFilePicker`, Chromium)
+/// 2. Origin Private File System (Safari/Firefox)
+/// 3. In-memory `Blob` (only within [`super::blob_path_ceiling`])
 async fn open_sink(
     filename: &str,
     rows: usize,
@@ -135,7 +123,6 @@ async fn open_sink(
                 return Err(DownloadError::Cancelled);
             }
             Err(reason) => {
-                // Cancelling or a browser that has the API and would not grant it.
                 log::warn!("event=download sink=file state=fallback reason={reason}");
             }
         }
@@ -154,14 +141,9 @@ async fn open_sink(
     }
 
     if !super::blob_path_can_carry(rows, format) {
-        log::warn!(
-            "event=download sink=blob state=refused rows={rows} limit={}",
-            super::blob_path_ceiling(format)
-        );
-        return Ok(Sink::Unwritable {
-            rows,
-            limit: super::blob_path_ceiling(format),
-        });
+        let limit = super::blob_path_ceiling(format);
+        log::warn!("event=download sink=blob state=refused rows={rows} limit={limit}");
+        return Err(DownloadError::InMemoryLimit { rows, limit });
     }
     log::warn!(
         "event=download sink=blob state=selected rows={rows} detail=\"assembled in memory; \
@@ -170,19 +152,10 @@ async fn open_sink(
     Ok(Sink::Blob(Vec::new()))
 }
 
-/// Where an export's bytes are being sent.
-///
-/// [`Sink::Blob`] is the only variant that holds the whole file, and it is last for
-/// that reason rather than because it is the simplest.
 enum Sink {
-    /// Chromium: a file the reader chose.
     File(FileSink),
-    /// Safari and Firefox: private storage, downloaded from there afterwards.
     Opfs(OpfsSink),
-    /// Last resort: assembled in memory.
     Blob(Vec<js_sys::Uint8Array>),
-    /// No writable sink, and the result too big to assemble. Reports why.
-    Unwritable { rows: usize, limit: usize },
 }
 
 impl Sink {
@@ -191,16 +164,11 @@ impl Sink {
             Self::File(_) => "file",
             Self::Opfs(_) => "opfs",
             Self::Blob(_) => "blob",
-            Self::Unwritable { .. } => "unwritable",
         }
     }
 
     async fn write(&mut self, chunk: &[u8]) -> Result<(), DownloadError> {
         match self {
-            Self::Unwritable { rows, limit } => Err(DownloadError::InMemoryLimit {
-                rows: *rows,
-                limit: *limit,
-            }),
             Self::File(file) => file.write(chunk).await,
             Self::Opfs(file) => file.write(chunk).await,
             Self::Blob(chunks) => {
@@ -210,17 +178,20 @@ impl Sink {
         }
     }
 
-    /// Close the file, or assemble the Blob and hand it to the browser.
+    async fn abort(self) {
+        match self {
+            Self::File(file) => file.abort().await,
+            Self::Opfs(file) => file.abort().await,
+            Self::Blob(_) => {}
+        }
+    }
+
     async fn finish(self, filename: &str, mime: &str) -> Result<(), DownloadError> {
         match self {
-            Self::Unwritable { rows, limit } => Err(DownloadError::InMemoryLimit { rows, limit }),
             Self::File(file) => file.close().await,
             Self::Opfs(file) => {
-                // `close` flushes and seals the entry; `hand_to_browser` then reads it
-                // back. Taking `&self` on both is deliberate: the sink is finished with
-                // writing at this point and the handle is still needed.
                 file.close().await?;
-                file.hand_to_browser(filename, mime).await
+                file.hand_to_browser(filename).await
             }
             Self::Blob(chunks) => {
                 super::browser_trigger::download_byte_chunks_as_blob(&chunks, filename, "", mime)
@@ -234,25 +205,9 @@ pub(super) async fn execute_download_wasm(
     criteria: Arc<SearchCriteria>,
     query: Arc<str>,
     filename: String,
-    dl_timer: perf::TimerHandle,
+    dl_timer: perf::Timer,
 ) -> Result<(), DownloadError> {
-    // The API export is tried first, unconditionally.
-    //
-    // It used to be gated behind `!is_wdqs_fallback_used()`, which meant that any
-    // search served by QLever produced a QLever download -- so one flag, set by
-    // whichever transport happened to answer the *search*, silently chose the
-    // transport for the *export* too. The two are unrelated: a search can fall back
-    // while the API is perfectly able to serve an export, and then the reader was
-    // sent to a third-party endpoint for no reason. Gating on "was the search
-    // answered by QLever" confuses which service answered with which service should.
-    //
-    // The fallback is not removed, only demoted: if the API cannot produce a URL,
-    // QLever is still what serves the file, because a download that fails is worse
-    // than one from the wrong host.
-    //
-    // This changes nothing about what is in the file. Both routes export the
-    // server-side `query` and neither applies the client-side column filters, so the
-    // download matches the result set rather than the filtered view either way.
+    // Try the API export URL first, falling back to QLever/WDQS if unavailable.
     if api::config::api_base_url().is_none() {
         return qlever_route(format, query, filename, dl_timer).await;
     }
@@ -267,17 +222,16 @@ pub(super) async fn execute_download_wasm(
                 return qlever_route(format, query, filename, dl_timer).await;
             };
             let url = append_filename_query(url, &filename);
-            let fetch_elapsed = perf::end_timer(export_timer_label(format), dl_timer);
+            let fetch_elapsed = dl_timer.end();
             log_download_timing(format, "fetch", "success", "api_url", "", fetch_elapsed);
 
-            let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
+            let trigger_timer = perf::Timer::start(&export_trigger_timer_label(format));
             if !super::browser_trigger::download_url(&url, &filename) {
                 return Err(DownloadError::Browser(
                     "the browser refused to start the download".into(),
                 ));
             }
-            let trigger_elapsed =
-                perf::end_timer(&export_trigger_timer_label(format), trigger_timer);
+            let trigger_elapsed = trigger_timer.end();
             log_download_timing(format, "trigger", "success", "api_url", "", trigger_elapsed);
             Ok(())
         }
@@ -299,7 +253,7 @@ async fn qlever_route(
     format: ExportFormat,
     query: Arc<str>,
     filename: String,
-    dl_timer: perf::TimerHandle,
+    dl_timer: perf::Timer,
 ) -> Result<(), DownloadError> {
     if is_wdqs_fallback_used() {
         log::warn!(
@@ -311,39 +265,16 @@ async fn qlever_route(
     execute_download_wasm_browser_post(format, query, filename, dl_timer).await
 }
 
-/// Stream an export from WDQS into a file, without holding it in memory.
-///
-/// This is the one download path that has to run *through* the module, and the
-/// reason is a browser limitation rather than a design choice: WDQS answers a GET
-/// with `text/csv` and no `Content-Disposition`, so a link or a form POST renders
-/// the CSV in a tab instead of saving it, and a cross-origin `download` attribute
-/// is ignored by every browser. Fetching it here and building a `Blob` is what
-/// forces the save and the filename.
-///
-/// The obvious version of that decodes the whole body into one `String` first,
-/// which for a two-million-row export means roughly 600 MB of CSV held three times
-/// over -- raw bytes, decoded string, `Blob` -- in a tab budgeted for 200. So the
-/// body is read through [`BodyChunks`](lotus_search::BodyChunks) and each chunk is
-/// copied into JavaScript-owned memory and dropped from the WebAssembly heap
-/// before the next arrives, so peak module memory is one chunk.
-///
-/// The other two paths do not have this problem and do not come here: an API
-/// export URL and a `QLever` form POST are both handed to the browser, which
-/// streams them itself and never puts a byte in this module's memory.
+/// Fetch an export from WDQS in chunks, enforcing [`super::IN_MEMORY_BUDGET_BYTES`]
+/// before assembling a `Blob` (WDQS returns `text/csv` without `Content-Disposition`).
 async fn execute_download_wasm_wdqs(
     format: ExportFormat,
     query: Arc<str>,
     filename: String,
-    dl_timer: perf::TimerHandle,
+    dl_timer: perf::Timer,
 ) -> Result<(), DownloadError> {
-    // For simple reference queries, use scholarly endpoint directly without transformation
     let (endpoint, wdqs_query) = wdqs_download_query(&query);
-
-    // For RDF format, the query must be wrapped in CONSTRUCT
-    // (WDQS can't return Turtle for SELECT queries)
     let prepared_query = format.prepared_query(&wdqs_query);
-
-    // Determine the WDQS response format
     let response_format = super::wdqs_response_format(format);
 
     let mut body =
@@ -351,15 +282,10 @@ async fn execute_download_wasm_wdqs(
             .await
             .map_err(|e| DownloadError::Network(e.to_string()))?;
 
-    // Copied into the JS heap per chunk, with the Rust buffer dropped before the
-    // next is read. `with_capacity` is a guess: a chunk per read is typical, and
-    // a wrong guess costs a reallocation of pointers rather than of bytes.
     let mut chunks: Vec<js_sys::Uint8Array> = Vec::with_capacity(64);
     let mut bytes = 0usize;
     loop {
         let chunk = body.next_chunk().await.map_err(|e| {
-            // Logged before the collected pieces are dropped: a truncated export
-            // saved as though it were whole is worse than a failed download.
             log::error!(
                 "event=download format={} phase=stream state=failed collected_bytes={bytes} error={e}",
                 format.log_name()
@@ -367,19 +293,27 @@ async fn execute_download_wasm_wdqs(
             DownloadError::Network(e.to_string())
         })?;
 
-        // `None` is the end of the body, which is how this loop ends. An empty
-        // chunk is a keep-alive from the transport rather than the end, so it is
-        // skipped rather than mistaken for a finished export.
         let Some(chunk) = chunk else { break };
         if chunk.is_empty() {
             continue;
         }
 
-        bytes += chunk.len();
+        bytes = bytes.saturating_add(chunk.len());
+        if bytes > super::IN_MEMORY_BUDGET_BYTES {
+            log::warn!(
+                "event=download format={} phase=stream state=refused bytes={bytes} budget={}",
+                format.log_name(),
+                super::IN_MEMORY_BUDGET_BYTES
+            );
+            return Err(DownloadError::InMemoryLimit {
+                rows: 0,
+                limit: super::blob_path_ceiling(format),
+            });
+        }
         chunks.push(js_sys::Uint8Array::from(&chunk[..]));
     }
 
-    let fetch_elapsed = perf::end_timer(export_timer_label(format), dl_timer);
+    let fetch_elapsed = dl_timer.end();
     log_download_timing(
         format,
         "fetch",
@@ -389,9 +323,6 @@ async fn execute_download_wasm_wdqs(
         fetch_elapsed,
     );
 
-    // A query that matched nothing comes back as an empty body. That is a result,
-    // so it is saved as an empty file rather than reported as a failure the reader
-    // would have to interpret.
     if chunks.is_empty() {
         log::warn!(
             "event=download format={} phase=stream state=empty",
@@ -401,14 +332,14 @@ async fn execute_download_wasm_wdqs(
 
     let mime = format.content_type();
 
-    let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
+    let trigger_timer = perf::Timer::start(&export_trigger_timer_label(format));
     if let Err(e) =
         super::browser_trigger::download_byte_chunks_as_blob(&chunks, &filename, "", mime)
     {
         log::error!("download failed: filename={filename} mime={mime} error={e}");
         return Err(e);
     }
-    let trigger_elapsed = perf::end_timer(&export_trigger_timer_label(format), trigger_timer);
+    let trigger_elapsed = trigger_timer.end();
     log_download_timing(format, "trigger", "success", "wdqs", "", trigger_elapsed);
     Ok(())
 }
@@ -417,12 +348,12 @@ async fn execute_download_wasm_browser_post(
     format: ExportFormat,
     query: Arc<str>,
     filename: String,
-    dl_timer: perf::TimerHandle,
+    dl_timer: perf::Timer,
 ) -> Result<(), DownloadError> {
     let prepared_query = format.prepared_query(query.as_ref());
     let action = format.qlever_action().to_string();
 
-    let fetch_elapsed = perf::end_timer(export_timer_label(format), dl_timer);
+    let fetch_elapsed = dl_timer.end();
     log_download_timing(
         format,
         "fetch",
@@ -432,7 +363,7 @@ async fn execute_download_wasm_browser_post(
         fetch_elapsed,
     );
 
-    let trigger_timer = perf::start_timer(&export_trigger_timer_label(format));
+    let trigger_timer = perf::Timer::start(&export_trigger_timer_label(format));
     super::browser_trigger::submit_download_form(
         QLEVER_WIKIDATA,
         &[
@@ -442,7 +373,7 @@ async fn execute_download_wasm_browser_post(
         ],
     )
     .await?;
-    let trigger_elapsed = perf::end_timer(&export_trigger_timer_label(format), trigger_timer);
+    let trigger_elapsed = trigger_timer.end();
     log_download_timing(
         format,
         "trigger",

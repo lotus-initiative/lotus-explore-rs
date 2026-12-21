@@ -106,9 +106,9 @@ async fn run<R: LotusRepository>(
     repo: &R,
     metrics: &mut SearchMetrics,
 ) -> Result<Vec<ReferenceMatch>, DomainError> {
-    let timer = crate::perf::start_timer("LOTUS:reference_resolution");
+    let timer = crate::perf::Timer::start("LOTUS:reference_resolution");
     let result = repo.sparql_body(query).await;
-    let elapsed = crate::perf::end_timer("LOTUS:reference_resolution", timer);
+    let elapsed = timer.end();
     metrics.add_network(elapsed);
     let csv = result.map_err(|source| DomainError::Transport {
         stage: QueryStage::ReferenceSearch,

@@ -37,7 +37,7 @@ pub(super) struct DownloadSignals {
 fn spawn_query_download(
     format: ExportFormat,
     status_message: String,
-    criteria_snapshot: Option<Arc<SearchCriteria>>,
+    criteria_snapshot: Arc<SearchCriteria>,
     filename: String,
     query: Arc<str>,
     signals: DownloadSignals,
@@ -64,16 +64,6 @@ fn spawn_query_download(
             query.contains("SERVICE"),
             query.len()
         );
-        let Some(criteria_snapshot) = criteria_snapshot else {
-            log::warn!(
-                "event=download phase=table_query state=error reason=missing_criteria_snapshot"
-            );
-            #[cfg(target_arch = "wasm32")]
-            crate::download::clear_file_sink();
-            *download_busy.write() = false;
-            *download_status.write() = None;
-            return;
-        };
         let browser = BrowserDownload::new(criteria_snapshot, Some(Arc::clone(&rows)));
 
         let outcome = execute_download(format, browser, query, filename).await;
@@ -97,7 +87,7 @@ fn spawn_query_download(
 fn dispatch_query_download_spec(
     spec: DownloadQuerySpec,
     locale: crate::i18n::Locale,
-    criteria_snapshot: Option<Arc<SearchCriteria>>,
+    criteria_snapshot: Arc<SearchCriteria>,
     filename: String,
     query: Arc<str>,
     signals: DownloadSignals,
@@ -124,7 +114,7 @@ fn dispatch_metadata_download_blob(
         filename,
         body.len()
     );
-    let trigger_timer = perf::start_timer("LOTUS:table_download_meta_trigger");
+    let trigger_timer = perf::Timer::start("LOTUS:table_download_meta_trigger");
     if body.is_empty() {
         log::error!(
             "event=download phase=table_dispatch state=error format=metadata reason=empty_body"
@@ -140,8 +130,7 @@ fn dispatch_metadata_download_blob(
         log::error!("event=download phase=table_dispatch state=error format=metadata reason={e}");
         return;
     }
-    let elapsed_ms =
-        perf::end_timer("LOTUS:table_download_meta_trigger", trigger_timer).as_secs_f64() * 1000.0;
+    let elapsed_ms = trigger_timer.end().as_secs_f64() * 1000.0;
     log::info!(
         "event=download phase=table_trigger state=success format=metadata elapsed_ms={elapsed_ms:.1}"
     );
@@ -231,7 +220,7 @@ fn DownloadQueryButton(
                 // results on screen now.
                 move |_| {
                     let target_filename = filename.clone();
-                    let criteria_snapshot = Some(Arc::new(criteria.read().clone()));
+                    let criteria_snapshot = Arc::new(criteria.read().clone());
 
                     #[cfg(target_arch = "wasm32")]
                     {

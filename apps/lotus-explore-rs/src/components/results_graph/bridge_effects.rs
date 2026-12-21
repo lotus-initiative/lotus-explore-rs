@@ -5,16 +5,15 @@
 use super::actions::resolve_selected_index;
 use super::bridge::{self, CANVAS_ID, GraphEvent, LABELS_ID};
 use crate::app_state::AppState;
-use crate::features::explore::selectors::ExploreUiState;
+use crate::features::explore::selectors::{ArcPtrEq, ExploreUiState};
 use dioxus::prelude::*;
 use lotus_explore_core::graph::{GraphModel, NodeKey};
-use std::sync::Arc;
 
 #[derive(Clone, Copy)]
 pub(super) struct GraphBridgeEffects {
     pub app_state: Signal<AppState>,
     pub ui_state: Memo<ExploreUiState>,
-    pub graph_model: Memo<Arc<GraphModel>>,
+    pub graph_model: Memo<ArcPtrEq<GraphModel>>,
     pub is_3d: Signal<bool>,
     pub paused: Signal<bool>,
     pub script_ready: Signal<bool>,
@@ -61,7 +60,8 @@ fn attach_bridge_listener(ctx: &GraphBridgeEffects) {
                         gl_ready.set(false);
                     }
                     GraphEvent::Select(idx) => {
-                        let key = idx.and_then(|i| graph_model.peek().nodes.get(i).map(|n| n.key));
+                        let key =
+                            idx.and_then(|i| graph_model.peek().0.nodes.get(i).map(|n| n.key));
                         last_selected_key.set(key);
                     }
                     GraphEvent::Hover(_) | GraphEvent::Settled => {}
@@ -88,7 +88,8 @@ fn attach_bridge_mount_and_sync(ctx: &GraphBridgeEffects) {
         ..
     } = *ctx;
     use_effect(move || {
-        let model = graph_model.read();
+        let model_wrap = graph_model.read();
+        let model = &model_wrap.0;
         let has_data = model.empty_reason.is_none() && !model.nodes.is_empty();
         if has_data && !*had_rendered_graph.peek() {
             had_rendered_graph.set(true);
@@ -136,14 +137,15 @@ fn attach_bridge_mount_and_sync(ctx: &GraphBridgeEffects) {
     });
 
     use_effect(move || {
-        let model = graph_model.read();
+        let model_wrap = graph_model.read();
+        let model = &model_wrap.0;
         let has_data = model.empty_reason.is_none() && !model.nodes.is_empty();
         if !*gl_ready.read() || !has_data {
             return;
         }
         let payload = model.to_payload();
         bridge::push_graph_payload(&payload);
-        let next_sel = resolve_selected_index(&model, *last_selected_key.peek());
+        let next_sel = resolve_selected_index(model, *last_selected_key.peek());
         bridge::push_select_node(next_sel);
     });
 }

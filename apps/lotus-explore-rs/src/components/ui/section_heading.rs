@@ -4,11 +4,7 @@
 
 use dioxus::prelude::*;
 
-/// A section heading.
-///
-/// The curation page had six of these and five carried no classes at all, so the
-/// same kind of heading was bold in one place and body text in five others. One
-/// component is both the fix and the reason it cannot drift again.
+/// A section heading with uniform typography across cards and sections.
 #[derive(Props, Clone, PartialEq, Eq)]
 pub struct SectionHeadingProps {
     /// The heading text.
@@ -21,8 +17,7 @@ pub struct SectionHeadingProps {
     pub sr_only: bool,
 }
 
-/// # Errors
-/// Never; an out-of-range level falls back to `h3`.
+/// Render a heading element (`h1`..=`h6`); out-of-range levels fall back to `h3`.
 #[component]
 pub fn SectionHeading(props: SectionHeadingProps) -> Element {
     let class = if props.sr_only {

@@ -8,16 +8,8 @@ mod en;
 mod fr;
 mod it;
 
-/// Generates a locale-dispatch wrapper that forwards to each per-locale
-/// submodule function.  Handles the four arity/return-type combinations used by
-/// the curation i18n tables.
-///
-/// The per-locale functions are `pub(super)` and reachable only through this
-/// wrapper, which is normally the shape that wants a `dead_code` suppression —
-/// the call site is in another module, so the lint cannot see the use. It needs
-/// none: this file carried `#[allow(dead_code)]` on all four arms and the lint
-/// fired on none of them on either target. An unnecessary `allow` reports
-/// nothing, which is how a suppression outlives whatever it was for.
+/// Generates a locale-dispatch wrapper forwarding to each per-locale submodule
+/// function across the four arity/return-type combinations used by curation i18n.
 macro_rules! dispatch {
     // no args → &'static str
     ($name:ident) => {

@@ -37,7 +37,7 @@ pub(super) async fn fetch_results<R: LotusRepository>(
     // QLever. The key is the query text, which is now the whole request.
     let key = plan.execution_query.to_owned();
 
-    let timer = perf::start_timer("LOTUS:results_columnar_query");
+    let timer = perf::Timer::start("LOTUS:results_columnar_query");
     let (set, fetched_remote) = if let Some(cached) = crate::cache::take_cached_set(&key) {
         on_processing();
         (cached, false)
@@ -74,7 +74,7 @@ pub(super) async fn fetch_results<R: LotusRepository>(
         crate::cache::store_cached_set(key, Arc::clone(&set));
         (set, true)
     };
-    let elapsed = perf::end_timer("LOTUS:results_columnar_query", timer);
+    let elapsed = timer.end();
     if fetched_remote {
         metrics.add_network(elapsed);
     }

@@ -18,8 +18,6 @@ mod file_sink;
 #[cfg(target_arch = "wasm32")]
 pub use file_sink::arm_file_sink;
 #[cfg(target_arch = "wasm32")]
-pub use file_sink::clear_file_sink;
-#[cfg(target_arch = "wasm32")]
 mod wasm;
 
 /// Which sink a given browser gets.
@@ -62,29 +60,8 @@ pub fn blob_path_message(rows: usize, limit: usize) -> String {
 /// How much RAM assembling one row costs in each format.
 ///
 /// **Measured, not guessed.** Produced by `cargo run -p lotus-query --example
-/// measure_export --release`, which drives the real `lotus_query::RowExporter` over a
-/// 200,000-row set built from the recorded payload shape and counts the bytes it
-/// emits. Reproduce with that command; the example is the provenance for every
-/// number here.
-///
-/// These replace structural estimates that had no evidence behind them, and two of
-/// the three were badly wrong in the direction that costs a reader their export:
-///
-/// | format | was | measured | error |
-/// |--------|-----|----------|-------|
-/// | CSV    | 471  | 116      | 4.1x too high |
-/// | JSON   | 700  | 667      | about right |
-/// | RDF    | 1500 | 276      | 5.4x too high |
-///
-/// Turtle was the worst and the most expensive to get wrong, because it is the
-/// format with the lowest ceiling and therefore the one a reader meets first. The
-/// old comment guessed "~8 triples per row, namespaces repeated" and landed at
-/// five times the truth: the emitter writes the same handful of IRIs per row, and
-/// an entity QID is short. A refused 708,200-row Turtle export was 195 MB of
-/// real bytes, not the 1.06 GB the old constant claimed.
-///
-/// Ordered by a test below, because an estimate that reorders would make the gate
-/// wrong in the direction nobody notices.
+/// measure_export --release` over a 200,000-row set of the recorded payload shape.
+/// Sorted by a test below so the gating order stays consistent.
 const BYTES_PER_ROW: &[(ExportFormat, usize)] = &[
     // 200,000 rows -> 23,191,983 bytes
     (ExportFormat::Csv, 116),
@@ -192,7 +169,7 @@ pub async fn execute_download(
     query: Arc<str>,
     filename: String,
 ) -> Result<String, DownloadError> {
-    let dl_timer = perf::start_timer(export_timer_label(format));
+    let dl_timer = perf::Timer::start(export_timer_label(format));
     log::info!("event=download format={} state=started", format.log_name());
 
     #[cfg(target_arch = "wasm32")]
@@ -344,21 +321,7 @@ mod sink_tests;
 #[path = "download/blob_limit_tests.rs"]
 mod blob_limit_tests;
 
-/// A gate on the OPFS availability check, which no behavioural test can reach.
-///
-/// The check lives in a `wasm32`-only module, so a test beside it would never
-/// run -- and the bug it guards was invisible to a type checker and to review,
-/// because `Reflect::get(...).is_ok()` compiles and reads like a presence test.
-/// It is not one: reading an absent property returns `Ok`, so the old expression
-/// was a tautology. That claimed OPFS existed everywhere, and every export then
-/// failed to open it and fell back to the in-memory path below, which is how an
-/// iPhone ended up refusing a million rows at a ceiling meant for browsers that
-/// cannot write to disk at all.
-///
-/// So this reads the source, for the same reason `SinkPreference` lives here.
-///
-/// A check that cannot fail is worse than no check, which is why the shape of it
-/// is written down rather than left to the next reader.
+/// Source-level gate on the `wasm32`-only OPFS availability check.
 #[cfg(test)]
 #[path = "download/opfs_availability_gate.rs"]
 mod opfs_availability_gate;
