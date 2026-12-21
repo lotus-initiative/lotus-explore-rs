@@ -90,10 +90,17 @@ async fn api_not_found() -> (StatusCode, Json<ErrorResponse>) {
     )
 }
 
-async fn openapi_json() -> Json<utoipa::openapi::OpenApi> {
-    static OPENAPI_DOC: std::sync::LazyLock<utoipa::openapi::OpenApi> =
-        std::sync::LazyLock::new(ApiDoc::openapi);
-    Json(OPENAPI_DOC.clone())
+async fn openapi_json() -> (
+    [(axum::http::HeaderName, &'static str); 1],
+    axum::body::Bytes,
+) {
+    static OPENAPI_BYTES: std::sync::LazyLock<axum::body::Bytes> = std::sync::LazyLock::new(|| {
+        axum::body::Bytes::from(serde_json::to_vec(&ApiDoc::openapi()).unwrap_or_default())
+    });
+    (
+        [(axum::http::header::CONTENT_TYPE, "application/json")],
+        OPENAPI_BYTES.clone(),
+    )
 }
 
 fn build_router(max_body_bytes: usize, config: &AppConfig, state: AppState) -> Router {

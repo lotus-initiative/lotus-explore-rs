@@ -54,6 +54,41 @@ pub(super) struct PreparedExportRequest {
     pub(super) cache_key: String,
 }
 
+async fn with_optional_upstream_permit<T, Fut>(
+    state: &AppState,
+    needs_permit: bool,
+    event: &'static str,
+    phase: &'static str,
+    timeout_msg: &'static str,
+    fut: Fut,
+) -> Result<T, ApiError>
+where
+    Fut: std::future::Future<Output = Result<T, ApiError>>,
+{
+    let permit = if needs_permit {
+        Some(
+            acquire_upstream_permit(
+                &state.upstream_permits,
+                state.upstream_queue_wait,
+                &state.metrics,
+            )
+            .await?,
+        )
+    } else {
+        None
+    };
+    let result = timeout(state.request_timeout, fut).await;
+    drop(permit);
+    result.map_err(|_| {
+        state
+            .metrics
+            .request_timeouts
+            .fetch_add(1, Ordering::Relaxed);
+        log::warn!("event={event} state=timeout phase={phase}");
+        ApiError::timed_out(timeout_msg)
+    })?
+}
+
 async fn prepare_query(
     state: &AppState,
     req: &SearchRequest,
@@ -67,66 +102,39 @@ async fn prepare_query(
     }
 
     let taxon_trimmed = criteria.taxon.trim();
-    let taxon_needs_permit = !taxon_trimmed.is_empty()
+    let (resolved_taxon_qid, warning) = if !taxon_trimmed.is_empty()
         && taxon_trimmed != "*"
         && !lotus_model::is_qid(taxon_trimmed)
-        && taxon_cache_get(state, &taxon_trimmed.to_lowercase()).is_none();
-    let taxon_permit = if taxon_needs_permit {
-        Some(
-            acquire_upstream_permit(
-                &state.upstream_permits,
-                state.upstream_queue_wait,
-                &state.metrics,
-            )
-            .await?,
-        )
+        && let Some(cached) = taxon_cache_get(state, &taxon_trimmed.to_lowercase())
+    {
+        cached
     } else {
-        None
+        let needs_permit = !taxon_trimmed.is_empty()
+            && taxon_trimmed != "*"
+            && !lotus_model::is_qid(taxon_trimmed);
+        with_optional_upstream_permit(
+            state,
+            needs_permit,
+            event,
+            "taxon",
+            "taxon resolution timed out",
+            resolve_taxon_qid_cached(state, criteria.taxon.clone()),
+        )
+        .await?
     };
-    let (resolved_taxon_qid, warning) = timeout(
-        state.request_timeout,
-        resolve_taxon_qid_cached(state, criteria.taxon.clone()),
-    )
-    .await
-    .map_err(|_| {
-        state
-            .metrics
-            .request_timeouts
-            .fetch_add(1, Ordering::Relaxed);
-        log::warn!("event={event} state=timeout phase=taxon");
-        ApiError::timed_out("taxon resolution timed out")
-    })??;
-    drop(taxon_permit);
 
     apply_resolved_taxon(&mut criteria, resolved_taxon_qid.as_deref());
 
     let inputs_need_permit = lotus_search::inputs_require_lookup(&criteria);
-    let inputs_permit = if inputs_need_permit {
-        Some(
-            acquire_upstream_permit(
-                &state.upstream_permits,
-                state.upstream_queue_wait,
-                &state.metrics,
-            )
-            .await?,
-        )
-    } else {
-        None
-    };
-    let resolved_inputs = timeout(
-        state.request_timeout,
+    let resolved_inputs = with_optional_upstream_permit(
+        state,
+        inputs_need_permit,
+        event,
+        "inputs",
+        "input resolution timed out",
         resolve_search_inputs(state, &criteria),
     )
-    .await
-    .map_err(|_| {
-        state
-            .metrics
-            .request_timeouts
-            .fetch_add(1, Ordering::Relaxed);
-        log::warn!("event={event} state=timeout phase=inputs");
-        ApiError::timed_out("input resolution timed out")
-    })??;
-    drop(inputs_permit);
+    .await?;
 
     let execution_query =
         build_execution_query_with(&criteria, resolved_taxon_qid.as_deref(), &resolved_inputs);

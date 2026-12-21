@@ -1326,10 +1326,7 @@ async fn resolve_search_inputs_with_resolves_compounds_and_dois_and_maps_misses_
 #[tokio::test]
 async fn a_cancelled_leader_does_not_pin_its_search_cell() {
     let state = AppState::new(&test_config());
-    let prune_after = *state
-        .taxon_cache_prune_after
-        .lock()
-        .expect("taxon prune timestamp lock");
+    let prune_after = state.taxon_cache.prune_after();
     assert!(
         prune_after > std::time::Instant::now(),
         "initial cache prune deadline must be in the future"
@@ -1463,16 +1460,13 @@ fn resolve_count_stats_propagates_errors_only_when_capped() {
 fn state_caches_prune_bounds_and_inflight_removal_behave_consistently() {
     use crate::dto::{SearchResponse, SearchStats};
     use crate::state::{
-        CachedSearchResponse, CachedTaxonResolution, MAX_SEARCH_CACHE_ENTRIES, export_cache_get,
-        export_cache_put, search_cache_get, search_cache_put, taxon_cache_get,
+        CachedTaxonResolution, MAX_SEARCH_CACHE_ENTRIES, export_cache_get, export_cache_put,
+        search_cache_get, search_cache_put, taxon_cache_get,
     };
     use lotus_model::DatasetStats;
 
     let state = AppState::new(&test_config());
-    let prune_after = *state
-        .taxon_cache_prune_after
-        .lock()
-        .expect("taxon prune timestamp lock");
+    let prune_after = state.taxon_cache.prune_after();
     assert!(
         prune_after > std::time::Instant::now(),
         "initial cache prune deadline must be in the future"
@@ -1492,35 +1486,33 @@ fn state_caches_prune_bounds_and_inflight_removal_behave_consistently() {
         Some("SELECT 1".to_string())
     );
 
-    // Force immediate prune check across the `<` / `<=` / `+` boundary in maybe_prune_cache_at.
-    *state.search_cache_prune_after.lock().expect("prune lock") = Instant::now()
-        .checked_sub(Duration::from_secs(1))
-        .expect("past instant");
+    // Force immediate prune check across the `<` / `<=` / `+` boundary in TimedCache.
+    state.search_cache.set_prune_after(
+        Instant::now()
+            .checked_sub(Duration::from_secs(1))
+            .expect("past instant"),
+    );
     search_cache_put(&state, "k2".into(), search_resp.clone());
     assert!(
         search_cache_get(&state, "k1").is_some(),
         "fresh entry within TTL stays after prune"
     );
-    *state.search_cache_prune_after.lock().expect("prune lock") = Instant::now()
-        .checked_sub(Duration::from_secs(1))
+    state.search_cache.set_prune_after(
+        Instant::now()
+            .checked_sub(Duration::from_secs(1))
+            .expect("past instant"),
+    );
+    let expired_at = Instant::now()
+        .checked_sub(Duration::from_secs(600))
         .expect("past instant");
-    if let Ok(mut guard) = state.search_cache.lock() {
-        let expired_at = Instant::now()
-            .checked_sub(Duration::from_secs(600))
-            .expect("past instant");
-        for idx in 0..=MAX_SEARCH_CACHE_ENTRIES + 5 {
-            guard.insert(
-                format!("extra-{idx}"),
-                CachedSearchResponse {
-                    inserted_at: expired_at,
-                    value: search_resp.clone(),
-                },
-            );
-        }
+    for idx in 0..=MAX_SEARCH_CACHE_ENTRIES + 5 {
+        state
+            .search_cache
+            .insert_at(format!("extra-{idx}"), expired_at, search_resp.clone());
     }
     search_cache_get(&state, "k2");
     assert!(
-        state.search_cache.lock().expect("lock").len() <= MAX_SEARCH_CACHE_ENTRIES,
+        state.search_cache.len() <= MAX_SEARCH_CACHE_ENTRIES,
         "expired/excess entries must be pruned"
     );
 
@@ -1603,9 +1595,7 @@ async fn shutdown_signal_waits_for_os_signal() {
 #[test]
 fn cache_rejects_expired_entry_and_bounds_size_before_prune_interval() {
     use crate::dto::{SearchResponse, SearchStats};
-    use crate::state::{
-        CachedSearchResponse, MAX_SEARCH_CACHE_ENTRIES, search_cache_get, search_cache_put,
-    };
+    use crate::state::{MAX_SEARCH_CACHE_ENTRIES, search_cache_get, search_cache_put};
 
     let config = test_config();
     let state = AppState::new(&config);
@@ -1624,17 +1614,13 @@ fn cache_rejects_expired_entry_and_bounds_size_before_prune_interval() {
             skeletons: 0,
         },
     });
-    if let Ok(mut guard) = state.search_cache.lock() {
-        guard.insert(
-            "expired".into(),
-            CachedSearchResponse {
-                inserted_at: Instant::now()
-                    .checked_sub(Duration::from_secs(600))
-                    .expect("past"),
-                value: sample.clone(),
-            },
-        );
-    }
+    state.search_cache.insert_at(
+        "expired".into(),
+        Instant::now()
+            .checked_sub(Duration::from_secs(600))
+            .expect("past"),
+        sample.clone(),
+    );
     assert!(
         search_cache_get(&state, "expired").is_none(),
         "expired cache entry must not be served even before prune interval"
@@ -1644,7 +1630,7 @@ fn cache_rejects_expired_entry_and_bounds_size_before_prune_interval() {
         search_cache_put(&state, format!("k-{idx}"), sample.clone());
     }
     assert!(
-        state.search_cache.lock().expect("lock").len() <= MAX_SEARCH_CACHE_ENTRIES,
+        state.search_cache.len() <= MAX_SEARCH_CACHE_ENTRIES,
         "search cache must stay bounded even between prune ticks"
     );
 }
@@ -1824,14 +1810,14 @@ fn apply_request_characterizes_bounds_and_formula_enabling() {
     inv_c.c_max = Some(5);
     let err = apply_request(&inv_c).expect_err("c_min > c_max");
     assert_eq!(err.status, StatusCode::BAD_REQUEST);
-    assert_eq!(err.message, "Element min must be <= max");
+    assert_eq!(err.message, "C minimum count is above the maximum");
 
     let mut inv_s = minimal_search_request();
     inv_s.s_min = Some(5);
     inv_s.s_max = Some(2);
     let err = apply_request(&inv_s).expect_err("s_min > s_max");
     assert_eq!(err.status, StatusCode::BAD_REQUEST);
-    assert_eq!(err.message, "Element min must be <= max");
+    assert_eq!(err.message, "S minimum count is above the maximum");
 
     let mut only_h = minimal_search_request();
     only_h.h_max = Some(20);
@@ -1982,10 +1968,7 @@ fn apply_request_enables_formula_for_each_halogen_state_individually() {
 #[tokio::test]
 async fn resolve_taxon_qid_cached_caches_non_empty_keys_only() {
     let state = AppState::new(&test_config());
-    let prune_after = *state
-        .taxon_cache_prune_after
-        .lock()
-        .expect("taxon prune timestamp lock");
+    let prune_after = state.taxon_cache.prune_after();
     assert!(
         prune_after > std::time::Instant::now(),
         "initial cache prune deadline must be in the future"
@@ -2079,10 +2062,7 @@ async fn resolve_taxon_with_and_inputs_map_non_not_found_parse_errors_to_bad_gat
         ..lotus_model::SearchCriteria::up_to_year(crate::clock::current_year())
     };
     let state = AppState::new(&test_config());
-    let prune_after = *state
-        .taxon_cache_prune_after
-        .lock()
-        .expect("taxon prune timestamp lock");
+    let prune_after = state.taxon_cache.prune_after();
     assert!(
         prune_after > std::time::Instant::now(),
         "initial cache prune deadline must be in the future"
@@ -2098,10 +2078,7 @@ fn inflight_guard_finish_and_drop_respect_active_followers_and_stale_cells() {
     use std::sync::Arc;
 
     let state = AppState::new(&test_config());
-    let prune_after = *state
-        .taxon_cache_prune_after
-        .lock()
-        .expect("taxon prune timestamp lock");
+    let prune_after = state.taxon_cache.prune_after();
     assert!(
         prune_after > std::time::Instant::now(),
         "initial cache prune deadline must be in the future"

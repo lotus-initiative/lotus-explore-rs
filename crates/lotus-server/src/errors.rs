@@ -6,12 +6,12 @@ use axum::{Json, http::StatusCode, response::IntoResponse, response::Response};
 use serde::Serialize;
 use utoipa::ToSchema;
 
-/// JSON error envelope returned for failed API requests.
 /// `Retry-After` sent for an upstream refusal that named no wait.
 const DEFAULT_RATE_LIMIT_RETRY_SECS: u64 = 30;
 /// The longest `Retry-After` passed on, matching the transport's cooldown cap.
 const MAX_RATE_LIMIT_RETRY_SECS: u64 = 900;
 
+/// JSON error envelope returned for failed API requests.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ErrorResponse {
     pub error: String,

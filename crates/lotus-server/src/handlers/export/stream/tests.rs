@@ -348,9 +348,10 @@ async fn an_export_that_never_finishes_ends_in_an_error_at_its_deadline() {
         }
         items
     };
-    let ((), items) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
-        tokio::join!(pump, drain)
-    })
+    let ((), items) = Box::pin(tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        async { tokio::join!(pump, drain) },
+    ))
     .await
     .expect("the deadline, not this guard, must end the export");
     assert!(
@@ -819,22 +820,22 @@ async fn forwarding_holds_back_exactly_the_tail_window() {
     let mut encoder = None;
     let mut held = Vec::new();
 
-    let small = vec![b'a'; 5];
+    let small = Bytes::from(vec![b'a'; 5]);
     let outcome =
-        forward_holding_tail(&tx, &mut encoder, &mut held, &small, ExportFormat::Csv).await;
+        forward_holding_tail(&tx, &mut encoder, &mut held, small, ExportFormat::Csv).await;
     assert!(matches!(outcome, PumpOutcome::Continue));
     assert!(
         rx.try_recv().is_err(),
         "nothing leaves while it all fits the window"
     );
 
-    let big = vec![b'b'; TRUNCATION_TAIL_WINDOW + 10];
-    let outcome = forward_holding_tail(&tx, &mut encoder, &mut held, &big, ExportFormat::Csv).await;
+    let big = Bytes::from(vec![b'b'; TRUNCATION_TAIL_WINDOW + 10]);
+    let outcome = forward_holding_tail(&tx, &mut encoder, &mut held, big, ExportFormat::Csv).await;
     assert!(matches!(outcome, PumpOutcome::Continue));
-    let released = rx
-        .try_recv()
-        .expect("the bytes before the window")
-        .expect("not an error");
+    let mut released = Vec::new();
+    while let Ok(item) = rx.try_recv() {
+        released.extend_from_slice(&item.expect("not an error"));
+    }
     assert_eq!(released.len(), 15);
     assert_eq!(held.len(), TRUNCATION_TAIL_WINDOW);
 }

@@ -3,8 +3,8 @@
 //! HTTP API request/response wire schemas, reusing shared enums and row DTOs
 //! from [`lotus_explore_core::api::dto`].
 
+pub use lotus_explore_core::api::dto::SearchStats;
 use lotus_explore_core::api::dto::{ApiElementState, ApiSmilesSearchType, RowDto};
-use lotus_model::DatasetStats;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -67,36 +67,6 @@ pub struct SearchRequest {
     pub i_state: Option<ApiElementState>,
     pub limit: Option<usize>,
     pub include_counts: Option<bool>,
-}
-
-/// Dataset cardinality counters returned in [`SearchResponse`].
-#[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct SearchStats {
-    #[serde(rename = "n_compounds")]
-    pub compounds: usize,
-    #[serde(rename = "n_taxa")]
-    pub taxa: usize,
-    #[serde(rename = "n_references")]
-    pub references: usize,
-    #[serde(rename = "n_entries")]
-    pub entries: usize,
-    #[serde(rename = "n_entries_unique")]
-    pub unique_entries: usize,
-    #[serde(rename = "n_skeletons")]
-    pub skeletons: usize,
-}
-
-impl From<DatasetStats> for SearchStats {
-    fn from(value: DatasetStats) -> Self {
-        Self {
-            compounds: value.n_compounds,
-            taxa: value.n_taxa,
-            references: value.n_references,
-            entries: value.n_entries,
-            unique_entries: value.n_entries_unique,
-            skeletons: value.n_skeletons,
-        }
-    }
 }
 
 /// JSON response payload returned by `POST /v1/search`.
