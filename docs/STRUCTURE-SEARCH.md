@@ -66,7 +66,7 @@ uses IDSM fingerprint similarity at a fixed cutoff of `1`. That cutoff is not th
 similarity mode's: similarity defaults to `DEFAULT_STRUCTURE_THRESHOLD` (`0.85`),
 because at `1.0` a similarity search returned no more than an exact one.
 
-## The four lookups
+## The six lookups
 
 | Route      | Property                                                         | Recognised by                         | Lookup                                                            |
 | ---------- | ---------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
@@ -77,8 +77,9 @@ because at `1.0` a similarity search returned no more than an exact one.
 | alias      | `skos:altLabel`                                                  | could be a name, and no label matched | `compound_alias_query`                                            |
 | structure  | —                                                                | anything else, incl. molfiles         | `structure_compound_lookup_query` — the service, at a cutoff of 1 |
 
-All four return the same four columns — QID, label, canonical SMILES, and which
-route answered — and one parser reads them all. The canonical SMILES is there
+All six return the same four columns — QID, label, SMILES (the isomeric `P2017`
+when the item has one, else the canonical `P233`), and which route answered — and
+one parser reads them all. The SMILES is there
 because a substructure or similarity search has to hand the service a structure,
 and for an input that named a compound the structure it has is that compound's own.
 
@@ -86,14 +87,16 @@ The structure route is the only one that asks the structure service, and only
 because nothing else can answer it: there is no property that maps a SMILES string
 to an item.
 
-A QID still costs one query, and it is worth being honest about why. `Q18216` is
-already Wikidata's own name for a compound, so the lookup learns nothing about
-_which_ compound is meant. What it does is confirm the item exists: without it a
-mistyped QID builds an identity query that matches nothing and returns an empty
-table, which reads as "this compound has no results" rather than "that is not a
-compound". One `VALUES` turns the second into the first, with the input quoted back.
+In the web app a QID still costs one query. `Q18216` is already Wikidata's own
+name for a compound, so the lookup learns nothing about _which_ compound is
+meant. What it does is confirm the item exists: without it a mistyped QID builds
+an identity query that matches nothing and returns an empty table, which reads as
+"this compound has no results" rather than "that is not a compound". The CLI and
+the HTTP API (`lotus_search::resolve_structure`) skip that confirmation for an
+exact search and run the lookup only when a broader mode needs the compound's
+structure.
 
-The `InChIKey` route is the cheapest of the three by a wide margin — one indexed
+The `InChIKey` route is the cheapest of the name-like routes by a wide margin — one indexed
 equality on a value that is unique in practice, against a name lookup's `VALUES`
 over sixteen language tags and casing variants plus a fallback query behind it.
 
@@ -170,9 +173,8 @@ and `lotus_search::resolve_structure` deduplicates QIDs in first-seen order.
 
 ### What that language list costs
 
-A compound name in one of the remaining ~284 tags will not resolve. This is a real
-limitation and it is not hidden: a short list, in one place, with the reason beside
-it. The alternative — a lexical-form filter — times out, so the choice is between a
+A compound name in one of the remaining ~284 tags will not resolve. The
+alternative — a lexical-form filter — times out, so the choice is between a
 list covering most names and no name lookup at all.
 
 Three further guards on the name routes:
@@ -186,7 +188,7 @@ chemical `skos:altLabel` hits (such as `Taxol` -> paclitaxel `Q423762`).
 `STRSTARTS(…, "…/entity/Q")` keeps lexemes out. `?compound rdfs:label "aspirin"@en`
 also matches three senses of the English lexeme, which are not compounds.
 
-A compound with no `P233` canonical SMILES is still a perfectly good answer to an
+A compound with no SMILES is still a perfectly good answer to an
 exact search, which needs only the QID. A substructure or similarity search does
 need a structure, and falls back to the reader's own input when the compound has
 none — for a name that is not a structure, and the service will say so, which is
@@ -195,17 +197,21 @@ the right place for that to surface.
 The result query fetches P233 independently of any occurrence and uses P2017
 when available. Depictions and downloaded CSV, JSON, and RDF therefore retain
 P233 for compounds such as aspirin that have no P2017; a compound without
-either SMILES still appears without a depiction.
+either SMILES still appears without a depiction. Each row records which property
+its SMILES was read from (`smiles_isomeric`), and the RDF export states it under
+that property.
 
 ## Why a SMILES is never silently replaced
 
-The guard is `could_be_a_compound_name` in `lotus-model`, and it refuses input
-carrying a digit or SMILES punctuation, and refuses a bare run of uppercase
-letters. Without it, every structure search would first cost a name lookup — and
+The guard is `could_be_a_compound_name` in `lotus-model`. It refuses input
+carrying SMILES punctuation, a bare run of uppercase letters, and anything
+written only in SMILES atom letters with an inner capital or a parenthesis; a
+digit is accepted only beside a separator and a letter no SMILES uses
+(`vitamin B12`). Without it, every structure search would first cost a name lookup — and
 `CC` would go looking for a compound Wikidata happens to have spelled the same
 way.
 
-The second rule has a cost worth stating plainly: **`ATP`, `GDP` and `NAD` are
+The second rule has a cost: **`ATP`, `GDP` and `NAD` are
 compound names Wikidata knows, and they are refused**, because they are written the
 same way as `CC` and `CCC` — both of which are plausible things to type in a
 structure box. A structure silently replaced by a same-spelled Wikidata item is a
@@ -226,10 +232,10 @@ so a repeat search says the same thing.
 
 | Surface | How                                                                                                                                                                                                      |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Model   | `names_a_compound` (the one gate the panel and the resolver share), `could_be_a_compound_name`, `looks_like_inchikey`, `is_qid`, `STRUCTURE_INPUT_EXAMPLES`, `SmilesSearchType` |
-| Query   | `compound_by_qid_query`, `compound_inchikey_query`, `compound_label_query`, `compound_alias_query`, `structure_compound_lookup_query`, `NAME_LANGUAGES`, `exact_compound_query`                 |
+| Model   | `names_a_compound` (the one gate the panel and the resolver share), `could_be_a_compound_name`, `looks_like_inchikey`, `looks_like_inchikey_skeleton`, `is_qid`, `STRUCTURE_INPUT_EXAMPLES`, `SmilesSearchType` |
+| Query   | `compound_by_qid_query`, `compound_inchikey_query`, `compound_inchikey_skeleton_query`, `compound_label_query`, `compound_alias_query`, `structure_compound_lookup_query`, `NAME_LANGUAGES`, `exact_compound_query`                 |
 | Parse   | `parse_compound_lookup_csv`                                                                                                                                                                              |
-| Search  | `resolve_structure::resolve`, called in `build_execution_plan` before the query is built; it returns `ResolvedStructure { compound, structure }`, and `build_sparql_query` picks the route from the mode |
+| Search  | `resolve_structure::resolve`, called in `build_execution_plan` before the query is built; it returns `ResolvedStructure { compound, compounds, structure }`, and `build_sparql_query` picks the route from the mode |
 | Cache   | `structure_cache::CachedCompound`; `Cached::Unresolved` records a remembered miss, and a remembered miss still refuses                                                                                   |
 | Notice  | `LookupNotice::CompoundResolved`, formatted by `warn_compound_resolved` in all four locales                                                                                                              |
 

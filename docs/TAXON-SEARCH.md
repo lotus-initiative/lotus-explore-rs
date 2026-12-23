@@ -98,9 +98,8 @@ a slower way to learn the same thing.
 
 ### What each lookup costs, measured
 
-Hand-timed against QLever; the date, taxa and repeat count were not recorded
-(the figures predate the repository history, which begins 2026-12-16), so treat
-them as order-of-magnitude only.
+Hand-timed against QLever; the date, taxa and repeat count were not recorded, so
+treat them as order-of-magnitude only.
 
 | Lookup                | Shape                               | Rows scanned | Time (QLever) |
 | --------------------- | ----------------------------------- | ------------ | ------------- |
@@ -281,55 +280,56 @@ subgenus node (`Q90595061`, _Salvia subg. Rosmarinus_) in between:
 
 Off, `Rosmarinus` returns 3 taxa and `Salvia` returns 216, for a search that
 looks identical in the input box. On, they return identical result sets, because
-both closures reach the same 28 names. Stated plainly: with the accepted/synonym
+both closures reach the same 28 names. With the accepted/synonym
 switch on, _Salvia_ and _Rosmarinus_ are the same query, because in the current
 taxonomy they are the same genus.
 
 ## The traversal, and why it is shaped this way
 
-The query expands the seed in its own subquery, then descends from the result.
-Only the _enabled_ relationships contribute properties to the path:
+The query has three steps (`taxon_closure_pattern` in
+`crates/lotus-query/src/query/taxon.rs`), and only the _enabled_ relationships
+contribute properties to `SYN`, the alternation of each property and its inverse:
 
 ```sparql
 {
-  SELECT DISTINCT ?root
-  WHERE {
-    VALUES ?seed { wd:Q102240169 }
-    ?seed (wdt:P1420|wdt:P12763|wdt:P566|wdt:P12766|wdt:P1403|wdt:P12765|wdt:P694|wdt:P12764
-          |^wdt:P1420|^wdt:P12763|^wdt:P566|^wdt:P12766|^wdt:P1403|^wdt:P12765|^wdt:P694|^wdt:P12764)* ?root .
+  SELECT ?desc WHERE {
+    { SELECT DISTINCT ?root WHERE {
+        { VALUES ?root { wd:Q102240169 } } UNION { wd:Q102240169 (SYN) ?root . }
+    } }
+    ?desc (wdt:P171*) ?root .
   }
 }
-?t (wdt:P171*) ?root .
+{
+  SELECT ?desc ?t WHERE {
+    { SELECT DISTINCT ?t WHERE { ?_s ps:P703 ?t . } }
+    ?t (SYN)? ?desc .
+  }
+}
 ```
 
-Three decisions are load-bearing.
+1. **Roots.** The seed and the names one nomenclatural link away from it.
+2. **Descent.** Everything below any root by `P171*`.
+3. **Occurrence taxa.** A taxon that has at least one occurrence is kept when it
+   is a descendant or one nomenclatural link away from one, so an occurrence
+   recorded under an older name of a descendant species is found.
 
-**The expansion is a separate subquery, not part of the ancestry path.** The
-obvious one-line spelling is to let the two closures interleave as
-`?t (wdt:P171*|SYN*) wd:Q`. It is wrong for two reasons, and both cost time
-rather than correctness. The endpoint evaluates a path from its endpoints, so
-that form walks the entire `P171` tree _and_ re-walks the nomenclatural closure
-at every node it passes, instead of expanding one seed list and descending it
-once. And semantically it makes the result a fixpoint of two relations applied
-together, so a synonym of a _descendant_ silently joins the result — whether
-that is right is arguable, but that it was never chosen is not. Expanding the
-seed first is both faster and a decision somebody made.
-
-It is also **incomplete**, which settles the question. Measured on the broad
-case the design has to survive (`Gentianales`, Q21754, 1457 taxa in the `P171`
-closure):
+**The expansion is its own subquery, not part of the ancestry path.** The one-line
+spelling `?t (wdt:P171*|SYN*) wd:Q` makes the endpoint walk the entire `P171` tree
+and re-walk the nomenclatural links at every node it passes. It is also
+**incomplete**. Measured on the broad case the design has to survive
+(`Gentianales`, Q21754, 1457 taxa in the `P171` closure):
 
 | Form                        | Compounds |
 | --------------------------- | --------- |
 | Interleaved `(P171*\|SYN*)` | 11009     |
 | Seed subquery, then `P171*` | 11088     |
 
-**The expansion is bounded.** `*` is transitive closure, which sounds alarming
-on a graph where `P566` has 184775 triples. It is not: these properties connect
-a taxon to _the other names of that same taxon_, not to a neighbour. Measured
-across every taxon tested, the closure is 1–2 hops; _Salvia_ is the largest at
-28 names. It is deliberately not the same closure as `P171*`: crossing a name
-link is a rename, crossing a parent link is descent into a different organism.
+**Each nomenclatural step is a single hop.** These properties connect a taxon to
+_the other names of that same taxon_, not to a neighbour: crossing a name link is
+a rename, crossing a parent link is descent into a different organism. The
+figures in this file were recorded for a form that took the transitive closure of
+the seed's names and did not take step 3; they have not been measured again on
+the form above.
 
 **Each property carries its own `^`.** Writing `^a|b` rather than `^a|^b` is a
 silent bug — `^` binds to the single path after it, so it means "inverse of a,
@@ -352,7 +352,7 @@ from the older one and not the reverse.
 _Nostocophycidae_, _Ceratium_ → _Cylindrolobus_). A search reading only `P694`
 would miss all of those, silently. Both travel together under one switch.
 
-## One over-reach worth knowing about
+## One over-reach
 
 _Salvia_'s closure also reaches _Mentha_ (`Q47859`), which contributes 566 rows
 via _Mentha spicata_ and _Mentha piperita_. That is a data artefact rather than
@@ -374,7 +374,7 @@ could audit. It is documented here instead.
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Model   | `SearchCriteria::taxon_names`, a `TaxonNomenclature { accepted_synonyms, basionyms, protonyms, replacements }` — all `true` in `up_to_year`      |
 | Query   | `compounds_by_taxon_query_with(qid, &Nomenclature)`, `structure_search_query_with(.., &Nomenclature)`                                            |
-| Search  | `build_base_query` converts the criteria into a `Nomenclature`                                                                                   |
+| Search  | `base_query_for_criteria` converts the criteria into a `Nomenclature`                                                                                 |
 | Server  | `taxon_accepted_synonyms`, `taxon_basionyms`, `taxon_protonyms`, `taxon_replacements` in the `SearchRequest` body; each absent means the default |
 | URL     | `?taxon_basionyms=false` and friends; each written only when off                                                                                 |
 | CLI     | `--no-accepted-synonyms`, `--no-basionyms`, `--no-protonyms`, `--no-replacements`                                                                |
@@ -394,10 +394,9 @@ The four switches above are not name _resolution_. Where that lives:
 | Notice      | `LookupNotice::CommonName`, formatted by `warn_taxon_common_name` in all four locales                                            |
 | UI label    | `TaxonField` renders _Taxon scientific or common name_; the group heading stays `Taxon`                                         |
 
-The cache carrying the source is the load-bearing row. Without it a repeat search
+The cache carries the source because without it a repeat search
 answers from the cache, has no idea which property answered, and reports only the
-standardization notice — which is what made the two notices look like they were
-taking turns.
+standardization notice.
 
 `TaxonNomenclature` in the model is the single place that knows which boolean is
 which relationship, and everything else delegates to it — `Nomenclature` in

@@ -104,8 +104,8 @@ tools and `dx`. Node.js is not needed: Dioxus builds the Tailwind itself.
 ./mk mutants  # mutation testing: a passing test run cannot tell you this
 ```
 
-`./mk ci` runs the blocking local CI checks in order (while `ci.yml` splits `ci-core`, sharded `mutants-diff`, and `docker` builds). Every check runs offline against fixtures except `audit`, which fetches the RustSec advisory DB.
-`./mk --list-all-steps` lists the active tasks so documentation cannot drift from the runner.
+`./mk ci` runs the blocking local CI checks in order (while `ci.yml` splits `ci-core`, sharded `mutants-diff`, and `docker` builds). The tests run offline against fixtures; `audit` fetches the RustSec advisory DB and the wasm build fetches the frontend assets.
+`./mk --list-all-steps` lists the active tasks.
 
 `./mk` dispatches gate commands through `.mk/*.sh` and delegates repository-local tasks to `cargo make --no-workspace` (`Makefile.toml`), running each workspace-wide check once rather than once per member across the 11 workspace crates.
 
@@ -115,7 +115,7 @@ tools and `dx`. Node.js is not needed: Dioxus builds the Tailwind itself.
 
 - [`docs/cli.md`](docs/cli.md) — the `lotus` command, every flag, checked against `--help` by a test (`examples/curation_example.tsv` holds a sample curation sheet)
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — the crates and their boundaries
-- [`docs/QUERY_MATRIX.md`](docs/QUERY_MATRIX.md) — the twelve filter combinations and six query shapes
+- [`docs/QUERY_MATRIX.md`](docs/QUERY_MATRIX.md) — the twelve filter combinations and the query shape each one builds
 - [`docs/SPARQL-VARIANTS.md`](docs/SPARQL-VARIANTS.md) — live endpoint timing and payload trade-offs
 - [`docs/TAXON-SEARCH.md`](docs/TAXON-SEARCH.md) — how a taxon name becomes a QID, and the four nomenclatural relationships
 - [`docs/STRUCTURE-SEARCH.md`](docs/STRUCTURE-SEARCH.md) — how a name, an InChIKey or a QID becomes a compound identity

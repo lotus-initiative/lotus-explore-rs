@@ -6,8 +6,7 @@ recorded; **none of it is a test**, because a test that reaches a live endpoint
 fails when the endpoint is busy.
 
 The queries themselves come from `lotus search --explain`, which builds the query
-without sending it. That is the only reason this file is possible without adding
-code: the harness reads what the application would actually send.
+the application would send without sending it.
 
 ## The measurements
 
@@ -24,9 +23,9 @@ joins less is not an optimisation. 2026-10-04.
 
 **The row counts in this document are not reproducible, and never were.** Two
 tables below recorded the _same_ query as 27,952 and as 32,160. Running it three
-times on one day gives 31,519, then 0, then a hard failure:
+times on one day gave 31,519, then 0, then a hard failure:
 
-```
+```console
 $ lotus search --taxon Q21754 --format csv | wc -l
 31520
 $ lotus search --taxon Q21754 --format csv | wc -l
@@ -38,13 +37,15 @@ lotus: the results query failed: the query exceeded the endpoint's time limit
 
 QLever answers HTTP `429` when a query exceeds its 30 s execution/transfer
 budget (`Operation timed out`; see [`QLEVER-POLITENESS.md`](QLEVER-POLITENESS.md)),
-and a truncated response can also return HTTP `200` with zero rows. So earlier
+and a truncated response can also return HTTP `200` with zero rows; the client
+has since been made to fail on that (`FetchError::Truncated`) instead of printing
+a header-only table. So earlier
 row counts captured under differing endpoint load did not measure the query
 itself. **Distinct compounds is the stable invariant here — 11,087 on every
 completed run (`2026-10-04`).**
 
 **The interleaved form loses 79 distinct compounds.** It is disqualified, and
-this count difference decides it: a 19% speed advantage on a form that answers a
+this count difference decides it: a speed advantage on a form that answers a
 narrower question is not an optimisation. An earlier snapshot on `Q21754`
 recorded `11,009` vs `11,088` compounds, confirming the same 79-compound gap as
 the graph evolved.
@@ -55,8 +56,7 @@ the graph evolved.
 computed once beforehand instead of by a subquery at query time.
 
 The closure for this taxon is **two taxa** — `Q21754` and one synonym,
-`Q2102991` — which is what `build_nomenclature_path` predicts ("a handful of items, not
-a subtree; measured at 1 to 2 hops on every taxon tested").
+`Q2102991` — a handful of items, not a subtree.
 
 | Form                     | distinct compounds | **server ms** | wall        |
 | ------------------------ | ------------------ | ------------- | ----------- |
@@ -64,17 +64,11 @@ a subtree; measured at 1 to 2 hops on every taxon tested").
 | interleaved              | 11,008 — lossy     | —             | —           |
 | **inlined `VALUES`**     | **11,087**         | **4,860**     | **41.90 s** |
 
-The `total rows` column is gone from this table on purpose. It read 32,160 for both
-surviving forms, which is what made the inlined form look byte-identical; the rows
-are not stable (see Step 1), so that agreement was never evidence. What the
-inlining actually buys is the server time: **4,860 ms against 9,716 ms**, on the
-compounds, which are stable.
-
-**This is the answer to the question, for one taxon on one day: on `Q21754`
-on 2026-10-04 (single hand-timed run per form), the inlined form returned the
-same distinct counts in half the server time.** 50% off the endpoint's compute,
-32% off wall clock including result transfer. Other taxa were not timed, and the
-figures will drift as the graph changes.
+There is no `total rows` column because rows are not stable (see Step 1). On
+`Q21754` on 2026-10-04, one hand-timed run per form, the inlined form returned
+the same distinct compounds in half the server time: 50% off the endpoint's
+compute, 32% off wall clock including result transfer. Other taxa were not timed,
+and the figures will drift as the graph changes.
 
 The saving is far larger on the full query (4,856 ms) than on the bare `COUNT`
 (528 ms), which is the interesting part. Removing a join _early_ in a query that
@@ -83,7 +77,7 @@ duplicate intermediate work — the `COUNT` never pays that cost, so a count-bas
 comparison would have understated this by an order of magnitude. **Compare on the
 query the application actually sends.**
 
-### The cost, stated plainly
+### The cost
 
 Computing the closure costs **1,316 ms** — one extra round trip — so a naive
 implementation is 1,316 ms to save 4,856 ms: a net win of ~3.5 s on this query,
@@ -173,26 +167,27 @@ replaced by:
 joins less is not an optimisation, and a timing on its own cannot tell the
 difference.
 
-## Projection: why `?ref_node` (`?ref`), `?statement_id`, and `?ref_year` are projected as compact identities
+## Projection: why `?ref_node`, `?statement_id` and `?ref_year` are projected
 
-Dropping the reference node variable from the outer `SELECT` cut 13.1% of raw CSV
-size and 16.4% of gzipped wire size on `Q21754` (`400 MB` unnarrowed reference
-snapshot over `723,990` occurrences), but broke `RowExporter`'s Turtle output: without
-the reference node, statements lose provenance subject identity and collapse distinct
-reference records into duplicate compound triples. Casting `?ref` to an integer also
-fails silently because `?ref` is a 40-hex reference hash URI rather than a `Q<digits>` item.
+Dropping the reference node from the outer `SELECT` cut 13.1% of raw CSV size and
+16.4% of gzipped wire size on `Q21754`, but broke `RowExporter`'s Turtle output:
+without the reference node, statements lose provenance subject identity and
+distinct reference records collapse into duplicate compound triples. Casting it
+to an integer, as the QID columns are, fails silently because a reference node is
+a hash URI and not a `Q<digits>` item.
 
-Instead, the outer `SELECT` strips repeated URI prefixes on the server:
+The outer `SELECT` (`MAIN_SELECT` in `crates/lotus-query/src/query/shared.rs`)
+therefore projects `?ref_node` and `?statement_id` as the URIs they are, and the
+year as `(YEAR(?ref_date) AS ?ref_year)`. It does not shorten them with
+`STRAFTER` or `SUBSTR` on the server: each such call makes QLever allocate a new
+string per row, where a plain variable and an integer do not. The client strips
+the namespaces when it decodes the rows, and `RowExporter` restores them when
+serialising Turtle. `the_reference_node_is_projected_but_not_shown` in
+`crates/lotus-query/tests/contract/structure_rules.rs` pins all of this.
 
-    (STRAFTER(STR(?ref), "reference/")       AS ?ref_node)
-    (STRAFTER(STR(?statement), "statement/") AS ?statement_id)
-    (SUBSTR(STR(?ref_date), 1, 4)            AS ?ref_year)
-
-They use distinct projected names because QLever rejects `AS` targets whose name
-already binds inside the `WHERE` body (`?ref_date` is bound when the year filter
-is enabled). `RowExporter` restores full namespaces when serialising Turtle.
-
-Measured on `Q21754` (`32,160` rows, `Accept-Encoding: gzip`, `2026-10-04`):
+The table below was recorded for a form that stripped the prefixes on the
+server, and is kept for the size of the effect, not as a description of the
+current query. Measured on `Q21754` (`32,160` rows, `Accept-Encoding: gzip`, `2026-10-04`):
 
 | Projection form                | raw        | wire      |
 | ------------------------------ | ---------- | --------- |
@@ -200,10 +195,8 @@ Measured on `Q21754` (`32,160` rows, `Accept-Encoding: gzip`, `2026-10-04`):
 | compact `?ref_node`/`?statement_id` | 15,973,054 | 4,089,281 |
 | compact identities + `?ref_year` | 15,143,494 | 4,007,601 |
 
-Three test gates lock this projection: `ref_node` in `SELECT_COLUMNS`, full Wikidata
-URI namespaces absent from `SELECT`, and Turtle round-trip fidelity for `p:P703` and
-`prov:wasDerivedFrom`. Projecting 4-digit `?ref_year` preserves distinct compound
-counts (`11,087` on `Q21754`) while merging occurrences differing only by day/month.
+Projecting a 4-digit `?ref_year` preserves distinct compound counts (`11,087` on
+`Q21754`) while merging occurrences differing only by day/month.
 
 ### Coalescing the two SMILES columns: measured, and rejected
 
@@ -240,10 +233,14 @@ item. Because the isomeric column is empty here, the parser was _displaying_ the
 connection-table value -- so the table showed two rows for one occurrence with two
 different SMILES strings, and coalescing deletes one of them.
 
-**So this is a content change and a product decision, not an optimisation.** It is
-recorded here so the next person does not spend the afternoon finding it again.
+**So this is a content change and a product decision, not an optimisation.**
 Recovering those 27 MB requires either accepting the merge, or carrying a
 discriminator alongside the coalesced column, which gives the bytes back.
+
+This reasoning assumes an outer `SELECT DISTINCT`. `MAIN_SELECT` is a plain
+`SELECT`, and each decoded row records which property its SMILES
+came from (`smiles_isomeric`), so the merge described here should be measured
+again before it is relied on.
 
 The Turtle would have been fine, incidentally: the `CONSTRUCT` template names both
 variables and both are bound by the `WHERE`, so the two rewritten queries were

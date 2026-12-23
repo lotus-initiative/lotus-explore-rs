@@ -23,7 +23,6 @@ own. The endpoints are overridable with `LOTUS_QLEVER_ENDPOINT`,
 - **`lotus curate` never writes.** It is a read-only auditor: it looks up each
   entry in Wikidata, labels what is missing, and exits. There is no code path
   that submits a statement, and that is deliberate. See [`cli.md`](cli.md).
-- **Endpoints are overridable**, so all three can be pointed at a local QLever.
 - **Licence.** Everything here is AGPL-3.0-only, including the docs.
 
 ## Web
@@ -59,12 +58,12 @@ browser.
 Two things are specific to the web build:
 
 - **The document is static HTML.** `index.html` is checked in and owns the early
-  metadata, the stylesheet link, and the inline boot script. The stylesheet is
-  linked at parse time, before the wasm module has booted, which is what stops
-  the first paint from flashing an unstyled page.
-- **Every file under `public/` is reachable.** A dev server, and the deployed
-  site, serve the whole tree. The curation bridges therefore load RDKit by
-  requesting `assets/vendor/rdkit/RDKit_minimal.js` and it resolves directly.
+  metadata and the inline boot script. That script creates the stylesheet link,
+  so its address is right on a sub-path route, before the wasm module has booted;
+  this is what stops the first paint from flashing an unstyled page.
+- **Third-party scripts are named to the bundler.** `document_head` tags the
+  RDKit loader through `asset!`, because `dx` bundles only what `asset!` names
+  and a path assembled at runtime is invisible to it.
 
 ## CLI
 
@@ -78,9 +77,19 @@ fastest way to check a query, and the only front end that is easy to put in a
 pipeline.
 
 - Output is plain text by default, with `--format` for JSON, CSV and TSV.
-- `lotus curate` audits a `.tsv` file against Wikidata and reports per entry.
+- `lotus curate` audits a TSV or CSV table against Wikidata and reports per entry.
 - `docs/cli.md` is the reference, and `crates/lotus-cli/tests/docs_in_sync.rs`
   fails if it drifts from `--help`.
+
+## HTTP API
+
+```bash
+./mk web-dev-api
+```
+
+`lotus-server` serves the same search over HTTP with an OpenAPI description, and
+can host the built web client from `PUBLIC_DIR`. Routes and configuration are in
+[`crates/lotus-server/README.md`](../crates/lotus-server/README.md).
 
 ## When a fix belongs in more than one place
 
@@ -90,18 +99,8 @@ ends. If a change makes the web app show a different result, the fix belongs in
 differ in transport, in how they reach a file, and in what they do with the
 answer --- not in what the answer is.
 
-**This has already been got wrong once, so the reason is worth stating.** The API
-server carried its own copy of the query dispatch in `lotus-server/src/query_logic.rs`,
-along with three more helpers copied from `lotus-search`: the structure
-normaliser, the taxon-name standardiser and the `is_qid` test. It then drifted.
-The library resolves the `*` wildcard to no QID, because a wildcard names no
-Wikidata entity; the server resolved it to `Some("*")` and so had to treat "no
-QID" as a wildcard --- which is also what an _empty_ taxon box produces. The
-result was that the API answered "what has been reported, and where" for a blank
-box while the browser answered "what exists".
-
-Each side's own tests passed throughout, because a duplicated dispatch has two
-sets of tests and neither can see the other. All copies now call the shared
-crate, and `crates/lotus-server/src/tests.rs` asserts that the API and the library build the same
-query for the same request. **If you find yourself writing a query builder, a
+A front end that carries its own copy of the dispatch drifts, and its own tests
+keep passing because they cannot see the other copy.
+`crates/lotus-server/src/tests.rs` asserts that the API and the library build the
+same query for the same request. **If you find yourself writing a query builder, a
 taxon parser or a QID test inside a front end, that is the bug.**

@@ -2,11 +2,10 @@
 
 ## Before you start
 
-Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) first. The workspace is
-arranged so that a change usually has an obvious home, and that arrangement is
-load-bearing: the web app and the CLI share their query building and their
-curation vocabulary precisely so that a query the explorer runs and a query
-`lotus search` runs are the same query.
+Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) first. The web app and the
+CLI share their query building and their curation vocabulary, so that a query the
+explorer runs and a query `lotus search` runs are the same query. Keep it that
+way: a change usually has one obvious home.
 
 ## 5-minute onboarding: inspect a query and run one test
 
@@ -84,56 +83,54 @@ across the workspace; review its changes before committing.
 
 `./mk ci` covers all local blocking gates in sequence, while `.github/workflows/ci.yml` splits `ci-core` (`./mk ci-core`), sharded diff mutation testing (`./mk mutants-plan` + `./mk mutants-diff`), and container build/verification (`./mk docker-build` + `./mk docker-verify`). It covers formatting (rustfmt and tombi), compilation, clippy with warnings denied, tests, docs, stale references (`./mk refquiem`), SPDX headers, citation metadata, wasm checks/build, and supply-chain checks (only `audit` fetches the RustSec advisory DB).
 
-`./mk --list-all-steps` is the list of tasks. It is the authoritative one;
-the summary above is not, because a copied list is a list that goes stale.
+`./mk --list-all-steps` is the authoritative list of tasks; the summary above is
+not.
 
-If it is slow, `./mk test` and `./mk lint` are the two that matter
-most. The git hooks run the same tasks before a push — see `prek.toml`, which
-delegates to them rather than repeating the cargo flags — so most failures are
-caught before they reach CI.
+If `./mk ci` is slow, `./mk test` and `./mk lint` are the two that matter most.
+The git hooks (`prek.toml`) call `./mk` tasks too: the pre-push hook runs
+`./mk ci-fast`, which is `ci` without `audit`, the doctests and mutation testing.
 
 ### Tests run under nextest, and the doctests separately
 
 The test suite runs under [`cargo-nextest`](https://nexte.st), which runs each
-test in its own process and in parallel; it is roughly twice as fast as
-`cargo test` on this workspace. nextest does **not** run doctests, so
-`./mk test` runs the two in sequence, and so does every other place tests
-run:
+test in its own process and in parallel. nextest does **not** run doctests, so
+`./mk test` (and therefore `./mk ci`) runs the two in sequence; `./mk test-fast`
+and the pre-push hook skip the doctests:
 
 ```bash
 cargo nextest run --workspace          # the suite
 cargo test --workspace --doc           # the doctests nextest skipped
 ```
 
-The second command is not optional housekeeping. Each library crate's `README.md`
+Each library crate's `README.md`
 is its crate documentation via `#![doc = include_str!]`, and the example in it is
 a doctest — so a dropped `cargo test --doc` leaves every README unchecked and
 nothing notices.
 
-Everything except the wasm builds runs with **no network access**, and that is a
-property worth preserving. The search use case is tested through the `Http`
+The tests run with **no network access**. The search use case is tested through the `Http`
 trait against a scripted conversation, so the QLever-to-WDQS fallback and the
 retry policy are both covered without touching the network. If you find yourself
 wanting to make a test hit a real endpoint, the thing to reach for is a fixture.
 
+`codemeta.json` and `CITATION.cff` are generated; after a version or author
+change, regenerate them:
+
 ```bash
-./mk metadata-write   # regenerate codemeta.json and CITATION.cff
+./mk metadata-write
 ```
 
-### The one thing that does need the network
+### What does need the network
 
-The deploy workflow fetches ~115 MB of third-party frontend assets —
-Ketcher, RDKit, Citation.js — from four hosts. That is the only part of the gate
-that reaches out, and it has been the source of intermittent failures: a single
-reset connection failed a build that had nothing wrong with the commit.
+In `./mk ci`, `audit` fetches the RustSec advisory DB and the wasm build fetches
+~115 MB of third-party frontend assets (Ketcher, RDKit, Citation.js) from four
+hosts; the deploy workflow fetches the same assets.
 
-It is now retried at two levels, and the reason is worth knowing before you
-change either one. `fetch-assets` retries each request three times with a
-doubling wait, so a blip inside a request is invisible. The Dockerfile then
-retries the whole run and clears the partial tree first, for the
-failure that retry cannot see: a run cut off part way through leaves a
-half-populated `public/assets/`, and `dx build` succeeds against that — which
-publishes a site with no structure editor rather than failing.
+The fetch is retried at two levels. `fetch-assets` retries each request three
+times with a doubling wait. `./mk assets` and the Dockerfile then retry the whole
+run, clearing the partial tree first, for the failure a per-request retry cannot
+see: a run cut off part way through leaves a half-populated `public/assets/`, and
+`dx build` succeeds against that, which publishes a site with no structure editor
+instead of failing.
 
 If you touch asset fetching, keep both levels and keep the `test -f` checks that
 follow them.
@@ -156,9 +153,9 @@ follow them.
 
 The rule behind the table is **a crate that can be pure is pure**: no HTTP, no
 clock, no async runtime in the three pure domain crates (`lotus-model`,
-`lotus-query`, `lotus-jsonld`), plus wasm-compatible core checks for `lotus-curation`,
-verified in CI by building them for `wasm32` in isolation. If you need a clock in a pure crate, the
-year is passed as an argument. The reasoning is in
+`lotus-query`, `lotus-jsonld`). CI builds them, with `lotus-curation` and
+`lotus-explore-core`, for `wasm32` in isolation (`./mk check-wasm-pure`). If you
+need a clock in a pure crate, the year is passed as an argument. The reasoning is in
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ### Symptom → Exact file & function
@@ -170,12 +167,12 @@ stage of the pipeline:
 | --- | --- | --- |
 | The 6 base 15-column `SELECT` shapes & shared triple blocks | [`crates/lotus-query/src/query/`](crates/lotus-query/src/query/) | `COMPOUND_PROPS_BLOCK`, `REF_METADATA_BLOCK`, `exact_compounds_query`, `structure_search_query_with`, `compounds_by_taxon_query_with`, `all_compounds_query`, `all_compounds_including_untaxonomised_query` |
 | How `SearchCriteria` (mass, year, formula, reference QID) becomes SPARQL | [`crates/lotus-query/src/query/clause.rs`](crates/lotus-query/src/query/clause.rs) | `with_filters`, `append_formula_clauses` |
-| How the 4-column `(?compound ?taxon ?taxon_name ?r)` fast query and `COUNT(DISTINCT ...)` query strip heavy optional joins | [`crates/lotus-query/src/query/enrich.rs`](crates/lotus-query/src/query/enrich.rs) and [`transform.rs`](crates/lotus-query/src/query/transform.rs) | `occurrences_query`, `counts_query`, `limit_query`, `construct_from_select`, `wdqs_fallback` |
+| How the 4-column `(?compound ?taxon ?taxon_name ?r)` fast query and `COUNT(DISTINCT ...)` query strip heavy optional joins | [`crates/lotus-query/src/query/enrich.rs`](crates/lotus-query/src/query/enrich.rs), [`clause.rs`](crates/lotus-query/src/query/clause.rs) and [`transform.rs`](crates/lotus-query/src/query/transform.rs) | `occurrences_query`, `counts_query`, `limit_query`, `construct_from_select`, `wdqs_fallback` |
 | How per-entity metadata (labels, SMILES, taxonomy, DOIs) is fetched in batches for the split-stream pipeline | [`crates/lotus-query/src/query/enrich.rs`](crates/lotus-query/src/query/enrich.rs) | `dictionary_queries`, `entity_dictionary_query`, `compound_dictionary_query`, `reference_dictionary_query` |
-| How a compound name, InChIKey, QID, taxon name, or DOI is resolved before the main query | [`crates/lotus-query/src/query/probes.rs`](crates/lotus-query/src/query/probes.rs), [`chem_query.rs`](crates/lotus-query/src/query/chem_query.rs), and [`crates/lotus-search/src/pipeline/`](crates/lotus-search/src/pipeline/) | `compound_inchikey_query`, `compound_label_query`, `taxon_lookup_query`, `resolve_taxon`, `resolve_structure`, `resolve_reference` |
+| How a compound name, InChIKey, QID, taxon name, or DOI is resolved before the main query | [`crates/lotus-query/src/query/probes.rs`](crates/lotus-query/src/query/probes.rs), [`names.rs`](crates/lotus-query/src/query/names.rs), and [`crates/lotus-search/src/pipeline/`](crates/lotus-search/src/pipeline/) | `compound_inchikey_query`, `compound_label_query`, `taxon_lookup_query`, `resolve_taxon`, `resolve_structure`, `resolve_reference` |
 | How taxon synonyms and nomenclature work across GBIF/OTT/NCBI/iNaturalist/WFO | [`crates/lotus-query/src/query/taxon.rs`](crates/lotus-query/src/query/taxon.rs) and [`select.rs`](crates/lotus-query/src/query/select.rs) | `Nomenclature`, `taxon_closure_pattern` |
 | How CSV, SPARQL JSON, and RDF/Turtle downloads and bulk exports are formatted | [`crates/lotus-query/src/export/`](crates/lotus-query/src/export/) and [`crates/lotus-query/src/bulk.rs`](crates/lotus-query/src/bulk.rs) | `RowExporter`, `ExportFormat` |
-| How URL query parameters (`?taxon=...&structure=...`) are parsed and built | [`crates/lotus-explore-core/src/explore/url_codec/criteria/`](crates/lotus-explore-core/src/explore/url_codec/criteria/) | `CriteriaQueryDto` |
+| How URL query parameters (`?taxon=...&structure=...`) are parsed and built | [`crates/lotus-explore-core/src/explore/url_codec/criteria/`](crates/lotus-explore-core/src/explore/url_codec/criteria/) | `parse_criteria_from_params`, `criteria_query_params` |
 | How the web app's state machine transitions during search, streaming, filtering, and sorting | [`crates/lotus-explore-core/src/explore/search_state/`](crates/lotus-explore-core/src/explore/search_state/) | `ExploreState`, `ExploreAction`, `reduce_mut` |
 | How the fetched table is filtered and sorted client-side over `ColumnarResultSet` | [`crates/lotus-explore-core/src/filters.rs`](crates/lotus-explore-core/src/filters.rs) and [`crates/lotus-explore-core/src/sort.rs`](crates/lotus-explore-core/src/sort.rs) | `ColumnFilters`, `SortColumn`, `SortState` |
 | How clicking "Search" in the web UI orchestrates resolution, streaming, and progressive counts | [`apps/lotus-explore-rs/src/features/explore/`](apps/lotus-explore-rs/src/features/explore/) | `SearchTaskController` ([`orchestrator/controller.rs`](apps/lotus-explore-rs/src/features/explore/orchestrator/controller.rs)), `start_search` ([`orchestrator/runtime.rs`](apps/lotus-explore-rs/src/features/explore/orchestrator/runtime.rs)), `do_search` ([`executor.rs`](apps/lotus-explore-rs/src/features/explore/executor.rs)) over `LotusRepository`, `build_execution_plan` ([`service/results_pipeline/plan.rs`](apps/lotus-explore-rs/src/features/explore/service/results_pipeline/plan.rs)), `fetch_results` ([`service/fetch_results/`](apps/lotus-explore-rs/src/features/explore/service/fetch_results/)) |
@@ -187,14 +184,11 @@ stage of the pipeline:
 value _plus a year_, so the constructor is `SearchCriteria::up_to_year(year)`.
 Use the year your caller has.
 
-**Name the crate, not a shim.** There are no `models.rs` or `queries.rs`
-re-exports. `lotus_model::SearchCriteria` at a call site says where the type
-lives; `crate::models::SearchCriteria` says only that the app once had a file
-called `models.rs`.
+**Name the crate, not a shim.** Write `lotus_model::SearchCriteria` at the call
+site; there are no `models.rs` or `queries.rs` re-exports.
 
-**Keep both halves of a serialisation contract together.** Both encoding and
-parsing of URL query parameters live together in `CriteriaQueryDto` (without
-stripping Molfile leading blank header lines or clearing taxon), guarded by
+**Keep both halves of a serialisation contract together.** Encoding and parsing
+of URL query parameters live together in `url_codec/criteria/`, guarded by
 round-trip tests. If you add a parameter, add it there.
 
 ## Tests
@@ -207,7 +201,7 @@ round-trip tests. If you add a parameter, add it there.
   behaviour was. `git log` is the only record of why a test asserts what it
   does.
 - `docs/cli.md` is checked against `--help` in both directions and every
-  documented example is run with `--explain`. If you change a flag, that test
+  documented `lotus search` example is run with `--explain`. If you change a flag, that test
   tells you.
 
 ## Headers
