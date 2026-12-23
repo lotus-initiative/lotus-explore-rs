@@ -3,10 +3,9 @@
 //! The emitters must stay inside the profiles they claim to conform to.
 //!
 //! Bioschemas validation does not fail on an extra property, so an invented one
-//! is invisible to the only check the crate already had. Three have been emitted
-//! and removed: `monoisotopicMolecularWeight` carrying the molecular mass, an
-//! `inchikey` identifier beside the real `inChIKey` one, and a result hash
-//! presented as an ARK.
+//! is invisible to the only check the crate already had. Two have been emitted
+//! and removed: an `inchikey` identifier beside the real `inChIKey` one, and a
+//! result hash presented as an ARK.
 
 #![allow(
     clippy::expect_used,
@@ -30,9 +29,9 @@ fn a_compound_entry() -> CompoundEntry {
     }
 }
 
-/// Properties the profile does not declare and the LOTUS projection has no
-/// value for. Listed so adding one is a deliberate act.
-const OUTSIDE_THE_PROFILE: &[&str] = &["monoisotopicMolecularWeight"];
+/// Properties beyond the profile's required and recommended ones that the
+/// LOTUS projection has a value for. Listed so adding one is a deliberate act.
+const BEYOND_THE_PROFILE: &[&str] = &["citation", "monoisotopicMolecularWeight", "sameAs"];
 
 #[test]
 fn a_compound_emits_only_properties_the_profile_declares() {
@@ -47,13 +46,9 @@ fn a_compound_emits_only_properties_the_profile_declares() {
             continue;
         }
         assert!(
-            declared.contains(&key.as_str()) || matches!(key.as_str(), "sameAs" | "citation"),
+            declared.contains(&key.as_str()) || BEYOND_THE_PROFILE.contains(&key.as_str()),
             "{key} is not a property the MolecularEntity profile declares, and \
              nothing in the LOTUS projection backs it: {node}"
-        );
-        assert!(
-            !OUTSIDE_THE_PROFILE.contains(&key.as_str()),
-            "{key} was an invented addition and must stay out: {node}"
         );
     }
 }

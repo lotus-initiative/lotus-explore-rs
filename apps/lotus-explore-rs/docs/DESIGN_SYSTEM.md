@@ -184,7 +184,7 @@ Wikidata resources for QIDs and established schema.org terms only:
 | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Result collection   | `typeof="ItemList"`, `property="numberOfItems"` with `content`                                                      |
 | Compound row        | `typeof="MolecularEntity"`, `about="https://www.wikidata.org/entity/{QID}"`                                         |
-| Compound attributes | `name`, `smiles wdt:P233`, `inChIKey wdt:P235`, `molecularWeight wdt:P2067` (mass), `molecularFormula wdt:P274`     |
+| Compound attributes | `name`, `smiles wdt:P233`, `inChIKey wdt:P235`, `monoisotopicMolecularWeight wdt:P2067` (mass), `molecularFormula wdt:P274`     |
 | Taxon               | `property="wdt:P703"` (found in taxon), `typeof="Taxon"`, `property="name scientificName"`, Wikidata `resource`     |
 | Source article      | `property="wdt:P248"` (stated in), `typeof="ScholarlyArticle"`, `property="name"`, Wikidata `resource`              |
 | DOI                 | `property="identifier"`, `resource="https://doi.org/{DOI}"`                                                         |

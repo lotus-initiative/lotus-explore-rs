@@ -70,9 +70,9 @@ pub fn compound_jsonld(entry: &CompoundEntry) -> Value {
         object.insert("molecularFormula".into(), json!(formula));
     }
     if let Some(mass) = entry.mass.filter(|m| m.is_finite()) {
-        // Emitted as `molecularWeight`; Wikidata `P2067` stores monoisotopic
-        // mass for LOTUS/PubChem imports, though individual items vary.
-        object.insert("molecularWeight".into(), json!(mass));
+        // Wikidata `P2067` stores monoisotopic mass for LOTUS/PubChem
+        // imports, though individual items vary.
+        object.insert("monoisotopicMolecularWeight".into(), json!(mass));
     }
     if let Some(doi) = entry
         .ref_doi

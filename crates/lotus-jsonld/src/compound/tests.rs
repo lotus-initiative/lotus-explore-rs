@@ -70,7 +70,7 @@ fn every_optional_property_the_row_knows_is_carried() {
         entry().smiles.as_deref().map_or(Value::Null, |s| json!(s))
     );
     assert_eq!(node["molecularFormula"], json!("C15H10O7"));
-    assert_eq!(node["molecularWeight"], json!(302.236));
+    assert_eq!(node["monoisotopicMolecularWeight"], json!(302.236));
     assert_eq!(node["citation"], json!("https://doi.org/10.1/A"));
 }
 
@@ -141,7 +141,7 @@ fn compound_normalizes_qids_and_drops_blank_optionals_or_non_finite_mass() {
         node.get("smiles").is_none()
             && node.get("inChIKey").is_none()
             && node.get("molecularFormula").is_none()
-            && node.get("molecularWeight").is_none()
+            && node.get("monoisotopicMolecularWeight").is_none()
             && node.get("citation").is_none(),
         "blank optional properties, bare doi: prefix, and non-finite mass must be omitted: {node}"
     );
