@@ -418,6 +418,24 @@ fn strip_stereo_marks_removes_tetrahedral_and_alkene_stereo_cleanly() {
 }
 
 #[test]
+fn strip_stereo_marks_removes_a_chirality_class_whole() {
+    // The OpenSMILES examples for each class beyond `@` and `@@`.
+    assert_eq!(strip_stereo_marks("N[C@TH1H](C)O"), "NC(C)O");
+    assert_eq!(strip_stereo_marks("NC(Br)=[C@AL1]=C(F)I"), "NC(Br)=C=C(F)I");
+    assert_eq!(strip_stereo_marks("F[Po@SP1](Cl)(Br)I"), "F[Po](Cl)(Br)I");
+    assert_eq!(
+        strip_stereo_marks("S[As@TB15](F)(Cl)(Br)N"),
+        "S[As](F)(Cl)(Br)N"
+    );
+    assert_eq!(
+        strip_stereo_marks("C[Co@OH22](F)(Cl)(Br)(I)S"),
+        "C[Co](F)(Cl)(Br)(I)S"
+    );
+    // A carbon written without hydrogens keeps its brackets: it has none.
+    assert_eq!(strip_stereo_marks("C[C]C"), "C[C]C");
+}
+
+#[test]
 fn strip_stereo_marks_removes_cxsmiles_extension_and_stereo() {
     assert_eq!(
         strip_stereo_marks("C[C@H](O)[C@@H](C)Cl |&1:1,3|"),

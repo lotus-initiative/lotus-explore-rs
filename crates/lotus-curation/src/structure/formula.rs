@@ -142,29 +142,64 @@ pub fn has_stereo_marks(smiles: &str) -> bool {
     smiles.contains('@') || smiles.contains('/') || smiles.contains('\\')
 }
 
-/// Strip stereo markers (`@`, `/`, `\`) and trailing CXSMILES (` |...|`) from a `SMILES` string.
+/// Strip stereo marks and a trailing CXSMILES extension (` |...|`) from a `SMILES` string.
 ///
-/// Prepares the structure for non-isomeric canonical `SMILES` (`P233`) by unbracketing
-/// unsubstituted chiral carbons (`[C@@H]`, `[C@H]`, `[C@@]`, `[C@]`, `[c@@H]`, `[c@H]`),
-/// dropping `@`/`/`/`\` markers while leaving isotope/charge brackets intact, and preserving
-/// strings beginning with `|` (such as `"|raw|"`).
+/// Prepares the structure for non-isomeric canonical `SMILES` (`P233`): the
+/// bond marks `/` and `\` go, and so does the chirality of a bracket atom, as
+/// `@`, `@@` or a class (`@TH1`, `@AL2`, `@SP1`, `@TB15`, `@OH22`). A carbon
+/// that was bracketed only to carry it (`[C@@H]`, `[C@]`, `[c@H]`) is written
+/// bare; isotope and charge brackets stay. A string beginning with `|` (such as
+/// `"|raw|"`) is not taken for an extension.
 #[must_use]
 pub fn strip_stereo_marks(smiles: &str) -> String {
     let trimmed = smiles.trim();
-    let core = trimmed
+    let mut rest = trimmed
         .strip_suffix('|')
         .and_then(|prefix| prefix.rsplit_once(" |"))
         .filter(|(head, _)| !head.trim().is_empty())
         .map_or(trimmed, |(head, _)| head);
-    let unbracketed = core
-        .replace("[C@@H]", "C")
-        .replace("[C@H]", "C")
-        .replace("[C@@]", "C")
-        .replace("[C@]", "C")
-        .replace("[c@@H]", "c")
-        .replace("[c@H]", "c");
-    unbracketed
-        .chars()
-        .filter(|c| !matches!(c, '@' | '/' | '\\'))
-        .collect()
+    let mut out = String::with_capacity(rest.len());
+    let not_a_mark = |c: &char| !matches!(c, '@' | '/' | '\\');
+    while let Some((bonds, from_bracket)) = rest.split_once('[')
+        && let Some((atom, tail)) = from_bracket.split_once(']')
+    {
+        out.extend(bonds.chars().filter(not_a_mark));
+        push_achiral_atom(&mut out, atom);
+        rest = tail;
+    }
+    out.extend(rest.chars().filter(not_a_mark));
+    out
+}
+
+/// The chirality classes a bracket atom may name after `@`, each followed by a
+/// number.
+const CHIRALITY_CLASSES: [&str; 5] = ["TH", "AL", "SP", "TB", "OH"];
+
+/// Appends the bracket atom `atom` (given without its brackets) minus its
+/// chirality.
+fn push_achiral_atom(out: &mut String, atom: &str) {
+    let Some((symbol, after)) = atom.split_once('@') else {
+        out.push('[');
+        out.push_str(atom);
+        out.push(']');
+        return;
+    };
+    let after = after.strip_prefix('@').unwrap_or(after);
+    let after = CHIRALITY_CLASSES
+        .iter()
+        .find_map(|class| after.strip_prefix(class))
+        .filter(|number| number.starts_with(|c: char| c.is_ascii_digit()))
+        .map_or(after, |number| {
+            number.trim_start_matches(|c: char| c.is_ascii_digit())
+        });
+    match (symbol, after) {
+        ("C", "H" | "") => out.push('C'),
+        ("c", "H") => out.push('c'),
+        _ => {
+            out.push('[');
+            out.push_str(symbol);
+            out.push_str(after);
+            out.push(']');
+        }
+    }
 }
