@@ -8,7 +8,7 @@ pub fn mass_cell(mass: Option<f64>) -> Element {
     rsx! {
         td { class: "px-3 py-2.5 align-top text-right",
             if let Some(m) = mass.filter(|v| v.is_finite()) {
-                span { "property": "molecularWeight wdt:P2067", class: "text-ui font-medium tabular-nums text-wd-compound", "{format_mass_value(m)}" }
+                span { "property": "monoisotopicMolecularWeight wdt:P2067", class: "text-ui font-medium tabular-nums text-wd-compound", "{format_mass_value(m)}" }
             } else {
                 span { class: "text-subtle", "-" }
             }
