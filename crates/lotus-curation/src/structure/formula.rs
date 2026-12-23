@@ -8,10 +8,13 @@
 ///
 /// The formula layer alone is the neutral parent. Charge (`/q`) and mobile
 /// protons (`/p`) are separate layers, so choline (`/q+1`) and acetylsalicylate
-/// (`/p-1`) would otherwise get the formula of a molecule they are not. For a
-/// single component, the protons are added to the hydrogen count and the net
-/// charge is written in superscript, as Wikidata's `P274` does: `C₅H₁₄NO⁺`,
-/// `C₉H₇O₄⁻`. A multi-component formula (a salt) is returned as its layer.
+/// (`/p-1`) would otherwise get the formula of a molecule they are not. The
+/// protons are added to the hydrogen count and the net charge is written in
+/// superscript, as Wikidata's `P274` does: `C₅H₁₄NO⁺`, `C₉H₇O₄⁻`.
+///
+/// A multi-component formula (a salt) is summed into one Hill formula, because
+/// `/p` counts protons for the whole species and not for one component: sodium
+/// acetate, `C2H4O2.Na` with `/p-1`, is `C2H3NaO2`.
 #[must_use]
 pub fn extract_formula_from_inchi(inchi: &str) -> Option<String> {
     let cleaned = inchi.trim();
@@ -23,88 +26,71 @@ pub fn extract_formula_from_inchi(inchi: &str) -> Option<String> {
     if formula.is_empty() {
         return None;
     }
-    if formula.contains('.') {
-        return Some(formula.into());
-    }
     let mut charge = 0_i32;
     let mut protons = 0_i32;
     for layer in layers {
         if layer.starts_with('f') || layer.starts_with('r') {
             break;
         }
-        let (slot, value) = match layer.split_at_checked(1) {
-            Some(("q", value)) => (&mut charge, value),
-            Some(("p", value)) => (&mut protons, value),
+        let (slot, parsed) = match layer.split_at_checked(1) {
+            Some(("q", value)) => (&mut charge, summed_charges(value)),
+            Some(("p", value)) => (&mut protons, value.parse().ok()),
             _ => continue,
         };
-        let Ok(parsed) = value.parse() else {
+        let Some(parsed) = parsed else {
             return Some(formula.into());
         };
         *slot = parsed;
     }
-    if charge == 0 && protons == 0 {
+    if charge == 0 && protons == 0 && !formula.contains('.') {
         return Some(formula.into());
     }
-    let Some(mut atoms) = flat_formula_atoms(formula) else {
+    let Some(parent) = lotus_model::parse_formula(formula) else {
         return Some(formula.into());
     };
-    let hydrogens = atoms
-        .iter()
-        .find(|(element, _)| element == "H")
-        .map_or(0, |(_, count)| i64::from(*count))
-        + i64::from(protons);
-    let Ok(hydrogens) = u32::try_from(hydrogens) else {
+    let Ok(hydrogens) = u32::try_from(i64::from(parent.count("H")) + i64::from(protons)) else {
         return Some(formula.into());
     };
-    atoms.retain(|(element, _)| element != "H");
+    let Some(net_charge) = charge.checked_add(protons) else {
+        return Some(formula.into());
+    };
+    let mut atoms = parent.atoms().to_vec();
+    atoms.retain(|&(element, _)| element != "H");
     if hydrogens > 0 {
         // Hill order: hydrogen follows carbon, or sorts alphabetically without it.
-        if atoms.iter().any(|(element, _)| element == "C") {
-            atoms.insert(1.min(atoms.len()), ("H".to_owned(), hydrogens));
+        if atoms.iter().any(|&(element, _)| element == "C") {
+            atoms.insert(1, ("H", hydrogens));
         } else {
-            atoms.push(("H".to_owned(), hydrogens));
-            atoms.sort_by(|left, right| left.0.cmp(&right.0));
+            atoms.push(("H", hydrogens));
+            atoms.sort_unstable();
         }
     }
     let mut out: String = atoms
         .iter()
-        .map(|(element, count)| match count {
-            1 => element.clone(),
+        .map(|&(element, count)| match count {
+            1 => element.to_owned(),
             n => format!("{element}{n}"),
         })
         .collect();
-    let Some(net_charge) = charge.checked_add(protons) else {
-        return Some(formula.into());
-    };
     out.push_str(&superscript_charge(net_charge));
     Some(out)
 }
 
-/// `(element, count)` pairs of a flat formula such as `C9H8O4`, or `None`
-/// for anything with brackets, charges or isotopes.
-fn flat_formula_atoms(formula: &str) -> Option<Vec<(String, u32)>> {
-    let mut atoms = Vec::new();
-    let mut chars = formula.chars().peekable();
-    while let Some(first) = chars.next() {
-        if !first.is_ascii_uppercase() {
-            return None;
-        }
-        let mut element = String::from(first);
-        while let Some(lower) = chars.next_if(char::is_ascii_lowercase) {
-            element.push(lower);
-        }
-        let mut digits = String::new();
-        while let Some(digit) = chars.next_if(char::is_ascii_digit) {
-            digits.push(digit);
-        }
-        let count = if digits.is_empty() {
-            1
-        } else {
-            digits.parse().ok()?
+/// The sum of a `/q` layer: one charge per component, separated by `;`, empty
+/// for a neutral one, with `n*` before a charge that `n` components share.
+fn summed_charges(layer: &str) -> Option<i32> {
+    layer.split(';').try_fold(0_i32, |sum, component| {
+        let (count, charge) = match component.split_once('*') {
+            Some((count, charge)) => (count.parse().ok()?, charge),
+            None => (1_i32, component),
         };
-        atoms.push((element, count));
-    }
-    Some(atoms)
+        let charge = if charge.is_empty() {
+            0
+        } else {
+            charge.parse().ok()?
+        };
+        sum.checked_add(count.checked_mul(charge)?)
+    })
 }
 
 /// A net charge in superscript, as `P274` writes it: `⁺`, `²⁻`; empty at zero.

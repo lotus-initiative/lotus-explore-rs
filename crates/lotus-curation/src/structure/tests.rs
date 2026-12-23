@@ -457,11 +457,31 @@ fn a_charged_or_deprotonated_species_gets_its_own_formula() {
     // A dication keeps its digit in superscript through the P274 rewrite.
     let formula = extract_formula_from_inchi("InChI=1S/C10H16N2/c1/q+2").expect("parses");
     assert_eq!(normalize_formula_for_wikidata(&formula), "C₁₀H₁₆N₂²⁺");
-    // A salt is left as its layer.
+}
+
+#[test]
+fn a_salt_is_summed_over_its_components() {
+    // Sodium acetate: the layer counts the proton the acid gave up.
     assert_eq!(
         extract_formula_from_inchi("InChI=1S/C2H4O2.Na/c1-2(3)4;/h1H3,(H,3,4);/q;+1/p-1")
             .as_deref(),
-        Some("C2H4O2.Na")
+        Some("C2H3NaO2")
+    );
+    // Calcium acetate: a component count and a repeated charge.
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/2C2H4O2.Ca/c2*1-2(3)4;/h2*1H3,(H,3,4);/q;;+2/p-2")
+            .as_deref(),
+        Some("C4H6CaO4")
+    );
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/2ClH.Zn/h2*1H;/q;;+2/p-2").as_deref(),
+        Some("Cl2Zn")
+    );
+    // Sodium sulfate: one charge written for both sodium ions.
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/2Na.H2O4S/c;;1-5(2,3)4/h;;(H2,1,2,3,4)/q2*+1;/p-2")
+            .as_deref(),
+        Some("Na2O4S")
     );
 }
 
