@@ -16,13 +16,12 @@ keywords:
   - SPARQL
   - bioinformatics
   - chemical compound
-  - natural product
   - taxonomy
   - chemotaxonomy
   - curation
   - rust
 authors:
-  - name: "The LOTUS consortium"
+  - name: "LOTUS Initiative"
     website: "https://www.wikidata.org/wiki/Q104225190"
 references:
   - type: article

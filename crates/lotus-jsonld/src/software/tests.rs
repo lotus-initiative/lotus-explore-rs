@@ -233,7 +233,7 @@ fn the_citation_document_survives_the_mistypings_yaml_allows() {
     assert!(
         cff.contains("family-names: Rutz")
             && cff.contains("family-names: Allard")
-            && !cff.contains("references:\n  - type: article\n    title: \"The LOTUS initiative for open knowledge management in natural products research\"\n    journal: eLife\n    year: 2022\n    doi: 10.7554/eLife.70780\n    url: https://doi.org/10.7554/eLife.70780\n    authors:\n      - name: \"The LOTUS consortium\""),
+            && !cff.contains("references:\n  - type: article\n    title: \"The LOTUS initiative for open knowledge management in natural products research\"\n    journal: eLife\n    year: 2022\n    doi: 10.7554/eLife.70780\n    url: https://doi.org/10.7554/eLife.70780\n    authors:\n      - name: \"LOTUS Initiative\""),
         "paper reference credits published eLife authors:\n{cff}"
     );
     assert!(
@@ -276,6 +276,29 @@ fn the_software_does_not_claim_the_papers_doi() {
         references.contains("doi: 10.7554/eLife.70780"),
         "got:\n{cff}"
     );
+}
+
+#[test]
+fn the_citation_files_agree_on_the_author_and_link_the_build_instructions() {
+    let meta = codemeta(&SOFTWARE);
+    let author = meta["author"]["name"].as_str().unwrap_or_default();
+    assert!(
+        citation_cff(&SOFTWARE).contains(&format!("authors:\n  - name: \"{author}\"")),
+        "CITATION.cff and codemeta.json name the same author, {author:?}"
+    );
+    // `buildInstructions` is a URL in CodeMeta, not a command.
+    assert!(
+        meta["buildInstructions"]
+            .as_str()
+            .is_some_and(|url| url.starts_with(SOFTWARE.repository)),
+        "{meta:#}"
+    );
+    for keyword in SOFTWARE.keywords {
+        assert!(
+            !SOFTWARE.keywords.contains(&format!("{keyword}s").as_str()),
+            "{keyword:?} is listed in the singular and the plural"
+        );
+    }
 }
 
 #[test]
@@ -435,7 +458,7 @@ fn software_jsonld_uses_license_url_and_cff_normalizes_doi_and_other_papers() {
     assert!(cff.contains("    doi: 10.1000/other\n"), "{cff}");
     assert!(!cff.contains("journal: eLife"), "{cff}");
     assert!(
-        cff.contains("    authors:\n      - name: \"The LOTUS consortium\""),
+        cff.contains("    authors:\n      - name: \"LOTUS Initiative\""),
         "non-eLife paper must still carry a valid authors entry:\n{cff}"
     );
     assert!(
