@@ -121,11 +121,10 @@ fn the_closure_is_read_in_both_directions() {
 /// The seed is expanded in its own subquery, and only the resulting handful of
 /// QIDs is handed to `P171*`.
 ///
-/// This is the efficiency decision the whole feature rests on, and the two
-/// alternatives are both worse: interleaving the closures as
-/// `(wdt:P171*|SYN*)` re-walks the nomenclatural closure at every node of the
-/// tree, and expanding synonyms for each descendant would admit the other names
-/// of taxa the user never asked about.
+/// This is the efficiency decision the whole feature rests on: interleaving the
+/// closures as `(wdt:P171*|SYN*)` re-walks the nomenclatural closure at every
+/// node of the tree. The other names of a descendant are admitted afterwards, in
+/// one hop and only among the taxa that have an occurrence.
 #[test]
 fn the_closure_dedupes_its_properties() {
     let query = compounds_by_taxon_query("Q122679");

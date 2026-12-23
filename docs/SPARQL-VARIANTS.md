@@ -198,53 +198,32 @@ current query. Measured on `Q21754` (`32,160` rows, `Accept-Encoding: gzip`, `20
 Projecting a 4-digit `?ref_year` preserves distinct compound counts (`11,087` on
 `Q21754`) while merging occurrences differing only by day/month.
 
-### Coalescing the two SMILES columns: measured, and rejected
+### The two SMILES columns stay separate
 
-The obvious next move is the pair `compound_smiles_conn` / `compound_smiles_iso`.
-The parser picks the isomeric one when it is there (`decode.rs`, `build_raw_row`), so
-`compound_smiles_conn` crosses the network and is then discarded on every row that
-also has the other. On the unnarrowed query that is **40 MB of 400 MB, and 27 MB
-of it recoverable**, and it looks like the same kind of free win as `?ref`.
+`compound_smiles_conn` (`P233`) and `compound_smiles_iso` (`P2017`) are both
+projected, although the decoder keeps only the isomeric one when a row has both.
+On the unnarrowed query 484,788 rows carried both and 239,202 carried only the
+connection-table one, so the discarded column is about 40 MB of 400 MB.
 
-It is not, and the reason is `SELECT DISTINCT`.
+A single coalesced column would give those bytes back, at a cost:
 
-Measured on the unnarrowed query: 0 rows carry only the isomeric SMILES, 484,788
-carry both, and 239,202 carry only the connection-table one. So 67% of rows send
-a `compound_smiles_conn` that is thrown away -- and the projection is what
-`DISTINCT` distinguishes on. Sending one coalesced column merges rows that were
-distinct _only_ in `compound_smiles_conn`:
+- **Which property the SMILES came from.** Each decoded row records it
+  (`smiles_isomeric`), and the RDF export and the table's RDFa state the SMILES
+  under that property. A coalesced value needs a discriminator column beside it,
+  which costs what the coalescing saved.
+- **Not rows.** An item can hold two `P233` values, and
+  each is its own row whichever way the column is projected:
 
-| Form                   | rows       |
-| ---------------------- | ---------- |
-| both columns projected | 32,160     |
-| one coalesced column   | **31,024** |
+  ```text
+  compound 418599   taxon 156354 (Coffea)   ref 44023965   statement Q418599-5015D525-...
+  compound_smiles_iso  (empty)
+  compound_smiles_conn c1cc(c(cc1C(=O)O)O)O   vs   C1=CC(=C(C=C1C(=O)O)O)O
+  ```
 
-1,136 rows fewer, and they are not duplicates in any sense the table can show. An
-example, differing in nothing else:
-
-```
-compound 418599   taxon 156354 (Coffea)   ref 44023965   statement Q418599-5015D525-...
-compound_smiles_iso  (empty)
-compound_smiles_conn c1cc(c(cc1C(=O)O)O)O   vs   C1=CC(=C(C=C1C(=O)O)O)O
-```
-
-Two spellings of the same structure, aromatic and kekulised, on one Wikidata
-item. Because the isomeric column is empty here, the parser was _displaying_ the
-connection-table value -- so the table showed two rows for one occurrence with two
-different SMILES strings, and coalescing deletes one of them.
-
-**So this is a content change and a product decision, not an optimisation.**
-Recovering those 27 MB requires either accepting the merge, or carrying a
-discriminator alongside the coalesced column, which gives the bytes back.
-
-This reasoning assumes an outer `SELECT DISTINCT`. `MAIN_SELECT` is a plain
-`SELECT`, and each decoded row records which property its SMILES
-came from (`smiles_isomeric`), so the merge described here should be measured
-again before it is relied on.
-
-The Turtle would have been fine, incidentally: the `CONSTRUCT` template names both
-variables and both are bound by the `WHERE`, so the two rewritten queries were
-equivalent. It was the CSV that could not afford it.
+  Two spellings of one structure, aromatic and kekulised, on one Wikidata item:
+  the table shows two rows for one occurrence. Under a `SELECT DISTINCT`,
+  coalescing merged 1,136 such rows on `Q21754` (32,160 to 31,024); the outer
+  `SELECT` is not `DISTINCT`, so that figure no longer describes the query.
 
 ## Sort performance: direct value comparison vs pre-ranking
 
