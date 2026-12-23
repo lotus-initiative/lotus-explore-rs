@@ -23,9 +23,11 @@ use std::sync::Arc;
 
 use lotus_query::{
     COMPOUND_TAXON_REFERENCE_QUERY, EXPORT_COMPOUNDS_QUERY, EXPORT_REFERENCES_QUERY,
-    EXPORT_TAXA_QUERY,
+    EXPORT_TAXA_QUERY, TRUNCATION_TAIL_WINDOW, truncation_notice,
 };
-use lotus_search::{Endpoint, FetchError, Http, ResponseFormat, execute_streaming};
+use lotus_search::{
+    Endpoint, FetchError, Http, ResponseFormat, TruncationReason, execute_streaming,
+};
 use thiserror::Error;
 
 use self::index::{build_compound_index, build_reference_index, build_taxon_index, read_triplets};
@@ -116,6 +118,10 @@ pub(crate) fn read_csv_rows(bytes: &[u8]) -> Result<Vec<Row>, csv::Error> {
 }
 
 /// POST one SPARQL query and collect its streamed CSV bytes.
+///
+/// A body ending in the endpoint's truncation notice is an error: `QLever`
+/// answers `200` and appends the notice when a query runs out of time
+/// mid-transfer, and the rows before it are only part of the table.
 pub(crate) async fn fetch_csv_bytes<H: Http>(
     http: &H,
     endpoint: &Endpoint,
@@ -125,6 +131,18 @@ pub(crate) async fn fetch_csv_bytes<H: Http>(
     let mut body = Vec::new();
     while let Some(bytes) = answer.chunks.next_chunk().await? {
         body.extend_from_slice(&bytes);
+    }
+    let tail = body
+        .len()
+        .checked_sub(TRUNCATION_TAIL_WINDOW)
+        .and_then(|start| body.get(start..))
+        .unwrap_or(&body);
+    if let Some(reason) = truncation_notice(tail) {
+        return Err(FetchError::Truncated {
+            bytes_read: body.len() as u64,
+            reason: TruncationReason::EndpointNotice(reason),
+        }
+        .into());
     }
     Ok(body)
 }

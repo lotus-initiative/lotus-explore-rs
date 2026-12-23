@@ -218,6 +218,29 @@ async fn pipeline_propagates_fetch_errors() {
 }
 
 #[tokio::test]
+async fn pipeline_refuses_a_table_the_endpoint_cut_short() {
+    let cut = format!(
+        "{}\n\n!!!!>>#  INCOMPLETE RESULT, QUERY ABORTED PREMATURELY! Reason: Operation timed out.\n",
+        triplet_csv()
+    );
+    let http = script(vec![
+        csv(200, &cut),
+        csv(200, &compounds_csv()),
+        csv(200, &taxa_csv()),
+        csv(200, &references_csv()),
+    ]);
+
+    let err = run_lotus_exporter(&http, &options(), |_| {})
+        .await
+        .expect_err("a truncated table is not an export");
+
+    assert!(
+        matches!(&err, ExportError::Fetch(fetch) if fetch.is_truncated()),
+        "{err}"
+    );
+}
+
+#[tokio::test]
 async fn pipeline_rejects_missing_columns_and_strips_utf8_bom() {
     let bom_triplets = format!("\u{FEFF}{}", triplet_csv());
     let http = script(vec![
