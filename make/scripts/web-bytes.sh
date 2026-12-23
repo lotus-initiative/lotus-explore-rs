@@ -9,13 +9,12 @@ if [ ! -f "$out/index.html" ]; then
   exit 1
 fi
 
-# `stat` is spelled differently on macOS and Linux. `-f` first because GNU `stat`
-# accepts `-f` too, with unrelated meaning, so the order matters. stderr is
-# suppressed on both: on the platform where a form is the wrong flag it prints a
-# usage error, and it was that fallback usage error -- not anything about the
-# measurement -- that surfaced as `stat: illegal option -- c`.
-size()      { stat -f '%z' "$1" 2>/dev/null || stat -c '%s' "$1" 2>/dev/null; }
-mtime()     { stat -f '%m' "$1" 2>/dev/null || stat -c '%Y' "$1" 2>/dev/null; }
+# `stat` is spelled differently on macOS and Linux, so sizes come from `wc`.
+# For the mtime the GNU form goes first: BSD `stat` rejects `-c` and prints
+# nothing, while GNU `stat` accepts `-f` with an unrelated meaning and prints a
+# filesystem report that would be read as the answer.
+size()      { wc -c < "$1" | tr -d ' '; }
+mtime()     { stat -c '%Y' "$1" 2>/dev/null || stat -f '%m' "$1" 2>/dev/null; }
 fmt_epoch() { date -r "$1" '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date -d "@$1" '+%Y-%m-%d %H:%M:%S'; }
 kb()        { echo $(( $1 / 1024 )); }
 
@@ -32,9 +31,9 @@ if [ "${#modules[@]}" -eq 0 ]; then
   cat >&2 <<'EOF'
 no app module in the build
 
-Refusing to print a total without it. The module is ~1.6 MiB raw and every other
+Refusing to print a total without it. The module is ~2.1 MiB raw and every other
 asset together is ~111 KiB, so a total over the remainder reports the application
-as a fifteenth of its size -- and looks authoritative while doing it.
+as a twentieth of its size -- and looks authoritative while doing it.
 
 Run `./mk web-build` first to produce the release bundle at
 target/dx/lotus-explore-rs/release/web/public (see
