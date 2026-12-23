@@ -146,11 +146,12 @@ SELECT DISTINCT ?taxon ?taxon_parent WHERE {
         "",
         r"
 SELECT DISTINCT ?compound ?compound_inchikey ?taxon WHERE {
-  ?compound wdt:P235 ?compound_inchikey ;
-        p:P703 ?statement .
-  ?statement ps:P703 ?taxon ;
-             wikibase:rank ?_rank .
+  ?compound wdt:P235 ?compound_inchikey .
+  ?compound p:P703 ?statement .
+  ?statement ps:P703 ?taxon .
+  ?statement wikibase:rank ?_rank .
   FILTER(?_rank != wikibase:DeprecatedRank)
+  ?statement prov:wasDerivedFrom/pr:P248 ?reference .
 }",
     ),
     (
