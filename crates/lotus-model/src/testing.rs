@@ -14,6 +14,7 @@ pub fn full_row() -> CompoundEntry {
         name: Arc::from("quercetin"),
         inchikey: Some(Arc::from("ABCDEF-GHIJKL-M")),
         smiles: Some(Arc::from("O=c1cc(-c2ccccc2)oc2cc(O)cc(O)c12")),
+        smiles_isomeric: false,
         mass: Some(302.24),
         formula: Some(Arc::from("C15H10O7")),
         taxon_qid: Arc::from("Q128267"),

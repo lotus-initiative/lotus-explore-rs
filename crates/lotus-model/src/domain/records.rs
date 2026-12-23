@@ -17,6 +17,9 @@ pub struct CompoundEntry {
     pub inchikey: Option<Arc<str>>,
     /// Chemical `SMILES` (`P2017` preferred over `P233`).
     pub smiles: Option<Arc<str>>,
+    /// Whether `smiles` is the isomeric `SMILES` (`P2017`) and not the
+    /// canonical one (`P233`).
+    pub smiles_isomeric: bool,
     /// Molecular mass (`P2067`) in daltons.
     pub mass: Option<f64>,
     /// ASCII-normalized molecular formula (`P274`).

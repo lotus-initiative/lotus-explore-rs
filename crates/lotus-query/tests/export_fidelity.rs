@@ -38,6 +38,7 @@ fn full_row() -> CompoundEntry {
         name: arc("quercetin"),
         inchikey: Some(arc("ABCDEF-GHIJKL-M")),
         smiles: Some(arc("O=c1cc(-c2ccccc2)oc2cc(O)cc(O)c12")),
+        smiles_isomeric: false,
         mass: Some(302.24),
         formula: Some(arc("C15H10O7")),
         taxon_qid: arc("Q128267"),
@@ -76,6 +77,7 @@ fn other_row() -> CompoundEntry {
         name: arc("water"),
         inchikey: Some(arc("XLYOFNOQVPJJNP-UHFFFAOYSA-N")),
         smiles: Some(arc("O")),
+        smiles_isomeric: false,
         mass: Some(18.015),
         formula: Some(arc("H2O")),
         taxon_qid: arc("Q16521"),
@@ -117,16 +119,20 @@ fn query_dialect_csv(set: &ColumnarResultSet) -> String {
     for row in 0..set.row_count() {
         let entry = set.entry(row).expect("a row that was just built");
         let smiles = entry.smiles.as_deref().unwrap_or_default();
-        // The query projects both SMILES columns; the parser prefers the isomeric
-        // one, so that is where a value goes and the other stays empty. Sending
-        // it to both would be a fixture no endpoint produces, since the store
-        // keeps only one.
+        // The query projects both SMILES columns; the value goes to the one it
+        // was read from and the other stays empty, since the store keeps only
+        // one.
+        let (canonical, isomeric) = if entry.smiles_isomeric {
+            ("", smiles)
+        } else {
+            (smiles, "")
+        };
         let cells = [
             entry.compound_qid.to_string(),
             entry.name.to_string(),
             entry.inchikey.as_deref().unwrap_or_default().to_string(),
-            String::new(),
-            smiles.to_string(),
+            canonical.to_string(),
+            isomeric.to_string(),
             entry.mass.map_or_else(String::new, |mass| mass.to_string()),
             entry.formula.as_deref().unwrap_or_default().to_string(),
             entry.taxon_qid.to_string(),

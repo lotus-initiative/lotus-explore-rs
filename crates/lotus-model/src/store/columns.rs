@@ -194,12 +194,14 @@ impl SparseStrings {
     /// written twice), which one a row carries depends on the order the endpoint
     /// returned rows in, and that order is not part of any contract. Keeping the
     /// least makes the stored value the same however the rows arrive.
-    pub fn set_least(&mut self, slot: usize, value: Option<&str>) {
+    ///
+    /// Returns whether `value` became the stored one.
+    pub fn set_least(&mut self, slot: usize, value: Option<&str>) -> bool {
         let Some(text) = trim_opt(value) else {
-            return;
+            return false;
         };
         if self.get(slot).is_some_and(|current| current <= text) {
-            return;
+            return false;
         }
         let id = self.intern_inner(text);
         if slot >= self.slot_ids.len() {
@@ -208,6 +210,7 @@ impl SparseStrings {
         if let Some(cell) = self.slot_ids.get_mut(slot) {
             *cell = id;
         }
+        true
     }
 
     /// Releases the build-time deduplication hash index; later writes lazily rebuild it.

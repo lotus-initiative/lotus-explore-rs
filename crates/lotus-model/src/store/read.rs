@@ -96,6 +96,21 @@ impl ColumnarResultSet {
             .get(Self::slot_index(self.compound_ids.get(row))?)
     }
 
+    /// Whether the `SMILES` for `row` is the isomeric one (`P2017`) and not
+    /// the canonical one (`P233`).
+    #[must_use]
+    pub fn smiles_is_isomeric(&self, row: usize) -> bool {
+        Self::slot_index(self.compound_ids.get(row))
+            .is_some_and(|slot| self.smiles_slot_is_isomeric(slot))
+    }
+
+    pub(super) fn smiles_slot_is_isomeric(&self, slot: usize) -> bool {
+        self.compound_smiles_isomeric
+            .get(slot)
+            .copied()
+            .unwrap_or(false)
+    }
+
     /// Compound molecular formula for `row`.
     #[must_use]
     pub fn formula(&self, row: usize) -> Option<&str> {
@@ -196,6 +211,7 @@ impl ColumnarResultSet {
                 .unwrap_or_else(|| Arc::clone(&empty)),
             inchikey: self.compound_inchikeys.get_arc(compound_slot),
             smiles: self.compound_smiles.get_arc(compound_slot),
+            smiles_isomeric: self.smiles_slot_is_isomeric(compound_slot),
             mass: self.compound_mass(compound_id),
             formula: self.compound_formulas.get_arc(compound_slot),
             taxon_qid: self

@@ -19,6 +19,8 @@ pub struct RawRow<'a> {
     pub inchikey: Option<&'a str>,
     /// Optional `SMILES`.
     pub smiles: Option<&'a str>,
+    /// Whether `smiles` was read from `P2017` and not from `P233`.
+    pub smiles_isomeric: bool,
     /// Optional molecular mass in daltons.
     pub mass: Option<f64>,
     /// Optional molecular formula.
@@ -159,9 +161,14 @@ impl ColumnarBuilder {
         self.set
             .compound_inchikeys
             .set_least(slot, trim_opt(row.inchikey));
-        self.set
+        if self
+            .set
             .compound_smiles
-            .set_least(slot, trim_opt(row.smiles));
+            .set_least(slot, trim_opt(row.smiles))
+            && let Some(cell) = self.set.compound_smiles_isomeric.get_mut(slot)
+        {
+            *cell = row.smiles_isomeric;
+        }
         if let Some(mass) = row.mass.filter(|m| m.is_finite())
             && let Some(cell) = self.set.compound_masses.get_mut(slot)
         {
@@ -206,6 +213,7 @@ impl ColumnarBuilder {
             self.set.compound_names.set(slot, None);
             self.set.compound_inchikeys.set(slot, None);
             self.set.compound_smiles.set(slot, None);
+            self.set.compound_smiles_isomeric.push(false);
             self.set.compound_formulas.set(slot, None);
             self.set.compound_masses.push(NO_MASS);
         }

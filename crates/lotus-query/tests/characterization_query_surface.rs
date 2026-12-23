@@ -30,6 +30,7 @@ fn sample_entry() -> CompoundEntry {
         name: Arc::from("aspirin"),
         inchikey: Some(Arc::from("BSYNRYMUTXBXSQ-UHFFFAOYSA-N")),
         smiles: Some(Arc::from("CC(=O)Oc1ccccc1C(=O)O")),
+        smiles_isomeric: false,
         mass: Some(180.0423),
         formula: Some(Arc::from("C9H8O4")),
         taxon_qid: Arc::from("Q158572"),

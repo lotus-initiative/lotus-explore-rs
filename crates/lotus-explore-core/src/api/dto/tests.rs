@@ -184,6 +184,7 @@ fn row_dto_converts_all_fields_into_compound_entry() {
         name: "Quercetin".to_string(),
         inchikey: Some("REFJWTPEDVJJIY-UHFFFAOYSA-N".to_string()),
         smiles: Some("O=C1C(O)=C(c2ccc(O)c(O)c2)Oc2cc(O)cc(O)c12".to_string()),
+        smiles_isomeric: false,
         mass: Some(302.24),
         formula: Some("C15H10O7".to_string()),
         taxon_qid: "Q42".to_string(),

@@ -30,6 +30,7 @@ impl ColumnarBuilder {
                         name: previous.compound_names.get(prev_slot).unwrap_or_default(),
                         inchikey: previous.compound_inchikeys.get(prev_slot),
                         smiles: previous.compound_smiles.get(prev_slot),
+                        smiles_isomeric: previous.smiles_slot_is_isomeric(prev_slot),
                         mass: previous.compound_mass(prev_id),
                         formula: previous.compound_formulas.get(prev_slot),
                         ..RawRow::default()
