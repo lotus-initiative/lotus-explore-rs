@@ -5,9 +5,8 @@ would complete it in Wikidata are assembled.
 
 A chemist has a list of compounds and taxa, some of which Wikidata already has.
 This crate says which is which and writes the statements that would fix the rest.
-It never writes to Wikidata; submitting them is a separate, deliberate act.
-
-Read-only against Wikidata over an injected `lotus_search::Http` transport (with zero `RDKit`, `reqwest`, or clock coupling).
+It only reads from Wikidata, over an injected `lotus_search::Http` transport;
+submitting the statements is a separate, deliberate act.
 
 ```rust
 use lotus_curation::{CurationStatus, parse_tabular};

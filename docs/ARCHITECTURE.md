@@ -6,7 +6,7 @@ The repository is structured around a strict one-way dependency rule across thre
 2. **Application / Use-Case Services** (injectable `Http` transport or synchronous framework-free state; no UI framework)
 3. **Adapters / Delivery Front Ends** (Dioxus web client, native Axum HTTP API server, `lotus` CLI, build/deploy host tools)
 
-This layering prevents the same query, validation, or curation logic from being implemented independently per front end, and allows every domain rule to be verified offline.
+The layering keeps query, validation and curation logic in one place for every front end, and lets every domain rule be verified offline.
 
 ---
 
@@ -52,11 +52,11 @@ One canonical term per concept across crates, CLI flags, UI, and tests:
 ## Layering & Boundary Rules (Mechanically Checked)
 
 1. **Pure crates stay pure (`./mk check-wasm-pure`):**
-   `lotus-model`, `lotus-query`, and `lotus-jsonld` have zero HTTP, clock, or async runtime dependencies and compile for `wasm32-unknown-unknown` in isolation. Because pure crates cannot read a clock, `SearchCriteria` has no `Default` — callers supply `year` via `SearchCriteria::up_to_year(year)`.
+   `lotus-model`, `lotus-query`, and `lotus-jsonld` have zero HTTP, clock, or async runtime dependencies. The gate compiles them, with `lotus-curation` and `lotus-explore-core`, for `wasm32-unknown-unknown` in isolation. Because pure crates cannot read a clock, `SearchCriteria` has no `Default` — callers supply `year` via `SearchCriteria::up_to_year(year)`.
 2. **Transformation is separate from transport (`./mk check-wasm-search`):**
    `lotus-query` turns criteria into SPARQL strings and parses CSV bytes into model types. `lotus-search` owns endpoint selection, retry, QLever→WDQS fallback, and resolution over the `Http` trait (tested offline against [`Scripted`](../crates/lotus-search/src/testing/mod.rs)). `[workspace.dependencies]` declares `lotus-search` with `default-features = false` so crates that only need the `Http` trait (`lotus-curation`, `lotus-explore-core`, `lotus-export`) never pull in `reqwest`/`tokio`, while adapter crates opt into `features = ["reqwest"]`.
 3. **Application core contains no UI framework (`./mk boundary`):**
-   `lotus-explore-core` (and `lotus-export`, `lotus-server`) must never depend on or reference `dioxus`.
+   No crate under `crates/` may depend on or mention `dioxus` (READMEs excepted).
 4. **Error handling strategy:**
    Library crates and `lotus-server` expose typed `thiserror` error enums carrying structured context (`ValidationError`, `ParseError`, `FetchError`, `CurationError`, `RepositoryError`, etc.) rather than `String` or `anyhow::Error`. `anyhow` is used only at the `lotus-cli` binary edge.
 5. **Concurrency & async strategy:**
@@ -98,7 +98,7 @@ When tracing a search result, count discrepancy, or export bug, follow the four 
 - **Taxon (`crates/lotus-query/src/query/probes.rs` + `crates/lotus-search/src/pipeline/`):**
   - Empty string `""` means *all compounds, including untaxonomised ones*.
   - Wildcard `"*"` means *all compounds with at least one taxon occurrence*.
-  - A bare QID (`Q16521`) is used without a network lookup.
+  - A bare QID (`Q21754`) is used without a network lookup.
   - Otherwise `taxon_lookup_query` checks scientific names (`wdt:P225` exact index match), falling back to `taxon_common_name_lookup_query` (`p:P1843/ps:P1843` scan). See [`TAXON-SEARCH.md`](TAXON-SEARCH.md).
 - **Structure / Compound (`crates/lotus-query/src/query/probes.rs` + `crates/lotus-search/src/pipeline/`):**
   - Dispatched by shape (`lotus-model`):
@@ -118,7 +118,7 @@ Both `lotus_search::build_execution_query_with` and `lotus_explore_core::explore
 | --- | --- | --- | --- |
 | Empty taxon (`""`), no structure | `all_compounds_including_untaxonomised_query` | `select.rs` (inline) | `OPTIONAL` |
 | Wildcard taxon (`"*"`), no structure | `all_compounds_query` | `select.rs` (inline) | Required |
-| Named taxon (`Q16521`), no structure | `compounds_by_taxon_query_with` | `taxon_closure_pattern` | Required |
+| Named taxon (`Q21754`), no structure | `compounds_by_taxon_query_with` | `taxon_closure_pattern` | Required |
 | Exact compound seed (`Q18216`), optional taxon | `exact_compounds_query` | `SEEDED_OCCURRENCE_CHAIN` | `OPTIONAL` without taxon; Required with taxon |
 | Structure search (Substructure / Similarity), no taxon | `structure_search_query_with(..., None, ...)` | `sachem_service_clause`, called once in a `SELECT DISTINCT` sub-select | `OPTIONAL` |
 | Structure search (Substructure / Similarity), with taxon | `structure_search_query_with(..., Some(qid), ...)` | `sachem_service_clause` (once, in a sub-select), `taxon_closure_pattern` | Required |
@@ -127,7 +127,7 @@ Every base query embeds `COMPOUND_PROPS_BLOCK` and `REF_METADATA_BLOCK` near the
 
 ### Stage 3: Query rewrites and the two execution paths
 
-`lotus-query` provides pure query rewriters and inspection helpers (`crates/lotus-query/src/query/transform.rs`: `needs_split_occurrences`, `is_unnarrowed_query`) on top of any base query:
+`lotus-query` provides pure query rewriters and inspection helpers (`crates/lotus-query/src/query/enrich.rs` and `transform.rs`) on top of any base query:
 1. **`occurrences_query(&base)`** — rewrites header to 4 columns (`compound`, `taxon`, `taxon_name`, `ref_qid`) and strips display metadata constants.
 2. **`dictionary_queries(compound_qids, reference_qids)`** — builds `entity_dictionary_query`, `compound_dictionary_query`, and `reference_dictionary_query`.
 3. **`counts_query(&base)`** — strips display metadata and wraps in `COUNT(*)` / `COUNT(DISTINCT ...)`.

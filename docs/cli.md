@@ -17,8 +17,6 @@ changes and this file does not, the test fails.
 cargo install --path crates/lotus-cli
 ```
 
-`--path` is a `cargo install` flag, not one of `lotus`'s own.
-
 Or build without installing:
 
 ```bash
@@ -86,10 +84,10 @@ traversal, and the measured table of what each switch changes.
 `--structure-search exact` asks for one compound when the input is a name, an
 InChIKey or a QID. A SMILES or molfile is matched by the IDSM structure service at
 a similarity of 1, which can also return stereoisomers and other close isomers of
-it. Like the web app, `lotus search`
-resolves compound names, InChIKeys, Wikidata QIDs, and exact SMILES/molfiles to
-their Wikidata compound QIDs before running the occurrence query (`--explain`
-stays offline and leaves non-QID inputs unresolved, printing a note on stderr).
+it. Like the web app, `lotus search` resolves a compound name, an InChIKey or an
+exact SMILES/molfile to Wikidata compound QIDs before running the occurrence
+query (`--explain` stays offline and leaves non-QID inputs unresolved, printing a
+note on stderr).
 See [STRUCTURE-SEARCH.md](STRUCTURE-SEARCH.md) for the resolution routes.
 
 `--mz` turns a peak into a mass search: `--mz 181.0495 --adduct "[M+H]+" --ppm 5`
@@ -107,9 +105,8 @@ Any of the formula filters turns the formula section on by itself: typing
 
 ### Output
 
-`--format` takes `table`, `tsv`, `csv`, `json`, `jsonl`, `jsonld`, `ttl`
-(alias for the canonical "rdf" value, also spelled `turtle`), `candidates`, or
-`query`.
+`--format` takes `table`, `tsv`, `csv`, `json`, `jsonl`, `jsonld`, `rdf`
+(also spelled `ttl` or `turtle`), `candidates`, or `query`.
 
 Data goes to stdout and diagnostics to stderr, so redirection captures the data
 and nothing else:
@@ -134,7 +131,7 @@ lotus search --taxon Q21754 --format jsonl | jq -r .name
 - `jsonld` is Bioschemas JSON-LD: a `Dataset` for the result set, the LOTUS
   source, and a `MolecularEntity` per compound. See
   [`lotus-jsonld`](../crates/lotus-jsonld).
-- `ttl` (canonical CLI value "rdf", also aliased as `turtle`) is RDF Turtle, for ingestion into a triple store. It is written from the
+- `rdf` is RDF Turtle, for ingestion into a triple store. It is written from the
   rows already fetched rather than by asking the endpoint to run the `CONSTRUCT`,
   so an export does not fetch the same result a second time just to change its
   syntax. Each occurrence is emitted as the reified chain the endpoint produces --
@@ -143,8 +140,9 @@ lotus search --taxon Q21754 --format jsonl | jq -r .name
 publication` -- so a consumer that parses an endpoint export parses this one.
   A triple whose value is absent is omitted rather than emitted as `[]`.
   Every `wdt:` value is one Wikidata holds: a formula is written with
-  Wikidata's subscripts (`C₁₅H₁₀O₇`), and a SMILES goes under `P2017` when it
-  carries stereo or isotope labels, else under `P233`. The publication year is
+  Wikidata's subscripts (`C₁₅H₁₀O₇`), and a SMILES goes under the property it
+  was read from, `P2017` when Wikidata holds an isomeric SMILES for the compound
+  and `P233` otherwise. The publication year is
   all a search keeps of `P577`, which Wikidata stores as a full date, so it is
   written as `lotus:publicationYear` (`https://lotus-initiative.github.io/lotus-explore-rs/ns#`)
   rather than as a `P577` value Wikidata does not hold.
@@ -176,11 +174,8 @@ Pass a Wikidata QID (--taxon Q21754), or '*', or drop --explain to run the
 search that resolves it.
 ```
 
-That is a change from earlier versions, which printed the un-filtered query for a
-name and said nothing. A wrong query is worse than no output from a flag whose
-whole purpose is to be read when a result surprises you. Drop `--explain` to run
-the search, then read the query it reports, or pass the QID the name resolves
-to.
+Drop `--explain` to run the search and read the query it reports, or pass the
+QID the name resolves to.
 
 The query `--explain` prints is not capped by `--limit`, so pasting it returns
 the whole result set rather than the first page.
@@ -196,22 +191,24 @@ lotus curate --format jsonl < findings.tsv
 lotus curate findings.tsv --output statements.txt
 ```
 
-The input is a TSV or CSV table with `name` (or `compound_name`) and `smiles`
-columns, and optionally `taxon` (or `organism`, `organism_name`, `source_organism`,
+The input is a TSV or CSV table with `name` (or `compound_name`, `compound`,
+`compound_id`) and `smiles` (or `isomeric_smiles`) columns, and optionally `taxon` (or `organism`, `organism_name`, `source_organism`,
 `species`), `doi` (`reference_doi`), and `status`. When `status` is `revised`,
 automatic `CREATE` statement emission is suppressed so a curator can review and
 deprecate or update the superseded claim manually. Columns are matched by name, so
 extra metadata columns (`compound_number`, `inchikey`, `organism_id`, `tissue`,
-`evidence`, `host`, `voucher_or_strain`, `part`; see [`examples/curation_example.tsv`](../examples/curation_example.tsv))
-are ignored cleanly rather than shifting everything:
+`evidence`; see [`examples/curation_example.tsv`](../examples/curation_example.tsv))
+are ignored rather than shifting everything:
 
 ```tsv
-name    smiles  taxon   doi
-Quercetin   O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc(O)c12  Gentiana lutea  10.7554/eLife.70780
+name	smiles	taxon	doi
+Quercetin	O=c1c(O)c(-c2ccc(O)c(O)c2)oc2cc(O)cc(O)c12	Gentiana lutea	10.7554/eLife.70780
 ```
 
 Pass `-` or nothing to read stdin. `--format` takes `table`, `tsv`, `json` or
-`jsonl`. `--log` sets stderr verbosity (`error`, `warn`, `info`, `debug`). File outputs (`--output` here, and the files written by `export`,
+`jsonl`. `--log` sets stderr verbosity (`error`, `warn`, `info`, `debug`).
+
+File outputs (`--output` here, and the files written by `export`,
 `export-pubchem-tree`, and `archive`) are staged in a same-directory temporary
 file and renamed atomically once complete.
 
@@ -335,8 +332,9 @@ lotus man | man -l -
 
 Write the full LOTUS compound–taxon–reference graph as `frozen.csv` and
 `frozen_metadata.csv` into a directory you pick. No filters: this is the bulk
-exporter, the same source as `lotus_exporter.py`, and it writes everything it
-can fetch.
+exporter, and it writes every referenced occurrence. If QLever cuts a table short
+(it answers 200 and appends a truncation notice), the export fails rather than
+writing a partial file.
 
 ```bash
 lotus export --output ./lotus-export
@@ -380,8 +378,8 @@ machine with room for the indexed entity tables.
 
 ## export-pubchem-tree
 
-Build three PubChem-format trees as JSON: biological (taxa with their
-compounds), chemical (compound classes from Wikidata subclass-of links), and
+Build three PubChem-format trees as JSON: biological (taxa with the
+compounds a reference reports in them), chemical (compound classes from Wikidata subclass-of links), and
 NPClassifier (pathway → superclass → class → InChIKey). Each tree is written in
 both full form (documentation + metadata + tree) and PubChem compact form
 (name-as-key).
@@ -405,7 +403,8 @@ Writes six files:
 `--output` defaults to the current working directory. `--now` sets the ISO-8601
 UTC timestamp recorded in document metadata (defaults to now), and
 `--npclassifier-cache-url` overrides the NPClassifier cache CSV URL. The command
-fails with an error if the NPClassifier cache CSV cannot be fetched or parsed. On
+fails with an error if the NPClassifier cache CSV cannot be fetched or parsed, or
+if QLever cuts a table short. On
 an interactive terminal, `stderr` shows the same transient `[====>---]` progress
 bar across the 13 fetches (12 SPARQL tables plus the NPClassifier cache CSV).
 
@@ -414,8 +413,8 @@ bar across the 13 fetches (12 SPARQL tables plus the NPClassifier cache CSV).
 Fetch the full set of LOTUS InChIKey-to-SMILES mappings from Wikidata via
 QLever, deduplicate by InChIKey (preferring isomeric P2017 over canonical P233),
 and package the result as a versioned `tar.gz` with a manifest and SHA-256
-checksums. This is the Wikidata SMILES archive, the same data `lotus-wikidata-archive`
-produces.
+checksums. The SMILES are archived as Wikidata holds them; none is parsed or
+validated.
 
 ```bash
 lotus archive --output ./lotus-archive
@@ -434,7 +433,7 @@ override the other subcommands use.
 
 By default, `lotus archive` writes the three files and exits without contacting
 Zenodo. Real publishing requires `--publish` **and** the `ZENODO_TOKEN`
-environment variable; `archive.yml` only enables both when manually dispatched
+environment variable (`ZENODO_SANDBOX_TOKEN` for the sandbox); `archive.yml` only enables both when manually dispatched
 with `publish=true` and `secrets.ZENODO_TOKEN`.
 
 `--publish --dry-run` validates the Zenodo metadata and upload plan — checking
@@ -456,8 +455,8 @@ export SOURCE_CODE_URL=https://github.com/lotus-initiative/lotus-explore-rs/comm
 lotus archive --output ./lotus-archive --publish
 ```
 
-The archive tries the Zenodo sandbox first (`ZENODO_SANDBOX_TOKEN`), then falls
-back to production (`ZENODO_TOKEN`).
+If `ZENODO_SANDBOX_TOKEN` is set the archive goes to the Zenodo sandbox;
+otherwise `ZENODO_TOKEN` publishes to production.
 
 ## Exit codes
 

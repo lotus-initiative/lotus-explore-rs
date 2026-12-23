@@ -1,21 +1,14 @@
 # Being a good citizen of QLever
 
-Everything here is about one property of the endpoint: **it is a shared,
-publicly funded resource, and it is generous right up until it is not.**
+QLever hosts the Wikidata index for anyone, with no key and no registration. It
+is a shared, publicly funded resource with no contract and no published quota, so
+this client declares what it is, asks for less than the endpoint can give, and
+stops asking when it is refused.
 
-QLever hosts the LOTUS Wikidata index for anyone, with no key and no
-registration. There is no contract and no quota we can read, so the only
-defensible posture is the one a well-mannered API client takes when it cannot
-see the other users: declare what it is, ask for less than it can give, and
-never make it guess whether you are worth keeping.
+## A 429 is usually a timeout, not a rate limit
 
-## A 429 is a timeout, not a rate limit
-
-This is the single most important fact on this page, and it was wrong here for
-months.
-
-`QLever` answers **`429` when a query exceeds its time limit.** It is not a
-request-rate refusal. From QLever's own source (`src/engine/Server.cpp`):
+`QLever` answers **`429` when a query exceeds its time limit.** From QLever's own
+source (`src/engine/Server.cpp`):
 
 ```cpp
 } catch (const ad_utility::CancellationException& e) {
@@ -30,23 +23,25 @@ Measured against `https://qlever.dev/api/wikidata` on 2026-10-04:
 | `timeout=3s`  | **429** `{"exception": "Operation timed out. Last operation: Sort (internal order) on ?r"}`                                                                                 |
 | `timeout=60s` | **403** `"User submitted timeout was higher than what is currently allowed by this instance (30s). Please use a valid-access token to override this server configuration."` |
 
-So a 429 is a measurement that **one query was too expensive**, and the only
-thing that answers it is a smaller query.
+So such a 429 is a measurement that **one query was too expensive**, and the only
+thing that answers it is a smaller query. Retrying it would spend the endpoint's
+30-second budget again on the same query.
 
-Retrying a `429` is the one response that cannot help — retrying twice inside
-`execute` and once at pipeline level would spend the endpoint's 30-second budget
-multiple times on the same expensive query. `429` is excluded from the
-retryable set and surfaces as `FetchError::TimedOut` rather than a transient
-status:
+QLever also rations each client's query time (see the last section) and reports
+that with a 429 too. The transport tells the two apart by the message
+(`mentions_rate_limit` in `crates/lotus-search/src/transport/dispatch.rs`): a 429
+whose body speaks of "too many", "rate limit", "budget", "quota" or "retry in" is
+a refusal and stays `FetchError::Http { status: 429 }`; any other QLever 429 is a
+timeout and becomes `FetchError::TimedOut`.
 
-| Layer                                         | Was                                   | Now                                                   |
-| --------------------------------------------- | ------------------------------------- | ----------------------------------------------------- |
-| `execute` immediate retry (`retry_once`)    | retried a 429, immediately on wasm    | **not retried**                                       |
-| WDQS fallback (`is_endpoint_unavailable`)     | did not fire                          | still does not fire                                   |
-| pipeline retry (`retry`) | one whole-pipeline retry, 1 s backoff | **no retry**                                          |
-| UI hint                                       | "wait about a minute and retry"       | "narrow it with a taxon, mass range, year or formula" |
+| Layer                                     | 429 timeout (`TimedOut`)                              | 429 refusal (`Http { 429 }`)            |
+| ----------------------------------------- | ----------------------------------------------------- | --------------------------------------- |
+| `execute` immediate retry (`retry_once`)  | not retried                                           | not retried                             |
+| WDQS fallback (`is_endpoint_unavailable`) | does not fire                                         | fires, and QLever is put on cooldown    |
+| pipeline retry (`plan_retry`)             | no retry                                              | at most one                             |
+| UI hint                                   | "narrow it with a taxon, mass range, year or formula" | "wait about a minute and retry"         |
 
-A `WDQS` fallback is refused for this class on purpose. `WDQS` will run the same
+A `WDQS` fallback is refused for a timeout on purpose. `WDQS` will run the same
 expensive query; falling back would answer the same question twice, on two
 public endpoints, for no gain. (On WDQS v2's `wdqs-proxy`, query timeouts
 arrive as HTTP `504` `gateway_timeout` / `backend_timeout` rather than `429`,
@@ -155,7 +150,7 @@ a human before the query is fired.
 
 Unbatched per-row curation checks would send four queries per row (compound
 existence, taxon lookup, DOI lookup, and occurrence `ASK`). Instead,
-`services/prefetch.rs` batches all four lookups once per run before walking the
+`apps/lotus-explore-rs/src/features/curation/services/prefetch.rs` batches all four lookups once per run before walking the
 rows:
 
 | Question                      | Was             | Now                                                      |
@@ -170,7 +165,7 @@ rows:
 `a_prefetch_costs_the_same_however_many_rows_there_are`: it runs the same
 prefetch at 3 rows and at 200 and asserts the request count did not move.
 
-Two details that are load-bearing:
+Two details matter:
 
 - **Misses are cached, not just hits.** A batch answers "which of these pairs
   exist", so the pairs that did not come back are the `false`s. A cache that
@@ -202,9 +197,11 @@ Two details that are load-bearing:
   honours that with per-service cooldowns (`Cooldowns`, from `Retry-After` or
   the body's own hint), so a refused client stops asking until the wait is over
   instead of spending the budget on refusals.
-- **No jittered retry storm.** The retry policy is now three attempts for genuine
-  transport failures and zero for everything else. Every additional retry of a
-  query the endpoint has already refused is load with no possible payoff.
+- **No jittered retry storm.** A transport failure gets one immediate retry in
+  `retry_once` and up to three pipeline retries (`MAX_RETRIES`); a rate-limit
+  refusal gets at most one pipeline retry; a timeout gets none. Every additional
+  retry of a query the endpoint has already refused is load with no possible
+  payoff.
 
 ## The measurement, and how to repeat it
 
@@ -224,6 +221,3 @@ curl -s -X POST https://qlever.dev/api/wikidata \
 curl -s -X POST https://qlever.dev/api/wikidata -H 'Accept: text/csv' \
   --data-urlencode "query@/tmp/star.sparql" --data-urlencode 'timeout=60s'
 ```
-
-Two queries and a form field, against a public endpoint, a handful of times.
-That is the budget this project spends on other people's hardware.

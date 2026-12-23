@@ -43,15 +43,14 @@ Three rules produce the whole column:
 ## A reference is a constraint on `?r`, not a filter on a projected value
 
 `criteria.reference` becomes `VALUES ?r { wd:Q… }` spliced into the base query's
-outermost `WHERE`, not `FILTER(?r = wd:Q…)`. Two consequences, only one of which
-is obvious:
+outermost `WHERE`, and it makes the occurrence required:
 
-- A `FILTER` would compare against an unbound `?r` -- a compound with no
-  occurrence, which is precisely what a structure search exists to find -- and
-  drop it.
-- Because the `VALUES` is **outside** the optional block, a reference combined
-  with no taxon returns only the compounds that reference actually reported, even
-  though the block is optional. An unbound `?r` cannot join.
+- `base_query_for_criteria` treats a reference like the `*` taxon, so the base
+  query it picks has no optional occurrence block.
+- `FILTER(BOUND(?statement_id))` is added alongside the `VALUES`. An unbound `?r`
+  is compatible with any `VALUES` row in SPARQL, so without the filter a compound
+  with no occurrence would join and be reported under a reference that never
+  mentioned it.
 
 ## `*` is read from the text, not from the resolved QID
 
@@ -60,11 +59,9 @@ Wikidata entity. By the time the query is built, `*` and an empty box therefore
 look identical, and a builder that reads the difference off the QID alone cannot
 tell them apart.
 
-That is not hypothetical: `build_base_query` did exactly that, so `*` and an
-empty box built the same query and `*` silently answered the broader question
-instead of the narrower one it documents. The fix reads `criteria.taxon`, and
+`base_query_for_criteria` therefore reads `criteria.taxon`, and
 `a_wildcard_taxon_requires_an_occurrence_and_an_empty_taxon_does_not` in
-`matrix.rs` is the test that fails without it.
+`matrix.rs` fails if `*` and an empty box ever build the same query again.
 
 In the structure and exact-compound branches, `*` is passed as `Some("*")`
 (without expanding a `P171*` closure over Biota `Q2382443`), so `p:P703` is
@@ -76,7 +73,7 @@ required directly whenever `taxon` is `*` or a `reference` is set.
 constraint at all. That is the largest answer this app can produce, and the
 narrowest reading of "I typed nothing" is that nothing is constrained.
 
-**This is deliberate, and the reasoning is written down** in
+**This is deliberate**; the reasoning is in
 `crates/lotus-explore-core/src/table_budget.rs`. An earlier 500-row ceiling was
 removed on purpose, because it was a row-count bound standing in for a memory
 bound, and it had three bad consequences:
@@ -97,7 +94,7 @@ display-cap flag on the web path — the browser holds every returned row in its
 columnar store. What remains is a ceiling on a single request's payload, which
 belongs to the server rather than to the query.
 
-Two things follow that are worth a human's attention rather than a change here:
+Two things follow:
 
 - The **CLI** goes through `lotus-search::search` with
   `args.limit.unwrap_or(usize::MAX)` (`crates/lotus-cli/src/search_cmd.rs`), so
@@ -124,7 +121,10 @@ Two things follow that are worth a human's attention rather than a change here:
 ## The distinct shapes
 
 The twelve cells are not twelve queries. They collapse into **seven base shapes**
-plus **orthogonal filter layers**, and the layers compose with any shape.
+plus **orthogonal filter layers**, and the layers compose with any shape. An
+eighth shape sits outside the matrix: an exact structure search that resolved to
+compound QIDs runs `exact_compounds_query`, a `VALUES ?c` over those QIDs, with
+the same taxon rules (`plan_base_query`).
 
 | Base shape                    | taxon closure                        | occurrence   | structure service |
 | ----------------------------- | ------------------------------------ | ------------ | ----------------- |
@@ -140,12 +140,12 @@ plus **orthogonal filter layers**, and the layers compose with any shape.
 | ------------ | ---------------------------------------------------------------------- | ------------- |
 | reference    | `VALUES ?r { wd:… }` in the outer `WHERE`                              | every shape   |
 | mass         | `?c wdt:P2067` + a `FILTER` on the projected mass                      | every shape   |
-| year         | `FILTER(BOUND(?ref_year) && YEAR(?ref_year) …)` — no triple of its own | every shape   |
+| year         | `FILTER(BOUND(?ref_date) && YEAR(?ref_date) …)` — no triple of its own | every shape   |
 | formula      | element-count binds + a `FILTER`                                       | every shape   |
 
-So the answer to "is it one query with filters bolted on" is **no, and it is not
-close to no**: the taxon argument alone selects between three different closure
-forms, and the occurrence requirement alone flips between required and optional.
+So it is not one query with filters bolted on: the taxon argument alone selects
+between three closure forms, and the occurrence flips between required and
+optional.
 
 ## Completeness is checked structurally, not by result
 
@@ -161,26 +161,15 @@ a 30 s query timeout (`429`) on broad scans and verifying a control query on the
 same shared service introduces circularity. Offline tests assert the structural
 query invariants only.
 
-### A false alarm worth keeping, and the mistake behind it
+### `Q16521` is the taxon class, not a taxon
 
-An earlier version of this section reported a bug: for `taxon=Q16521` the
-generated query returned zero rows while a hand-written reconstruction returned
-one distinct compound. **There was no bug.** `Q16521` is Wikidata's _taxon rank_
-item, not a taxon, so zero rows is the correct answer and the reconstruction was
-wrong.
-
-The mistake is the one worth recording. `Q16521` was taken from this repository's
-own test fixtures -- `crates/lotus-curation/src/wikidata.rs` calls it
-`WD_TAXON_QID`, and `crates/lotus-jsonld` pairs it with a species name in a
-synthetic fixture. **Those are scripted test data, not reference data.** A QID
-that appears in a fixture is not thereby a real taxon, and using one as though it
-were is how a measurement ends up measuring the wrong thing.
-
-It briefly made it into the user-facing documentation too: `docs/cli.md` and the
-CLI crate's README used `--taxon Q16521` as the runnable example, which would have
-given anyone who copied it an empty result. Both now use `Q21754`, which is
-verified to have compounds (11,087 distinct compounds, measured; the row count
-varies with endpoint load and is not a property of the query).
+`taxon=Q16521` returns zero rows, and that is correct. `Q16521` is Wikidata's
+_taxon_ class, the item every taxon is an instance of, and not itself a taxon in
+the tree: `crates/lotus-curation/src/wikidata.rs` names it `WD_TAXON_QID` for
+that use, and `crates/lotus-jsonld` pairs it with a species name in a synthetic
+fixture. It was once read as a taxon, reported as a query bug, and used as the
+runnable example in `docs/cli.md`. The examples use `Q21754`, which has compounds
+(11,087 distinct, measured).
 
 **The general rule: verify a QID against the graph before using it as an example,
 and never promote a fixture identifier into reference data without doing so.**

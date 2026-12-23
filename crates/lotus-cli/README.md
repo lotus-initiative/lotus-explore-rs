@@ -43,8 +43,8 @@ The binary is `lotus`. If you did not install it, prefix these with
 
 [`docs/cli.md`](../../docs/cli.md) is the reference: every flag, the output
 formats, the exit codes, and the endpoint overrides. It is checked against
-`--help` by `crates/lotus-cli/tests/docs_in_sync.rs`, and so is every example in
-this file --- a `lotus` line that no longer parses fails the build.
+`--help` by `crates/lotus-cli/tests/docs_in_sync.rs`, and so is every
+`lotus search` example in this file: one that no longer parses fails the build.
 
 `lotus man` writes the same reference as a manual page, and
 `lotus completions <shell>` writes a completion script.
