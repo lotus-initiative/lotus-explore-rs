@@ -132,6 +132,10 @@ pub const EXPORT_COMPOUNDS_QUERY: &str = concat!(
 );
 
 /// Consolidated taxon metadata export query scoped to occurring taxa.
+///
+/// `?taxon_gbif` is `P846`, the numeric key `GBIF` gave a taxon before its 2026
+/// change of identifiers (`gbif.org/species/<key>`). The identifier `GBIF` uses
+/// since, `P14607` (`gbif.org/taxon/<id>`), is a different one and is not read.
 pub const EXPORT_TAXA_QUERY: &str = concat!(
     base_prefixes!(),
     "\nPREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>\n",
