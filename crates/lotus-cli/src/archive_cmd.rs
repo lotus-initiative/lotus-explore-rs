@@ -152,11 +152,10 @@ async fn archive_with_time(
         write_archive_files(args.output.as_ref(), &filename, &artifacts)?;
 
     eprintln!(
-        "lotus: wrote archive ({} source, {} deduplicated, {} missing-key, {} parse errors) to {}",
+        "lotus: wrote archive ({} source, {} deduplicated, {} missing-key) to {}",
         summary.source_records,
         summary.records,
         summary.missing_inchi_key_records,
-        summary.parse_errors,
         archive_path.display(),
     );
 

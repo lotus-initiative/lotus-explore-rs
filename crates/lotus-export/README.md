@@ -16,7 +16,6 @@ let artifacts = write_archive(&WriteArchiveInput {
     source_records: 0,
     missing_inchi_key_records: &[],
     records: &[],
-    parse_errors: &[],
 })
 .unwrap();
 assert!(artifacts.archive.starts_with(&[0x1f, 0x8b]));

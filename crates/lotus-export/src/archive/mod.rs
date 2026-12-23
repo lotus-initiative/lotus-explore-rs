@@ -11,9 +11,8 @@
 //! No clock: the caller supplies `fetched_at` (the ISO-8601 stamp). No file
 //! I/O: this crate returns bytes and strings; the CLI writes them to disk.
 //! No Zenodo, no `smiles-rs`: those are separate concerns with their own
-//! dependencies and lifecycles. SMILES validation is omitted because `smiles-rs`
-//! has no wasm32 story and the workspace lints deny `unwrap`/`expect` on
-//! untrusted parser output; `parse_errors` is always zero in this port.
+//! dependencies and lifecycles. No SMILES is parsed, so the archive carries the
+//! strings as Wikidata holds them and reports no parse result.
 
 mod dedup;
 mod fetch;
@@ -71,22 +70,6 @@ pub struct MissingInchiKeyRecord {
     pub smiles: String,
 }
 
-/// A SMILES parse failure included beside the source archive.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
-pub struct ParseErrorRecord {
-    /// Standard `InChIKey` identifying the deduplication group.
-    pub inchi_key: String,
-    /// Wikidata entity ID.
-    pub wikidata_id: String,
-    /// Property represented by the failed value.
-    pub smiles_kind: SmilesKind,
-    /// The source string that failed to parse.
-    pub smiles: String,
-    /// Why the parser rejected it. The archive header has an `error` column and
-    /// the CSV writer refuses a record shorter than its header.
-    pub error: String,
-}
-
 /// The summary the archive returns: what it fetched and wrote.
 #[derive(Debug, Default)]
 pub struct ArchiveSummary {
@@ -96,8 +79,6 @@ pub struct ArchiveSummary {
     pub missing_inchi_key_records: usize,
     /// How many selected records remain after `InChIKey` deduplication.
     pub records: usize,
-    /// How many parse errors were recorded.
-    pub parse_errors: usize,
 }
 
 /// Parameters controlling a [`run_archive`] run.
@@ -170,16 +151,10 @@ pub async fn run_archive<H: Http>(
 
     let records = deduplicate_by_inchi_key(source_records);
 
-    // SMILES validation is omitted: `smiles-rs` has no wasm32 story. Parse
-    // errors are empty; the archive still carries the count for format
-    // compatibility with the Python lotus-wikidata-archive.
-    let parse_errors: Vec<ParseErrorRecord> = Vec::new();
-
     let summary = ArchiveSummary {
         source_records: source_records_count,
         missing_inchi_key_records: missing_inchi_key_records.len(),
         records: records.len(),
-        parse_errors: parse_errors.len(),
     };
 
     let artifacts = write_archive(&WriteArchiveInput {
@@ -189,7 +164,6 @@ pub async fn run_archive<H: Http>(
         source_records: source_records_count,
         missing_inchi_key_records: &missing_inchi_key_records,
         records: &records,
-        parse_errors: &parse_errors,
     })?;
 
     Ok((artifacts, summary))

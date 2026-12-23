@@ -118,7 +118,6 @@ async fn run_archive_fetches_all_pages_and_deduplicates() {
     assert_eq!(summary.missing_inchi_key_records, 1);
     // IK1 appears twice: Q1 canonical CCO and Q3 isomeric OCC. Isomeric wins.
     assert_eq!(summary.records, 2);
-    assert_eq!(summary.parse_errors, 0);
 
     // Verify the tar.gz contains the right members.
     let members = decode_archive(&artifacts.archive);
@@ -136,17 +135,13 @@ async fn run_archive_fetches_all_pages_and_deduplicates() {
         missing_csv,
         "wikidata_id,smiles_kind,smiles\nQ4,canonical,O\n"
     );
-    let errors_csv = members
-        .get("smiles-parse-errors.csv")
-        .expect("parse errors csv");
-    assert_eq!(
-        errors_csv,
-        "inchi_key,wikidata_id,smiles_kind,smiles,error\n"
-    );
 
     // Verify standalone manifest and checksums.
     let manifest: serde_json::Value =
         serde_json::from_str(&artifacts.manifest).expect("manifest JSON");
+    // No SMILES is parsed here, so the archive must not report a parse result.
+    assert!(!members.contains_key("smiles-parse-errors.csv"));
+    assert!(manifest.get("parse_errors").is_none(), "{manifest}");
     assert_eq!(
         manifest
             .get("fetched_at")
@@ -276,7 +271,6 @@ fn write_archive_produces_checksums_and_manifest() {
         smiles_kind: SmilesKind::Canonical,
         smiles: "O".to_string(),
     }];
-    let errors = vec![];
 
     let artifacts = write_archive(&WriteArchiveInput {
         fetched_at: "2026-09-17T00:00:00Z",
@@ -285,7 +279,6 @@ fn write_archive_produces_checksums_and_manifest() {
         source_records: 1,
         missing_inchi_key_records: &missing,
         records: &records,
-        parse_errors: &errors,
     })
     .expect("write_archive succeeds");
 
@@ -301,13 +294,6 @@ fn write_archive_produces_checksums_and_manifest() {
     assert_eq!(
         missing_csv,
         "wikidata_id,smiles_kind,smiles\nQ2,canonical,O\n"
-    );
-    let errors_csv = members
-        .get("smiles-parse-errors.csv")
-        .expect("parse errors csv");
-    assert_eq!(
-        errors_csv,
-        "inchi_key,wikidata_id,smiles_kind,smiles,error\n"
     );
     let archive_manifest = members.get("manifest.json").expect("manifest in archive");
     assert_eq!(archive_manifest, &artifacts.manifest);

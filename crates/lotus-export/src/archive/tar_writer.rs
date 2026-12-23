@@ -8,9 +8,7 @@ use lotus_query::{ARCHIVE_PAGE_SIZE, ARCHIVE_SMILES_QUERY, ARCHIVE_SMILES_WITHOU
 use serde::Serialize;
 use tar::Builder;
 
-use super::{
-    ArchiveArtifacts, ArchiveError, MissingInchiKeyRecord, ParseErrorRecord, SmilesRecord,
-};
+use super::{ArchiveArtifacts, ArchiveError, MissingInchiKeyRecord, SmilesRecord};
 
 /// Inputs to [`write_archive`].
 #[derive(Debug, Clone, Copy)]
@@ -27,8 +25,6 @@ pub struct WriteArchiveInput<'a> {
     pub missing_inchi_key_records: &'a [MissingInchiKeyRecord],
     /// Selected deduplicated SMILES records.
     pub records: &'a [SmilesRecord],
-    /// Recorded SMILES parse errors.
-    pub parse_errors: &'a [ParseErrorRecord],
 }
 
 /// The manifest written into the archive and as a standalone file.
@@ -49,7 +45,6 @@ struct Manifest<'a> {
     missing_inchi_key_records: usize,
     /// Number of selected records after `InChIKey` deduplication.
     records: usize,
-    parse_errors: usize,
 }
 
 /// Writes a gzip-compressed tar archive and a standalone manifest beside it.
@@ -68,12 +63,8 @@ pub fn write_archive(input: &WriteArchiveInput<'_>) -> Result<ArchiveArtifacts, 
         &["wikidata_id", "smiles_kind", "smiles"],
         input.missing_inchi_key_records,
     )?;
-    let errors_csv = csv_bytes(
-        &["inchi_key", "wikidata_id", "smiles_kind", "smiles", "error"],
-        input.parse_errors,
-    )?;
     let manifest_bytes = serde_json::to_vec_pretty(&Manifest {
-        archive_format: "lotus-wikidata-smiles/v1",
+        archive_format: "lotus-wikidata-smiles/v2",
         fetched_at: input.fetched_at,
         qlever_endpoint: input.endpoint,
         query: ARCHIVE_SMILES_QUERY,
@@ -82,7 +73,6 @@ pub fn write_archive(input: &WriteArchiveInput<'_>) -> Result<ArchiveArtifacts, 
         source_records: input.source_records,
         missing_inchi_key_records: input.missing_inchi_key_records.len(),
         records: input.records.len(),
-        parse_errors: input.parse_errors.len(),
     })?;
 
     let archive_bytes = {
@@ -91,7 +81,6 @@ pub fn write_archive(input: &WriteArchiveInput<'_>) -> Result<ArchiveArtifacts, 
             let mut archive = Builder::new(GzEncoder::new(&mut buffer, Compression::default()));
             append_member(&mut archive, "lotus-wikidata-smiles.csv", &records_csv)?;
             append_member(&mut archive, "missing-inchikey.csv", &missing_inchi_key_csv)?;
-            append_member(&mut archive, "smiles-parse-errors.csv", &errors_csv)?;
             append_member(&mut archive, "manifest.json", &manifest_bytes)?;
             let encoder = archive.into_inner()?;
             encoder.finish()?;
