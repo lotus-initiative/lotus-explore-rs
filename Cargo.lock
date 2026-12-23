@@ -1371,7 +1371,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2274,7 +2274,7 @@ dependencies = [
  "csv",
  "lotus-model",
  "oxigraph",
- "oxiri 0.3.1",
+ "oxiri",
  "serde_json",
  "spargebra",
  "thiserror 2.0.21",
@@ -2613,7 +2613,7 @@ dependencies = [
  "dashmap",
  "getrandom 0.4.3",
  "libc",
- "oxiri 0.2.11",
+ "oxiri",
  "oxrdf",
  "oxrdfio",
  "oxsdatatypes",
@@ -2642,22 +2642,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54b4ed3a7192fa19f5f48f99871f2755047fabefd7f222f12a1df1773796a102"
 
 [[package]]
-name = "oxiri"
-version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b6bd0ef560f078e41ce2ebf370cce217e7fb2c3695ffa87541151c9de94e83a"
-dependencies = [
- "memchr",
-]
-
-[[package]]
 name = "oxjsonld"
 version = "0.2.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbcaf58b44e2e7504c77e7f7eeddf4322e446227d1cd8b6d2c5d7e5ac6d12a8b"
 dependencies = [
  "json-event-parser",
- "oxiri 0.2.11",
+ "oxiri",
  "oxrdf",
  "ryu-js",
  "thiserror 2.0.21",
@@ -2671,7 +2662,7 @@ checksum = "f3a1681aaa613089987db2e2c0c8b7bc1737030f08ebe9c6df9669427f53d9d1"
 dependencies = [
  "hex",
  "oxilangtag",
- "oxiri 0.2.11",
+ "oxiri",
  "oxsdatatypes",
  "rand 0.10.4",
  "sha2 0.11.3",
@@ -2698,7 +2689,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93567f2369bcdead8aed39e0607546d5a113bc88d0203cf9f8446bf0fddd2b20"
 dependencies = [
  "oxilangtag",
- "oxiri 0.2.11",
+ "oxiri",
  "oxrdf",
  "quick-xml",
  "thiserror 2.0.21",
@@ -2721,7 +2712,7 @@ checksum = "3acab3e0e26d4b8d7be38711d45be935491db9592386422179033188d2766221"
 dependencies = [
  "memchr",
  "oxilangtag",
- "oxiri 0.2.11",
+ "oxiri",
  "oxrdf",
  "thiserror 2.0.21",
 ]
@@ -2947,7 +2938,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3206,7 +3197,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3264,7 +3255,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3624,7 +3615,7 @@ dependencies = [
  "hex",
  "json-event-parser",
  "md-5",
- "oxiri 0.2.11",
+ "oxiri",
  "oxrdf",
  "oxsdatatypes",
  "rand 0.10.4",
@@ -3645,7 +3636,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b33c4c9b6b90e291cf689f16f2a84a8208017eb5456d74a78cb554d201b1ecb7"
 dependencies = [
  "oxilangtag",
- "oxiri 0.2.11",
+ "oxiri",
  "oxrdf",
  "peg",
  "rand 0.10.4",
@@ -3778,7 +3769,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4381,7 +4372,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

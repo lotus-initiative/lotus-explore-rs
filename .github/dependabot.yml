@@ -15,6 +15,9 @@ updates:
       # reqwest 0.13 depends on tower-http 0.6; bumping to 0.7 splits the graph.
       - dependency-name: "tower-http"
         versions: [">= 0.7.0"]
+      # oxigraph 0.5 depends on oxiri 0.2; bumping to 0.3 breaks ServiceHandler::handle and splits the graph.
+      - dependency-name: "oxiri"
+        versions: [">= 0.3.0"]
       # Pinned to match dioxus-cli (`dx`) in mk.local; bump together intentionally.
       - dependency-name: "dioxus"
       - dependency-name: "dioxus-ssr"
