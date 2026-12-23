@@ -363,6 +363,12 @@ The files are:
 | `frozen.manifest.json` | Provenance for citing the export: when, which endpoint, the tool version, the SHA-256 of each query, the counts, and the SHA-256 of each file |
 | `frozen.SHA256SUMS` | Checksums of the three files above; `sha256sum -c frozen.SHA256SUMS` verifies them |
 
+`taxon_gbif` is Wikidata's P846: the numeric key GBIF gave a taxon before it
+changed identifiers in 2026, which resolves at `https://www.gbif.org/species/<key>`.
+It is not the GBIF taxon ID Wikidata now records under P14607
+(`https://www.gbif.org/taxon/<id>`). That one is a different, alphanumeric
+identifier, few taxa have it yet, and the export does not carry it.
+
 The rows are what the endpoint's index held when the export ran, and the index
 trails Wikidata; the manifest records the time so a citation can say so.
 
