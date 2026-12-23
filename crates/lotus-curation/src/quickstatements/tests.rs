@@ -6,19 +6,12 @@ use super::*;
 use crate::{CurationInputRow, CurationStatus};
 
 #[test]
-fn escape_quotes_so_a_value_cannot_end_its_own_scalar() {
-    // A `Say "hi"` compound would otherwise write a property named `hi`,
-    // because the format is pipe-separated with `"`-quoted scalars.
-    assert_eq!(escape_quickstatements(r#"Say "hi""#), r#"Say \"hi\""#);
+fn escape_keeps_quotes_as_written() {
+    // V1 reads a string as everything between a column's first and last
+    // quote and has no escape sequence, so a backslash would be stored.
     assert_eq!(
-        escape_quickstatements(r#""""#),
-        r#"\"\""#,
-        "two quotes become two escaped quotes"
-    );
-    assert_eq!(
-        escape_quickstatements(r#"a"b"c"#),
-        r#"a\"b\"c"#,
-        "every quote is escaped, not just the first"
+        escape_quickstatements(r#"kaempferol 3-O-(6"-O-acetyl)glucoside"#),
+        r#"kaempferol 3-O-(6"-O-acetyl)glucoside"#
     );
 }
 
@@ -347,11 +340,11 @@ fn quickstatements_statements_preserve_smiles_and_escape_delimiters() {
         "stereochemical SMILES backslashes must not be double-escaped"
     );
 
-    // Quotes are escaped and pipe/control characters are flattened to spaces.
+    // Pipe and control characters are flattened to spaces.
     assert_eq!(
-        qs_isomeric_smiles_statement("LAST", "C\"C|P31\nQ1\tX"),
-        r#"LAST|P2017|"C\"C P31 Q1 X""#,
-        "quotes must escape and QuickStatements delimiters must flatten to spaces"
+        qs_isomeric_smiles_statement("LAST", "CC|P31\nQ1\tX"),
+        r#"LAST|P2017|"CC P31 Q1 X""#,
+        "QuickStatements delimiters must flatten to spaces"
     );
 
     // InChI with slashes must survive untouched
@@ -378,7 +371,7 @@ fn qs_mass_statement_includes_smiles_reference() {
 }
 
 #[test]
-fn escape_quickstatements_removes_unescaped_quotes_pipes_and_controls() {
+fn escape_quickstatements_removes_pipes_and_controls() {
     const DIRTY: &[char] = &[
         'a', 'Z', '0', '"', '|', '\n', '\r', '\t', '\0', 'α', '-', ' ',
     ];
@@ -399,13 +392,7 @@ fn escape_quickstatements_removes_unescaped_quotes_pipes_and_controls() {
             !escaped.chars().any(char::is_control),
             "control char leaked in {escaped:?}"
         );
-        let mut prev = None;
-        for ch in escaped.chars() {
-            if ch == '"' {
-                assert_eq!(prev, Some('\\'), "unescaped quote in {escaped:?}");
-            }
-            prev = Some(ch);
-        }
+        assert!(!escaped.contains('\\'), "backslash added in {escaped:?}");
 
         let clean: String = (0..len)
             .map(|pos| {
