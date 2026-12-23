@@ -6,24 +6,17 @@ use std::fmt::Write as _;
 
 use crate::{CurationResultRow, QuickStatementsBundle};
 
-/// Escape a value for a `QuickStatements` scalar.
+/// Make a value safe to place in a `QuickStatements` V1 string.
 ///
-/// The format is pipe-separated with `"`-quoted scalars, and a value containing
-/// a quote or a newline will otherwise end the scalar early, so the rest of it
-/// is read as though it were further properties -- a compound called `Say "hi"`
-/// would write a property named `hi`.
+/// V1 splits a command on `|` or tab and ends it at a newline, so those
+/// become spaces. A `"` is kept: V1 reads a string as everything between
+/// the column's first and last quote and has no escape sequence.
 #[must_use]
 pub fn escape_quickstatements(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    for c in value.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '|' => out.push(' '),
-            c if c.is_control() => out.push(' '),
-            _ => out.push(c),
-        }
-    }
-    out
+    value
+        .chars()
+        .map(|c| if c == '|' || c.is_control() { ' ' } else { c })
+        .collect()
 }
 
 /// Bundle a batch of curated rows into statements ready to paste.
