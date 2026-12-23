@@ -19,7 +19,7 @@
   Short name: LOTUS Explorer
   Description: Explore LOTUS with taxon filters, structure search, and Wikidata curation workflows.
   Language: English with French, German, Italian localizations
-  Standards: HTML5, CSS3, WebAssembly, WCAG 2.1 AA, JSON-LD
+  Standards: HTML5, CSS3, WebAssembly, WCAG 2.2 AA, JSON-LD
   Components: Rust + Dioxus compiled to WASM
   Infrastructure: GitHub Pages (https://lotus-initiative.github.io/lotus-explore-rs/)
   Repository: https://github.com/lotus-initiative/lotus-explore-rs
@@ -32,6 +32,6 @@
 /* SPECIFICATION COMPLIANCE */
   SEO: robots.txt, sitemap.xml, structured data, hreflang
   Accessibility: semantic HTML, ARIA, keyboard navigation, visible focus
-  Security: HTTPS, CSP, HSTS, security.txt, Permissions-Policy
-  Agent Readiness: llms.txt, ai-catalog.json, agent-skills, API catalog, Link headers
-  Resilience: web app manifest, graceful error handling, offline detection
+  Security: HTTPS, security.txt; CSP, HSTS and Permissions-Policy declared in _headers for hosts that honour it
+  Agent Readiness: llms.txt, ai-catalog.json, agent-skills, API catalog
+  Resilience: web app manifest, graceful error handling

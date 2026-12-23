@@ -68,7 +68,7 @@ pub fn build_humans_txt(meta: &Metadata) -> String {
         \x20 Short name: {short_name}\n\
         \x20 Description: {description}\n\
         \x20 Language: English with French, German, Italian localizations\n\
-        \x20 Standards: HTML5, CSS3, WebAssembly, WCAG 2.1 AA, JSON-LD\n\
+        \x20 Standards: HTML5, CSS3, WebAssembly, WCAG 2.2 AA, JSON-LD\n\
         \x20 Components: Rust + Dioxus compiled to WASM\n\
         \x20 Infrastructure: GitHub Pages ({base_url})\n\
         \x20 Repository: {repo_url}\n\
@@ -80,9 +80,9 @@ pub fn build_humans_txt(meta: &Metadata) -> String {
         /* SPECIFICATION COMPLIANCE */\n\
         \x20 SEO: robots.txt, sitemap.xml, structured data, hreflang\n\
         \x20 Accessibility: semantic HTML, ARIA, keyboard navigation, visible focus\n\
-        \x20 Security: HTTPS, CSP, HSTS, security.txt, Permissions-Policy\n\
-        \x20 Agent Readiness: llms.txt, ai-catalog.json, agent-skills, API catalog, Link headers\n\
-        \x20 Resilience: web app manifest, graceful error handling, offline detection\n",
+        \x20 Security: HTTPS, security.txt; CSP, HSTS and Permissions-Policy declared in _headers for hosts that honour it\n\
+        \x20 Agent Readiness: llms.txt, ai-catalog.json, agent-skills, API catalog\n\
+        \x20 Resilience: web app manifest, graceful error handling\n",
         name = s.name,
         short_name = s.short_name,
         description = s.description,

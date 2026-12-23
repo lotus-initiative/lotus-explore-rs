@@ -143,8 +143,8 @@ pub fn build_agent_skills(meta: &Metadata) -> Result<String, Box<dyn Error>> {
 /// changes, and inlined it is most of `build_llms_txt`.
 fn webmcp_discovery_notes(base: &str) -> String {
     format!(
-        "Every entry above is also linked from the document head, because the one\n\
-live host ignores `_headers` and a `Link:` header alone is discoverable by\n\
+        "The catalogs and this file are also linked from the document head, because\n\
+the live host ignores `_headers` and a `Link:` header alone is discoverable by\n\
 nobody. The `WebMCP` surface is not a separate endpoint: there is no MCP\n\
 server. It is registered by the page itself, twice over. The forms carry\n\
 declarative annotations -- `toolname`, `tooldescription`, and a\n\
@@ -158,7 +158,7 @@ start would otherwise find none.\n\n\
 - `search_lotus` -- fills and submits the search form, then reports the\n\
 top rows of the result table. Arguments: `taxon`, `reference`, `smiles`,\n\
 `mass_min`, `mass_max`, `year_min`, `year_max`, `formula_exact`,\n\
-`formula_enabled`, `stype`.\n\
+`formula_enabled`, `stype`, `similarity_threshold`.\n\
 - `get_lotus_search_state` -- reads the criteria currently in the form,\n\
 for confirming what a previous `search_lotus` call applied.\n\
 - `add_curation_row`, `import_curation_tsv` -- registered on the curation\n\
