@@ -131,6 +131,20 @@ fn render(format: ExportFormat, set: &ColumnarResultSet) -> String {
     out
 }
 
+/// A SMILES is stated under the property it was read from. Toluene has no
+/// stereo mark or isotope to tell the two apart by.
+#[test]
+fn rdf_states_a_smiles_under_the_property_it_came_from() {
+    let csv = "compound,compound_smiles_conn,compound_smiles_iso\n\
+               1,Cc1ccccc1,CC1=CC=CC=C1\n\
+               2,CCO,\n";
+    let rows = lotus_query::parse_compounds_csv(csv.as_bytes(), 10).expect("valid CSV");
+    let rdf = render(ExportFormat::Rdf, &set_of(&rows));
+
+    assert!(rdf.contains("wd:Q1 wdt:P2017 \"CC1=CC=CC=C1\" ."), "{rdf}");
+    assert!(rdf.contains("wd:Q2 wdt:P233 \"CCO\" ."), "{rdf}");
+}
+
 #[test]
 fn chunks_concatenate_into_exactly_one_csv() {
     let set = set_of(&[full_row()]);
@@ -638,6 +652,7 @@ fn row_exporter_next_chunk_yields_bounded_chunks_and_terminates_with_none() {
 fn turtle_export_distinguishes_isomeric_smiles_pads_years_and_escapes_iris_and_controls() {
     let iso_row = CompoundEntry {
         smiles: Some(arc("C[C@H](O)C(=O)O\u{0007}")),
+        smiles_isomeric: true,
         reference_qid: arc("Q777"),
         pub_year: Some(500),
         statement: Some(arc("Q1$S1 with space")),

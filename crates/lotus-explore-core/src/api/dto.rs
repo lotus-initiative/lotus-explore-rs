@@ -319,6 +319,10 @@ pub struct RowDto {
     pub inchikey: Option<String>,
     /// The compound's SMILES, if it has one.
     pub smiles: Option<String>,
+    /// Whether `smiles` is the isomeric SMILES (`P2017`) and not the
+    /// canonical one (`P233`).
+    #[serde(default)]
+    pub smiles_isomeric: bool,
     /// The compound's exact mass.
     pub mass: Option<f64>,
     /// The compound's molecular formula.
@@ -346,6 +350,7 @@ impl From<CompoundEntry> for RowDto {
             name: value.name.to_string(),
             inchikey: value.inchikey.map(|v| v.to_string()),
             smiles: value.smiles.map(|v| v.to_string()),
+            smiles_isomeric: value.smiles_isomeric,
             mass: value.mass,
             formula: value.formula.map(|v| v.to_string()),
             taxon_qid: value.taxon_qid.to_string(),
@@ -366,6 +371,7 @@ impl From<RowDto> for CompoundEntry {
             name: Arc::<str>::from(value.name),
             inchikey: value.inchikey.map(Arc::<str>::from),
             smiles: value.smiles.map(Arc::<str>::from),
+            smiles_isomeric: value.smiles_isomeric,
             mass: value.mass,
             formula: value.formula.map(Arc::<str>::from),
             taxon_qid: Arc::<str>::from(value.taxon_qid),

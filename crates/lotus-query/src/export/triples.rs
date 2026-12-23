@@ -22,17 +22,6 @@ pub(super) const TURTLE_PREAMBLE: &str = concat!(
     "@prefix lotus: <https://lotus-initiative.github.io/lotus-explore-rs/ns#> .\n\n",
 );
 
-/// Whether a SMILES uses a feature only an isomeric SMILES (`P2017`) may
-/// carry: stereo marks (`@`, `/`, `\\`) or an isotope label (`[13C]`, `[2H]`).
-/// A canonical SMILES (`P233`) has neither.
-fn is_isomeric_smiles(smiles: &str) -> bool {
-    smiles.contains(['@', '/', '\\'])
-        || smiles
-            .split('[')
-            .skip(1)
-            .any(|atom| atom.starts_with(|ch: char| ch.is_ascii_digit()))
-}
-
 /// Writes `formula` in the form Wikidata stores in `P274`: atom/group counts
 /// as subscripts, leaving multipliers (`·5H2O`) and trailing charges (`Fe2+`,
 /// `SO42-`, `C5H6N+`) unsubscripted.
@@ -161,7 +150,7 @@ pub(super) fn write_turtle_row(
 
     write_literal_triple(out, subj, "wdt:P235", set.inchikey(row));
     if let Some(smiles) = set.smiles(row) {
-        let pred = if is_isomeric_smiles(smiles) {
+        let pred = if set.smiles_is_isomeric(row) {
             "wdt:P2017"
         } else {
             "wdt:P233"

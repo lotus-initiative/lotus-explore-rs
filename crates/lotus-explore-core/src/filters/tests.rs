@@ -12,6 +12,7 @@ fn entry() -> CompoundEntry {
         name: Arc::from("Gentianine"),
         inchikey: Some(Arc::from("BEHABCJQKGGRQN-XLPZGREQSA-N")),
         smiles: None,
+        smiles_isomeric: false,
         mass: Some(250.25),
         formula: Some(Arc::from("C15H10O5")),
         taxon_qid: Arc::from("Q2598745"),

@@ -16,6 +16,7 @@ fn row(compound_qid: &str) -> CompoundEntry {
         name: Arc::from("A"),
         inchikey: None,
         smiles: None,
+        smiles_isomeric: false,
         mass: None,
         formula: None,
         taxon_qid: Arc::from("Q2"),

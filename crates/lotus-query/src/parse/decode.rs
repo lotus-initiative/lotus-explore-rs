@@ -163,6 +163,7 @@ fn build_raw_row<'a>(fields: &[&'a str], cols: HeaderMap) -> RawRow<'a> {
         name: raw_field(fields, cols.label),
         inchikey: opt_non_empty(raw_field(fields, cols.inchikey)),
         smiles: opt_non_empty(smiles),
+        smiles_isomeric: !iso.is_empty(),
         mass: opt_non_empty(raw_field(fields, cols.mass))
             .and_then(|v| v.parse::<f64>().ok())
             .filter(|m| m.is_finite()),

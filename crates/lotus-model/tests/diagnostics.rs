@@ -34,6 +34,7 @@ fn set_of(rows: &[CompoundEntry]) -> lotus_model::ColumnarResultSet {
             name: &row.name,
             inchikey: row.inchikey.as_deref(),
             smiles: row.smiles.as_deref(),
+            smiles_isomeric: false,
             mass: row.mass,
             formula: row.formula.as_deref(),
             taxon_qid: &row.taxon_qid,

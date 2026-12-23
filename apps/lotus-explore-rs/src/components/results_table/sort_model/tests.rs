@@ -24,6 +24,7 @@ fn entry(
         name: Arc::<str>::from(name),
         inchikey: None,
         smiles: None,
+        smiles_isomeric: false,
         mass,
         formula: formula.map(Arc::<str>::from),
         taxon_qid: qid_for("Q", taxon_name),

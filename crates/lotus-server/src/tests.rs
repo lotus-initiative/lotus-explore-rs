@@ -2124,6 +2124,7 @@ fn a_search_response_too_large_to_pin_is_not_cached() {
         name: String::new(),
         inchikey: None,
         smiles: None,
+        smiles_isomeric: false,
         mass: None,
         formula: None,
         taxon_qid: "Q2".into(),
