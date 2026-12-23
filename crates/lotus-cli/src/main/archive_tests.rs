@@ -221,7 +221,6 @@ fn the_checksums_file_names_the_archive_that_was_written() {
             source_records: 0,
             missing_inchi_key_records: &[],
             records: &[],
-            parse_errors: &[],
         })
         .expect("an empty archive serialises");
 

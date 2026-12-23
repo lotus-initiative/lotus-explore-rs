@@ -92,7 +92,6 @@ fn write_archive_produces_deterministic_manifest_and_checksums() {
         source_records: 1,
         missing_inchi_key_records: &[],
         records: &[],
-        parse_errors: &[],
     };
     let artifacts: ArchiveArtifacts = write_archive(&input).expect("write_archive should succeed");
     let repeat: ArchiveArtifacts =
@@ -114,7 +113,7 @@ fn write_archive_produces_deterministic_manifest_and_checksums() {
         serde_json::from_str(&artifacts.manifest).expect("manifest is valid JSON");
     assert_eq!(
         manifest.get("archive_format"),
-        Some(&serde_json::json!("lotus-wikidata-smiles/v1")),
+        Some(&serde_json::json!("lotus-wikidata-smiles/v2")),
         "manifest archive_format changed"
     );
     assert_eq!(
