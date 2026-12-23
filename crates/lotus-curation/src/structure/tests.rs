@@ -412,6 +412,7 @@ async fn chiral_conversion_splits_canonical_and_isomeric_smiles() {
 fn strip_stereo_marks_removes_tetrahedral_and_alkene_stereo_cleanly() {
     assert_eq!(strip_stereo_marks("C[C@@H](C(=O)O)N"), "CC(C(=O)O)N");
     assert_eq!(strip_stereo_marks("C[C@](O)(F)Cl"), "CC(O)(F)Cl");
+    assert_eq!(strip_stereo_marks("C[c@H](O)N"), "Cc(O)N");
     assert_eq!(strip_stereo_marks("C/C=C/C"), "CC=CC");
     assert_eq!(strip_stereo_marks("C/C=C\\C"), "CC=CC");
     assert_eq!(strip_stereo_marks("[13C@H](O)(F)Cl"), "[13CH](O)(F)Cl");
@@ -500,6 +501,11 @@ fn a_salt_is_summed_over_its_components() {
         extract_formula_from_inchi("InChI=1S/2Na.H2O4S/c;;1-5(2,3)4/h;;(H2,1,2,3,4)/q2*+1;/p-2")
             .as_deref(),
         Some("Na2O4S")
+    );
+    // Ethanol hydrate: neutral components carry no charge layer to prompt the sum.
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/C2H6O.H2O/c1-2-3;/h3H,2H2,1H3;1H2").as_deref(),
+        Some("C2H8O2")
     );
 }
 
