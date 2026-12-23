@@ -173,12 +173,17 @@ pub const EXPORT_REFERENCES_QUERY: &str = concat!(
     "  OPTIONAL { ?_journal wdt:P1476 ?journal_label . }\n}",
 );
 
-/// Compound-`InChIKey`-taxon leaf occurrences for `PubChem` tree export.
+/// Compound-`InChIKey`-taxon leaf occurrences for `PubChem` tree export: the
+/// referenced occurrences of [`COMPOUND_TAXON_REFERENCE_QUERY`], without the
+/// reference.
 pub const COMPOUND_INCHIKEY_TAXON_QUERY: &str = distinct_where!(
     "?compound ?compound_inchikey ?taxon",
-    "?compound wdt:P235 ?compound_inchikey ;\n        p:P703 ?statement .",
-    "?statement ps:P703 ?taxon ;\n             wikibase:rank ?_rank .",
+    "?compound wdt:P235 ?compound_inchikey .",
+    "?compound p:P703 ?statement .",
+    "?statement ps:P703 ?taxon .",
+    "?statement wikibase:rank ?_rank .",
     "FILTER(?_rank != wikibase:DeprecatedRank)",
+    "?statement prov:wasDerivedFrom/pr:P248 ?reference .",
 );
 
 /// Compound subclass edges (`P279`) under chemical compound (`Q11173`).
