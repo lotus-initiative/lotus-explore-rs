@@ -16,8 +16,8 @@ pub struct Site {
     pub short_name: String,
     pub description: String,
     /// The site's canonical URL including its subpath, and the single source of
-    /// the host. `index.html` holds two hand-written copies of it that a test
-    /// ties back here. See docs/DEPLOYMENT.md, "Changing the CNAME".
+    /// the host. `index.html` holds three hand-written copies of it that a test
+    /// ties back here. See docs/DEPLOYMENT.md, "Changing the host".
     pub base_url: String,
     pub repo_url: String,
     pub issues_url: String,

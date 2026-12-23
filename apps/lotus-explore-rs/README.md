@@ -4,8 +4,6 @@
 license](https://img.shields.io/badge/License-AGPL%203.0-blue.svg)](https://www.gnu.org/licenses/agpl-3.0.html)
 [![CI](https://github.com/lotus-initiative/lotus-explore-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/lotus-initiative/lotus-explore-rs/actions/workflows/ci.yml)
 
-`lotus-explore-rs` --- LOTUS Explorer.
-
 A linked open data (LOD) explorer for the LOTUS compound-taxon-reference
 knowledge graph from Wikidata, queried via SPARQL. Built on the `lotus-*` crates
 under `crates/`, which the CLI and the tests share, and the QLever SPARQL
@@ -37,25 +35,27 @@ WASM web bundle (including Ketcher) in a multi-stage build. The runtime image
 serves static files via the built-in `ServeDir` fallback.
 
 ```bash
-# Build the image
-docker build -t lotus-explore-rs .
+# From the repository root: build the `runtime` stage, then run it
+./mk docker-build
+./mk docker-run
 
-# Run (serves API on :8787 and static files at /app/public)
-docker run -p 8080:8787 lotus-explore-rs
-
-# Open http://localhost:8080
+# Open http://localhost:8080/?api_base=http://localhost:8080
 ```
+
+The Dockerfile's last stage is the CLI image, so a plain `docker build .` builds
+that and not the server; `docker-build` selects `--target runtime`. The bundled
+client queries SPARQL directly unless it is opened with `?api_base=` as above or
+built with `LOTUS_API_BASE` set.
 
 Environment variables:
 
-| Variable               | Default       | Description                                                          |
-| ---------------------- | ------------- | -------------------------------------------------------------------- |
-| `HOST`                 | `0.0.0.0`     | Bind address                                                         |
-| `PORT`                 | `8787`        | Listen port                                                          |
-| `PUBLIC_DIR`           | `/app/public` | Static files directory                                               |
-| `LOTUS_API_BASE`       | _(none)_      | Optional `lotus-server` HTTP API base URL                            |
-| `APP_ENV`              | `development` | Use `production` with `CORS_ALLOWED_ORIGINS`                         |
-| `CORS_ALLOWED_ORIGINS` | _(none)_      | Comma-separated allowed origins (required when `APP_ENV=production`) |
+| Variable               | Default in the image | Description                                                          |
+| ---------------------- | -------------------- | -------------------------------------------------------------------- |
+| `HOST`                 | `0.0.0.0`            | Bind address (`127.0.0.1` outside the image)                         |
+| `PORT`                 | `8787`               | Listen port                                                          |
+| `PUBLIC_DIR`           | `/app/public`        | Static files directory (none outside the image)                      |
+| `APP_ENV`              | `development`        | Use `production` with `CORS_ALLOWED_ORIGINS`                         |
+| `CORS_ALLOWED_ORIGINS` | _(none)_             | Comma-separated allowed origins (required when `APP_ENV=production`) |
 
 ## Architecture
 
@@ -66,25 +66,20 @@ web, CLI and HTTP API front ends differ from each other.
 ## Development testing
 
 ```bash
-./mk test   # nextest for every build, then the doctests
+./mk test   # nextest over the workspace, then the doctests
 ```
 
 For production-sized local performance and Lighthouse checks, build the release
 bundle first and serve that directory with any static file server:
 
 ```bash
-cd apps/lotus-explore-rs
-cargo run -p lotus-web-assets --bin fetch-assets
-dx build --release --platform web --package lotus-explore-rs --locked \
-  --debug-symbols=false --rustc-args=-Copt-level=z
-cd ../..
-cargo run -p lotus-web-assets --bin inject-wasm-preload
+./mk web-build
 ```
 
 That writes the bundle to `target/dx/lotus-explore-rs/release/web/public`, which
 is what the deploy publishes: 1.6 MiB raw / 527 KiB brotli, against the dev
-server's 6.4 MiB. `./mk web-bytes` prints the current figure and refuses to run
-against a stale bundle. `dx serve` intentionally serves the debug WASM bundle for
+server's 6.4 MiB. `./mk web-bytes` prints the current figure and warns when the
+bundle is older than `HEAD`. `dx serve` intentionally serves the debug WASM bundle for
 hot reload, which is why the two are not interchangeable for measurement.
 
 ## Setup: external assets
@@ -113,16 +108,15 @@ and npm are not required.
 
 ## Citation
 
-- Paper (DOI): <https://doi.org/10.7554/eLife.70780>
-- BibTeX: [`public/docs/references.bib`](./public/docs/references.bib)
+See [`docs/CITATION.md`](./docs/CITATION.md).
 
 ## Site metadata
 
-`public/llms.txt`, `public/humans.txt`, `public/robots.txt`,
-`public/sitemap.xml`, `public/site.webmanifest`, `public/_headers`,
-`public/_redirects`, `public/.well-known/ai-catalog.json`,
-`public/.well-known/agent-skills.json`, and `public/.well-known/security.txt`
-are generated from [`metadata/site-metadata.json`](./metadata/site-metadata.json).
+The crawler- and agent-facing files under `public/` (`llms.txt`, `robots.txt`,
+`sitemap.xml`, the `.well-known` catalogs and others) are generated from
+[`metadata/site-metadata.json`](./metadata/site-metadata.json); edit that file
+and the generators under `build/`, not the output. The list is in
+[`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md).
 
 ## Explorer ⇄ API integration
 
@@ -170,9 +164,8 @@ When both `download` and `execute` are present, `download` takes priority.
 
 ## Archive
 
-A frozen version is archived on Zenodo: <https://doi.org/10.5281/zenodo.5794106>
+A frozen copy of the LOTUS data is archived on Zenodo: <https://doi.org/10.5281/zenodo.5794106>
 
 ## License
 
-`AGPL-3.0-only` --- see [`LICENSE`](https://www.gnu.org/licenses/agpl-3.0.html)
-for details.
+`AGPL-3.0-only` --- see [`LICENSE`](../../LICENSE).
