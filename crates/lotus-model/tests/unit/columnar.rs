@@ -214,6 +214,38 @@ fn seed_from_grows_bitmask_when_called_after_pushing_more_entities() {
 }
 
 #[test]
+fn a_set_remembers_which_smiles_is_isomeric_and_seeding_carries_it() {
+    let mut prev = ColumnarBuilder::new();
+    prev.push(RawRow {
+        compound_qid: "Q1",
+        smiles: Some("C[C@H](O)N"),
+        smiles_isomeric: true,
+        ..RawRow::default()
+    });
+    prev.push(RawRow {
+        compound_qid: "Q2",
+        smiles: Some("CCO"),
+        ..RawRow::default()
+    });
+    let prev_set = prev.build();
+    assert!(prev_set.smiles_is_isomeric(0));
+    assert!(!prev_set.smiles_is_isomeric(1));
+
+    let mut next = ColumnarBuilder::new();
+    for compound_qid in ["Q1", "Q2"] {
+        next.push(RawRow {
+            compound_qid,
+            ..RawRow::default()
+        });
+    }
+    next.seed_from(&prev_set);
+    let next_set = next.build();
+    assert_eq!(next_set.smiles(0), Some("C[C@H](O)N"));
+    assert!(next_set.smiles_is_isomeric(0));
+    assert!(!next_set.smiles_is_isomeric(1));
+}
+
+#[test]
 fn plan_filter_normalizes_unicode_subscripts_in_formula_filter() {
     let mut builder = ColumnarBuilder::new();
     builder.push(RawRow {
