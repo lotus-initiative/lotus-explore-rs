@@ -7,12 +7,12 @@
 
 ## Decision
 
-1. Keep both `compound_smiles_conn` and `compound_smiles_iso` projected in the 15-column `SELECT` so `SELECT DISTINCT` preserves every distinct structure string.
+1. Keep both `compound_smiles_conn` and `compound_smiles_iso` projected in the 15-column `SELECT` so every distinct structure string is preserved and each row records which property its SMILES was read from (`smiles_isomeric`).
 2. Preserve `RowExporter`'s existing bare-literal SPARQL-JSON wire output for compatibility, and document its exact dialect (bare QIDs/strings as `"type": "literal"`, no `"type": "uri"` IRI expansion or XSD datatypes) rather than claiming drop-in equivalence with endpoint responses.
 
 ## Consequences
 
-- Full `SELECT DISTINCT` row fidelity is preserved without an unapproved product change to merge distinct SMILES variants.
+- Full row fidelity is preserved without an unapproved product change to merge distinct SMILES variants.
 - `RowExporter` JSON golden outputs remain unchanged, while callers and documentation accurately reflect the wire schema.
 
 ## Alternatives Rejected
