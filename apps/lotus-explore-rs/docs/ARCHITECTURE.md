@@ -12,7 +12,7 @@ application is split across two crates:
 
 - **[`crates/lotus-explore-core`](../../../crates/lotus-explore-core/README.md)**
   owns the framework-free Explore state machine (`ExploreState`, `ExploreAction`,
-  `reduce_mut`), URL query parameter encoding/decoding (`CriteriaQueryDto`),
+  `reduce_mut`), URL query parameter encoding/decoding (`url_codec`),
   client-side columnar filtering (`ColumnFilters`) and sorting (`SortColumn`,
   `SortDir`, `SortState`), graph projection and node search (`graph/`), table memory budgets (`table_budget.rs`), query
   construction (`explore::service::build_query::build_sparql_query`), and REST API
@@ -76,9 +76,9 @@ ReadableStream API) via `lotus_search::reqwest_client::ReqwestClient`, while
 
 When a user submits the search form or loads a shared URL:
 
-1. **URL & form sync ([`features/explore/url_state.rs`](../src/features/explore/url_state.rs) & `CriteriaQueryDto`):**
+1. **URL & form sync ([`features/explore/url_state.rs`](../src/features/explore/url_state.rs)):**
    Query parameters are parsed via
-   `lotus_explore_core::explore::url_codec::CriteriaQueryDto` into
+   `lotus_explore_core::explore::url_codec::parse_criteria_from_params` into
    `lotus_model::SearchCriteria`, preserving explicit/empty taxon fields and
    Molfile leading blank header lines.
 2. **Orchestrator dispatch ([`features/explore/orchestrator/runtime.rs`](../src/features/explore/orchestrator/runtime.rs)):**
@@ -100,9 +100,10 @@ When a user submits the search form or loads a shared URL:
    `lotus_explore_core::explore::service::build_query::build_sparql_query` to
    build the base 15-column SPARQL `SELECT` and executes:
    - **`wasm32` streaming & split-stream fallback ([`service/fetch_results/wasm.rs`](../src/features/explore/service/fetch_results/wasm.rs) & [`repositories/hybrid.rs`](../src/repositories/hybrid.rs)):**
-     `HybridRepository::sparql_columnar` runs the single 15-column query first
-     unless `should_use_split_occurrences(query)` is true (broad queries or a
-     cached broad seed set), falling back to the 4-column
+     `HybridRepository::sparql_columnar` delegates to
+     `lotus_search::stream_columnar`, which runs the single 15-column query first
+     unless `lotus_query::needs_split_occurrences(query)` is true or the browser
+     seed cache forces the split (`BrowserSeedCache::force_split`), falling back to the 4-column
      `lotus_query::occurrences_query` stream plus batched
      `lotus_query::dictionary_queries` hydration on timeout or truncation (and
      falling back to the 15-column WDQS query if QLever is unavailable).
@@ -132,4 +133,4 @@ When a user submits the search form or loads a shared URL:
 - Typed errors (`thiserror`) at all boundaries; user messages are derived
   separately.
 - Both halves of the URL serialisation contract live together in
-  `CriteriaQueryDto`.
+  `url_codec/criteria/`.

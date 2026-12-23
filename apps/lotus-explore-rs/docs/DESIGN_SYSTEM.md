@@ -65,6 +65,8 @@ a 4.5:1 requirement. **Any change to a plane colour invalidates these and
 requires re-measuring** --- a `color-mix()` tint cannot be checked by reading
 `background-color`, which resolves to `oklab(...)`.
 
+### Shell rules
+
 Controls keep their existing 8 px radius and may use the existing subtle shadow.
 Shell roles never combine a border and a shadow. A shell has no background when
 it is an unframed layout wrapper or an inner region of a raised panel; do not
@@ -109,6 +111,23 @@ accessible name; use `aria-label` only for icon-only controls. Stable automation
 hooks are `data-lotus-id` for domain entities and `data-segmented-value` for
 segmented controls.
 
+Declare `vocab="https://schema.org/"` at the domain-content scope. Use canonical
+Wikidata resources for QIDs and established schema.org terms only:
+
+| Entity/data         | RDFa                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Result collection   | `typeof="ItemList"`, `property="numberOfItems"` with `content`                                                      |
+| Compound row        | `typeof="MolecularEntity"`, `about="https://www.wikidata.org/entity/{QID}"`                                         |
+| Compound attributes | `name`, `smiles wdt:P233` or `smiles wdt:P2017` (whichever the SMILES was read from), `inChIKey wdt:P235`, `monoisotopicMolecularWeight wdt:P2067` (mass), `molecularFormula wdt:P274`     |
+| Taxon               | `property="wdt:P703"` (found in taxon), `typeof="Taxon"`, `property="name scientificName"`, Wikidata `resource`     |
+| Source article      | `property="wdt:P248"` (stated in), `typeof="ScholarlyArticle"`, `property="name"`, Wikidata `resource`              |
+| DOI                 | `property="identifier"`, `resource="https://doi.org/{DOI}"`                                                         |
+| Publication year    | `time[property="datePublished"]` with `datetime`                                                                    |
+
+Do not annotate decorative controls, labels, or layout wrappers. Do not invent
+vocabulary terms. RDFa custom attributes in Dioxus RSX must use quoted HTML
+names, for example `"property": "name"`.
+
 ## Agent-facing forms: two different attribute families
 
 A `<form>` that agents can drive carries **two unrelated sets of attributes**,
@@ -124,10 +143,7 @@ with only those attributes is invisible to WebMCP. Keep both, but a new form
 needs the `tool*` attributes to be discoverable, and its `data-webmcp-schema`
 should stay consistent with the real control names --- that schema is what a
 non-browser consumer reads, and when the two disagree the agent sends a property
-no field exists for. (Historically, `SEARCH_SCHEMA` declared `formula` while the
-control was `formula_exact`, so a consumer using it had its filter silently
-dropped; `SEARCH_SCHEMA` now also exposes `similarity_threshold` with
-`exclusiveMinimum: 0` and Hill-ordered example formula `C7H5NO5`.)
+no field exists for and the filter is silently dropped.
 
 `toolautosubmit` is the difference between "an agent can fill this in" and "an
 agent can submit this without you". It is on the search form, which only reads.
@@ -149,9 +165,8 @@ The declarative attributes are rendered by the WASM client, so they appear
 seconds after the document has loaded. Anything that inspects the tool surface
 then — the Lighthouse `webmcp-registered-tools` and `webmcp-form-coverage`
 audits, an agent that opened the page and looked immediately — sees an empty
-tool surface and reports the app as having no WebMCP at all. Measured against the
-live host with Lighthouse 13.5.0: `webmcp-registered-tools` returned an empty
-list and the other two `webmcp-*` audits were not applicable.
+tool surface and reports the app as having no WebMCP at all (the measurement is
+in [`DEPLOYMENT.md`](./DEPLOYMENT.md)).
 
 Rules for that script:
 
@@ -176,20 +191,3 @@ is what keeps it honest: it fails if the document stops loading the script, and
 if any `#id` the script targets stops being rendered by a component — which is
 how a renamed form id would otherwise leave a tool that fills nothing and still
 reports success.
-
-Declare `vocab="https://schema.org/"` at the domain-content scope. Use canonical
-Wikidata resources for QIDs and established schema.org terms only:
-
-| Entity/data         | RDFa                                                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Result collection   | `typeof="ItemList"`, `property="numberOfItems"` with `content`                                                      |
-| Compound row        | `typeof="MolecularEntity"`, `about="https://www.wikidata.org/entity/{QID}"`                                         |
-| Compound attributes | `name`, `smiles wdt:P233`, `inChIKey wdt:P235`, `monoisotopicMolecularWeight wdt:P2067` (mass), `molecularFormula wdt:P274`     |
-| Taxon               | `property="wdt:P703"` (found in taxon), `typeof="Taxon"`, `property="name scientificName"`, Wikidata `resource`     |
-| Source article      | `property="wdt:P248"` (stated in), `typeof="ScholarlyArticle"`, `property="name"`, Wikidata `resource`              |
-| DOI                 | `property="identifier"`, `resource="https://doi.org/{DOI}"`                                                         |
-| Publication year    | `time[property="datePublished"]` with `datetime`                                                                    |
-
-Do not annotate decorative controls, labels, or layout wrappers. Do not invent
-vocabulary terms. RDFa custom attributes in Dioxus RSX must use quoted HTML
-names, for example `"property": "name"`.
