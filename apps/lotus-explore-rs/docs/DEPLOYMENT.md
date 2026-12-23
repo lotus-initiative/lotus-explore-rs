@@ -305,7 +305,7 @@ gate, and the unhashed assets (`/assets/lotus-explore.css`, `/assets/js/*`,
 `/assets/vendor/*`) still revalidate because they are written after `/assets/*`.
 
 The cache rule is still the largest host-level performance win, because the
-content-hashed glue and the 1.4 MB module are immutable by construction while
+content-hashed glue and the 2.1 MiB module are immutable by construction while
 every returning visitor revalidates both after 600 s:
 
 | Asset                                       | `_headers` asks for           | Actually sent |
@@ -324,19 +324,19 @@ fetchable:
 
 | Request                       | Result                                  |
 | ----------------------------- | --------------------------------------- |
-| `assets/lotus-explore.css`    | 200, `content-encoding: gzip`, 9852 B   |
-| `assets/lotus-explore.css.br` | 200, `application/octet-stream`, 8360 B |
+| `assets/lotus-explore.css`    | 200, `content-encoding: gzip`, 11500 B  |
+| `assets/lotus-explore.css.br` | 200, `application/octet-stream`, 9730 B |
 
 The host gzips on the fly and never negotiates the precompressed brotli. The
-consequence is measurable on the critical path, measured 2026-10-05 against the
+consequence is measurable on the critical path, measured 2026-12-23 against the
 live host with `curl`:
 
 | Encoding | wasm transfer | how it is reached                     |
 | -------- | ------------- | ------------------------------------- |
-| brotli   | 527 KiB       | requested directly; nothing links it  |
-| gzip     | 679 KiB       | what `Accept-Encoding: br` still gets |
+| brotli   | 665 KiB       | requested directly; nothing links it  |
+| gzip     | 891 KiB       | what `Accept-Encoding: br` still gets |
 
-152 KiB, worth roughly 0.74 s at mobile throttling --- a larger LCP lever than
+226 KiB, worth roughly 1.1 s at mobile throttling --- a larger LCP lever than
 every optimisation in [`PERFORMANCE.md`](PERFORMANCE.md) combined. The `.br`
 files remain in the artifact because they are the right thing to ship for any
 host that does negotiate them.

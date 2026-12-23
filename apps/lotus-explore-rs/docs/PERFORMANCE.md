@@ -22,11 +22,11 @@ Every Lighthouse figure below was taken against a **synthetic harness** that
 negotiates brotli, sends `ETag`/`Last-Modified`, honours `_headers`, and rewrites
 unknown paths to `index.html`. The production host does only one of those four
 (it sends an `ETag`), because it is GitHub Pages. Measured on
-2026-10-05 against the then-live host `lotus.nprod.net`:
+2026-12-23 against `lotus-initiative.github.io`:
 
 | what the harness does          | the live host actually does                                |
 | ------------------------------ | ---------------------------------------------------------- |
-| serves the 527 KiB `.br`       | serves 679 KiB of gzip, `.br` deployed but never requested |
+| serves the 665 KiB `.br`       | serves 891 KiB of gzip, `.br` deployed but never requested |
 | sends a validator              | sends `ETag`                                               |
 | applies `_headers`             | ignored: no CSP, no `immutable`, no HSTS, no `Link:`       |
 | rewrites paths to `index.html` | ignored: `/faq` 301s to `/faq/`                            |
@@ -51,7 +51,7 @@ Four things that harness has to do, and what each one costs when it does not:
 
 | what the server does                                         | what goes wrong without it                                          |
 | ------------------------------------------------------------ | ------------------------------------------------------------------- |
-| serves the `.br` sibling for `Accept-Encoding: br`           | 679 KiB of on-the-fly gzip instead of 527 KiB, \~0.74 s at mobile   |
+| serves the `.br` sibling for `Accept-Encoding: br`           | 891 KiB of on-the-fly gzip instead of 665 KiB, \~1.1 s at mobile    |
 | sends an `ETag` or `Last-Modified`                           | Chrome re-fetches every repeated URL and invents a 7 % regression   |
 | applies `_headers`                                           | it carries the CSP, and the app does not boot without it            |
 | rewrites unknown paths to `index.html`, as `_redirects` does | `/search` 404s and the audit measures an error page                 |
@@ -192,18 +192,20 @@ taken.
 
 ## The real remaining lever is the host, not the code
 
-The module transfers as 527 KiB when the host serves the precompressed `.br`,
-and as 679 KiB of on-the-fly gzip when it does not. That 152 KiB is worth
-roughly 0.74 s at mobile throttling --- larger than everything on this page
-combined. See [`DEPLOYMENT.md`](DEPLOYMENT.md) for what the production host
-actually does, and note the section at the top of this file: the live host is
-one of the "does not" columns, so the 679 KiB is the number that matters and the
-527 KiB is the one a host that negotiates brotli would deliver.
+The module transfers as 665 KiB when the host serves the precompressed `.br`,
+and as 891 KiB of on-the-fly gzip when it does not. That 226 KiB is worth
+roughly 1.1 s at the 1.6 Mbit/s mobile throttle --- larger than everything on
+this page combined. See [`DEPLOYMENT.md`](DEPLOYMENT.md) for what the production
+host actually does, and note the section at the top of this file: the live host
+is one of the "does not" columns, so the 891 KiB is the number that matters and
+the 665 KiB is the one a host that negotiates brotli would deliver.
 
-Both figures are from `./mk web-bytes` on the current `HEAD`. The module was
-456 KiB of brotli when this section was first written and has grown ~15 % since,
-mostly from the curation and reference work; the growth is in the module rather
-than in anything this file recommends changing.
+Both figures are `curl` transfers of the module deployed on 2026-12-23
+(2,231,531 bytes raw); `./mk web-bytes` on the same commit reports 2177 KiB raw,
+664 KiB brotli and 877 KiB at `gzip -9`. The module was 456 KiB of brotli when
+the Lighthouse runs above were made and has grown by about 46 % since, so those
+runs understate today's transfer; the growth is in the module and not in
+anything this file recommends changing.
 
 Below that, the next step is code-splitting or trimming the `lotus-*` crates,
 which is a project and not a tweak. There is no further profile dial (see the
@@ -218,7 +220,7 @@ module until it has itself been downloaded, parsed and executed. The largest
 response on the page was therefore waiting on a 45 KiB one:
 
 ```text
-html -> glue js (45 KiB) -> fetch(module 1.4 MiB) -> instantiate -> mount
+html -> glue js (50 KiB) -> fetch(module 2.1 MiB) -> instantiate -> mount
 ```
 
 A `<link rel="preload" as="fetch" type="application/wasm" crossorigin>` in the
@@ -249,7 +251,7 @@ emitted. It copies the asset prefix out of the preload `dx` already wrote, so a
 `--base-path` build works without the tool knowing about base paths. It reads
 the module name out of the glue rather than listing `assets/`, because `dx`
 leaves a superseded module behind on a hash change and guessing wrong costs a
-wasted 1.4 MiB fetch.
+wasted 2.1 MiB fetch.
 
 ## Four copies of one setting, and a gate comparing them
 
@@ -291,7 +293,7 @@ them is most of the build time. The dev server now strips them, which is a 10x
 smaller payload and a 7x faster dev build, and neither flag changes codegen so
 hot reload is unaffected. What it costs is line numbers in panic backtraces.
 
-The remaining gap between 6.4 MiB and the shipped 527 KiB brotli is the
+The remaining gap between 6.4 MiB and the shipped 665 KiB brotli is the
 difference between a debug server and a release build. Take numbers from the
 release build and a static server that negotiates the precompressed `.br`
 siblings, never from `dx serve`.
