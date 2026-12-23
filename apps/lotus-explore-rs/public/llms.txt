@@ -50,8 +50,8 @@ Machine-readable descriptions of this app, for agents.
 - [sitemap.xml](https://lotus-initiative.github.io/lotus-explore-rs/sitemap.xml)
 - Structured data: JSON-LD in the page head
 
-Every entry above is also linked from the document head, because the one
-live host ignores `_headers` and a `Link:` header alone is discoverable by
+The catalogs and this file are also linked from the document head, because
+the live host ignores `_headers` and a `Link:` header alone is discoverable by
 nobody. The `WebMCP` surface is not a separate endpoint: there is no MCP
 server. It is registered by the page itself, twice over. The forms carry
 declarative annotations -- `toolname`, `tooldescription`, and a
@@ -66,7 +66,7 @@ start would otherwise find none.
 - `search_lotus` -- fills and submits the search form, then reports the
 top rows of the result table. Arguments: `taxon`, `reference`, `smiles`,
 `mass_min`, `mass_max`, `year_min`, `year_max`, `formula_exact`,
-`formula_enabled`, `stype`.
+`formula_enabled`, `stype`, `similarity_threshold`.
 - `get_lotus_search_state` -- reads the criteria currently in the form,
 for confirming what a previous `search_lotus` call applied.
 - `add_curation_row`, `import_curation_tsv` -- registered on the curation
