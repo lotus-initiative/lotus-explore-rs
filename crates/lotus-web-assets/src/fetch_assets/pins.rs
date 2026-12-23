@@ -5,9 +5,8 @@
 //!
 //! The editor, the chemistry toolkit and the citation formatter all execute on
 //! the official site with the page's privileges. Fetching them from `@latest`,
-//! `releases/latest` or a moving branch meant every deploy shipped whatever the
-//! upstream had published that minute, unreviewed. Each one is now pinned here,
-//! and a download whose digest does not match is refused before it is written.
+//! `releases/latest` or a moving branch would ship whatever the upstream had
+//! published that minute, unreviewed. Each one is pinned here, and a download whose digest does not match is refused before it is written.
 //!
 //! To move a pin, download the new files, check them, and replace the version and
 //! digests below in one commit. A version that is not pinned can still be fetched
