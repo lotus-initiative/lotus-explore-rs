@@ -14,7 +14,7 @@
     "name": "LOTUS Initiative",
     "url": "https://www.wikidata.org/wiki/Q104225190"
   },
-  "buildInstructions": "cargo build --release -p lotus-cli",
+  "buildInstructions": "https://github.com/lotus-initiative/lotus-explore-rs#readme",
   "citation": [
     {
       "@type": "ScholarlyArticle",
@@ -137,7 +137,6 @@
     "SPARQL",
     "bioinformatics",
     "chemical compound",
-    "natural product",
     "taxonomy",
     "chemotaxonomy",
     "curation",

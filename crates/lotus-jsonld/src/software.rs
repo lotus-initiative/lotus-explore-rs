@@ -253,7 +253,7 @@ pub fn codemeta(software: &Software) -> Value {
         "operatingSystem": "any",
         "applicationCategory": software.application_category,
         "applicationSubCategory": application_subcategories(software),
-        "buildInstructions": "cargo build --release -p lotus-cli",
+        "buildInstructions": format!("{}#readme", software.repository),
         // The toolchain is a real requirement -- the workspace pins 1.100.0 and uses
         // edition 2024 -- so it is stated rather than left to be discovered by a
         // failed build.
@@ -355,7 +355,7 @@ pub fn citation_cff(software: &Software) -> String {
     }
 
     fields.push(format!(
-        "authors:\n  - name: \"The LOTUS consortium\"\n    website: \"{LOTUS_WIKIDATA_URL}\""
+        "authors:\n  - name: \"LOTUS Initiative\"\n    website: \"{LOTUS_WIKIDATA_URL}\""
     ));
 
     if let Some(paper) = software.paper {
@@ -385,7 +385,7 @@ pub fn citation_cff(software: &Software) -> String {
                 push_yaml_scalar(given, &mut reference);
             }
         } else {
-            reference.push_str("\n      - name: \"The LOTUS consortium\"");
+            reference.push_str("\n      - name: \"LOTUS Initiative\"");
         }
         fields.push(reference);
     }

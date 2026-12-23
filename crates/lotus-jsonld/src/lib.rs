@@ -148,7 +148,6 @@ pub const SOFTWARE: crate::software::Software = crate::software::Software {
         "SPARQL",
         "bioinformatics",
         "chemical compound",
-        "natural product",
         "taxonomy",
         "chemotaxonomy",
         "curation",
