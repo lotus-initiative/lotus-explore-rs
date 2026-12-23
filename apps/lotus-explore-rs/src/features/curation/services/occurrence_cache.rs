@@ -34,8 +34,8 @@ enum AskCacheKey {
 /// What a whole run already knows, so the per-row path asks nothing.
 ///
 /// Here rather than scattered through the row loop because of arithmetic: *N*
-/// rows times a per-row question is `N` requests to a shared public endpoint, and
-/// a 200-row import was up to 800. It is now five whatever `N` is -- one each for
+/// rows times a per-row question is `N` requests to a shared public endpoint, up
+/// to 800 for a 200-row import. Batched, it is five whatever `N` is -- one each for
 /// compound `InChIKey`s, taxon names, DOIs, "does this occurrence exist" and
 /// "...by this paper".
 #[derive(Default)]

@@ -34,7 +34,7 @@ pub(super) async fn fetch_results<R: LotusRepository>(
     on_progress: &mut impl FnMut(usize),
 ) -> Result<FetchResult, DomainError> {
     // Reuse a previously built set on back/repeat navigation instead of re-hitting
-    // QLever. The key is the query text, which is now the whole request.
+    // QLever. The key is the query text, which is the whole request.
     let key = plan.execution_query.to_owned();
 
     let timer = perf::Timer::start("LOTUS:results_columnar_query");

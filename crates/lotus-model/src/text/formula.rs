@@ -5,7 +5,7 @@
 //! Wikidata writes `P274` with Unicode subscripts and superscript charges
 //! (`C₁₅H₁₀O₇`, `C₅H₆N⁺`), people type ASCII (`C15H10O7`, `CuSO4·5H2O`).
 //! Both read here into the same [`Formula`], so a comparison is by element
-//! counts, never by text: `C6H` no longer matches `C16H…`, a hydrate counts
+//! counts, never by text: `C6H` does not match `C16H…`, a hydrate counts
 //! its water, and `(CH3)2` counts two carbons.
 
 use std::cmp::Ordering;
