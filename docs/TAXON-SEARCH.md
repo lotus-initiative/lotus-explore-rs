@@ -273,16 +273,16 @@ subgenus node (`Q90595061`, _Salvia subg. Rosmarinus_) in between:
 
 |                    | rows | compounds | taxa |
 | ------------------ | ---- | --------- | ---- |
-| _Salvia_ — off     | 7297 | 2131      | 216  |
-| _Salvia_ — on      | 9440 | 2536      | 246  |
+| _Salvia_ — off     | 7286 | 2131      | 216  |
+| _Salvia_ — on      | 8146 | 2298      | 225  |
 | _Rosmarinus_ — off | 649  | 302       | 3    |
-| _Rosmarinus_ — on  | 9440 | 2536      | 246  |
+| _Rosmarinus_ — on  | 8074 | 2284      | 223  |
 
-Off, `Rosmarinus` returns 3 taxa and `Salvia` returns 216, for a search that
-looks identical in the input box. On, they return identical result sets, because
-both closures reach the same 28 names. With the accepted/synonym
-switch on, _Salvia_ and _Rosmarinus_ are the same query, because in the current
-taxonomy they are the same genus.
+Measured with `lotus search` on 2026-12-23. Off, `Rosmarinus` returns 3 taxa and
+`Salvia` returns 216, for a search that looks identical in the input box. On,
+`Rosmarinus` returns all but two of the taxa `Salvia` does, because in the
+current taxonomy they are the same genus. The two it misses are _Mentha_ and
+_Lepechinia caulescens_; see the over-reach below.
 
 ## The traversal, and why it is shaped this way
 
@@ -327,9 +327,9 @@ and re-walk the nomenclatural links at every node it passes. It is also
 **Each nomenclatural step is a single hop.** These properties connect a taxon to
 _the other names of that same taxon_, not to a neighbour: crossing a name link is
 a rename, crossing a parent link is descent into a different organism. The
-figures in this file were recorded for a form that took the transitive closure of
-the seed's names and did not take step 3; they have not been measured again on
-the form above.
+species and genus tables above were measured on this form on 2026-12-23, when
+`Gentianales` returned 11,207 distinct compounds over 1,480 taxa; the comparison
+with the interleaved form is the original one and was not repeated.
 
 **Each property carries its own `^`.** Writing `^a|b` rather than `^a|^b` is a
 silent bug — `^` binds to the single path after it, so it means "inverse of a,
@@ -354,19 +354,17 @@ would miss all of those, silently. Both travel together under one switch.
 
 ## One over-reach
 
-_Salvia_'s closure also reaches _Mentha_ (`Q47859`), which contributes 566 rows
-via _Mentha spicata_ and _Mentha piperita_. That is a data artefact rather than
-a taxonomic claim: Wikidata records `Mentha` `P1420` `Audibertia`, and
-separately records `Audibertia` `P12763` `Salvia`, so _Mentha_ enters at closure
-depth 2 through a genus that is a synonym of both. Each of the two statements is
-individually defensible — _Audibertia_ really has been treated as both — but
-their composition is not.
+A search for _Salvia_ also returns the genus _Mentha_ itself (`Q47859`, 48 rows
+on 2026-12-23), though none of its species. That is a data artefact and not a
+taxonomic claim: Wikidata records `Mentha` `P1420` `Audibertia`, and
+`Audibertia` is in turn a synonym of `Salvia`, so _Mentha_ is one link from a
+name the search covers. Each of the two statements is individually defensible —
+_Audibertia_ really has been treated as both — but their composition is not.
+_Lepechinia caulescens_ (24 rows) is linked by `P566` to _Horminum caulescens_
+and arrives the same way.
 
-It is left in rather than special-cased. Capping the closure at depth 1 does not
-remove _Mentha_ (it arrives by a different route at depth 1, via _Preslia_ and
-_Pulegium_), and a hand-maintained blocklist of genera that some curator once
-cross-linked would be worse than the honest result: a silent exclusion nobody
-could audit. It is documented here instead.
+It is left in and not special-cased: a hand-maintained blocklist of genera that
+some curator once cross-linked would be a silent exclusion nobody could audit.
 
 ## Where each switch lives
 
