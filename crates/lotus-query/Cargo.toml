@@ -24,7 +24,7 @@ lotus-model = { workspace = true, features = ["diagnostics", "testing"] }
 # An in-memory SPARQL engine (and the IRI type it takes), so tests execute the
 # generated queries on a Wikidata fixture and check the answers (ADR 0004).
 oxigraph = { version = "0.5.14", default-features = false }
-oxiri = "0.2.11"
+oxiri = "0.3.1"
 # Only the export tests, which parse what the exporter wrote rather than
 # string-matching it: a string match would pass on output that is not valid JSON.
 serde_json = { workspace = true }
