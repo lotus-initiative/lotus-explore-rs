@@ -47,10 +47,18 @@ fn a_result_set_conforms_on_the_dataset_profile() {
 #[test]
 fn the_lotus_source_conforms_on_the_dataset_profile() {
     let node = dataset_jsonld();
-    let issues = check(&node, Profile::Dataset);
-    assert!(
-        issues.is_empty(),
-        "expected zero violations and zero warnings: {issues:?}"
+    // LOTUS is a living graph with neither a version nor a publication date, and
+    // the software's are not its own.
+    let missing: Vec<_> = check(&node, Profile::Dataset)
+        .into_iter()
+        .map(|issue| (issue.severity, issue.property))
+        .collect();
+    assert_eq!(
+        missing,
+        [
+            (crate::Severity::Warning, "datePublished".to_string()),
+            (crate::Severity::Warning, "version".to_string()),
+        ]
     );
     assert_eq!(
         node["@context"],

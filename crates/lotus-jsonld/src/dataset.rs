@@ -161,8 +161,6 @@ pub fn dataset_jsonld() -> Value {
         ],
         "about": edam_topics(),
         "license": CC0_LICENSE_URL,
-        "version": SOFTWARE.version,
-        "datePublished": SOFTWARE.date_published,
         "creator": { "@type": "Organization", "name": "LOTUS Initiative" },
         "variableMeasured": measured_variables(),
         "measurementTechnique": "SPARQL 1.1 over the Wikidata graph",
