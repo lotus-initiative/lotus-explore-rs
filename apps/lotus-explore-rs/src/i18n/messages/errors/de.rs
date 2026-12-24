@@ -113,6 +113,18 @@ pub fn warn_ambiguous_compound(best_name: &str, best_qid: &str, names: &str) -> 
     format!("Mehrdeutige Verbindung; verwendet wird {best_name} ({best_qid}). Kandidaten: {names}")
 }
 
+pub fn warn_structure_matches(searched: &str, names: &str) -> String {
+    format!(
+        "Die Struktur entspricht {searched} Verbindungen, die alle durchsucht werden. Darunter: {names}"
+    )
+}
+
+pub fn warn_structure_capped(searched: &str, names: &str) -> String {
+    format!(
+        "Die Struktur entspricht mehr als {searched} Verbindungen; nur {searched} davon werden durchsucht, das Ergebnis ist also unvollständig. Darunter: {names}"
+    )
+}
+
 /// Die Suche nennt weder Struktur noch Taxon noch Referenz und durchsucht daher
 /// ganz LOTUS. Als Aussage über den Durchlauf formuliert und nicht über die Antwort,
 /// weil zusätzliche Filter die Antwort einengen, ohne den Durchlauf einzuengen.

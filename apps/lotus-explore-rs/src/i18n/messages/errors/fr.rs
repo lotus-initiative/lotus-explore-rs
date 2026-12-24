@@ -111,6 +111,16 @@ pub fn warn_ambiguous_compound(best_name: &str, best_qid: &str, names: &str) -> 
     format!("Composé ambigu ; utilisation de {best_name} ({best_qid}). Candidats : {names}")
 }
 
+pub fn warn_structure_matches(searched: &str, names: &str) -> String {
+    format!("La structure correspond à {searched} composés, tous recherchés. Parmi eux : {names}")
+}
+
+pub fn warn_structure_capped(searched: &str, names: &str) -> String {
+    format!(
+        "La structure correspond à plus de {searched} composés ; seuls {searched} sont recherchés, le résultat est donc incomplet. Parmi eux : {names}"
+    )
+}
+
 /// La recherche ne nomme ni structure, ni taxon, ni référence : tout LOTUS est
 /// parcouru. Dit comme un fait sur le parcours et non sur la réponse, car les
 /// filtres posés en plus restreignent la réponse sans restreindre le parcours.

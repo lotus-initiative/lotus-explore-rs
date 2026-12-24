@@ -32,6 +32,7 @@ fn an_exact_compound_search_by_wildcard_taxon_requires_occurrence_without_biota_
         compounds: vec!["Q3613679".to_string()],
         smiles: None,
         reference_qid: None,
+        ..ResolvedInputs::default()
     };
 
     let wildcard = build_execution_query_with(&request(criteria.clone()), Some("*"), &resolved);
@@ -77,6 +78,7 @@ fn a_broad_structure_search_keeps_the_structure_and_ignores_the_resolved_compoun
         compounds: vec!["Q3613679".to_string()],
         smiles: None,
         reference_qid: None,
+        ..ResolvedInputs::default()
     };
 
     for mode in [SmilesSearchType::Substructure, SmilesSearchType::Similarity] {
@@ -107,6 +109,7 @@ fn a_resolved_reference_replaces_the_doi_the_user_typed() {
         compounds: Vec::new(),
         smiles: None,
         reference_qid: Some("Q100000001".to_string()),
+        ..ResolvedInputs::default()
     };
 
     let query = build_execution_query_with(&request(criteria.clone()), None, &resolved);
@@ -125,6 +128,7 @@ fn a_resolved_reference_replaces_the_doi_the_user_typed() {
         compounds: Vec::new(),
         smiles: None,
         reference_qid: None,
+        ..ResolvedInputs::default()
     };
     let query = build_execution_query_with(
         &request(SearchCriteria {
@@ -157,6 +161,7 @@ fn a_resolved_reference_replaces_the_doi_the_user_typed() {
         compounds: Vec::new(),
         smiles: None,
         reference_qid: None,
+        ..ResolvedInputs::default()
     };
     let query = build_execution_query_with(&request(criteria), None, &unresolved_doi);
     assert!(

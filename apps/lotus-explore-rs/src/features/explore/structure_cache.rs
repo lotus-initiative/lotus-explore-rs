@@ -37,7 +37,8 @@ pub struct CachedCompound {
     /// `Q161495`, with no occurrence in Wikidata at all, while the (R) form
     /// `Q27093218` has six.
     ///
-    /// Bounded by the `LIMIT` on the lookup query, so a handful of QIDs.
+    /// Bounded by the `LIMIT` on the lookup query, one past
+    /// `lotus_query::STRUCTURE_LOOKUP_LIMIT`: that many means some were left out.
     pub all_qids: Vec<String>,
 }
 

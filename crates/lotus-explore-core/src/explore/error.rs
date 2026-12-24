@@ -163,6 +163,16 @@ pub enum LookupNotice {
         /// Top candidates as `"Name (QID)"` strings.
         candidates: Vec<String>,
     },
+    /// A structure matched several compounds, and the exact search asks about
+    /// all of them.
+    StructureMatches {
+        /// How many are searched.
+        searched: usize,
+        /// Whether there were more, which are left out.
+        capped: bool,
+        /// Top candidates as `"Name (QID)"` strings.
+        candidates: Vec<String>,
+    },
     /// Raw warning string received from the REST API response.
     ApiMessage(String),
     /// Query executed against Wikidata Query Service after a `QLever` fallback.

@@ -13,11 +13,13 @@
 #![allow(unused_crate_dependencies)]
 #![allow(clippy::expect_used, clippy::indexing_slicing)]
 
+use lotus_model::SearchCriteria;
+use lotus_query::STRUCTURE_LOOKUP_LIMIT;
 use lotus_search::testing::Scripted;
 use lotus_search::{
-    ChunkedBody, FetchError, ResponseFormat, StreamProgress, columnar_from_chunks,
-    columnar_from_chunks_reporting, execute_streaming_with_fallback, resolve_reference,
-    resolve_structure,
+    ChunkedBody, FetchError, InputNote, ResponseFormat, StreamProgress, columnar_from_chunks,
+    columnar_from_chunks_reporting, execute_streaming_with_fallback, resolve_inputs,
+    resolve_reference, resolve_structure,
 };
 
 /// The result CSV the endpoint produces, with one value containing a comma and a
@@ -170,6 +172,44 @@ async fn a_reference_resolves_from_a_qid_without_a_lookup() {
         None
     );
     assert_eq!(http.call_count(), 0, "empty input must not be looked up");
+}
+
+/// A structure lookup answer naming `count` compounds.
+fn structure_matches(count: usize) -> String {
+    let rows: Vec<String> = (1..=count)
+        .map(|qid| format!("{qid},,CCO,structure\n"))
+        .collect();
+    format!(
+        "compound_qid,compound_label,canonical_smiles,matched_by\n{}",
+        rows.concat()
+    )
+}
+
+#[tokio::test]
+async fn a_structure_that_matches_more_than_the_cap_says_so() {
+    let criteria = SearchCriteria {
+        structure: "OCC1OC(O)C(O)C(O)C1O".into(),
+        ..SearchCriteria::up_to_year(2026)
+    };
+    for (matched, capped) in [
+        (STRUCTURE_LOOKUP_LIMIT, false),
+        (STRUCTURE_LOOKUP_LIMIT + 1, true),
+    ] {
+        let csv = structure_matches(matched);
+        let http = Scripted::new(vec![(200, csv.as_str())]);
+        let resolved = resolve_inputs(&http, &criteria)
+            .await
+            .expect("the structure resolves");
+        assert_eq!(resolved.compounds.len(), STRUCTURE_LOOKUP_LIMIT);
+        let expected: &[InputNote] = if capped {
+            &[InputNote::StructureCapped {
+                limit: STRUCTURE_LOOKUP_LIMIT,
+            }]
+        } else {
+            &[]
+        };
+        assert_eq!(resolved.notes, expected, "{matched} compounds matched");
+    }
 }
 
 #[tokio::test]

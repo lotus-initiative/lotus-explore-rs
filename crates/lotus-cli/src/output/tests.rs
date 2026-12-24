@@ -295,6 +295,7 @@ fn result() -> SearchResult {
     SearchResult {
         rows: vec![full_entry()],
         stats: None,
+        input_notes: Vec::new(),
         taxon: None,
         query: "SELECT ?compound WHERE { ?compound wdt:P31 wd:Q11388 . }".to_owned(),
         truncated: false,
@@ -399,6 +400,7 @@ fn result_with(rows: &[CompoundEntry]) -> SearchResult {
     SearchResult {
         rows: rows.to_vec(),
         stats: None,
+        input_notes: Vec::new(),
         taxon: None,
         query: "SELECT ?compound WHERE { ?compound wdt:P31 wd:Q11388 . }".to_owned(),
         truncated: false,
@@ -510,6 +512,7 @@ fn write_jsonld_uses_supplied_and_live_rfc3339_timestamps() {
     let result = SearchResult {
         query: "SELECT ?c WHERE {}".into(),
         rows: vec![full_entry()],
+        input_notes: Vec::new(),
         taxon: None,
         stats: None,
         truncated: false,

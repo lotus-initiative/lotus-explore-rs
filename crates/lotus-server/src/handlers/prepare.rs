@@ -142,8 +142,17 @@ async fn prepare_query(
     Ok(PreparedQuery {
         execution_query,
         resolved_taxon_qid,
-        warning,
+        warning: with_input_notes(warning, &resolved_inputs.notes),
     })
+}
+
+/// The taxon warning followed by what resolving the other inputs had to say.
+fn with_input_notes(warning: Option<String>, notes: &[lotus_search::InputNote]) -> Option<String> {
+    let parts: Vec<String> = warning
+        .into_iter()
+        .chain(notes.iter().map(ToString::to_string))
+        .collect();
+    (!parts.is_empty()).then(|| parts.join("; "))
 }
 
 pub fn apply_resolved_taxon(

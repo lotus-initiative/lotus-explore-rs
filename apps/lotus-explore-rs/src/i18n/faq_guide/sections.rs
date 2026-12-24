@@ -324,7 +324,7 @@ pub const SECTIONS: &[GuideSection] = &[
                 ],
                 &[
                     "Structure service candidates",
-                    "A handful are listed, and the extras surface as an ambiguity notice rather than being hidden.",
+                    "An exact structure search asks about every matching compound up to a cap. A notice says how many are searched, and warns when some were left out.",
                 ],
                 &[
                     "Export size",

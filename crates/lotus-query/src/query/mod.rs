@@ -22,9 +22,10 @@ pub use enrich::{
 };
 pub use names::{compound_alias_query, compound_label_query};
 pub use probes::{
-    compound_by_qid_query, compound_inchikey_query, compound_inchikey_skeleton_query, has_data_row,
-    reference_by_doi_query, reference_by_qid_query, structure_compound_lookup_query,
-    taxon_common_name_lookup_query, taxon_has_compounds_query, taxon_lookup_query,
+    STRUCTURE_LOOKUP_LIMIT, compound_by_qid_query, compound_inchikey_query,
+    compound_inchikey_skeleton_query, has_data_row, reference_by_doi_query, reference_by_qid_query,
+    structure_compound_lookup_query, taxon_common_name_lookup_query, taxon_has_compounds_query,
+    taxon_lookup_query,
 };
 pub use select::{
     all_compounds_including_untaxonomised_query, all_compounds_query, compounds_by_taxon_query,

@@ -28,7 +28,7 @@ pub use parse::{
     parse_taxon_csv, truncation_notice,
 };
 pub use query::{
-    DICTIONARY_VALUES_LIMIT, FallbackService, Nomenclature, SELECT_COLUMNS,
+    DICTIONARY_VALUES_LIMIT, FallbackService, Nomenclature, SELECT_COLUMNS, STRUCTURE_LOOKUP_LIMIT,
     all_compounds_including_untaxonomised_query, all_compounds_query, base_query_for_criteria,
     compound_alias_query, compound_by_qid_query, compound_dictionary_query,
     compound_inchikey_query, compound_inchikey_skeleton_query, compound_label_query,

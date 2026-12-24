@@ -56,7 +56,8 @@ an identical fingerprint, which is a similarity search at a cutoff of 1.
 
 For a name, an `InChIKey` or a QID, exact is one Wikidata compound. For a SMILES
 or a molfile it is whatever the structure service scores at a similarity of 1,
-capped at `STRUCTURE_LOOKUP_LIMIT`: a fingerprint match, which is not an identity
+up to `STRUCTURE_LOOKUP_LIMIT` (500) compounds, with a warning when more
+matched: a fingerprint match, which is not an identity
 test. `C[C@H](O)CO` returns the (R), the (S) and the unspecified compound, and the
 carnosol SMILES returns stereoisomers of carnosol alongside it. The interface
 says so on the mode's label, and the similarity cutoff names its measure
@@ -151,7 +152,7 @@ Measured, not stylistic. QLever will not push a `VALUES` down into both arms of 
 | `compound_inchikey_query`                          | ~0.2s                                 |
 | `compound_label_query`                             | ~0.2–0.5s (~0.75s on WDQS)            |
 | `compound_alias_query`                             | ~0.2–0.4s (~0.74s on WDQS)            |
-| `structure_compound_lookup_query`                  | one service call, capped at `LIMIT 5` |
+| `structure_compound_lookup_query`                  | one service call, at most 501 rows    |
 | label `UNION` alias                                | **times out**                         |
 | `FILTER(LCASE(STR(?label)) = …)` over `rdfs:label` | **times out**                         |
 | `?label ql:contains-word "…"`                      | returns nothing — index not loaded    |

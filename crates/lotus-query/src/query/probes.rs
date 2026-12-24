@@ -12,7 +12,9 @@ use super::shared::{
     sanitize_qid_or_q0,
 };
 
-const STRUCTURE_LOOKUP_LIMIT: usize = 5;
+/// Compounds an exact structure lookup keeps. The fingerprint ignores stereo, so
+/// one flat sugar matches hundreds.
+pub const STRUCTURE_LOOKUP_LIMIT: usize = 500;
 
 pub(super) const LOOKUP_COMPOUND_PROPS: &str = concat!(
     "OPTIONAL { ?compound rdfs:label ?_label_en . FILTER(LANG(?_label_en) = \"en\") }\n",
@@ -175,7 +177,10 @@ pub fn compound_inchikey_skeleton_query(skeleton: &str) -> String {
     )
 }
 
-/// Builds an IDSM/Sachem exact-structure (cutoff 1.0) compound lookup query capped at 5 results.
+/// Builds an IDSM/Sachem exact-structure (cutoff 1.0) compound lookup query.
+///
+/// It asks for one compound more than [`STRUCTURE_LOOKUP_LIMIT`], so a caller can
+/// tell a full answer from a capped one.
 #[must_use]
 pub fn structure_compound_lookup_query(structure: &str) -> String {
     let literal = escape_structure_literal(structure);
@@ -185,20 +190,26 @@ pub fn structure_compound_lookup_query(structure: &str) -> String {
             "SELECT DISTINCT (xsd:integer(STRAFTER(STR(?compound), \"Q\")) AS ?compound_qid) ",
             "?compound_label ?canonical_smiles ?matched_by\n",
             "WHERE {{\n",
-            "  SERVICE idsm:wikidata {{\n",
-            "    ?compound sachem:similarCompoundSearch [\n",
-            "      sachem:query {literal};\n",
-            "      sachem:cutoff \"1\"^^xsd:double\n",
-            "    ].\n",
+            "  {{\n",
+            "    SELECT DISTINCT ?compound WHERE {{\n",
+            "      SERVICE idsm:wikidata {{\n",
+            "        ?compound sachem:similarCompoundSearch [\n",
+            "          sachem:query {literal};\n",
+            "          sachem:cutoff \"1\"^^xsd:double\n",
+            "        ].\n",
+            "      }}\n",
+            "    }}\n",
+            "    ORDER BY ?compound\n",
+            "    LIMIT {limit}\n",
             "  }}\n",
             "{props}\n",
             "  BIND(\"structure\" AS ?matched_by)\n",
             "}}\n",
-            "LIMIT {limit}",
+            "ORDER BY ?compound_qid",
         ),
         prefixes = STRUCTURE_PREFIXES,
         literal = literal,
         props = LOOKUP_COMPOUND_PROPS,
-        limit = STRUCTURE_LOOKUP_LIMIT,
+        limit = STRUCTURE_LOOKUP_LIMIT + 1,
     )
 }
