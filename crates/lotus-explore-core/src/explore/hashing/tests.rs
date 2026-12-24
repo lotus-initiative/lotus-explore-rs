@@ -78,3 +78,24 @@ fn hashes_are_the_digests_of_the_documented_source_strings() {
         "84bee56745783daf96339348ca1ecab6b4c857a3c9baff6fb7580462025750fa"
     );
 }
+
+/// SPARQL results have no row order, so the same set in another order is the
+/// same result.
+#[test]
+fn the_result_hash_does_not_depend_on_row_order() {
+    let criteria = SearchCriteria::up_to_year(2026);
+    let hash = |rows: &[CompoundEntry]| {
+        compute_hashes(
+            "QX",
+            &criteria,
+            &ColumnarResultSet::from_entries(rows),
+            2026,
+        )
+        .1
+    };
+    assert_eq!(
+        hash(&[row("Q1"), row("Q2")]),
+        hash(&[row("Q2"), row("Q1")]),
+        "the same compounds in another order"
+    );
+}

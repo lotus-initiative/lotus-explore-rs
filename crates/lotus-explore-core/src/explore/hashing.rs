@@ -12,9 +12,8 @@ use std::fmt::Write as _;
 /// Compute the query hash and the result hash for a search.
 ///
 /// The query hash covers the resolved QID, the taxon, and every serialized
-/// criterion; the result hash streams the distinct compound QIDs in `set` in
-/// dictionary (first-seen arrival) order, so identical sets fetched in
-/// different row orders produce different hashes.
+/// criterion; the result hash covers the distinct compound QIDs in `set` in
+/// numeric order, so it does not depend on the order the rows arrived in.
 #[must_use]
 pub(in crate::explore) fn compute_hashes(
     qid: &str,
@@ -39,16 +38,18 @@ pub(in crate::explore) fn compute_hashes(
     }
     let query_hash = lotus_model::encode_hex_lower(&Sha256::digest(query_source.as_bytes()));
 
-    // The compound dictionary is already the distinct set of QIDs: iterate it and
-    // stream each one into the hasher, nothing collected or sorted.
-    //
+    // The compound dictionary is already the distinct set of QIDs, in the order the
+    // endpoint sent them, which is not part of any contract.
+    let mut qids: Vec<u32> = set.compound_qids().collect();
+    qids.sort_unstable();
+
     // The bytes hashed are `Q` and the digits, the same as when the QID was stored
     // as text — a changed hash shape would make every shared link look like a
     // different result. One reusable buffer, because this runs over two and a half
     // million QIDs per search and an allocation each would be 2.5 million.
     let mut result_hasher = Sha256::new();
     let mut buffer = [0u8; 16];
-    for (i, qid) in set.compound_qids().enumerate() {
+    for (i, qid) in qids.into_iter().enumerate() {
         if i > 0 {
             result_hasher.update(b"|");
         }
