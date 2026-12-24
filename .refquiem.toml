@@ -20,6 +20,8 @@
 #   `taxon_gbif`, `taxon_ott`, `taxon_rank`, `taxon_rank_label`,
 #   `compound_smiles_can`, `compound_smiles_iso`): live wire column names
 #   unrelated to internal struct layout changes.
+# - `"resolve_reference"`: returns every QID that carries a DOI rather than one
+#   (2026-12); the mentions only place it among the lookups.
 # - `"SearchCriteria"`: gained `charged_mass`, which `up_to_year` defaults
 #   (2026-12); every mention describes the struct's role, not its fields.
 # - `SparseStrings`, `RowExporter`, `write_turtle_row`: internal representation
@@ -37,6 +39,7 @@ allow = [
   "reference_journal",
   "reference_journal_label",
   "reference_pmcid",
+  "resolve_reference",
   "RowExporter",
   "SearchCriteria",
   "SparseStrings",

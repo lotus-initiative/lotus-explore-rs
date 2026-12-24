@@ -113,6 +113,10 @@ pub fn warn_ambiguous_compound(best_name: &str, best_qid: &str, names: &str) -> 
     format!("Mehrdeutige Verbindung; verwendet wird {best_name} ({best_qid}). Kandidaten: {names}")
 }
 
+pub fn warn_ambiguous_reference(best_qid: &str, names: &str) -> String {
+    format!("Mehrere Referenzen haben diese DOI; {best_qid} wird verwendet. Kandidaten: {names}")
+}
+
 pub fn warn_structure_matches(searched: &str, names: &str) -> String {
     format!(
         "Die Struktur entspricht {searched} Verbindungen, die alle durchsucht werden. Darunter: {names}"

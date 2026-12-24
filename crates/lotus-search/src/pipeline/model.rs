@@ -110,6 +110,11 @@ pub enum InputNote {
         /// How many of them are searched.
         limit: usize,
     },
+    /// Several Wikidata items carry the DOI.
+    AmbiguousReference {
+        /// Their QIDs, the one used first.
+        candidates: Vec<String>,
+    },
 }
 
 impl fmt::Display for InputNote {
@@ -118,6 +123,12 @@ impl fmt::Display for InputNote {
             Self::StructureCapped { limit } => write!(
                 f,
                 "the structure matched more than {limit} compounds; only {limit} of them are searched, so the result is incomplete"
+            ),
+            Self::AmbiguousReference { candidates } => write!(
+                f,
+                "several references have this DOI ({}); using the first of {}",
+                candidates.len(),
+                candidates.join(", ")
             ),
         }
     }

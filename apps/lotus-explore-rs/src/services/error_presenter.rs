@@ -11,9 +11,9 @@ use crate::i18n::{
     err_similarity_threshold_invalid, err_structure_not_a_molecule, err_structure_too_long,
     err_taxon_not_found, err_taxon_parse_failed, err_taxon_too_long, err_truncated_by_endpoint,
     err_unsupported_format, err_year_out_of_range, err_year_range_invalid, t,
-    warn_ambiguous_compound, warn_ambiguous_taxon, warn_compound_resolved, warn_input_standardized,
-    warn_salt_or_mixture, warn_structure_capped, warn_structure_matches, warn_taxon_common_name,
-    warn_wdqs_fallback,
+    warn_ambiguous_compound, warn_ambiguous_reference, warn_ambiguous_taxon,
+    warn_compound_resolved, warn_input_standardized, warn_salt_or_mixture, warn_structure_capped,
+    warn_structure_matches, warn_taxon_common_name, warn_wdqs_fallback,
 };
 use lotus_explore_core::explore::error::{
     DomainError, ErrorKind, LookupNotice, ParseFault, QueryStage, ValidationFault,
@@ -80,6 +80,10 @@ fn format_taxon_warning(locale: Locale, warning: &LookupNotice) -> String {
                 warn_structure_matches(locale, &searched, &names)
             }
         }
+        LookupNotice::AmbiguousReference {
+            chosen_qid,
+            candidates,
+        } => warn_ambiguous_reference(locale, chosen_qid, &candidates.join(", ")),
         LookupNotice::ApiMessage(msg) => msg.clone(),
         LookupNotice::WdqsFallback => warn_wdqs_fallback(locale),
         LookupNotice::SaltOrMixture => warn_salt_or_mixture(locale),

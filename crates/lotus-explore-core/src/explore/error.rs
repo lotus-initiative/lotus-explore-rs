@@ -173,6 +173,13 @@ pub enum LookupNotice {
         /// Top candidates as `"Name (QID)"` strings.
         candidates: Vec<String>,
     },
+    /// Several Wikidata items carry the DOI; `chosen_qid` is the one used.
+    AmbiguousReference {
+        /// The QID of the reference that was chosen.
+        chosen_qid: String,
+        /// Every QID that carries the DOI.
+        candidates: Vec<String>,
+    },
     /// Raw warning string received from the REST API response.
     ApiMessage(String),
     /// Query executed against Wikidata Query Service after a `QLever` fallback.
