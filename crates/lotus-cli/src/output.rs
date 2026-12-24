@@ -174,7 +174,8 @@ fn cell<'a>(entry: &'a CompoundEntry, column: &str) -> Cow<'a, str> {
 /// One row per compound: its identity, how many taxa and references report it
 /// in this result, its monoisotopic mass (`P2067`) and the m/z of every ion
 /// in [`lotus_model::ADDUCTS`]. A compound without a mass keeps empty m/z
-/// cells rather than being dropped, so the list is still the whole result.
+/// cells rather than being dropped, so the list is still the whole result. So
+/// does a charged compound, but for the ion it already is.
 fn write_candidates<W: Write>(out: &mut W, rows: &[CompoundEntry]) -> anyhow::Result<()> {
     use std::collections::{BTreeMap, BTreeSet};
 
@@ -224,6 +225,16 @@ fn write_candidates<W: Write>(out: &mut W, rows: &[CompoundEntry]) -> anyhow::Re
         let row = candidate.first;
         buf.clear();
         let mass = row.mass;
+        // Some items give a cation's formula without its charge.
+        let charge = row.smiles.as_deref().map_or_else(
+            || {
+                row.formula
+                    .as_deref()
+                    .and_then(lotus_model::parse_formula)
+                    .map_or(0, |formula| formula.charge())
+            },
+            lotus_model::smiles_charge,
+        );
         let cells = [
             Column::CompoundQid,
             Column::CompoundName,
@@ -240,7 +251,7 @@ fn write_candidates<W: Write>(out: &mut W, rows: &[CompoundEntry]) -> anyhow::Re
         ])
         .chain(lotus_model::ADDUCTS.iter().map(|adduct| {
             mass.filter(|m| m.is_finite() && *m > 0.0)
-                .map(|m| adduct.mz(m))
+                .and_then(|m| adduct.mz_of_charged(m, charge))
                 .filter(|mz| mz.is_finite() && *mz > 0.0)
                 .map_or(Cow::Borrowed(""), |mz| Cow::Owned(format!("{mz:.5}")))
         }));

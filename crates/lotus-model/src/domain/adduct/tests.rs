@@ -142,3 +142,17 @@ fn a_range_needs_a_positive_m_over_z_and_a_positive_mass() {
     let proton = Adduct::named("[M+H]+").expect("known");
     assert_eq!(proton.neutral_mass_range(proton.mz(0.0), 0.0), None);
 }
+
+#[test]
+fn a_charged_molecule_is_only_its_own_ion() {
+    let own = Adduct::named("[M]+").expect("known");
+    let proton = Adduct::named("[M+H]+").expect("known");
+    assert_eq!(own.mz_of_charged(336.123, 1), Some(336.123), "[M]+");
+    assert_eq!(proton.mz_of_charged(336.123, 1), None, "[M+H]+");
+    assert_eq!(own.mz_of_charged(622.303, 2), None, "a dication");
+    assert_eq!(
+        proton.mz_of_charged(ASPIRIN, 0),
+        Some(proton.mz(ASPIRIN)),
+        "neutral"
+    );
+}

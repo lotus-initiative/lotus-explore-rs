@@ -123,6 +123,21 @@ impl Adduct {
         f64::from(self.molecules).mul_add(mass, self.delta) / f64::from(self.charge.unsigned_abs())
     }
 
+    /// The m/z this ion has for a molecule of mass `mass` and net charge
+    /// `charge`, or `None` when that molecule does not form it.
+    ///
+    /// `P2067` of a cation is the mass of the cation itself, so a singly
+    /// charged one is seen as `[M]+` at exactly that mass, and the ions that
+    /// charge a neutral molecule do not apply to it.
+    #[must_use]
+    pub fn mz_of_charged(&self, mass: f64, charge: i32) -> Option<f64> {
+        match charge {
+            0 => Some(self.mz(mass)),
+            1 if self.name == "[M]+" => Some(mass),
+            _ => None,
+        }
+    }
+
     /// The neutral monoisotopic mass of the molecule an ion of m/z `mz` came from.
     #[must_use]
     pub fn neutral_mass(&self, mz: f64) -> f64 {

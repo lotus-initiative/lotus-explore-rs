@@ -31,7 +31,7 @@ pub use text::{
     looks_like_doi, looks_like_inchikey, looks_like_inchikey_skeleton, looks_like_reference_qid,
     names_a_compound, non_empty, normalize_doi, normalize_formula_subscripts, normalize_qid,
     normalize_structure, parse_formula, percent_decode, percent_encode, push_hex_lower, qid_number,
-    sanitize_qid, standardize_taxon_name, strip_doi_prefix,
+    sanitize_qid, smiles_charge, standardize_taxon_name, strip_doi_prefix,
 };
 
 /// HTTP base URI for Wikidata entities.
