@@ -20,6 +20,8 @@ pub struct SearchResult {
     pub stats: Option<DatasetStats>,
     /// Resolved taxon filter metadata, if applicable.
     pub taxon: Option<TaxonResolution>,
+    /// Advisory diagnostics from resolving the structure and the reference.
+    pub input_notes: Vec<InputNote>,
     /// Filtered SPARQL query without `LIMIT`.
     pub query: String,
     /// `true` when additional rows exist beyond the requested cap.
@@ -35,6 +37,8 @@ pub struct ColumnarSearchResult {
     pub answered_by: crate::transport::Service,
     /// Resolved taxon filter metadata, if applicable.
     pub taxon: Option<TaxonResolution>,
+    /// Advisory diagnostics from resolving the structure and the reference.
+    pub input_notes: Vec<InputNote>,
     /// Filtered SPARQL query that produced the set.
     pub query: String,
 }
@@ -98,6 +102,27 @@ impl fmt::Display for TaxonNote {
     }
 }
 
+/// Diagnostic note produced while resolving a structure or a reference.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InputNote {
+    /// The structure matched more compounds than an exact search keeps.
+    StructureCapped {
+        /// How many of them are searched.
+        limit: usize,
+    },
+}
+
+impl fmt::Display for InputNote {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::StructureCapped { limit } => write!(
+                f,
+                "the structure matched more than {limit} compounds; only {limit} of them are searched, so the result is incomplete"
+            ),
+        }
+    }
+}
+
 /// Search parameters before upstream resolution and query assembly.
 #[derive(Debug, Clone)]
 pub struct SearchRequest {
@@ -156,6 +181,8 @@ pub struct ResolvedInputs {
     pub smiles: Option<String>,
     /// Reference QID resolved from a DOI or reference QID input.
     pub reference_qid: Option<String>,
+    /// What a reader should know about how the inputs were resolved.
+    pub notes: Vec<InputNote>,
 }
 
 /// Result of resolving a chemical structure input string.
@@ -163,6 +190,8 @@ pub struct ResolvedInputs {
 pub struct StructureResolution {
     /// Distinct compound QIDs matched in first-seen order.
     pub compounds: Vec<String>,
+    /// `true` when the structure matched more compounds than are kept.
+    pub capped: bool,
     /// Canonical `SMILES` when found, otherwise the normalized input.
     pub smiles: String,
     /// Normalized input string that was looked up.

@@ -12,7 +12,7 @@ use crate::transport::{FetchError, Http, ResponseFormat, execute_with_fallback};
 
 use super::inputs::resolve_inputs;
 use super::model::{
-    ColumnarSearchResult, ResolvedInputs, SearchError, SearchRequest, SearchResult,
+    ColumnarSearchResult, InputNote, ResolvedInputs, SearchError, SearchRequest, SearchResult,
     TaxonResolution, transport_err,
 };
 use super::stream::stream_columnar;
@@ -64,7 +64,7 @@ pub async fn search<H: Http>(
     http: &H,
     request: &SearchRequest,
 ) -> Result<SearchResult, SearchError> {
-    let (query, taxon) = validate_and_plan(http, request).await?;
+    let (query, taxon, input_notes) = validate_and_plan(http, request).await?;
     let cap = request.limit.unwrap_or(DEFAULT_ROW_CAP);
     // Request cap + 1 rows so truncation is detectable without a separate probe.
     let bounded_query = limit_query(&query, cap.saturating_add(1));
@@ -88,6 +88,7 @@ pub async fn search<H: Http>(
         rows,
         stats,
         taxon: Some(taxon),
+        input_notes,
         query,
         truncated,
     })
@@ -114,7 +115,7 @@ pub async fn search_columnar<H: Http>(
     http: &H,
     request: &SearchRequest,
 ) -> Result<ColumnarSearchResult, SearchError> {
-    let (query, taxon) = validate_and_plan(http, request).await?;
+    let (query, taxon, input_notes) = validate_and_plan(http, request).await?;
     let streamed = stream_columnar(http, &query, &mut |_| {}, &mut ())
         .await
         .map_err(|err| transport_err("results", err))?;
@@ -122,6 +123,7 @@ pub async fn search_columnar<H: Http>(
         set: streamed.set,
         answered_by: streamed.answered_by,
         taxon: Some(taxon),
+        input_notes,
         query,
     })
 }
@@ -129,7 +131,7 @@ pub async fn search_columnar<H: Http>(
 async fn validate_and_plan<H: Http>(
     http: &H,
     request: &SearchRequest,
-) -> Result<(String, TaxonResolution), SearchError> {
+) -> Result<(String, TaxonResolution, Vec<InputNote>), SearchError> {
     validate_criteria(&request.criteria, request.year_max).map_err(SearchError::Invalid)?;
 
     let taxon = resolve_taxon(http, &request.criteria.taxon)
@@ -141,5 +143,5 @@ async fn validate_and_plan<H: Http>(
         .map_err(|err| transport_err("structure or reference", err))?;
 
     let query = build_execution_query_with(request, taxon.qid.as_deref(), &resolved);
-    Ok((query, taxon))
+    Ok((query, taxon, resolved.notes))
 }

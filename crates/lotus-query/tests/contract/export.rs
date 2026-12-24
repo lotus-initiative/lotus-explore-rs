@@ -15,10 +15,10 @@
 use lotus_model::ElementState;
 use lotus_model::SearchCriteria;
 use lotus_query::{
-    FallbackService, Nomenclature, SELECT_COLUMNS, all_compounds_query, compound_alias_query,
-    compound_by_qid_query, compound_inchikey_query, compound_label_query, compounds_by_taxon_query,
-    compounds_by_taxon_query_with, construct_from_select, escape_structure_literal,
-    is_reference_lookup, reference_by_doi_query, reference_by_qid_query,
+    FallbackService, Nomenclature, SELECT_COLUMNS, STRUCTURE_LOOKUP_LIMIT, all_compounds_query,
+    compound_alias_query, compound_by_qid_query, compound_inchikey_query, compound_label_query,
+    compounds_by_taxon_query, compounds_by_taxon_query_with, construct_from_select,
+    escape_structure_literal, is_reference_lookup, reference_by_doi_query, reference_by_qid_query,
     structure_compound_lookup_query, taxon_common_name_lookup_query, taxon_lookup_query,
     wdqs_fallback, with_filters,
 };
@@ -369,10 +369,14 @@ fn a_structure_is_resolved_at_a_cutoff_of_one_and_only_one() {
 #[test]
 fn a_structure_resolution_is_bounded() {
     // A structure can match several compounds at 1.0 -- stereoisomers, salts,
-    // isotopologues. The cap keeps the resolution cheap; the caller reports the
-    // rest as an ambiguity rather than hiding it.
+    // isotopologues. The cap keeps the resolution cheap, and the one compound past
+    // it lets the caller say the answer was capped. It counts compounds, so it sits
+    // before the properties that can multiply their rows.
     let query = structure_compound_lookup_query("CC(=O)OC1=CC=CC=C1C(=O)O");
-    assert!(query.contains("LIMIT 5"), "{query}");
+    let limit = format!("LIMIT {}\n", STRUCTURE_LOOKUP_LIMIT + 1);
+    let (before, after) = query.split_once(&limit).expect(&query);
+    assert!(before.contains("similarCompoundSearch"), "{query}");
+    assert!(after.contains("OPTIONAL"), "{query}");
 }
 
 #[test]

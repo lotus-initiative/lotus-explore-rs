@@ -109,6 +109,18 @@ pub fn warn_ambiguous_compound(best_name: &str, best_qid: &str, names: &str) -> 
     format!("Ambiguous compound; using {best_name} ({best_qid}). Candidates: {names}")
 }
 
+pub fn warn_structure_matches(searched: &str, names: &str) -> String {
+    format!(
+        "The structure matched {searched} compounds, and all of them are searched. Among them: {names}"
+    )
+}
+
+pub fn warn_structure_capped(searched: &str, names: &str) -> String {
+    format!(
+        "The structure matched more than {searched} compounds; only {searched} of them are searched, so the result is incomplete. Among them: {names}"
+    )
+}
+
 /// The search names no structure, no taxon and no reference, so it walks all of
 /// LOTUS. Said as a fact about the scan rather than about the answer, because
 /// filters set alongside it narrow the answer without narrowing the walk.

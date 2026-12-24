@@ -316,6 +316,36 @@ fn several_compounds_are_reported_rather_than_silently_picked() {
 }
 
 #[test]
+fn a_structure_searches_every_match_and_warns_past_the_cap() {
+    for (matched, capped) in [
+        (STRUCTURE_LOOKUP_LIMIT, false),
+        (STRUCTURE_LOOKUP_LIMIT + 1, true),
+    ] {
+        structure_cache::clear();
+        let rows: Vec<String> = (1..=matched).map(|n| format!("Q{n},c{n},CCO")).collect();
+        let repo = StubRepo::new(vec![Ok(csv(&rows.join("\n")))]);
+        // The second pass is answered from the cache.
+        for _ in 0..2 {
+            let resolution = resolve_on("OCC1OC(O)C(O)C(O)C1O", &repo);
+            assert_eq!(resolution.resolved.compounds.len(), STRUCTURE_LOOKUP_LIMIT);
+            assert!(
+                matches!(
+                    resolution.notices.as_slice(),
+                    [LookupNotice::StructureMatches {
+                        searched: STRUCTURE_LOOKUP_LIMIT,
+                        capped: told,
+                        ..
+                    }] if *told == capped
+                ),
+                "{matched} matched: {:?}",
+                resolution.notices
+            );
+        }
+        assert_eq!(repo.taken(), 1, "the second pass is cached");
+    }
+}
+
+#[test]
 fn a_repeat_search_says_the_same_thing_without_asking_again() {
     structure_cache::clear();
     let repo = StubRepo::new(vec![Ok(csv("Q18216,aspirin,CC(=O)O"))]);

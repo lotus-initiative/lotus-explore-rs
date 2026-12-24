@@ -182,3 +182,14 @@ async fn prepare_search_and_export_clamp_limits_and_bypass_permits_for_cached_or
 
     drop(held);
 }
+
+#[test]
+fn input_notes_join_the_taxon_warning() {
+    let notes = [lotus_search::InputNote::StructureCapped { limit: 500 }];
+    let joined = with_input_notes(Some("taxon note".into()), &notes).unwrap_or_default();
+    assert!(
+        joined.starts_with("taxon note; ") && joined.contains("more than 500 compounds"),
+        "{joined}"
+    );
+    assert_eq!(with_input_notes(None, &[]), None);
+}

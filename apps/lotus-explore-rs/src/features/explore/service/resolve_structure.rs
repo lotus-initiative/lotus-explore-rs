@@ -64,6 +64,7 @@ use lotus_explore_core::ports::LotusRepository;
 use lotus_model::{
     looks_like_inchikey, looks_like_inchikey_skeleton, looks_like_reference_qid, names_a_compound,
 };
+use lotus_query::STRUCTURE_LOOKUP_LIMIT;
 
 /// What the structure field resolved to, plus whatever is worth telling the
 /// reader about how it got there.
@@ -160,13 +161,18 @@ pub async fn resolve<R: LotusRepository>(
 
 /// The compound and the structure to search, given what was matched.
 fn to_resolved(input: &str, cached: &CachedCompound, claims_a_compound: bool) -> ResolvedStructure {
+    let kept = if claims_a_compound {
+        cached.all_qids.len()
+    } else {
+        STRUCTURE_LOOKUP_LIMIT
+    };
     ResolvedStructure {
         compound: Some(cached.qid.clone()),
         // Every match, not just the one named above. See `ResolvedStructure`.
         compounds: if cached.all_qids.is_empty() {
             vec![cached.qid.clone()]
         } else {
-            cached.all_qids.clone()
+            cached.all_qids.iter().take(kept).cloned().collect()
         },
         // When the reader typed a compound name, QID, or InChIKey, use its
         // canonical SMILES for substructure/similarity searches. When the
@@ -216,7 +222,18 @@ fn structure_notices(
     input: &str,
     claims_a_compound: bool,
 ) -> Vec<LookupNotice> {
-    let mut notices = cached.map_or_else(Vec::new, to_notices);
+    let mut notices = match cached {
+        // A structure names no one compound, so every match is searched.
+        Some(cached) if !claims_a_compound && cached.all_qids.len() > 1 => {
+            vec![LookupNotice::StructureMatches {
+                searched: cached.all_qids.len().min(STRUCTURE_LOOKUP_LIMIT),
+                capped: cached.all_qids.len() > STRUCTURE_LOOKUP_LIMIT,
+                candidates: cached.candidates.clone(),
+            }]
+        }
+        Some(cached) => to_notices(cached),
+        None => Vec::new(),
+    };
     if !claims_a_compound
         && !lotus_model::classify_structure(input).is_molfile()
         && input.contains('.')

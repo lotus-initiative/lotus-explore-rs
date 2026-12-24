@@ -84,7 +84,8 @@ traversal, and the measured table of what each switch changes.
 `--structure-search exact` asks for one compound when the input is a name, an
 InChIKey or a QID. A SMILES or molfile is matched by the IDSM structure service at
 a similarity of 1, which can also return stereoisomers and other close isomers of
-it. Like the web app, `lotus search` resolves a compound name, an InChIKey or an
+it. At most 500 matching compounds are searched, and a note on stderr says when
+there were more. Like the web app, `lotus search` resolves a compound name, an InChIKey or an
 exact SMILES/molfile to Wikidata compound QIDs before running the occurrence
 query (`--explain` stays offline and leaves non-QID inputs unresolved, printing a
 note on stderr).

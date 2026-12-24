@@ -111,6 +111,16 @@ pub fn warn_ambiguous_compound(best_name: &str, best_qid: &str, names: &str) -> 
     format!("Composto ambiguo; uso {best_name} ({best_qid}). Candidati: {names}")
 }
 
+pub fn warn_structure_matches(searched: &str, names: &str) -> String {
+    format!("La struttura corrisponde a {searched} composti, tutti cercati. Tra questi: {names}")
+}
+
+pub fn warn_structure_capped(searched: &str, names: &str) -> String {
+    format!(
+        "La struttura corrisponde a più di {searched} composti; ne vengono cercati solo {searched}, quindi il risultato è incompleto. Tra questi: {names}"
+    )
+}
+
 /// La ricerca non nomina né struttura né taxon né riferimento, quindi scandisce
 /// tutto LOTUS. Detto come fatto sulla scansione e non sulla risposta, perché i
 /// filtri impostati restringono la risposta senza restringere la scansione.

@@ -9,14 +9,15 @@ use lotus_model::{
     looks_like_inchikey_skeleton, names_a_compound, normalize_structure,
 };
 use lotus_query::{
-    CompoundMatch, compound_alias_query, compound_by_qid_query, compound_inchikey_query,
-    compound_inchikey_skeleton_query, compound_label_query, parse_compound_lookup_csv,
-    parse_reference_lookup_csv, reference_by_doi_query, structure_compound_lookup_query,
+    CompoundMatch, STRUCTURE_LOOKUP_LIMIT, compound_alias_query, compound_by_qid_query,
+    compound_inchikey_query, compound_inchikey_skeleton_query, compound_label_query,
+    parse_compound_lookup_csv, parse_reference_lookup_csv, reference_by_doi_query,
+    structure_compound_lookup_query,
 };
 
 use crate::transport::{FetchError, Http, ResponseFormat, execute_with_fallback};
 
-use super::model::{ResolvedInputs, StructureResolution};
+use super::model::{InputNote, ResolvedInputs, StructureResolution};
 
 /// Reports whether [`resolve_inputs`] must issue at least one upstream query for `criteria`.
 #[must_use]
@@ -75,6 +76,7 @@ pub async fn resolve_structure<H: Http>(
     let trimmed = normalized.trim();
     let mut compounds = Vec::new();
     let mut canonical = None;
+    let mut capped = false;
 
     if is_qid(trimmed) {
         compounds.push(trimmed.to_ascii_uppercase());
@@ -99,10 +101,13 @@ pub async fn resolve_structure<H: Http>(
         let by_structure =
             query_compound_matches(http, &structure_compound_lookup_query(&normalized)).await?;
         extend_distinct_qids(&mut compounds, by_structure);
+        capped = compounds.len() > STRUCTURE_LOOKUP_LIMIT;
+        compounds.truncate(STRUCTURE_LOOKUP_LIMIT);
     }
 
     Ok(StructureResolution {
         compounds,
+        capped,
         smiles: canonical.unwrap_or_else(|| normalized.clone()),
         looked_up: normalized,
     })
@@ -148,6 +153,11 @@ pub async fn resolve_inputs<H: Http>(
             resolved.smiles = Some(found.smiles);
         }
         resolved.compounds = found.compounds;
+        if found.capped {
+            resolved.notes.push(InputNote::StructureCapped {
+                limit: STRUCTURE_LOOKUP_LIMIT,
+            });
+        }
     }
 
     resolved.reference_qid = resolve_reference(http, &criteria.reference).await?;

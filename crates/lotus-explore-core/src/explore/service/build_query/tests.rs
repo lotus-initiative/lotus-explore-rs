@@ -324,7 +324,7 @@ fn build_sparql_query_matches_lotus_search_across_the_matrix() {
             lotus_search::ResolvedInputs {
                 compounds: vec!["Q3613679".into()],
                 smiles: Some("CCO".into()),
-                reference_qid: None,
+                ..lotus_search::ResolvedInputs::default()
             },
         ),
     ];

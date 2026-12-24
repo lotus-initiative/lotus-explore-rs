@@ -118,6 +118,9 @@ async fn execute_search(
             let _ = writeln!(err, "lotus: {note}");
         }
     }
+    for note in &result.input_notes {
+        let _ = writeln!(err, "lotus: {note}");
+    }
 
     // The search asks the endpoint for one row past the limit, so `truncated` is
     // exact: it is true only when there were more rows than were kept.

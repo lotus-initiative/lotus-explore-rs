@@ -17,7 +17,7 @@ mod pipeline;
 mod transport;
 
 pub use pipeline::{
-    ColumnarSearchResult, MAX_IN_PLACE_WAIT, ResolvedInputs, SearchError, SearchRequest,
+    ColumnarSearchResult, InputNote, MAX_IN_PLACE_WAIT, ResolvedInputs, SearchError, SearchRequest,
     SearchResult, SplitHooks, StreamProgress, StreamedColumnar, StructureResolution, TaxonNote,
     TaxonResolution, build_base_query, build_execution_query, build_execution_query_with,
     columnar_from_chunks, columnar_from_chunks_reporting, counts, enrich_columnar_reader,

@@ -15,8 +15,8 @@ pub use fold::{
 };
 pub use inputs::{inputs_require_lookup, resolve_inputs, resolve_reference, resolve_structure};
 pub use model::{
-    ColumnarSearchResult, ResolvedInputs, SearchError, SearchRequest, SearchResult, StreamProgress,
-    StructureResolution, TaxonNote, TaxonResolution,
+    ColumnarSearchResult, InputNote, ResolvedInputs, SearchError, SearchRequest, SearchResult,
+    StreamProgress, StructureResolution, TaxonNote, TaxonResolution,
 };
 pub use runner::{
     build_base_query, build_execution_query, build_execution_query_with, counts, search,
