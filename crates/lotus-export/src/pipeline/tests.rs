@@ -344,3 +344,28 @@ async fn run_lotus_exporter_to_writer_propagates_write_errors() {
     );
     assert!(err.to_string().contains("disk full"));
 }
+
+/// A property with several values gives one row per value, in whatever order
+/// the endpoint sends them.
+#[test]
+fn a_property_with_several_values_does_not_depend_on_row_order() {
+    const HEADER: &str = "taxon,taxon_name,taxon_rank,taxon_rank_label\n";
+    let rows = ["Q1,b,Q7432,species\n", "Q1,a,Q68947,\n"];
+    let props = |body: String| {
+        let index = super::index::build_taxon_index((HEADER.to_owned() + &body).as_bytes())
+            .expect("the table parses");
+        let taxon = index.get("Q1").expect("Q1 is indexed");
+        (
+            taxon.name.clone(),
+            taxon.rank.clone(),
+            taxon.rank_label.clone(),
+        )
+    };
+    let forward = props(rows.concat());
+    assert_eq!(forward, props([rows[1], rows[0]].concat()), "row order");
+    assert_eq!(
+        forward,
+        (Some("a".into()), Some("Q68947".into()), None),
+        "Q68947 has no label here, and must not take the one of Q7432"
+    );
+}

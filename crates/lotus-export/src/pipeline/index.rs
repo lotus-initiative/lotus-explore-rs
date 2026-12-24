@@ -4,7 +4,7 @@
 
 use rustc_hash::FxHashMap;
 
-use super::ExportError;
+use super::{ExportError, set_least};
 
 /// One non-deprecated occurrence triplet from
 /// [`COMPOUND_TAXON_REFERENCE_QUERY`](lotus_query::COMPOUND_TAXON_REFERENCE_QUERY),
@@ -57,12 +57,27 @@ fn cell(record: &csv::StringRecord, at: Option<usize>) -> &str {
     at.and_then(|i| record.get(i)).unwrap_or("")
 }
 
-/// Overwrite `slot` when `record` carries a non-empty value at `at`.
 fn set_col(slot: &mut Option<String>, record: &csv::StringRecord, at: Option<usize>) {
-    let val = cell(record, at);
-    if !val.is_empty() {
-        *slot = Some(val.to_string());
+    set_least(slot, cell(record, at));
+}
+
+/// [`set_col`] for an item and its label: the label kept is the kept item's own.
+fn set_labelled(
+    (item, label): (&mut Option<String>, &mut Option<String>),
+    record: &csv::StringRecord,
+    (item_at, label_at): (Option<usize>, Option<usize>),
+) {
+    let value = cell(record, item_at);
+    if value.is_empty()
+        || item
+            .as_deref()
+            .is_some_and(|current| current.cmp(value).is_le())
+    {
+        return;
     }
+    *item = Some(value.to_string());
+    *label = None;
+    set_col(label, record, label_at);
 }
 
 fn require_col(
@@ -181,8 +196,11 @@ pub(super) fn build_taxon_index(
             set_col(&mut entry.ott, record, ott);
             set_col(&mut entry.gbif, record, gbif);
             set_col(&mut entry.parent, record, parent);
-            set_col(&mut entry.rank, record, rank);
-            set_col(&mut entry.rank_label, record, rank_label);
+            set_labelled(
+                (&mut entry.rank, &mut entry.rank_label),
+                record,
+                (rank, rank_label),
+            );
         },
     )
 }
@@ -212,8 +230,11 @@ pub(super) fn build_reference_index(
             set_col(&mut entry.pmcid, record, pmcid);
             set_col(&mut entry.title, record, title);
             set_col(&mut entry.date, record, date);
-            set_col(&mut entry.journal, record, journal);
-            set_col(&mut entry.journal_label, record, j_label);
+            set_labelled(
+                (&mut entry.journal, &mut entry.journal_label),
+                record,
+                (journal, j_label),
+            );
         },
     )
 }

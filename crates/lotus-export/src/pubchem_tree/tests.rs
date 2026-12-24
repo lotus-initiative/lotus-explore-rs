@@ -1235,3 +1235,18 @@ fn compounds_sharing_a_smiles_keep_their_own_identifiers() {
         "each InChIKey sits with its own compound"
     );
 }
+
+#[test]
+fn the_index_does_not_depend_on_row_order() {
+    let mut data = PubChemData {
+        taxon_name: vec![kv("Q101", "Gentiana b"), kv("Q101", "Gentiana a")],
+        compound_smiles_can: vec![kv("Q1", "CO"), kv("Q1", "OC")],
+        ..PubChemData::default()
+    };
+    let forward = Index::new(&data);
+    data.taxon_name.reverse();
+    data.compound_smiles_can.reverse();
+    let backward = Index::new(&data);
+    assert_eq!(forward.taxa, backward.taxa, "taxa");
+    assert_eq!(forward.compounds, backward.compounds, "compounds");
+}

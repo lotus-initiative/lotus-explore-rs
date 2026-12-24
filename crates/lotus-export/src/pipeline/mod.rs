@@ -164,6 +164,18 @@ pub(crate) fn cell<'a>(row: &'a Row, column: &str) -> &'a str {
     row.get(column).map_or("", String::as_str)
 }
 
+/// Keep the least non-empty value in `slot`. A property with several values
+/// arrives as several rows, in no particular order.
+pub(crate) fn set_least(slot: &mut Option<String>, value: &str) {
+    if !value.is_empty()
+        && slot
+            .as_deref()
+            .is_none_or(|current| value.cmp(current).is_lt())
+    {
+        *slot = Some(value.to_string());
+    }
+}
+
 /// Serialize `frozen_metadata.csv` as `key,value` lines into a `String`.
 fn serialize_metadata_csv(lines: &[MetaLine]) -> Result<String, ExportError> {
     let mut buffer = Vec::new();

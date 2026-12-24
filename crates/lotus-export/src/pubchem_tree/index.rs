@@ -8,6 +8,7 @@ use rustc_hash::FxHashMap;
 
 use super::fetch::{KeyValueRow, PubChemData, ReferenceRow};
 use super::nodes::{CompoundNode, Descriptors, Qid, Reference};
+use crate::pipeline::set_least;
 
 /// An empty cell means "no value": the documents leave the key out.
 pub(super) fn non_empty_str(value: &str) -> Option<&str> {
@@ -19,7 +20,7 @@ pub(super) fn non_empty(value: &str) -> Option<String> {
     non_empty_str(value).map(str::to_owned)
 }
 
-/// One compound's properties. The last row of a table wins, except that a
+/// One compound's properties. The least of several values is kept, and a
 /// multilingual (`mul`) label is never overwritten by an English (`en`) one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(super) struct CompoundProps {
@@ -137,24 +138,16 @@ fn index_compounds(data: &PubChemData) -> FxHashMap<String, CompoundProps> {
     let mut compounds: FxHashMap<String, CompoundProps> = FxHashMap::default();
     let columns: [Column<'_>; 4] = [
         (&data.compound_smiles_can, |p, v| {
-            if let Some(s) = non_empty(v) {
-                p.smiles_can = Some(s);
-            }
+            set_least(&mut p.smiles_can, v);
         }),
         (&data.compound_smiles_iso, |p, v| {
-            if let Some(s) = non_empty(v) {
-                p.smiles_iso = Some(s);
-            }
+            set_least(&mut p.smiles_iso, v);
         }),
         (&data.compound_smarts, |p, v| {
-            if let Some(s) = non_empty(v) {
-                p.smarts = Some(s);
-            }
+            set_least(&mut p.smarts, v);
         }),
         (&data.compound_cxsmiles, |p, v| {
-            if let Some(s) = non_empty(v) {
-                p.cxsmiles = Some(s);
-            }
+            set_least(&mut p.cxsmiles, v);
         }),
     ];
     for (rows, set) in columns {
@@ -188,14 +181,10 @@ fn index_compounds(data: &PubChemData) -> FxHashMap<String, CompoundProps> {
 fn index_taxa(data: &PubChemData) -> FxHashMap<String, TaxonProps> {
     let mut taxa: FxHashMap<String, TaxonProps> = FxHashMap::default();
     fill(&mut taxa, &data.taxon_name, |t, v| {
-        if let Some(name) = non_empty(v) {
-            t.name = Some(name);
-        }
+        set_least(&mut t.name, v);
     });
     fill(&mut taxa, &data.taxon_ncbi, |t, v| {
-        if let Some(ncbi) = non_empty(v) {
-            t.ncbi = Some(ncbi);
-        }
+        set_least(&mut t.ncbi, v);
     });
     taxa
 }
@@ -205,12 +194,12 @@ fn index_references(
 ) -> FxHashMap<String, FxHashMap<String, BTreeMap<String, ReferenceProps>>> {
     let mut references: FxHashMap<String, FxHashMap<String, BTreeMap<String, ReferenceProps>>> =
         FxHashMap::default();
-    let mut cite = |rows: &[ReferenceRow], set: fn(&mut ReferenceProps, String)| {
+    let mut cite = |rows: &[ReferenceRow], set: fn(&mut ReferenceProps, &str)| {
         for row in rows {
             if row.compound.is_empty() || row.taxon.is_empty() || row.reference.is_empty() {
                 continue;
             }
-            if let Some(val) = non_empty(&row.value) {
+            if !row.value.is_empty() {
                 let reference = references
                     .entry(row.compound.clone())
                     .or_default()
@@ -218,12 +207,12 @@ fn index_references(
                     .or_default()
                     .entry(row.reference.clone())
                     .or_default();
-                set(reference, val);
+                set(reference, &row.value);
             }
         }
     };
-    cite(&data.reference_doi, |r, doi| r.doi = Some(doi));
-    cite(&data.reference_pmid, |r, pmid| r.pmid = Some(pmid));
+    cite(&data.reference_doi, |r, doi| set_least(&mut r.doi, doi));
+    cite(&data.reference_pmid, |r, pmid| set_least(&mut r.pmid, pmid));
     references
 }
 
