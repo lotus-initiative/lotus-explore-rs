@@ -727,3 +727,40 @@ async fn offline_run_with_ledger_does_not_create_or_overwrite_ledger() {
         "--offline --ledger must not create a ledger file"
     );
 }
+
+#[test]
+fn two_rows_of_one_run_can_share_a_new_taxon() {
+    let row = |name: &str, inchikey: &str| {
+        lotus_curation::to_result_row(
+            &CurationInputRow {
+                name: name.into(),
+                smiles: "CCO".into(),
+                taxon: Some("Gentiana nova".into()),
+                doi: None,
+                status: None,
+            },
+            &lotus_curation::ConvertedStructure {
+                inchikey: Some(inchikey.into()),
+                canonical_smiles: Some("CCO".into()),
+                ..lotus_curation::ConvertedStructure::default()
+            },
+            &lotus_curation::WikidataLookup::default(),
+        )
+    };
+    let mut report = CuratedReport {
+        rows: vec![
+            row("Ethanol", "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"),
+            row("Methanol", "OKKJLVBELUTLKV-UHFFFAOYSA-N"),
+        ],
+        statements: Vec::new(),
+        citation: "",
+    };
+    let dir = tempfile::TempDir::new().expect("tempdir");
+    super::apply_ledger(&dir.path().join("ledger.json"), &mut report, false)
+        .expect("an absent ledger is empty");
+    let statements = report.statements.join("\n");
+    assert!(
+        statements.contains("OKKJLVBELUTLKV-UHFFFAOYSA-N"),
+        "the second compound is held back by its own run: {statements}"
+    );
+}
