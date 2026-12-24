@@ -607,3 +607,18 @@ fn create_compound_omits_empty_p233_unicode_author_stripped_and_controls_escaped
         "ASCII control characters must be replaced by spaces"
     );
 }
+
+#[test]
+fn an_author_filius_before_a_connective_is_not_a_forma() {
+    for name in [
+        "Gentiana lutea L. f. ex Willd.",
+        "Gentiana lutea Hook. f. et Thomson",
+        "Gentiana lutea Hook. f. in Hook.",
+    ] {
+        assert_eq!(
+            extract_canonical_taxon_name(name).as_deref(),
+            Some("Gentiana lutea"),
+            "{name}"
+        );
+    }
+}

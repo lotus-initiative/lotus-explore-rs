@@ -152,7 +152,8 @@ fn parse_infraspecific_tail<'a>(rest: &[&'a str]) -> Option<(&'static str, &'a s
             rest.get(2..).unwrap_or_default(),
         )
     };
-    if !is_valid_epithet(infra) {
+    // `Hook. f. ex A.Gray`: `f.` is filius there, and a connective follows it.
+    if !is_valid_epithet(infra) || starts_with_author_token(infra, after.first().copied()) {
         return None;
     }
     if after.is_empty() || starts_with_author_token(after.first()?, after.get(1).copied()) {
