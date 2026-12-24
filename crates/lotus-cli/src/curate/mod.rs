@@ -236,8 +236,9 @@ fn apply_ledger(
         Err(e) => anyhow::bail!("could not read {}: {e}", path.display()),
     };
     let batch = format!("run {}", crate::clock::now_iso_utc());
+    let earlier = ledger.clone();
     for row in &mut report.rows {
-        if !ledger.hold_back(row) && !offline {
+        if !earlier.hold_back(row) && !offline {
             ledger.record(row, &batch);
         }
     }
