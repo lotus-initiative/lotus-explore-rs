@@ -777,3 +777,33 @@ fn candidates_omit_zero_mass_and_zero_adduct_mz_cells() {
         "exact zero adduct m/z must be omitted: {zero_mz:?}"
     );
 }
+
+/// Berberine, as Wikidata holds it: `P274` carries the charge and `P2067` is
+/// the mass of the cation itself.
+#[test]
+fn candidates_give_a_cation_only_its_own_mz() {
+    let by_formula = CompoundEntry {
+        compound_qid: Arc::from("Q176525"),
+        name: Arc::from("berberine"),
+        formula: Some(Arc::from("C20H18NO4⁺")),
+        mass: Some(336.123_034_476),
+        ..CompoundEntry::default()
+    };
+    let by_smiles = CompoundEntry {
+        formula: Some(Arc::from("C20H18NO4")),
+        smiles: Some(Arc::from("COc1ccc2cc3-c4cc5OCOc5cc4CC[n+]3cc2c1OC")),
+        ..by_formula.clone()
+    };
+    for berberine in [by_formula, by_smiles] {
+        let text = render(write_candidates, &[berberine]);
+        let mut lines = text.lines().map(|line| line.split(',').collect::<Vec<_>>());
+        let header = lines.next().expect("a header");
+        let row = lines.next().expect("berberine is a row");
+        let ions: Vec<(&str, &str)> = header
+            .into_iter()
+            .zip(row)
+            .filter(|(column, cell)| column.starts_with("mz ") && !cell.is_empty())
+            .collect();
+        assert_eq!(ions, [("mz [M]+", "336.12303")], "{text}");
+    }
+}

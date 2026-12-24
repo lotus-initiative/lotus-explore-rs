@@ -12,7 +12,7 @@ use crate::{WIKIDATA_ENTITY_BASE, WIKIDATA_ENTITY_BASE_HTTPS};
 pub use chem::{
     REFERENCE_INPUT_EXAMPLES, STRUCTURE_INPUT_EXAMPLES, StructureKind, classify_structure,
     could_be_a_compound_name, looks_like_inchikey, looks_like_inchikey_skeleton, names_a_compound,
-    normalize_structure,
+    normalize_structure, smiles_charge,
 };
 pub use codec::{encode_hex_lower, percent_decode, percent_encode, push_hex_lower};
 pub use formula::{Formula, FormulaQuery, parse_formula};

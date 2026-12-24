@@ -6,6 +6,42 @@ use std::borrow::Cow;
 
 use super::normalize::looks_like_reference_qid;
 
+/// Net charge of a SMILES: the sum over its bracket atoms, the only place one
+/// is written (`[N+]`, `[O-]`, `[Fe+2]`, `[Fe++]`).
+#[must_use]
+pub fn smiles_charge(smiles: &str) -> i32 {
+    smiles
+        .split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .split('[')
+        .skip(1)
+        .filter_map(|rest| rest.split(']').next())
+        .map(bracket_atom_charge)
+        .sum()
+}
+
+fn bracket_atom_charge(atom: &str) -> i32 {
+    let Some((_, charge)) = atom
+        .find(['+', '-'])
+        .and_then(|at| atom.split_at_checked(at))
+    else {
+        return 0;
+    };
+    let after_signs = charge.trim_start_matches(['+', '-']);
+    let magnitude = after_signs
+        .split(':')
+        .next()
+        .and_then(|digits| digits.parse::<u8>().ok())
+        .map_or(charge.len() - after_signs.len(), usize::from);
+    let magnitude = i32::try_from(magnitude).unwrap_or_default();
+    if charge.starts_with('-') {
+        -magnitude
+    } else {
+        magnitude
+    }
+}
+
 fn contains_ascii_ci(haystack: &str, needle: &[u8]) -> bool {
     !needle.is_empty()
         && needle.is_ascii()

@@ -350,3 +350,19 @@ fn the_first_block_of_an_inchikey_names_a_two_d_structure() {
         );
     }
 }
+
+#[test]
+fn the_charge_of_a_smiles_is_the_sum_over_its_bracket_atoms() {
+    for (smiles, charge) in [
+        ("C[C@H](O)C-C", 0),
+        ("C[N+](C)(C)CC([O-])=O", 0),
+        ("C[N+:12](C)(C)C", 1),
+        ("[13CH3][NH2+]C |c:1,[N+]|", 1),
+        ("[Fe+2]", 2),
+        ("[Fe++:3]", 2),
+        ("[O-]C(=O)C(=O)[O-]", -2),
+        ("[S-2]", -2),
+    ] {
+        assert_eq!(smiles_charge(smiles), charge, "{smiles}");
+    }
+}
