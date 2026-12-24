@@ -1209,3 +1209,29 @@ fn biological_tree_ignores_references_missing_any_key_field() {
     );
     assert_eq!(refs[0].doi.as_deref(), Some("10.1000/good"));
 }
+
+/// Stereoisomers share the canonical SMILES that leaves their stereo out.
+#[test]
+fn compounds_sharing_a_smiles_keep_their_own_identifiers() {
+    let data = PubChemData {
+        compound_taxon: vec![ct("Q1", "IK1", "Q101"), ct("Q2", "IK2", "Q101")],
+        compound_smiles_can: vec![kv("Q1", "CC(O)CO"), kv("Q2", "CC(O)CO")],
+        ..PubChemData::default()
+    };
+    let index = Index::new(&data);
+    let rows = [row_map(&[
+        ("smiles", "CC(O)CO"),
+        ("pathway", "P"),
+        ("superclass", "S"),
+        ("class", "C"),
+    ])];
+    let tree = npclassifier_tree(&classify(&rows), &SmilesIndex::new(&index), &index);
+    assert_eq!(
+        written(&compact::npclassifier(&tree)).pointer("/children/P/children/S/C"),
+        Some(&json!({
+            "IK1": {"Name": "CC(O)CO", "QID": "Q1"},
+            "IK2": {"Name": "CC(O)CO", "QID": "Q2"},
+        })),
+        "each InChIKey sits with its own compound"
+    );
+}

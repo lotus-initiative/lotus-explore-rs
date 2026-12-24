@@ -149,69 +149,50 @@ fn levels(raw: &str) -> Vec<&str> {
         .collect()
 }
 
-/// The Wikidata compound a SMILES belongs to, with every `InChIKey` it has.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct SmilesEntry {
-    qid: String,
-    inchikeys: BTreeSet<String>,
-}
-
-/// SMILES → compound, for the compounds that have taxa.
+/// SMILES → the QIDs of the compounds with taxa that have it. Stereoisomers
+/// share the canonical SMILES that leaves their stereo out.
 #[derive(Debug, Clone, Default)]
-pub(super) struct SmilesIndex(FxHashMap<String, SmilesEntry>);
+pub(super) struct SmilesIndex(FxHashMap<String, BTreeSet<String>>);
 
 impl SmilesIndex {
-    /// A SMILES shared by several compounds names the lexicographically smallest
-    /// QID and carries the `InChIKey`s of them all.
     pub(super) fn new(index: &Index) -> Self {
-        let mut entries: FxHashMap<String, SmilesEntry> = FxHashMap::default();
+        let mut entries: FxHashMap<String, BTreeSet<String>> = FxHashMap::default();
         for (compound, props) in &index.compounds {
             if !props.has_taxa() {
                 continue;
             }
             for smiles in props.smiles() {
-                let entry = if let Some(entry) = entries.get_mut(smiles.as_str()) {
-                    entry
-                } else {
-                    entries.insert(
-                        smiles.clone(),
-                        SmilesEntry {
-                            qid: compound.clone(),
-                            inchikeys: BTreeSet::new(),
-                        },
-                    );
-                    if let Some(entry) = entries.get_mut(smiles.as_str()) {
-                        entry
-                    } else {
-                        continue;
-                    }
-                };
-                if compound < &entry.qid {
-                    entry.qid.clone_from(compound);
-                }
-                entry.inchikeys.extend(props.inchikeys.iter().cloned());
+                entries
+                    .entry(smiles.clone())
+                    .or_default()
+                    .insert(compound.clone());
             }
         }
         Self(entries)
     }
 
-    /// The compound leaf for one classified SMILES, under its label.
-    fn leaf(&self, smiles: &str, index: &Index) -> Option<CompoundNode> {
-        let entry = self.0.get(smiles)?;
-        Some(CompoundNode {
-            name: index
-                .compounds
-                .get(&entry.qid)
-                .and_then(|p| p.label.clone())
-                .unwrap_or_else(|| smiles.to_string()),
-            identifiers: Qid {
-                qid: entry.qid.clone(),
-            },
-            descriptors: Descriptors {
-                inchikey: entry.inchikeys.iter().cloned().collect(),
-                smiles: vec![smiles.to_string()],
-                ..Descriptors::default()
-            },
+    /// One leaf per compound with this classified SMILES, under its label.
+    fn leaves<'a>(
+        &'a self,
+        smiles: &'a str,
+        index: &'a Index,
+    ) -> impl Iterator<Item = CompoundNode> + 'a {
+        self.0.get(smiles).into_iter().flatten().map(move |qid| {
+            let props = index.compounds.get(qid);
+            CompoundNode {
+                name: props
+                    .and_then(|p| p.label.clone())
+                    .unwrap_or_else(|| smiles.to_string()),
+                identifiers: Qid { qid: qid.clone() },
+                descriptors: Descriptors {
+                    inchikey: props
+                        .into_iter()
+                        .flat_map(|p| p.inchikeys.iter().cloned())
+                        .collect(),
+                    smiles: vec![smiles.to_string()],
+                    ..Descriptors::default()
+                },
+            }
         })
     }
 }
@@ -247,7 +228,7 @@ fn superclass(
     index: &Index,
 ) -> Option<Superclass> {
     let leaves = |set: &BTreeSet<String>| -> Vec<CompoundNode> {
-        set.iter().filter_map(|s| smiles.leaf(s, index)).collect()
+        set.iter().flat_map(|s| smiles.leaves(s, index)).collect()
     };
     let class = |(class, set): (&String, &BTreeSet<String>)| {
         let children = leaves(set);
