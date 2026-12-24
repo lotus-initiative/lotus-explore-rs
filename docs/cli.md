@@ -94,6 +94,9 @@ See [STRUCTURE-SEARCH.md](STRUCTURE-SEARCH.md) for the resolution routes.
 `--mz` turns a peak into a mass search: `--mz 181.0495 --adduct "[M+H]+" --ppm 5`
 searches compounds whose monoisotopic mass (`P2067`, which Wikidata stores as
 the monoisotopic value) is within 5 ppm of the molecule that ion came from.
+A compound that is itself charged is stored with the mass of its ion, so a singly
+charged cation such as berberine is found with `--adduct "[M]+"` at that m/z, and
+the other ions leave charged compounds out. The charge is read from the formula.
 The ions known are `[M+H]+`, `[M+Na]+`, `[M+K]+`, `[M+NH4]+`, `[M+H-H2O]+`,
 `[M+2H]2+`, `[2M+H]+`, `[M]+`, `[M-H]-`, `[M+Cl]-`, `[M+HCOO]-` and `[2M-H]-`.
 

@@ -12,6 +12,7 @@
     clippy::indexing_slicing,
     reason = "a test that fails on a bad fixture is reporting, not panicking"
 )]
+use lotus_model::ChargedMass;
 use lotus_model::ElementState;
 use lotus_model::SearchCriteria;
 use lotus_model::element_max;
@@ -716,5 +717,37 @@ fn mass_and_year_filters_emit_separate_lines_and_formula_strips_all_whitespace()
     assert!(
         query.contains(r#"BIND(REPLACE(?_formula_raw, "\\s+", "") AS ?_formula_nospace)"#),
         "formula whitespace normalization must strip \\s+:\n{query}"
+    );
+}
+
+#[test]
+fn an_mz_holds_charged_compounds_to_their_own_mass() {
+    let base = "SELECT ?c WHERE { ?c wdt:P235 ?k }";
+    let mut crit = SearchCriteria::up_to_year(NOW);
+    crit.mass_min = 100.0;
+    crit.mass_max = 200.0;
+    assert!(!with_filters(base, &crit, NOW).contains("?_charged_formula"));
+
+    crit.charged_mass = ChargedMass::Excluded;
+    let excluded = with_filters(base, &crit, NOW);
+    assert!(
+        excluded.contains(
+            "FILTER(?compound_mass >= 100.000000 && ?compound_mass <= 200.000000 && !BOUND(?_charged_formula))"
+        ),
+        "{excluded}"
+    );
+
+    crit.charged_mass = ChargedMass::Cation {
+        min: 99.0,
+        max: 199.0,
+    };
+    let cation = with_filters(base, &crit, NOW);
+    assert!(
+        cation.contains("FILTER(?compound_mass >= 99.000000 && ?compound_mass <= 199.000000 && BOUND(?_charged_formula)"),
+        "{cation}"
+    );
+    assert!(
+        cation.contains("|| ?compound_mass >= 100.000000 && ?compound_mass <= 200.000000 && !BOUND(?_charged_formula))"),
+        "{cation}"
     );
 }

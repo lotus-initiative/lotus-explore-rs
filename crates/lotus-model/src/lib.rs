@@ -16,10 +16,11 @@ pub mod utc;
 pub mod testing;
 
 pub use domain::{
-    ADDUCTS, Adduct, CompoundEntry, DEFAULT_STRUCTURE_THRESHOLD, DatasetStats, ElementState,
-    IDSM_SACHEM_ENDPOINT, QLEVER_WIKIDATA, SearchCriteria, SmilesSearchType, SparqlEndpoint,
-    TaxonMatch, TaxonNameSource, TaxonNomenclature, ValidationError, WDQS_SCHOLARLY, WDQS_WIKIDATA,
-    inchikey_skeleton, is_valid_structure_threshold, validate_criteria,
+    ADDUCTS, Adduct, ChargedMass, CompoundEntry, DEFAULT_STRUCTURE_THRESHOLD, DatasetStats,
+    ElementState, IDSM_SACHEM_ENDPOINT, QLEVER_WIKIDATA, SearchCriteria, SmilesSearchType,
+    SparqlEndpoint, TaxonMatch, TaxonNameSource, TaxonNomenclature, ValidationError,
+    WDQS_SCHOLARLY, WDQS_WIKIDATA, inchikey_skeleton, is_valid_structure_threshold,
+    validate_criteria,
 };
 pub use store::{
     Bitmask, ColumnarBuilder, ColumnarResultSet, FilterPlan, FilterSpec, NO_VALUE, QidDictionary,

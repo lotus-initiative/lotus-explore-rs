@@ -11,7 +11,7 @@ mod vocab;
 pub use adduct::{ADDUCTS, Adduct};
 pub use checks::{ValidationError, validate_criteria};
 pub use records::{CompoundEntry, DatasetStats, TaxonMatch, TaxonNameSource, inchikey_skeleton};
-pub use request::{SearchCriteria, TaxonNomenclature};
+pub use request::{ChargedMass, SearchCriteria, TaxonNomenclature};
 pub use vocab::{
     DEFAULT_STRUCTURE_THRESHOLD, ElementState, IDSM_SACHEM_ENDPOINT, QLEVER_WIKIDATA,
     SmilesSearchType, SparqlEndpoint, WDQS_SCHOLARLY, WDQS_WIKIDATA, is_valid_structure_threshold,
