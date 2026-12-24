@@ -155,6 +155,18 @@ fn an_mz_is_searched_as_the_neutral_mass_of_its_ion() {
     );
     assert!(sodiated.mass_min < ASPIRIN && ASPIRIN < sodiated.mass_max);
 
+    // Berberine is a cation, stored with the mass of the ion.
+    assert_eq!(protonated.charged_mass, lotus_model::ChargedMass::Excluded);
+    let ion = criteria_from_args(
+        &args_from(&["--mz", "336.123", "--adduct", "[M]+", "--ppm", "10"]),
+        NOW,
+    );
+    let lotus_model::ChargedMass::Cation { min, max } = ion.charged_mass else {
+        panic!("[M]+ finds cations: {:?}", ion.charged_mass);
+    };
+    assert!((min - 336.119_638_77).abs() < 1e-6, "{min}");
+    assert!((max - 336.126_361_23).abs() < 1e-6, "{max}");
+
     for refused in [
         &["--mz", "181", "--mass-min", "100"][..],
         &["--adduct", "[M+Na]+"][..],

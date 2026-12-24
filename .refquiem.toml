@@ -20,6 +20,8 @@
 #   `taxon_gbif`, `taxon_ott`, `taxon_rank`, `taxon_rank_label`,
 #   `compound_smiles_can`, `compound_smiles_iso`): live wire column names
 #   unrelated to internal struct layout changes.
+# - `"SearchCriteria"`: gained `charged_mass`, which `up_to_year` defaults
+#   (2026-12); every mention describes the struct's role, not its fields.
 # - `SparseStrings`, `RowExporter`, `write_turtle_row`: internal representation
 #   / private scratch-buffer changes only; public contracts and cited docs remain
 #   accurate.
@@ -36,6 +38,7 @@ allow = [
   "reference_journal_label",
   "reference_pmcid",
   "RowExporter",
+  "SearchCriteria",
   "SparseStrings",
   "taxon_gbif",
   "taxon_ott",

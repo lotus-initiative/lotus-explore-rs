@@ -5,8 +5,8 @@
 use std::fmt::Write as _;
 
 use lotus_model::{
-    ElementState, MASS_MAX, SearchCriteria, normalize_formula_subscripts, parse_formula,
-    sanitize_qid,
+    ChargedMass, ElementState, MASS_MAX, SearchCriteria, normalize_formula_subscripts,
+    parse_formula, sanitize_qid,
 };
 
 use super::shared::{escape_sparql_string, fold_subscripts_sparql};
@@ -111,20 +111,38 @@ pub fn with_filters(base: &str, criteria: &SearchCriteria, year_max: u16) -> Str
 
     if criteria.has_mass_filter() && criteria.mass_min.is_finite() && criteria.mass_max.is_finite()
     {
-        let _ = if criteria.mass_max < MASS_MAX {
-            writeln!(
-                filters,
-                "FILTER(?compound_mass >= {:.6} && ?compound_mass <= {:.6})",
+        let bounds = if criteria.mass_max < MASS_MAX {
+            format!(
+                "?compound_mass >= {:.6} && ?compound_mass <= {:.6}",
                 criteria.mass_min, criteria.mass_max
             )
         } else {
-            writeln!(
+            format!("?compound_mass >= {:.6}", criteria.mass_min)
+        };
+        let _ = match criteria.charged_mass {
+            ChargedMass::SameBounds => writeln!(filters, "FILTER({bounds})"),
+            ChargedMass::Excluded => {
+                writeln!(filters, "FILTER({bounds} && !BOUND(?_charged_formula))")
+            }
+            ChargedMass::Cation { min, max } => writeln!(
                 filters,
-                "FILTER(?compound_mass >= {:.6})",
-                criteria.mass_min
-            )
+                concat!(
+                    "FILTER(?compound_mass >= {min:.6} && ?compound_mass <= {max:.6} ",
+                    "&& BOUND(?_charged_formula) && REGEX(?_charged_formula, \"[^⁰¹²³⁴⁵⁶⁷⁸⁹]⁺$\") ",
+                    "|| {bounds} && !BOUND(?_charged_formula))",
+                ),
+                min = min,
+                max = max,
+                bounds = bounds,
+            ),
         };
         let _ = writeln!(required, "?c wdt:P2067 ?compound_mass .");
+        if criteria.charged_mass != ChargedMass::SameBounds {
+            let _ = writeln!(
+                required,
+                "OPTIONAL {{ ?c wdt:P274 ?_charged_formula . FILTER(REGEX(?_charged_formula, \"[⁺⁻]$\")) }}"
+            );
+        }
     }
     if criteria.has_year_filter(year_max) {
         let _ = writeln!(

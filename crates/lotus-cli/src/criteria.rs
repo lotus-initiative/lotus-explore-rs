@@ -24,12 +24,12 @@ pub fn criteria_from_args(args: &SearchArgs, clock_year: u16) -> lotus_model::Se
     criteria.structure_threshold = args.threshold;
     criteria.mass_min = args.mass_min;
     criteria.mass_max = args.mass_max;
-    if let Some((min, max)) = args
-        .mz
-        .and_then(|mz| args.adduct.neutral_mass_range(mz, args.ppm))
+    if let Some(mz) = args.mz
+        && let Some((min, max)) = args.adduct.neutral_mass_range(mz, args.ppm)
     {
         criteria.mass_min = min;
         criteria.mass_max = max;
+        criteria.charged_mass = args.adduct.charged_mass(mz, args.ppm);
     }
     criteria.reference = args.reference.clone().unwrap_or_default();
     criteria.year_min = args.year_min;

@@ -77,6 +77,27 @@ impl Default for TaxonNomenclature {
     }
 }
 
+/// How the mass bounds apply to a compound whose formula carries a charge.
+///
+/// `P2067` of such a compound is the mass of the ion itself, so a range worked
+/// out for neutral molecules does not describe it.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum ChargedMass {
+    /// The bounds apply to every compound alike.
+    #[default]
+    SameBounds,
+    /// Charged compounds are left out.
+    Excluded,
+    /// Singly charged cations are held to these bounds instead, and other
+    /// charged compounds are left out.
+    Cation {
+        /// Inclusive lower bound in daltons.
+        min: f64,
+        /// Inclusive upper bound in daltons.
+        max: f64,
+    },
+}
+
 /// Complete set of user-supplied query filters.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SearchCriteria {
@@ -96,6 +117,8 @@ pub struct SearchCriteria {
     pub mass_min: f64,
     /// Inclusive upper molecular mass bound in daltons.
     pub mass_max: f64,
+    /// How the mass bounds apply to charged compounds.
+    pub charged_mass: ChargedMass,
     /// Inclusive lower publication year bound.
     pub year_min: u16,
     /// Inclusive upper publication year bound.
@@ -151,6 +174,7 @@ impl SearchCriteria {
             structure_threshold: DEFAULT_STRUCTURE_THRESHOLD,
             mass_min: 0.0,
             mass_max: MASS_MAX,
+            charged_mass: ChargedMass::SameBounds,
             year_min: YEAR_MIN,
             year_max,
             formula_enabled: false,

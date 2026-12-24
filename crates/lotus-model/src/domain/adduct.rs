@@ -7,6 +7,8 @@
 //! items may carry average molecular weight. An m/z read from a spectrum is
 //! converted to the neutral monoisotopic mass and filtered against `P2067`.
 
+use super::request::ChargedMass;
+
 /// Mass of an electron, in daltons.
 const ELECTRON: f64 = 0.000_548_579_909;
 /// Mass of a proton, in daltons.
@@ -142,6 +144,21 @@ impl Adduct {
     #[must_use]
     pub fn neutral_mass(&self, mz: f64) -> f64 {
         mz.mul_add(f64::from(self.charge.unsigned_abs()), -self.delta) / f64::from(self.molecules)
+    }
+
+    /// How a compound that is itself charged is matched to this ion at m/z `mz`
+    /// within `ppm`: as itself for `[M]+`, and not at all otherwise.
+    #[must_use]
+    pub fn charged_mass(&self, mz: f64, ppm: f64) -> ChargedMass {
+        if self.name == "[M]+" {
+            let tolerance = mz * ppm / 1e6;
+            ChargedMass::Cation {
+                min: mz - tolerance,
+                max: mz + tolerance,
+            }
+        } else {
+            ChargedMass::Excluded
+        }
     }
 
     /// The neutral mass range an m/z measured within `ppm` parts per million

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
-#![allow(clippy::expect_used)]
+#![allow(clippy::expect_used, clippy::panic)]
 
-use super::{ADDUCTS, Adduct};
+use super::{ADDUCTS, Adduct, ChargedMass};
 
 /// Monoisotopic mass of aspirin, C9H8O4, as Wikidata stores it in `P2067`.
 const ASPIRIN: f64 = 180.042_258_7;
@@ -155,4 +155,18 @@ fn a_charged_molecule_is_only_its_own_ion() {
         Some(proton.mz(ASPIRIN)),
         "neutral"
     );
+}
+
+#[test]
+fn an_mz_matches_a_cation_only_as_itself() {
+    let own = Adduct::named("[M]+").expect("known");
+    let ChargedMass::Cation { min, max } = own.charged_mass(500.0, 10.0) else {
+        panic!("[M]+ finds cations");
+    };
+    assert!(
+        (min - 499.995).abs() < 1e-9 && (max - 500.005).abs() < 1e-9,
+        "{min}..{max}"
+    );
+    let proton = Adduct::named("[M+H]+").expect("known");
+    assert_eq!(proton.charged_mass(500.0, 10.0), ChargedMass::Excluded);
 }
