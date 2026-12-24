@@ -268,7 +268,7 @@ fn either_bound_alone_is_enough_to_emit_the_filter() {
     // unfiltered result set.
     assert_eq!(
         carbon_ranged_filter(5, element_max::C).as_deref(),
-        Some("FILTER(?_count_c >= 5 && ?_count_c <= 512)"),
+        Some("FILTER(?_count_c >= 5)"),
         "a lower bound alone constrains carbon"
     );
     assert_eq!(

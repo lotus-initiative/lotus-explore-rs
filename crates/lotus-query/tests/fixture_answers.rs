@@ -290,6 +290,41 @@ fn the_wdqs_fallback_of_a_year_filter_keeps_the_same_rows() {
     assert_eq!(column(&fallback, "ref_qid"), set(&["20001"]));
 }
 
+/// The caps are the form's, not the data's: a lower bound alone has no upper one.
+#[test]
+fn a_lower_bound_alone_keeps_compounds_above_the_cap() {
+    let store = qlever();
+    SparqlEvaluator::new()
+        .parse_update(
+            "PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+             DELETE { ?c wdt:P2067 ?m ; wdt:P274 ?f }
+             INSERT { ?c wdt:P2067 12000.5 ; wdt:P274 \"C₆₀₀H₉₀₀O₁₀₀\" }
+             WHERE { ?c wdt:P274 ?f OPTIONAL { ?c wdt:P2067 ?m } }",
+        )
+        .expect("the update parses")
+        .on_store(&store)
+        .execute()
+        .expect("the fixture updates");
+    let base = compounds_by_taxon_query(TAXON);
+    let unfiltered = run(&store, &base, None).len();
+    let heavy = SearchCriteria {
+        mass_min: 500.0,
+        ..SearchCriteria::up_to_year(YEAR)
+    };
+    let carbon_rich = SearchCriteria {
+        c_min: 50,
+        formula_enabled: true,
+        ..SearchCriteria::up_to_year(YEAR)
+    };
+    for criteria in [heavy, carbon_rich] {
+        assert_eq!(
+            run(&store, &with_filters(&base, &criteria, YEAR), None).len(),
+            unfiltered,
+            "{criteria:?}"
+        );
+    }
+}
+
 #[test]
 fn the_rdf_export_writes_the_formula_wikidata_holds() {
     let store = qlever();
