@@ -5,7 +5,8 @@
 use std::fmt::Write as _;
 
 use lotus_model::{
-    ElementState, SearchCriteria, normalize_formula_subscripts, parse_formula, sanitize_qid,
+    ElementState, MASS_MAX, SearchCriteria, normalize_formula_subscripts, parse_formula,
+    sanitize_qid,
 };
 
 use super::shared::{escape_sparql_string, fold_subscripts_sparql};
@@ -66,7 +67,11 @@ fn append_formula_clauses(criteria: &SearchCriteria, required: &mut String, filt
     for (sym, lo, hi, cap) in criteria.element_ranges() {
         if lo > 0 || hi < cap {
             let var = push_element_count_bind(filters, sym);
-            deferred.push(format!("FILTER({var} >= {lo} && {var} <= {hi})"));
+            deferred.push(if hi < cap {
+                format!("FILTER({var} >= {lo} && {var} <= {hi})")
+            } else {
+                format!("FILTER({var} >= {lo})")
+            });
         }
     }
     for (sym, state) in criteria.halogen_states() {
@@ -106,11 +111,19 @@ pub fn with_filters(base: &str, criteria: &SearchCriteria, year_max: u16) -> Str
 
     if criteria.has_mass_filter() && criteria.mass_min.is_finite() && criteria.mass_max.is_finite()
     {
-        let _ = writeln!(
-            filters,
-            "FILTER(?compound_mass >= {:.6} && ?compound_mass <= {:.6})",
-            criteria.mass_min, criteria.mass_max
-        );
+        let _ = if criteria.mass_max < MASS_MAX {
+            writeln!(
+                filters,
+                "FILTER(?compound_mass >= {:.6} && ?compound_mass <= {:.6})",
+                criteria.mass_min, criteria.mass_max
+            )
+        } else {
+            writeln!(
+                filters,
+                "FILTER(?compound_mass >= {:.6})",
+                criteria.mass_min
+            )
+        };
         let _ = writeln!(required, "?c wdt:P2067 ?compound_mass .");
     }
     if criteria.has_year_filter(year_max) {

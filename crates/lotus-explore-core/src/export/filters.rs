@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
-use lotus_model::{ElementState, SearchCriteria, SmilesSearchType};
+use lotus_model::{ElementState, MASS_MAX, SearchCriteria, SmilesSearchType};
+use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 /// The search's criteria as the JSON filter block the metadata document
@@ -35,7 +36,7 @@ pub(in crate::export) fn criteria_to_filters_value(criteria: &SearchCriteria, ye
     {
         filters.insert(
             "mass".into(),
-            json!({ "min": criteria.mass_min, "max": criteria.mass_max }),
+            range(criteria.mass_min, criteria.mass_max, MASS_MAX),
         );
     }
 
@@ -57,7 +58,7 @@ pub(in crate::export) fn criteria_to_filters_value(criteria: &SearchCriteria, ye
             if min > 0 || max < default_max {
                 mf.insert(
                     element_full_name(symbol).into(),
-                    json!({ "min": min, "max": max }),
+                    range(min, max, default_max),
                 );
             }
         }
@@ -81,6 +82,15 @@ pub(in crate::export) fn criteria_to_filters_value(criteria: &SearchCriteria, ye
     }
 
     Value::Object(filters)
+}
+
+/// The bounds the query applies: a maximum at its cap is no constraint.
+fn range<T: Copy + PartialOrd + Serialize>(min: T, max: T, cap: T) -> Value {
+    if max < cap {
+        json!({ "min": min, "max": max })
+    } else {
+        json!({ "min": min })
+    }
 }
 
 fn element_full_name(symbol: &str) -> &'static str {

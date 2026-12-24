@@ -43,7 +43,7 @@ fn a_similarity_search_records_its_threshold_and_only_the_narrowed_elements() {
             },
             "molecular_formula": {
                 "exact_formula": "C2H6O",
-                "carbon": { "min": 1, "max": element_max::C },
+                "carbon": { "min": 1 },
                 "hydrogen": { "min": 0, "max": element_max::H - 1 },
                 "halogens": { "fluorine": "required" },
             },
@@ -104,10 +104,10 @@ fn every_element_and_halogen_maps_to_its_full_metadata_key() {
         criteria_to_filters_value(&criteria, YEAR),
         json!({
             "molecular_formula": {
-                "nitrogen": { "min": 1, "max": element_max::N },
-                "oxygen": { "min": 2, "max": element_max::O },
-                "phosphorus": { "min": 3, "max": element_max::P },
-                "sulfur": { "min": 4, "max": element_max::S },
+                "nitrogen": { "min": 1 },
+                "oxygen": { "min": 2 },
+                "phosphorus": { "min": 3 },
+                "sulfur": { "min": 4 },
                 "halogens": {
                     "chlorine": "required",
                     "iodine": "excluded",
