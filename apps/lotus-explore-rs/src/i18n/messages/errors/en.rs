@@ -109,6 +109,10 @@ pub fn warn_ambiguous_compound(best_name: &str, best_qid: &str, names: &str) -> 
     format!("Ambiguous compound; using {best_name} ({best_qid}). Candidates: {names}")
 }
 
+pub fn warn_ambiguous_reference(best_qid: &str, names: &str) -> String {
+    format!("Several references have this DOI; using {best_qid}. Candidates: {names}")
+}
+
 pub fn warn_structure_matches(searched: &str, names: &str) -> String {
     format!(
         "The structure matched {searched} compounds, and all of them are searched. Among them: {names}"

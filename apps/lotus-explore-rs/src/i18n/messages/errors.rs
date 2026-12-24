@@ -97,6 +97,7 @@ dispatch!(warn_taxon_common_name, name: &str, qid: &str);
 dispatch!(warn_compound_resolved, label: &str, qid: &str);
 dispatch!(warn_ambiguous_taxon, best_name: &str, best_qid: &str, names: &str);
 dispatch!(warn_ambiguous_compound, best_name: &str, best_qid: &str, names: &str);
+dispatch!(warn_ambiguous_reference, best_qid: &str, names: &str);
 dispatch!(warn_structure_matches, searched: &str, names: &str);
 dispatch!(warn_structure_capped, searched: &str, names: &str);
 

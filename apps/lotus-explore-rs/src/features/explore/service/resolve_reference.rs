@@ -27,7 +27,9 @@
 //! [`reference_by_qid_query`]: lotus_query::reference_by_qid_query
 //! [`reference_by_doi_query`]: lotus_query::reference_by_doi_query
 
-use lotus_explore_core::explore::error::{DomainError, ParseFault, QueryStage, ValidationFault};
+use lotus_explore_core::explore::error::{
+    DomainError, LookupNotice, ParseFault, QueryStage, ValidationFault,
+};
 use lotus_explore_core::explore::search_metrics::SearchMetrics;
 use lotus_explore_core::ports::LotusRepository;
 use lotus_model::{looks_like_doi, looks_like_reference_qid};
@@ -41,6 +43,8 @@ pub struct ReferenceResolution {
     /// `None` means "no constraint", not "not found": a reference matching nothing
     /// is an error, not an absent filter.
     pub qid: Option<String>,
+    /// Said when several items carry the DOI.
+    pub notice: Option<LookupNotice>,
 }
 
 /// Whether this field is worth a round trip at all.
@@ -69,7 +73,10 @@ pub async fn resolve<R: LotusRepository>(
 ) -> Result<ReferenceResolution, DomainError> {
     let trimmed = reference.trim();
     if trimmed.is_empty() {
-        return Ok(ReferenceResolution { qid: None });
+        return Ok(ReferenceResolution {
+            qid: None,
+            notice: None,
+        });
     }
 
     let query = if looks_like_reference_qid(trimmed) {
@@ -86,19 +93,28 @@ pub async fn resolve<R: LotusRepository>(
         ));
     };
 
-    // Prefer deterministic lowest QID if multiple rows come back for a DOI.
-    let found = run(&query, repo, metrics)
+    // The lowest QID, so the choice does not depend on the order of the rows.
+    let mut candidates: Vec<String> = run(&query, repo, metrics)
         .await?
         .into_iter()
-        .min_by_key(|m| lotus_model::qid_number(&m.qid));
-    match found {
-        Some(ReferenceMatch { qid }) => Ok(ReferenceResolution { qid: Some(qid) }),
-        None => Err(DomainError::Validation(
+        .map(|found| found.qid)
+        .collect();
+    candidates.sort_by_key(|qid| lotus_model::qid_number(qid));
+    candidates.dedup();
+    let Some(qid) = candidates.first().cloned() else {
+        return Err(DomainError::Validation(
             ValidationFault::ReferenceNotFound {
                 input: reference.to_owned(),
             },
-        )),
-    }
+        ));
+    };
+    Ok(ReferenceResolution {
+        notice: (candidates.len() > 1).then(|| LookupNotice::AmbiguousReference {
+            chosen_qid: qid.clone(),
+            candidates,
+        }),
+        qid: Some(qid),
+    })
 }
 
 async fn run<R: LotusRepository>(

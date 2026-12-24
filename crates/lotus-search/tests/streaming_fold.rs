@@ -11,7 +11,7 @@
 // The panic lints keep library code free of panics on external input. A test
 // failing on a bad fixture is reporting, not panicking.
 #![allow(unused_crate_dependencies)]
-#![allow(clippy::expect_used, clippy::indexing_slicing)]
+#![allow(clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use lotus_model::SearchCriteria;
 use lotus_query::STRUCTURE_LOOKUP_LIMIT;
@@ -159,7 +159,7 @@ async fn a_reference_resolves_from_a_qid_without_a_lookup() {
     let resolved = resolve_reference(&http, " q12345 ")
         .await
         .expect("a bare QID resolves");
-    assert_eq!(resolved.as_deref(), Some("Q12345"));
+    assert_eq!(resolved, ["Q12345"]);
     assert_eq!(http.call_count(), 0, "a QID must not be looked up");
 
     // Empty is neither an error nor a lookup: there is nothing to resolve, and
@@ -169,9 +169,35 @@ async fn a_reference_resolves_from_a_qid_without_a_lookup() {
         resolve_reference(&http, "   ")
             .await
             .expect("empty input is not an error"),
-        None
+        Vec::<String>::new()
     );
     assert_eq!(http.call_count(), 0, "empty input must not be looked up");
+}
+
+#[tokio::test]
+async fn a_doi_on_several_items_uses_the_lowest_and_says_so() {
+    let http = Scripted::new(vec![(
+        200,
+        "ref\nhttp://www.wikidata.org/entity/Q100\nhttp://www.wikidata.org/entity/Q99\n",
+    )]);
+    let criteria = SearchCriteria {
+        reference: "10.1000/twice".into(),
+        ..SearchCriteria::up_to_year(2026)
+    };
+    let resolved = resolve_inputs(&http, &criteria)
+        .await
+        .expect("the DOI resolves");
+    assert_eq!(resolved.reference_qid.as_deref(), Some("Q99"));
+    let [note] = resolved.notes.as_slice() else {
+        panic!("expected one note, got {:?}", resolved.notes);
+    };
+    assert!(note.to_string().contains("Q99, Q100"), "{note}");
+
+    let http = Scripted::new(vec![(200, "ref\nhttp://www.wikidata.org/entity/Q99\n")]);
+    let resolved = resolve_inputs(&http, &criteria)
+        .await
+        .expect("the DOI resolves");
+    assert!(resolved.notes.is_empty(), "one item is no ambiguity");
 }
 
 /// A structure lookup answer naming `count` compounds.

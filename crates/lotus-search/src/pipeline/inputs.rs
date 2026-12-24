@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use lotus_model::{
     SearchCriteria, SmilesSearchType, could_be_a_compound_name, is_qid, looks_like_inchikey,
-    looks_like_inchikey_skeleton, names_a_compound, normalize_structure,
+    looks_like_inchikey_skeleton, names_a_compound, normalize_structure, qid_number,
 };
 use lotus_query::{
     CompoundMatch, STRUCTURE_LOOKUP_LIMIT, compound_alias_query, compound_by_qid_query,
@@ -35,20 +35,18 @@ pub fn inputs_require_lookup(criteria: &SearchCriteria) -> bool {
     structure_lookup || reference_lookup
 }
 
-/// Resolves a reference QID or DOI to a Wikidata reference QID.
+/// Resolves a reference QID or DOI to the Wikidata reference QIDs that carry it,
+/// lowest first.
 ///
 /// # Errors
 /// Returns [`FetchError`] on transport failure or [`FetchError::Parse`] if no reference matches.
-pub async fn resolve_reference<H: Http>(
-    http: &H,
-    input: &str,
-) -> Result<Option<String>, FetchError> {
+pub async fn resolve_reference<H: Http>(http: &H, input: &str) -> Result<Vec<String>, FetchError> {
     let trimmed = input.trim();
     if trimmed.is_empty() {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     if is_qid(trimmed) {
-        return Ok(Some(trimmed.to_ascii_uppercase()));
+        return Ok(vec![trimmed.to_ascii_uppercase()]);
     }
 
     let csv = execute_with_fallback(http, &reference_by_doi_query(trimmed), ResponseFormat::Csv)
@@ -57,11 +55,15 @@ pub async fn resolve_reference<H: Http>(
     let matches = parse_reference_lookup_csv(csv.as_bytes())
         .map_err(|err| FetchError::Parse(err.to_string()))?;
 
-    matches
-        .into_iter()
-        .next()
-        .map(|entry| Some(entry.qid))
-        .ok_or_else(|| FetchError::Parse(format!("no reference matched {trimmed:?}")))
+    let mut qids: Vec<String> = matches.into_iter().map(|entry| entry.qid).collect();
+    qids.sort_by_key(|qid| qid_number(qid));
+    qids.dedup();
+    if qids.is_empty() {
+        return Err(FetchError::Parse(format!(
+            "no reference matched {trimmed:?}"
+        )));
+    }
+    Ok(qids)
 }
 
 /// Resolves a chemical structure, QID, `InChIKey`, or compound name into Wikidata compound QIDs.
@@ -160,7 +162,13 @@ pub async fn resolve_inputs<H: Http>(
         }
     }
 
-    resolved.reference_qid = resolve_reference(http, &criteria.reference).await?;
+    let references = resolve_reference(http, &criteria.reference).await?;
+    resolved.reference_qid = references.first().cloned();
+    if references.len() > 1 {
+        resolved.notes.push(InputNote::AmbiguousReference {
+            candidates: references,
+        });
+    }
     Ok(resolved)
 }
 

@@ -245,3 +245,19 @@ fn multiple_reference_matches_pick_lowest_qid_deterministically() {
     let resolution = resolve_on("10.1000/multi", &repo);
     assert_eq!(resolution.qid.as_deref(), Some("Q200"));
 }
+
+#[test]
+fn a_doi_on_several_items_uses_the_lowest_and_says_so() {
+    let repo = StubRepo::new(vec![csv(
+        "http://www.wikidata.org/entity/Q100\nhttp://www.wikidata.org/entity/Q99",
+    )]);
+    let resolution = resolve_on("10.1000/twice", &repo);
+    assert_eq!(resolution.qid.as_deref(), Some("Q99"));
+    assert_eq!(
+        resolution.notice,
+        Some(LookupNotice::AmbiguousReference {
+            chosen_qid: "Q99".into(),
+            candidates: vec!["Q99".into(), "Q100".into()],
+        })
+    );
+}

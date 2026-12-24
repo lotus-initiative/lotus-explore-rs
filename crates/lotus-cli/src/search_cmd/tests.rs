@@ -288,3 +288,30 @@ async fn search_with_err_captures_explain_pre_resolution_notice() {
         "expected pre-resolution explain warning on err writer, got: {notice}"
     );
 }
+
+#[tokio::test]
+async fn a_note_about_the_inputs_reaches_stderr() {
+    let http = Scripted::new(vec![
+        (
+            200,
+            "ref\nhttp://www.wikidata.org/entity/Q9\nhttp://www.wikidata.org/entity/Q10\n",
+        ),
+        (200, DISPLAY_CSV),
+        (200, COUNTS_CSV),
+    ]);
+    let mut err = Vec::new();
+    let code = search_with_err(
+        parse_search_args(&["--reference", "10.1000/twice"]),
+        &http,
+        &mut Vec::new(),
+        &mut err,
+    )
+    .await
+    .expect("the search succeeds");
+    assert_eq!(code, ExitCode::SUCCESS);
+    let stderr = String::from_utf8(err).expect("utf8 stderr");
+    assert!(
+        stderr.contains("lotus: several references have this DOI"),
+        "{stderr}"
+    );
+}

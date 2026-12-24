@@ -14,7 +14,7 @@ use crate::features::explore::service::{
     resolve_taxon::{self, TaxonResolution},
 };
 use crate::repositories::hybrid::is_wdqs_fallback_used;
-use lotus_explore_core::explore::error::{DomainError, QueryPhase};
+use lotus_explore_core::explore::error::{DomainError, LookupNotice, QueryPhase};
 use lotus_explore_core::explore::request::SearchRequest;
 use lotus_explore_core::explore::search_metrics::SearchMetrics;
 use lotus_explore_core::explore::service::build_query::{
@@ -26,6 +26,7 @@ use lotus_model::SparqlEndpoint;
 pub(super) struct ResultsExecutionPlan {
     taxon_resolution: TaxonResolution,
     structure_resolution: StructureResolution,
+    reference_notice: Option<LookupNotice>,
     execution_query: String,
 }
 
@@ -64,9 +65,10 @@ impl ResultsExecutionPlan {
         };
         // Preserve taxon and structure notices when WDQS fallback is also active.
         let mut warnings = self.taxon_resolution.warnings;
-        warnings.extend(self.structure_resolution.notices.clone());
+        warnings.extend(self.structure_resolution.notices);
+        warnings.extend(self.reference_notice);
         if is_wdqs_fallback_used() {
-            warnings.push(lotus_explore_core::explore::error::LookupNotice::WdqsFallback);
+            warnings.push(LookupNotice::WdqsFallback);
         }
 
         SearchOutcome {
@@ -128,7 +130,10 @@ pub(super) async fn build_execution_plan<R: LotusRepository>(
     // guard now only decides whether the phase is worth showing.
     let reference = request.criteria().reference.trim();
     let reference_resolution = if reference.is_empty() {
-        resolve_reference::ReferenceResolution { qid: None }
+        resolve_reference::ReferenceResolution {
+            qid: None,
+            notice: None,
+        }
     } else {
         if resolve_reference::requires_remote_lookup(reference) {
             on_phase(QueryPhase::ResolvingReference);
@@ -151,6 +156,7 @@ pub(super) async fn build_execution_plan<R: LotusRepository>(
     Ok(ResultsExecutionPlan {
         taxon_resolution,
         structure_resolution,
+        reference_notice: reference_resolution.notice,
         execution_query,
     })
 }
