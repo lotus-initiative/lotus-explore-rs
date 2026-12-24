@@ -4,10 +4,7 @@
 
 use lotus_model::WDQS_SCHOLARLY;
 
-use super::shared::{
-    DICT_REF_BLOCK_2, DICT_REF_BLOCK_4, REF_METADATA_BLOCK, YEAR_REBIND_TRIPLE,
-    fold_subscripts_sparql,
-};
+use super::shared::{DICT_REF_BLOCK_2, DICT_REF_BLOCK_4, REF_METADATA_BLOCK, YEAR_REBIND_TRIPLE};
 
 use std::fmt::Write as _;
 
@@ -104,7 +101,6 @@ pub fn construct_from_select(select: &str) -> String {
     let Some((where_body, suffix)) = trailing.rsplit_once('}') else {
         return select.to_owned();
     };
-    let norm_formula = fold_subscripts_sparql("?compound_formula");
     format!(
         concat!(
             "{prefixes}\n",
@@ -113,7 +109,7 @@ pub fn construct_from_select(select: &str) -> String {
             "  ?c wdt:P233 ?compound_smiles_conn .\n",
             "  ?c wdt:P2017 ?compound_smiles_iso .\n",
             "  ?c wdt:P2067 ?compound_mass .\n",
-            "  ?c wdt:P274 ?compound_formula_norm .\n",
+            "  ?c wdt:P274 ?compound_formula .\n",
             "  ?c rdfs:label ?compoundLabel .\n",
             "  ?c p:P703 ?statement_id .\n",
             "  ?statement_id ps:P703 ?t ;\n",
@@ -125,12 +121,10 @@ pub fn construct_from_select(select: &str) -> String {
             "  ?r wdt:P577 ?ref_date .\n",
             "}}\n",
             "{where_body}\n",
-            "  BIND({norm_formula} AS ?compound_formula_norm)\n",
             "}}{suffix}\n",
         ),
         prefixes = prefixes,
         where_body = where_body,
-        norm_formula = norm_formula,
         suffix = suffix,
     )
 }
