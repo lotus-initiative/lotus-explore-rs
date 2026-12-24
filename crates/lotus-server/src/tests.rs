@@ -204,7 +204,7 @@ fn normalized_structure_preserves_multiline_molfile() {
 }
 
 #[test]
-fn rdf_export_url_uses_construct_query_with_normalized_formula_binding() {
+fn rdf_export_url_uses_construct_query_with_the_formula_as_stored() {
     let select = lotus_query::compounds_by_taxon_query("Q2382443");
     let url = export_urls::qlever_export_url(&select, ExportFormat::Rdf);
 
@@ -219,9 +219,7 @@ fn rdf_export_url_uses_construct_query_with_normalized_formula_binding() {
         .expect("decode query")
         .into_owned();
 
-    assert!(decoded.contains("?c wdt:P274 ?compound_formula_norm ."));
-    assert!(decoded.contains("AS ?compound_formula_norm"));
-    assert!(decoded.contains("STR(?compound_formula)"));
+    assert!(decoded.contains("?c wdt:P274 ?compound_formula ."));
 }
 
 #[test]

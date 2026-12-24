@@ -183,9 +183,6 @@ fn the_rdf_export_rewrites_the_outer_select_as_a_construct() {
     assert!(construct.contains("?c wdt:P235 ?compound_inchikey ."));
     assert!(construct.contains("?statement_id ps:P703 ?t ;"));
     assert!(construct.contains("?r wdt:P356 ?ref_doi ."));
-    // `?compound_formula_norm` is bound only by the CONSTRUCT wrapper; the SELECT
-    // projects `?compound_formula`.
-    assert!(construct.contains("AS ?compound_formula_norm)"));
     assert_eq!(
         construct.matches("SELECT").count(),
         7,

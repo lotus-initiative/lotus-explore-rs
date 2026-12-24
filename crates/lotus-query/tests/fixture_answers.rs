@@ -26,7 +26,8 @@ use std::sync::Arc;
 
 use lotus_model::{SearchCriteria, WDQS_SCHOLARLY};
 use lotus_query::{
-    compounds_by_taxon_query, counts_query, occurrences_query, wdqs_fallback, with_filters,
+    compounds_by_taxon_query, construct_from_select, counts_query, occurrences_query,
+    wdqs_fallback, with_filters,
 };
 use oxigraph::io::RdfFormat;
 use oxigraph::model::{NamedNode, Term};
@@ -287,4 +288,25 @@ fn the_wdqs_fallback_of_a_year_filter_keeps_the_same_rows() {
 
     assert_eq!(column(&fallback, "compound"), column(&expected, "compound"));
     assert_eq!(column(&fallback, "ref_qid"), set(&["20001"]));
+}
+
+#[test]
+fn the_rdf_export_writes_the_formula_wikidata_holds() {
+    let store = qlever();
+    let construct = construct_from_select(&compounds_by_taxon_query(TAXON));
+    let QueryResults::Graph(triples) = SparqlEvaluator::new()
+        .parse_query(&construct)
+        .expect("the CONSTRUCT parses")
+        .on_store(&store)
+        .execute()
+        .expect("the CONSTRUCT runs")
+    else {
+        panic!("a CONSTRUCT answers with triples");
+    };
+    let formulas: BTreeSet<String> = triples
+        .map(|triple| triple.expect("a triple"))
+        .filter(|triple| triple.predicate.as_str().ends_with("/direct/P274"))
+        .map(|triple| plain(&triple.object))
+        .collect();
+    assert_eq!(formulas, set(&["C₂₉H₃₀O₁₃", "C₁₆H₂₀O₉", "C₁₆H₂₂O₁₀"]));
 }
