@@ -131,7 +131,7 @@ pub async fn resolve_taxon_qid_cached(
     state: &AppState,
     taxon_input: String,
 ) -> Result<(Option<String>, Option<String>), ApiError> {
-    let key = taxon_input.trim().to_lowercase();
+    let key = taxon_input.trim().to_owned();
     if !key.is_empty()
         && let Some(cached) = taxon_cache_get(state, &key)
     {

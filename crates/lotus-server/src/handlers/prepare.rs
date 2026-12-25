@@ -105,7 +105,7 @@ async fn prepare_query(
     let (resolved_taxon_qid, warning) = if !taxon_trimmed.is_empty()
         && taxon_trimmed != "*"
         && !lotus_model::is_qid(taxon_trimmed)
-        && let Some(cached) = taxon_cache_get(state, &taxon_trimmed.to_lowercase())
+        && let Some(cached) = taxon_cache_get(state, taxon_trimmed)
     {
         cached
     } else {

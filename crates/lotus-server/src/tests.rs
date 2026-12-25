@@ -292,7 +292,7 @@ async fn a_search_is_shed_with_a_retry_after_when_every_upstream_slot_is_busy() 
     // failed roughly one run in five and passed on a good network.
     taxon_cache_put(
         &state,
-        "gentiana lutea".into(),
+        "Gentiana lutea".into(),
         (Some("Q2598745".into()), Some("Gentiana lutea".into())),
     );
 
@@ -1659,7 +1659,7 @@ async fn search_cache_hit_preserves_caller_taxon_warning_and_qid() {
     let state = AppState::new(&config);
     taxon_cache_put(
         &state,
-        "gentiana syn".into(),
+        "Gentiana syn".into(),
         (
             Some("Q158572".into()),
             Some("Resolved synonym Gentiana syn -> Q158572".into()),

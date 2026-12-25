@@ -83,7 +83,12 @@ where
     F: Fn(String) -> Fut + Send + Sync,
     Fut: std::future::Future<Output = Result<Vec<u8>, ApiError>> + Send,
 {
-    let display_query = lotus_query::limit_query(execution_query, limit.saturating_add(1));
+    let fetch_limit = if include_counts {
+        limit.saturating_add(1)
+    } else {
+        limit
+    };
+    let display_query = lotus_query::limit_query(execution_query, fetch_limit);
     let rows_future = async {
         let rows_bytes = fetch_csv(display_query).await?;
         lotus_query::parse_compounds_csv_capped(&rows_bytes, limit)
