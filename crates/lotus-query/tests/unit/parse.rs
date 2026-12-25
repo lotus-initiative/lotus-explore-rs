@@ -250,6 +250,41 @@ fn compound_lookup_columns_are_found_by_name_and_not_by_position() {
 }
 
 #[test]
+fn batch_and_count_csv_parsers_refuse_qlever_truncation_notices() {
+    let notice = "!!!!>># An error has occurred while exporting the query result. The error message was:\nOperation timed out.\n";
+    let cases: [(&str, Result<(), ParseError>); 4] = [
+        (
+            "taxon",
+            parse_taxon_csv(format!("taxon,taxon_name,matched_by\n{notice}").as_bytes())
+                .map(|_| ()),
+        ),
+        (
+            "reference",
+            parse_reference_lookup_csv(format!("ref\n{notice}").as_bytes()).map(|_| ()),
+        ),
+        (
+            "compound",
+            parse_compound_lookup_csv(
+                format!("compound_qid,compound_label,canonical_smiles\n{notice}").as_bytes(),
+            )
+            .map(|_| ()),
+        ),
+        (
+            "counts",
+            parse_counts_csv(format!("n_entries\n{notice}").as_bytes()).map(|_| ()),
+        ),
+    ];
+    for (name, result) in cases {
+        let err = result.expect_err(&format!("{name} parser must refuse truncation notice"));
+        assert_eq!(
+            err.truncation_reason(),
+            Some("Operation timed out"),
+            "{name} parser lost truncation reason: {err}"
+        );
+    }
+}
+
+#[test]
 fn a_compound_row_with_no_id_is_not_a_match() {
     // A row the endpoint could not project an item for. Counting it would put a
     // compound in the candidate list that has no identity to search.

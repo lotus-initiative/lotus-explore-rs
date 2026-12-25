@@ -255,12 +255,36 @@ const REFERENCE_PROPERTIES: [(&str, &str); 3] = [
     ("P577", "ref_date"),
 ];
 
+fn rewrite_reference_by_qid_fallback(query: &str) -> Option<String> {
+    const VALUES_PREFIX: &str = "VALUES ?ref { wd:";
+    const EXISTS_CLAUSE: &str = "FILTER EXISTS { ?ref ?_p ?_o }";
+    if !query.contains("SELECT ?ref WHERE {") || !query.contains(EXISTS_CLAUSE) {
+        return None;
+    }
+    let start = query.find(VALUES_PREFIX)? + VALUES_PREFIX.len();
+    let rest = query.get(start..)?;
+    let end = rest.find(" }")?;
+    let qid = rest.get(..end)?.trim();
+    if !lotus_model::is_qid(qid) {
+        return None;
+    }
+    // Check both graphs via independent LIMIT 1 subqueries so scholarly articles
+    // absent from WDQS main still resolve under Wikidata's split graph.
+    let replacement = format!(
+        "OPTIONAL {{\n    SELECT (true AS ?_in_main) WHERE {{\n      wd:{qid} ?_p_main ?_o_main .\n    }} LIMIT 1\n  }}\n  OPTIONAL {{ SERVICE <{WDQS_SCHOLARLY}> {{\n    SELECT (true AS ?_in_sch) WHERE {{\n      wd:{qid} ?_p_sch ?_o_sch .\n    }} LIMIT 1\n  }} }}\n  FILTER(BOUND(?_in_main) || BOUND(?_in_sch))"
+    );
+    Some(query.replacen(EXISTS_CLAUSE, &replacement, 1))
+}
+
 /// Routes `query` to `WDQS`: a DOI lookup to the scholarly endpoint, anything
 /// else to the main one with reference metadata read from both graphs.
 #[must_use]
 pub fn wdqs_fallback(query: &str) -> (FallbackService, String) {
     if is_reference_lookup(query) {
         return (FallbackService::Scholarly, query.to_owned());
+    }
+    if let Some(rewritten) = rewrite_reference_by_qid_fallback(query) {
+        return (FallbackService::Main, rewritten);
     }
 
     let mut rewritten = query.to_owned();

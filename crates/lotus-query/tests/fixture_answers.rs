@@ -345,3 +345,26 @@ fn the_rdf_export_writes_the_formula_wikidata_holds() {
         .collect();
     assert_eq!(formulas, set(&["C₂₉H₃₀O₁₃", "C₁₆H₂₀O₉", "C₁₆H₂₂O₁₀"]));
 }
+
+#[test]
+fn the_wdqs_fallback_finds_reference_qids_in_either_split_graph() {
+    let main = load(&[MAIN]);
+    let scholarly = load(&[SCHOLARLY]);
+    for (qid, expected) in [
+        ("Q20001", set(&["http://www.wikidata.org/entity/Q20001"])),
+        ("Q20002", set(&["http://www.wikidata.org/entity/Q20002"])),
+        ("Q99999", set(&[])),
+    ] {
+        let query = lotus_query::reference_by_qid_query(qid);
+        let qlever_rows = run(&qlever(), &query, None);
+        assert_eq!(column(&qlever_rows, "ref"), expected, "qlever for {qid}");
+
+        let (_, rewritten) = wdqs_fallback(&query);
+        let fallback_rows = run(&main, &rewritten, Some(&scholarly));
+        assert_eq!(
+            column(&fallback_rows, "ref"),
+            expected,
+            "wdqs_fallback for {qid}:\n{rewritten}"
+        );
+    }
+}
