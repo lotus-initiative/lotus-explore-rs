@@ -14,6 +14,10 @@ fn strip_utf8_bom(bytes: &[u8]) -> &[u8] {
 fn open_csv_with_headers(
     bytes: &[u8],
 ) -> Result<(csv::Reader<&[u8]>, csv::StringRecord), ParseError> {
+    let window_start = bytes.len().saturating_sub(super::TRUNCATION_TAIL_WINDOW);
+    if let Some(reason) = super::truncation_notice(bytes.get(window_start..).unwrap_or(bytes)) {
+        return Err(ParseError::truncated(reason, reason));
+    }
     let mut reader = csv::ReaderBuilder::new()
         .has_headers(true)
         .flexible(true)
