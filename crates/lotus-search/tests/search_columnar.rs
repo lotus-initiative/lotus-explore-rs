@@ -306,6 +306,65 @@ fn when_qlever_is_down_wdqs_answers_the_whole_query_in_one_piece() {
     assert_eq!(result.set.stats().n_compounds, 4);
 }
 
+#[test]
+fn wide_stream_truncation_falls_back_to_split_stream() {
+    const NOTICE: &str = "!!!!>># An error has occurred while exporting the query result. The error message was:\nOperation timed out.\n";
+    let truncated_wide = format!("{HEADER}{NOTICE}");
+    let http = Scripted::with_chunk_size(
+        vec![
+            (200, &truncated_wide),
+            (200, OCCURRENCES),
+            (200, ENTITIES),
+        ],
+        19,
+    );
+    // A narrow taxon query tries stream_whole first; truncation must trigger stream_split.
+    let result = block_on(search_columnar(
+        &http,
+        &SearchRequest::new(
+            SearchCriteria {
+                taxon: "Q999999".into(),
+                ..SearchCriteria::up_to_year(2025)
+            },
+            2025,
+        ),
+    ))
+    .expect("truncated wide stream must fall back to split stream");
+    assert_eq!(http.call_count(), 3, "wide, occurrences, dictionary");
+    assert_eq!(result.set.compound_label(0), Some("first"));
+    assert_eq!(result.set.reference_title(0), Some("Paper One"));
+}
+
+#[test]
+fn truncated_final_dictionary_stream_fails_before_after_enrichment() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    struct Hook(AtomicBool);
+    impl lotus_search::SplitHooks for Hook {
+        async fn after_enrichment(&mut self, _reader: &mut lotus_query::CsvColumnarReader) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    const NOTICE: &str = "!!!!>># An error has occurred while exporting the query result. The error message was:\nOperation timed out.\n";
+    let truncated_dict = format!("{ENTITIES}{NOTICE}");
+    let http = Scripted::with_chunk_size(vec![(200, OCCURRENCES), (200, &truncated_dict)], 19);
+    let query = lotus_query::all_compounds_query();
+    let mut hook = Hook(AtomicBool::new(false));
+    let err = block_on(lotus_search::stream_columnar(
+        &http,
+        &query,
+        &mut |_| {},
+        &mut hook,
+    ))
+    .expect_err("truncated final dictionary stream must fail");
+    assert!(err.is_truncated(), "expected Truncated, got {err:?}");
+    assert!(
+        !hook.0.load(Ordering::SeqCst),
+        "after_enrichment must not run on a truncated final dictionary stream"
+    );
+}
+
 /// Drive a future that waits (the transport's one retry sleeps) on a runtime
 /// with a timer.
 fn with_timers<F: std::future::Future>(future: F) -> F::Output {

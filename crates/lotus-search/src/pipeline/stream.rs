@@ -30,7 +30,7 @@ use crate::transport::{
     ChunkedBody, Endpoint, FetchError, Http, ResponseFormat, Service, execute_streaming,
 };
 
-use super::fold::{enrich_columnar_reader, feed_chunks_reporting};
+use super::fold::{enrich_columnar_reader, feed_chunks_reporting, map_parse_err};
 use super::model::StreamProgress;
 
 /// The longest rate-limit hint that is waited out in place rather than
@@ -190,9 +190,8 @@ where
     let (mut chunks, answered_by) = open_with_fallback(http, query, query).await?;
     let mut reader = CsvColumnarReader::new();
     feed_chunks_reporting(&mut reader, &mut chunks, on_progress).await?;
-    let set = reader
-        .finish()
-        .map_err(|err| FetchError::Parse(err.to_string()))?;
+    let bytes = reader.byte_count() as u64;
+    let set = reader.finish().map_err(|err| map_parse_err(&err, bytes))?;
     Ok(StreamedColumnar { set, answered_by })
 }
 
@@ -211,9 +210,10 @@ where
     let (mut chunks, answered_by) = open_with_fallback(http, &occurrences, query).await?;
     let mut reader = CsvColumnarReader::new();
     feed_chunks_reporting(&mut reader, &mut chunks, on_progress).await?;
+    let bytes = reader.byte_count() as u64;
     reader
         .flush_stream()
-        .map_err(|err| FetchError::Parse(err.to_string()))?;
+        .map_err(|err| map_parse_err(&err, bytes))?;
     // A boundary report with unchanged `bytes`, so the caller can show the exact
     // occurrence count before the dictionaries start.
     on_progress(StreamProgress {
@@ -232,8 +232,7 @@ where
     )
     .await?;
     hooks.after_enrichment(&mut reader).await;
-    let set = reader
-        .finish()
-        .map_err(|err| FetchError::Parse(err.to_string()))?;
+    let bytes = reader.byte_count() as u64;
+    let set = reader.finish().map_err(|err| map_parse_err(&err, bytes))?;
     Ok(StreamedColumnar { set, answered_by })
 }

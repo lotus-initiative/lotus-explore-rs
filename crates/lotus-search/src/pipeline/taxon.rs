@@ -100,7 +100,7 @@ async fn fetch_taxon_candidates<H: Http>(
     let csv = execute_with_fallback(http, query, ResponseFormat::Csv)
         .await?
         .text()?;
-    Ok(parse_taxon_csv(csv.as_bytes())?)
+    parse_taxon_csv(csv.as_bytes()).map_err(|err| super::fold::map_parse_err(&err, csv.len() as u64))
 }
 
 fn deduplicate_candidates(candidates: Vec<TaxonMatch>, wanted: &str) -> Vec<TaxonMatch> {

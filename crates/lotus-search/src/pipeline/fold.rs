@@ -11,7 +11,7 @@ use crate::transport::{ChunkedBody, FetchError};
 
 use super::model::StreamProgress;
 
-fn map_parse_err(err: &lotus_query::ParseError, bytes_read: u64) -> FetchError {
+pub(super) fn map_parse_err(err: &lotus_query::ParseError, bytes_read: u64) -> FetchError {
     err.truncation_reason().map_or_else(
         || FetchError::Parse(err.to_string()),
         |reason| FetchError::Truncated {
@@ -73,12 +73,17 @@ where
     let reference_qids: Vec<u32> = reader.reference_qids().collect();
 
     for dict_query in dictionary_queries(&compound_qids, &reference_qids) {
+        let bytes = reader.byte_count() as u64;
         reader
             .next_enrichment_stream()
-            .map_err(|err| FetchError::Parse(err.to_string()))?;
+            .map_err(|err| map_parse_err(&err, bytes))?;
         let mut stream = open_stream(dict_query).await?;
         feed_chunks_reporting(reader, &mut stream, on_progress).await?;
     }
+    let bytes = reader.byte_count() as u64;
+    reader
+        .flush_stream()
+        .map_err(|err| map_parse_err(&err, bytes))?;
     Ok(())
 }
 
