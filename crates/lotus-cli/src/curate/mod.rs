@@ -136,14 +136,7 @@ pub async fn run_with_err(
     }
 
     let mut report = curate_findings(&unique, args.offline).await?;
-    let ledger = match &args.ledger {
-        Some(path) => Some((path, apply_ledger(path, &mut report, args.offline)?)),
-        None => {
-            lotus_curation::merge_new_compound_creates(&mut report.rows);
-            report.statements = runner::collect_report_statements(&report.rows);
-            None
-        }
-    };
+    let ledger = finalize_report(&mut report, args.ledger.as_ref(), args.offline)?;
 
     if args.log == LogLevel::Debug && !args.quiet {
         let _ = writeln!(
@@ -222,6 +215,21 @@ fn write_curate_outputs(
         })?;
     }
     Ok(())
+}
+
+fn finalize_report<'a>(
+    report: &mut CuratedReport,
+    ledger_path: Option<&'a std::path::PathBuf>,
+    offline: bool,
+) -> anyhow::Result<Option<(&'a std::path::PathBuf, lotus_curation::CreationLedger)>> {
+    match ledger_path {
+        Some(path) => Ok(Some((path, apply_ledger(path, report, offline)?))),
+        None => {
+            lotus_curation::merge_new_compound_creates(&mut report.rows);
+            report.statements = runner::collect_report_statements(&report.rows);
+            Ok(None)
+        }
+    }
 }
 
 /// Hold back the rows an earlier run already creates, and record this run's.

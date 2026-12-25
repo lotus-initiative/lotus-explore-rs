@@ -874,12 +874,15 @@ fn ledger_hold_back_precedes_merge_of_new_compound_creates() {
         },
     );
     let mut report = CuratedReport {
-        rows: vec![row0, row1],
+        rows: vec![row0.clone(), row1.clone()],
         statements: Vec::new(),
         citation: "",
     };
 
-    super::apply_ledger(&path, &mut report, false).expect("apply ledger");
+    let ledger = super::finalize_report(&mut report, Some(&path), false)
+        .expect("finalize with ledger")
+        .expect("ledger returned");
+    assert_eq!(ledger.0, &path);
     assert_eq!(report.rows[0].status, CurationStatus::PendingDependencies);
     assert!(report.rows[0].quickstatements.is_empty());
     assert_eq!(report.rows[1].status, CurationStatus::NewCompound);
@@ -887,5 +890,23 @@ fn ledger_hold_back_precedes_merge_of_new_compound_creates() {
     assert!(
         joined.contains("CREATE") && joined.contains("LAST|P703|Q158572"),
         "surviving row must retain CREATE and occurrence: {joined}"
+    );
+
+    let mut unheld = CuratedReport {
+        rows: vec![row0, row1],
+        statements: Vec::new(),
+        citation: "",
+    };
+    assert!(
+        super::finalize_report(&mut unheld, None, false)
+            .expect("finalize without ledger")
+            .is_none(),
+        "no ledger returns None"
+    );
+    let merged = unheld.statements.join("\n");
+    assert_eq!(
+        merged.matches("CREATE\n").count(),
+        2,
+        "without ledger, shared compound merges into one compound CREATE plus the taxon dependency: {merged}"
     );
 }
