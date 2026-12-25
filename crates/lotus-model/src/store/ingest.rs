@@ -151,9 +151,10 @@ impl ColumnarBuilder {
         }
     }
 
-    /// Every property is folded order-independently — the least string, the
-    /// smallest mass, the earliest year — so the same rows in another order give
-    /// the same set. See [`SparseStrings::set_least`](super::columns::SparseStrings::set_least).
+    /// Every property is folded order-independently — the least string (with
+    /// isomeric `P2017` SMILES outranking canonical `P233`), the smallest mass,
+    /// the earliest year — so the same rows in another order give the same set.
+    /// See [`SparseStrings::set_least`](super::columns::SparseStrings::set_least).
     pub(super) fn fill_compound(&mut self, slot: usize, row: RawRow<'_>) {
         self.set
             .compound_names
@@ -161,13 +162,21 @@ impl ColumnarBuilder {
         self.set
             .compound_inchikeys
             .set_least(slot, trim_opt(row.inchikey));
-        if self
-            .set
-            .compound_smiles
-            .set_least(slot, trim_opt(row.smiles))
-            && let Some(cell) = self.set.compound_smiles_isomeric.get_mut(slot)
-        {
-            *cell = row.smiles_isomeric;
+        if let Some(incoming) = trim_opt(row.smiles) {
+            let cur_iso = self
+                .set
+                .compound_smiles_isomeric
+                .get(slot)
+                .copied()
+                .unwrap_or(false);
+            if self.set.compound_smiles.get(slot).is_none() || (!cur_iso && row.smiles_isomeric) {
+                self.set.compound_smiles.replace(slot, incoming);
+                if let Some(cell) = self.set.compound_smiles_isomeric.get_mut(slot) {
+                    *cell = row.smiles_isomeric;
+                }
+            } else if cur_iso == row.smiles_isomeric {
+                self.set.compound_smiles.set_least(slot, Some(incoming));
+            }
         }
         if let Some(mass) = row.mass.filter(|m| m.is_finite())
             && let Some(cell) = self.set.compound_masses.get_mut(slot)
