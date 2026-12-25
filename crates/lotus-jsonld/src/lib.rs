@@ -59,14 +59,35 @@ pub(crate) fn pubchem_uri(inchikey: &str) -> String {
 
 /// The `doi.org` URL for a DOI (stripping any resolver prefix or whitespace),
 /// or `None` when nothing remains after stripping.
+///
+/// Control characters, spaces, and characters disallowed in IRIs by RFC 3987
+/// (such as `<` and `>` in SICI DOIs) are percent-encoded.
 #[must_use]
 pub(crate) fn doi_uri(doi: &str) -> Option<String> {
+    const HEX_UPPER: &[u8; 16] = b"0123456789ABCDEF";
     let bare = lotus_model::strip_doi_prefix(doi.trim());
     if bare.is_empty() {
-        None
-    } else {
-        Some(format!("https://doi.org/{bare}"))
+        return None;
     }
+    let mut out = String::with_capacity("https://doi.org/".len() + bare.len());
+    out.push_str("https://doi.org/");
+    for ch in bare.chars() {
+        if ch <= '\u{20}' || matches!(ch, '<' | '>' | '"' | '{' | '}' | '|' | '^' | '`' | '\\') {
+            if let Ok(byte) = u8::try_from(u32::from(ch))
+                && let (Some(&hi), Some(&lo)) = (
+                    HEX_UPPER.get(usize::from(byte >> 4)),
+                    HEX_UPPER.get(usize::from(byte & 0x0f)),
+                )
+            {
+                out.push('%');
+                out.push(char::from(hi));
+                out.push(char::from(lo));
+            }
+        } else {
+            out.push(ch);
+        }
+    }
+    Some(out)
 }
 
 /// A `PropertyValue` pairing a value with the scheme that identifies it.
