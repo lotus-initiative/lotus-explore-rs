@@ -160,7 +160,7 @@ async fn prepare_search_and_export_clamp_limits_and_bypass_permits_for_cached_or
         "include_counts must default to true"
     );
 
-    taxon_cache_put(&state, "rosa".into(), (Some("Q34687".into()), None));
+    taxon_cache_put(&state, "Rosa".into(), (Some("Q34687".into()), None));
     let req_export: SearchRequest =
         serde_json::from_str(r#"{"taxon":"Rosa"}"#).expect("deserialize export request");
     let prepared_export = prepare_export_request(&state, &req_export)
@@ -192,4 +192,35 @@ fn input_notes_join_the_taxon_warning() {
         "{joined}"
     );
     assert_eq!(with_input_notes(None, &[]), None);
+}
+
+#[tokio::test]
+async fn taxon_cache_does_not_leak_standardization_warning_across_case_spellings() {
+    let state = test_state();
+    let warning = "taxon \"gentiana lutea\" was read as \"Gentiana lutea\"".to_string();
+    taxon_cache_put(
+        &state,
+        "gentiana lutea".into(),
+        (Some("Q158572".into()), Some(warning.clone())),
+    );
+    let lower = crate::query_logic::resolve_taxon_qid_cached(&state, "gentiana lutea".into())
+        .await
+        .expect("exact lowercase spelling hits cache");
+    assert_eq!(lower.1.as_deref(), Some(warning.as_str()));
+
+    let held = state
+        .upstream_permits
+        .clone()
+        .acquire_owned()
+        .await
+        .expect("hold permit so cache hit bypasses network and cache miss sheds");
+    let proper_req: SearchRequest =
+        serde_json::from_str(r#"{"taxon":"Gentiana lutea"}"#).expect("deserialize proper case");
+    let err = prepare_search_request(&state, &proper_req).await.err();
+    assert_eq!(
+        err.map(|e| e.status),
+        Some(StatusCode::SERVICE_UNAVAILABLE),
+        "properly capitalized spelling must not hit lowercase warning cache entry"
+    );
+    drop(held);
 }

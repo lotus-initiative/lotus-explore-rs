@@ -292,7 +292,7 @@ async fn search_handler_covers_overload_cache_hit_and_error_paths() {
 
     taxon_cache_put(
         &state,
-        "gentiana lutea".into(),
+        "Gentiana lutea".into(),
         (Some("Q2598745".into()), Some("cached note".into())),
     );
     let req_ok: SearchRequest =

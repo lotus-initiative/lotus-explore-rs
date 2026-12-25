@@ -264,3 +264,33 @@ fn a_rate_limit_refusal_tells_the_caller_when_to_come_back() {
     assert_eq!(err.status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(err.retry_after, Some(7));
 }
+
+#[tokio::test]
+async fn include_counts_false_requests_exact_limit_without_probe_row() {
+    const TWO_ROWS_CSV: &[u8] = b"compound,compoundLabel,inchikey,smiles,exact_mass,formula,taxon,taxonLabel,r,reference_node,reference_title,doi,year,statement\n\
+http://www.wikidata.org/entity/Q1,Comp1,IK1,C,12.0,CH4,http://www.wikidata.org/entity/Q42,Tax1,http://www.wikidata.org/entity/Q9,ref1,Title,10.1/a,2024,stmt1\n\
+http://www.wikidata.org/entity/Q2,Comp2,IK2,CC,26.0,C2H6,http://www.wikidata.org/entity/Q42,Tax1,http://www.wikidata.org/entity/Q9,ref1,Title,10.1/a,2024,stmt2\n";
+    let base_query = lotus_query::compounds_by_taxon_query("Q42");
+    let resp = build_search_response_with(&base_query, 1, false, None, None, |q| async move {
+        if q.contains("LIMIT 2") {
+            Ok(TWO_ROWS_CSV.to_vec())
+        } else {
+            assert!(
+                q.contains("LIMIT 1"),
+                "include_counts=false must request exact LIMIT 1: {q}"
+            );
+            Ok(DISPLAY_CSV.to_vec())
+        }
+    })
+    .await
+    .expect("include_counts=false succeeds");
+    assert_eq!(resp.rows.len(), 1, "limit=1 must return 1 row");
+    assert_eq!(
+        resp.total_matches, 1,
+        "total_matches must match displayed rows without probe row"
+    );
+    assert_eq!(
+        resp.stats.compounds, 1,
+        "stats must not count a dropped probe row"
+    );
+}
