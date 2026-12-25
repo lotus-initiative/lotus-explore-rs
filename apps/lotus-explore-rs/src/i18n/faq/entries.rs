@@ -40,22 +40,22 @@ pub const ENTRIES: &[FaqEntry] = &[
             (
                 Locale::En,
                 "Does anything leave my browser?",
-                "Yes: what you search for. Each search is sent to a public Wikidata query service (QLever, or the Wikidata Query Service when QLever cannot be reached); a structure search is passed on to the IDSM structure service. Structure images come from the CDK Depict service, which receives the SMILES of the compounds shown. Simple Analytics counts page visits. Filtering and sorting happen in this tab.",
+                "Yes: what you search for. Searches go to QLever (or the Wikidata Query Service when QLever is unreachable) and structure queries to IDSM. CDK Depict receives displayed SMILES for structure images. Curation queries Wikidata's Action API and doi.org. Simple Analytics counts page visits; filtering and sorting stay in this tab.",
             ),
             (
                 Locale::Fr,
                 "Est-ce que des données quittent mon navigateur ?",
-                "Oui : ce que vous recherchez. Chaque recherche est envoyée à un service de requête public de Wikidata (QLever, ou le Wikidata Query Service si QLever est injoignable) ; une recherche par structure est transmise au service de structures IDSM. Les images des structures viennent du service CDK Depict, qui reçoit les SMILES des composés affichés. Simple Analytics compte les visites. Les filtres et le tri se font dans cet onglet.",
+                "Oui : ce que vous recherchez. Les recherches vont à QLever (ou au Wikidata Query Service si QLever est injoignable) et les requêtes de structure à IDSM. CDK Depict reçoit les SMILES affichés pour les images. La curation interroge l'API Action de Wikidata et doi.org. Simple Analytics compte les visites ; filtres et tri restent dans cet onglet.",
             ),
             (
                 Locale::De,
                 "Verlässt etwas meinen Browser?",
-                "Ja: das, wonach Sie suchen. Jede Suche geht an einen öffentlichen Wikidata-Abfragedienst (QLever oder, wenn QLever nicht erreichbar ist, den Wikidata Query Service); eine Struktursuche wird an den Strukturdienst IDSM weitergegeben. Die Strukturbilder stammen vom Dienst CDK Depict, der die SMILES der angezeigten Verbindungen erhält. Simple Analytics zählt die Seitenaufrufe. Filtern und Sortieren geschehen in diesem Tab.",
+                "Ja: wonach Sie suchen. Suchen gehen an QLever (oder den Wikidata Query Service, wenn QLever nicht erreichbar ist) und Struktursuchen an IDSM. CDK Depict erhält die angezeigten SMILES für Strukturbilder. Die Kuratierung fragt die Wikidata-Action-API und doi.org ab. Simple Analytics zählt Seitenaufrufe; Filtern und Sortieren bleiben in diesem Tab.",
             ),
             (
                 Locale::It,
                 "Qualcosa lascia il mio browser?",
-                "Sì: ciò che cerchi. Ogni ricerca viene inviata a un servizio pubblico di interrogazione di Wikidata (QLever, oppure il Wikidata Query Service se QLever non è raggiungibile); una ricerca per struttura viene trasmessa al servizio di strutture IDSM. Le immagini delle strutture provengono dal servizio CDK Depict, che riceve gli SMILES dei composti mostrati. Simple Analytics conta le visite. Filtri e ordinamento avvengono in questa scheda.",
+                "Sì: ciò che cerchi. Le ricerche vanno a QLever (o al Wikidata Query Service se QLever non è raggiungibile) e quelle per struttura a IDSM. CDK Depict riceve gli SMILES mostrati per le immagini. La curazione interroga la Action API di Wikidata e doi.org. Simple Analytics conta le visite; filtri e ordinamento restano in questa scheda.",
             ),
         ],
     },
@@ -352,22 +352,22 @@ pub const ENTRIES: &[FaqEntry] = &[
             (
                 Locale::En,
                 "What does the lotus export command do?",
-                "The lotus command-line tool writes the full LOTUS compound–taxon–reference table as frozen.csv and frozen_metadata.csv into a directory you pick. No filters: it exports everything it can fetch. The table is assembled in memory before it is written, so run it on a machine with room for it.",
+                "The lotus command-line tool writes the full LOTUS compound–taxon–reference table as frozen.csv, frozen_metadata.csv, frozen.manifest.json, and frozen.SHA256SUMS into a directory you pick, without filters. The four fetched entity indexes stay in memory during the join while frozen.csv streams to disk, so run it on a machine with room for them.",
             ),
             (
                 Locale::Fr,
                 "Que fait la commande lotus export ?",
-                "L'outil en ligne de commande lotus écrit le tableau complet composé–taxon–référence de LOTUS dans frozen.csv et frozen_metadata.csv, dans un répertoire que vous choisissez. Sans filtres : il exporte tout ce qu'il peut récupérer. Le tableau est assemblé en mémoire avant d'être écrit : lancez la commande sur une machine qui a la place nécessaire.",
+                "L'outil en ligne de commande lotus écrit le tableau complet composé–taxon–référence de LOTUS dans frozen.csv, frozen_metadata.csv, frozen.manifest.json et frozen.SHA256SUMS, dans un répertoire au choix, sans filtres. Les quatre index d'entités restent en mémoire pendant la jointure tandis que frozen.csv est écrit en continu sur le disque : prévoyez assez de mémoire.",
             ),
             (
                 Locale::De,
                 "Was macht der Befehl lotus export?",
-                "Das Kommandozeilenwerkzeug lotus schreibt die vollständige LOTUS-Tabelle Verbindung–Taxon–Referenz als frozen.csv und frozen_metadata.csv in ein Verzeichnis Ihrer Wahl. Ohne Filter: Es exportiert alles, was es abrufen kann. Die Tabelle wird im Arbeitsspeicher zusammengestellt, bevor sie geschrieben wird; der Rechner braucht dafür genügend Speicher.",
+                "Das Kommandozeilenwerkzeug lotus schreibt die vollständige LOTUS-Tabelle Verbindung–Taxon–Referenz ohne Filter als frozen.csv, frozen_metadata.csv, frozen.manifest.json und frozen.SHA256SUMS in ein gewähltes Verzeichnis. Die vier Entitätsindizes bleiben beim Join im Arbeitsspeicher, während frozen.csv direkt auf die Festplatte gestreamt wird; der Rechner braucht genug Speicher.",
             ),
             (
                 Locale::It,
                 "Cosa fa il comando lotus export?",
-                "Lo strumento da riga di comando lotus scrive la tabella completa composto–taxon–riferimento di LOTUS in frozen.csv e frozen_metadata.csv, in una directory a tua scelta. Senza filtri: esporta tutto ciò che riesce a recuperare. La tabella viene composta in memoria prima di essere scritta: usa una macchina con spazio sufficiente.",
+                "Lo strumento da riga di comando lotus scrive la tabella completa composto–taxon–riferimento di LOTUS in frozen.csv, frozen_metadata.csv, frozen.manifest.json e frozen.SHA256SUMS, in una directory a scelta, senza filtri. I quattro indici di entità restano in memoria durante il join mentre frozen.csv viene scritto in streaming su disco: usa una macchina con memoria sufficiente.",
             ),
         ],
     },

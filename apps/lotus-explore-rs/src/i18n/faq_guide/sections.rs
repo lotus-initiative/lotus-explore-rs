@@ -210,16 +210,16 @@ pub const SECTIONS: &[GuideSection] = &[
         },
         blocks: &[
             FaqBlock::Text(
-                "Everything in the structure field is resolved to a compound identity before any \
-                 search runs, a structure included, because the default mode needs a QID and a \
-                 structure is not one.",
+                "Names, QIDs and InChIKeys are resolved to a compound identity in every mode. Raw \
+                 structures are resolved to a QID only in the default Exact mode; in Substructure \
+                 and Similarity modes they go straight to the structure service.",
             ),
             FaqBlock::Table(&[
                 &["You type", "Resolved by", "Cost"],
                 &[
                     "A QID, e.g. Q23118",
-                    "One VALUES — nothing to match",
-                    "instant",
+                    "One VALUES existence check",
+                    "one request",
                 ],
                 &[
                     "An InChIKey, e.g. XUSYGBPHQBWGAD-PJSUUKDQSA-N",

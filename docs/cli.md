@@ -5,8 +5,7 @@ in, and the references that report them. The data is the Wikidata projection of
 the LOTUS database, queried over SPARQL.
 
 Every filter the [web explorer](https://lotus-initiative.github.io/lotus-explore-rs) offers
-is available here, and the output formats are the same, so a result set can be
-moved between the two without changing anything but the command line.
+is available here, and both run the same SPARQL queries against Wikidata.
 
 This file is checked against `--help` by `tests/docs_in_sync.rs`. If a flag
 changes and this file does not, the test fails.
@@ -336,8 +335,9 @@ lotus man | man -l -
 
 ## export
 
-Write the full LOTUS compound–taxon–reference graph as `frozen.csv` and
-`frozen_metadata.csv` into a directory you pick. No filters: this is the bulk
+Write the full LOTUS compound–taxon–reference graph as `frozen.csv`,
+`frozen_metadata.csv`, `frozen.manifest.json`, and `frozen.SHA256SUMS` into a
+directory you pick. No filters: this is the bulk
 exporter, and it writes every referenced occurrence. If QLever cuts a table short
 (it answers 200 and appends a truncation notice), the export fails rather than
 writing a partial file.

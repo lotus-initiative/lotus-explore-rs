@@ -172,7 +172,7 @@ fn labels_pick_the_locale_that_was_asked_for() {
 /// Wikidata item or property id, an RFC number, a version number, and the two
 /// example chemistry strings. Everything else the guide says has to be expressed
 /// in words, because a bare number here has nothing to notice it going stale.
-const IDENTIFIERS: [&str; 15] = [
+const IDENTIFIERS: [&str; 16] = [
     // Wikidata items and properties.
     "Q128267",
     "Q23118",
@@ -191,6 +191,8 @@ const IDENTIFIERS: [&str; 15] = [
     "4180",
     "15.2",
     "111",
+    // Export checksum manifest filename (algorithm name, not a quantity).
+    "frozen.SHA256SUMS",
 ];
 
 /// Every string the guide renders, in every locale.
