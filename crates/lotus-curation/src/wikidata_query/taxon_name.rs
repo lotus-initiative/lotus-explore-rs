@@ -6,6 +6,8 @@
 ///
 /// Strips trailing botanical/mycological author citations and normalises
 /// infraspecific rank abbreviations (`ssp.` -> `subsp.`, `forma` -> `f.`).
+/// Follows ICN (Shenzhen Code) Art. 46 so author connectors and *filius* (`f.`)
+/// are not read as infraspecific epithets.
 /// Returns `None` for bare genera (`"Gentiana"`), uncapitalised genera
 /// (`"gentiana lutea"`), open nomenclature (`"Gentiana sp."`, `"Gentiana cf. lutea"`),
 /// or malformed lowercase trailing words (`"Homo sapiens extra"`).
@@ -128,15 +130,33 @@ fn normalize_infraspecific_rank(tok: &str) -> Option<&'static str> {
     }
 }
 
-fn starts_with_author_token(tok: &str, next: Option<&str>) -> bool {
-    tok.starts_with('(')
-        || tok.chars().next().is_some_and(char::is_uppercase)
-        || (matches!(
-            tok.to_ascii_lowercase().as_str(),
-            "van" | "von" | "de" | "da" | "del" | "du" | "ex" | "et" | "in"
-        ) && next.is_some_and(|n| {
-            n.starts_with('(') || n.chars().next().is_some_and(char::is_uppercase)
-        }))
+fn is_author_particle(tok: &str) -> bool {
+    matches!(
+        tok,
+        "van"
+            | "von"
+            | "de"
+            | "da"
+            | "del"
+            | "du"
+            | "der"
+            | "den"
+            | "ten"
+            | "ter"
+            | "la"
+            | "le"
+            | "ex"
+            | "et"
+            | "in"
+            | "apud"
+    )
+}
+
+fn starts_with_author_tokens(tokens: &[&str]) -> bool {
+    let Some(first) = tokens.iter().find(|tok| !is_author_particle(tok)) else {
+        return false;
+    };
+    first.starts_with('(') || first.chars().next().is_some_and(char::is_uppercase)
 }
 
 fn parse_infraspecific_tail<'a>(rest: &[&'a str]) -> Option<(&'static str, &'a str)> {
@@ -153,10 +173,10 @@ fn parse_infraspecific_tail<'a>(rest: &[&'a str]) -> Option<(&'static str, &'a s
         )
     };
     // `Hook. f. ex A.Gray`: `f.` is filius there, and a connective follows it.
-    if !is_valid_epithet(infra) || starts_with_author_token(infra, after.first().copied()) {
+    if !is_valid_epithet(infra) || (is_author_particle(infra) && starts_with_author_tokens(after)) {
         return None;
     }
-    if after.is_empty() || starts_with_author_token(after.first()?, after.get(1).copied()) {
+    if after.is_empty() || starts_with_author_tokens(after) {
         Some((rank, infra))
     } else {
         None
@@ -164,8 +184,7 @@ fn parse_infraspecific_tail<'a>(rest: &[&'a str]) -> Option<(&'static str, &'a s
 }
 
 fn parse_after_author_citation(base: &str, rest: &[&str]) -> Option<String> {
-    let first = *rest.first()?;
-    if !starts_with_author_token(first, rest.get(1).copied()) {
+    if !starts_with_author_tokens(rest) {
         return None;
     }
     for idx in 1..rest.len() {

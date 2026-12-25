@@ -42,7 +42,11 @@ pub fn extract_formula_from_inchi(inchi: &str) -> Option<String> {
         };
         *slot = parsed;
     }
-    if charge == 0 && protons == 0 && !formula.contains('.') {
+    if charge == 0
+        && protons == 0
+        && !formula.contains('.')
+        && !formula.starts_with(|c: char| c.is_ascii_digit())
+    {
         return Some(formula.into());
     }
     let Some(parent) = lotus_model::parse_formula(formula) else {

@@ -192,3 +192,65 @@ fn a_live_note_is_appended_after_any_note_already_there() {
     check.apply(&mut result);
     assert_eq!(result.note, "earlier; live Wikidata could not be checked");
 }
+
+#[tokio::test]
+async fn live_resolved_taxon_or_reference_emits_occurrence_for_indexed_compound() {
+    // Existing compound + unindexed taxon found live -> has_occurrence must be Some(false).
+    let http_taxon = Scripted::new(vec![(200, FOUND), (200, FOUND)]);
+    let mut lookup_taxon = WikidataLookup {
+        compound: Some(crate::WikidataCompound {
+            qid: "Q18216".into(),
+            canonical_smiles: Some("CC(=O)OC1=CC=CC=C1C(=O)O".into()),
+            inchi: Some("InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)".into()),
+            formula: Some("C₉H₈O₄".into()),
+            ..crate::WikidataCompound::default()
+        }),
+        taxon_qid: None,
+        reference_qid: None,
+        has_occurrence: None,
+    };
+    let check_taxon = check_live(&http_taxon, &row(), &converted(), &mut lookup_taxon).await;
+    assert_eq!(lookup_taxon.taxon_qid.as_deref(), Some("Q42001"));
+    assert_eq!(lookup_taxon.reference_qid.as_deref(), Some("Q42001"));
+    assert_eq!(lookup_taxon.has_occurrence, Some(false));
+    let mut result_taxon = to_result_row(&row(), &converted(), &lookup_taxon);
+    check_taxon.apply(&mut result_taxon);
+    assert_eq!(result_taxon.status, CurationStatus::ExistingNeedsUpdates);
+    assert!(
+        result_taxon
+            .quickstatements
+            .join("\n")
+            .contains("Q18216|P703|Q42001|S248|Q42001"),
+        "{:?}",
+        result_taxon.quickstatements
+    );
+
+    // Existing compound + indexed taxon with prior occurrence under another paper + live-resolved new DOI.
+    let http_ref = Scripted::new(vec![(200, FOUND)]);
+    let mut lookup_ref = WikidataLookup {
+        compound: Some(crate::WikidataCompound {
+            qid: "Q18216".into(),
+            canonical_smiles: Some("CC(=O)OC1=CC=CC=C1C(=O)O".into()),
+            inchi: Some("InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)".into()),
+            formula: Some("C₉H₈O₄".into()),
+            ..crate::WikidataCompound::default()
+        }),
+        taxon_qid: Some("Q158572".into()),
+        reference_qid: None,
+        has_occurrence: Some(true),
+    };
+    let check_ref = check_live(&http_ref, &row(), &converted(), &mut lookup_ref).await;
+    assert_eq!(lookup_ref.reference_qid.as_deref(), Some("Q42001"));
+    assert_eq!(lookup_ref.has_occurrence, Some(false));
+    let mut result_ref = to_result_row(&row(), &converted(), &lookup_ref);
+    check_ref.apply(&mut result_ref);
+    assert_eq!(result_ref.status, CurationStatus::ExistingNeedsUpdates);
+    assert!(
+        result_ref
+            .quickstatements
+            .join("\n")
+            .contains("Q18216|P703|Q158572|S248|Q42001"),
+        "{:?}",
+        result_ref.quickstatements
+    );
+}
