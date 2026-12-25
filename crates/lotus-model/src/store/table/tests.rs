@@ -35,3 +35,79 @@ fn dictionary_costs_uses_exact_qid_bytes_formula() {
         Some(("compound qids", 1, expected_qid_bytes))
     );
 }
+
+#[test]
+fn fill_compound_prefers_isomeric_smiles_order_independently() {
+    let build = |rows: &[(&str, bool)]| {
+        let mut builder = ColumnarBuilder::new();
+        for &(smiles, smiles_isomeric) in rows {
+            builder.push(RawRow {
+                compound_qid: "Q10",
+                smiles: Some(smiles),
+                smiles_isomeric,
+                ..RawRow::default()
+            });
+        }
+        builder.build()
+    };
+
+    for rows in [
+        [("CCO", false), ("CCO", true)],
+        [("CCO", true), ("CCO", false)],
+    ] {
+        let set = build(&rows);
+        assert_eq!(set.smiles(0), Some("CCO"), "rows={rows:?}");
+        assert!(
+            set.smiles_is_isomeric(0),
+            "equal SMILES must keep isomeric=true in order {rows:?}"
+        );
+    }
+
+    for rows in [
+        [("CC(O)C(=O)O", false), ("C[C@H](O)C(=O)O", true)],
+        [("C[C@H](O)C(=O)O", true), ("CC(O)C(=O)O", false)],
+    ] {
+        let set = build(&rows);
+        assert_eq!(
+            set.smiles(0),
+            Some("C[C@H](O)C(=O)O"),
+            "isomeric P2017 must outrank canonical P233 in order {rows:?}"
+        );
+        assert!(
+            set.smiles_is_isomeric(0),
+            "isomeric flag must stay true in order {rows:?}"
+        );
+    }
+
+    for rows in [
+        [("C[C@@H](O)F", true), ("C[C@H](O)F", true)],
+        [("C[C@H](O)F", true), ("C[C@@H](O)F", true)],
+    ] {
+        let set = build(&rows);
+        assert_eq!(
+            set.smiles(0),
+            Some("C[C@@H](O)F"),
+            "equal priority picks least string in order {rows:?}"
+        );
+        assert!(
+            set.smiles_is_isomeric(0),
+            "both isomeric keeps true in order {rows:?}"
+        );
+    }
+
+    for rows in [
+        [("CCC", false), ("CC", false)],
+        [("CC", false), ("CCC", false)],
+    ] {
+        let set = build(&rows);
+        assert_eq!(
+            set.smiles(0),
+            Some("CC"),
+            "two canonical SMILES pick least string in order {rows:?}"
+        );
+        assert!(
+            !set.smiles_is_isomeric(0),
+            "two canonical SMILES stay false in order {rows:?}"
+        );
+    }
+}

@@ -179,13 +179,14 @@ impl SparseStrings {
             return existing;
         }
         let id = trim_opt(value).map_or(NO_VALUE, |text| self.intern_inner(text));
-        if slot >= self.slot_ids.len() {
-            self.slot_ids.resize(slot + 1, NO_VALUE);
-        }
-        if let Some(cell) = self.slot_ids.get_mut(slot) {
-            *cell = id;
-        }
+        self.assign_slot(slot, id);
         id
+    }
+
+    /// Overwrites `slot` with `value` unconditionally.
+    pub(super) fn replace(&mut self, slot: usize, value: &str) {
+        let id = self.intern_inner(value);
+        self.assign_slot(slot, id);
     }
 
     /// Sets `slot` to the least of its current value and `value`.
@@ -204,13 +205,17 @@ impl SparseStrings {
             return false;
         }
         let id = self.intern_inner(text);
+        self.assign_slot(slot, id);
+        true
+    }
+
+    fn assign_slot(&mut self, slot: usize, id: u32) {
         if slot >= self.slot_ids.len() {
             self.slot_ids.resize(slot + 1, NO_VALUE);
         }
         if let Some(cell) = self.slot_ids.get_mut(slot) {
             *cell = id;
         }
-        true
     }
 
     /// Releases the build-time deduplication hash index; later writes lazily rebuild it.
