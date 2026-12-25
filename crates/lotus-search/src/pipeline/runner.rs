@@ -76,7 +76,7 @@ pub async fn search<H: Http>(
         .map_err(|err| transport_err("results", err))?;
 
     let (rows, page_stats, truncated) = parse_compounds_csv_capped(csv.as_bytes(), cap)
-        .map_err(|err| transport_err("results", err.into()))?;
+        .map_err(|err| transport_err("results", super::fold::map_parse_err(&err, csv.len() as u64)))?;
 
     let stats = match counts(http, &query).await {
         Ok(full) => Some(full),
@@ -102,7 +102,7 @@ pub async fn counts<H: Http>(http: &H, query: &str) -> Result<DatasetStats, Fetc
     let csv = execute_with_fallback(http, &counts_query(query), ResponseFormat::Csv)
         .await?
         .text()?;
-    Ok(parse_counts_csv(csv.as_bytes())?)
+    parse_counts_csv(csv.as_bytes()).map_err(|err| super::fold::map_parse_err(&err, csv.len() as u64))
 }
 
 /// Executes an uncapped streaming search folded directly into a

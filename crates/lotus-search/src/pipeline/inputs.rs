@@ -17,6 +17,7 @@ use lotus_query::{
 
 use crate::transport::{FetchError, Http, ResponseFormat, execute_with_fallback};
 
+use super::fold::map_parse_err;
 use super::model::{InputNote, ResolvedInputs, StructureResolution};
 
 /// Reports whether [`resolve_inputs`] must issue at least one upstream query for `criteria`.
@@ -53,7 +54,7 @@ pub async fn resolve_reference<H: Http>(http: &H, input: &str) -> Result<Vec<Str
         .await?
         .text()?;
     let matches = parse_reference_lookup_csv(csv.as_bytes())
-        .map_err(|err| FetchError::Parse(err.to_string()))?;
+        .map_err(|err| map_parse_err(&err, csv.len() as u64))?;
 
     let mut qids: Vec<String> = matches.into_iter().map(|entry| entry.qid).collect();
     qids.sort_by_key(|qid| qid_number(qid));
@@ -74,6 +75,14 @@ pub async fn resolve_structure<H: Http>(
     http: &H,
     input: &str,
 ) -> Result<StructureResolution, FetchError> {
+    let (resolution, _) = resolve_structure_inner(http, input).await?;
+    Ok(resolution)
+}
+
+async fn resolve_structure_inner<H: Http>(
+    http: &H,
+    input: &str,
+) -> Result<(StructureResolution, Option<String>), FetchError> {
     let normalized = normalize_structure(input);
     let trimmed = normalized.trim();
     let mut compounds = Vec::new();
@@ -107,12 +116,15 @@ pub async fn resolve_structure<H: Http>(
         compounds.truncate(STRUCTURE_LOOKUP_LIMIT);
     }
 
-    Ok(StructureResolution {
-        compounds,
-        capped,
-        smiles: canonical.unwrap_or_else(|| normalized.clone()),
-        looked_up: normalized,
-    })
+    Ok((
+        StructureResolution {
+            compounds,
+            capped,
+            smiles: canonical.clone().unwrap_or_else(|| normalized.clone()),
+            looked_up: normalized,
+        },
+        canonical,
+    ))
 }
 
 /// Resolves structure and reference criteria fields into identifiers ready for query planning.
@@ -130,7 +142,7 @@ pub async fn resolve_inputs<H: Http>(
     let is_exact = criteria.structure_search == SmilesSearchType::Exact;
 
     if !trimmed.is_empty() && (is_exact || names_a_compound(trimmed)) {
-        let found = resolve_structure(http, &normalized).await?;
+        let (found, canonical) = resolve_structure_inner(http, &normalized).await?;
         if found.compounds.is_empty()
             && (looks_like_inchikey(trimmed)
                 || looks_like_inchikey_skeleton(trimmed)
@@ -142,15 +154,25 @@ pub async fn resolve_inputs<H: Http>(
             )));
         }
 
-        if !is_exact && is_qid(trimmed) {
-            let qid = trimmed.to_ascii_uppercase();
-            let rows = query_compound_matches(http, &compound_by_qid_query(&qid)).await?;
-            let Some(smiles) = first_canonical_smiles(&rows) else {
-                return Err(FetchError::Parse(format!(
-                    "no compound structure in Wikidata for '{qid}'"
-                )));
-            };
-            resolved.smiles = Some(smiles);
+        if !is_exact {
+            if is_qid(trimmed) {
+                let qid = trimmed.to_ascii_uppercase();
+                let rows = query_compound_matches(http, &compound_by_qid_query(&qid)).await?;
+                let Some(smiles) = first_canonical_smiles(&rows) else {
+                    return Err(FetchError::Parse(format!(
+                        "no compound structure in Wikidata for '{qid}'"
+                    )));
+                };
+                resolved.smiles = Some(smiles);
+            } else {
+                let Some(smiles) = canonical else {
+                    return Err(FetchError::Parse(format!(
+                        "no compound structure in Wikidata for '{}'",
+                        found.looked_up
+                    )));
+                };
+                resolved.smiles = Some(smiles);
+            }
         } else if found.smiles != trimmed {
             resolved.smiles = Some(found.smiles);
         }
@@ -179,7 +201,7 @@ async fn query_compound_matches<H: Http>(
     let csv = execute_with_fallback(http, query, ResponseFormat::Csv)
         .await?
         .text()?;
-    parse_compound_lookup_csv(csv.as_bytes()).map_err(|err| FetchError::Parse(err.to_string()))
+    parse_compound_lookup_csv(csv.as_bytes()).map_err(|err| map_parse_err(&err, csv.len() as u64))
 }
 
 fn first_canonical_smiles(matches: &[CompoundMatch]) -> Option<String> {
