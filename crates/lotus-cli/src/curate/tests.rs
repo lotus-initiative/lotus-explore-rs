@@ -764,3 +764,128 @@ fn two_rows_of_one_run_can_share_a_new_taxon() {
         "the second compound is held back by its own run: {statements}"
     );
 }
+
+#[test]
+fn rows_sharing_a_new_doi_in_one_batch_are_all_emitted_then_held_back_on_rerun() {
+    let make_row = |name: &str, smiles: &str, key: &str| {
+        let input = CurationInputRow {
+            name: name.into(),
+            smiles: smiles.into(),
+            taxon: None,
+            doi: Some("10.1000/shared-paper".into()),
+            status: None,
+        };
+        let converted = lotus_curation::ConvertedStructure {
+            inchikey: Some(key.into()),
+            canonical_smiles: Some(smiles.into()),
+            ..lotus_curation::ConvertedStructure::default()
+        };
+        lotus_curation::to_result_row(
+            &input,
+            &converted,
+            &lotus_curation::WikidataLookup::default(),
+        )
+    };
+    let make_report = || {
+        let rows = vec![
+            make_row("Compound A", "CCO", "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"),
+            make_row("Compound B", "CCC", "ATUOYWHBWRKTHZ-UHFFFAOYSA-N"),
+        ];
+        let statements = super::collect_report_statements(&rows);
+        CuratedReport {
+            rows,
+            statements,
+            citation: "",
+        }
+    };
+
+    let dir = tempfile::TempDir::new().expect("tempdir");
+    let path = dir.path().join("ledger.json");
+
+    let mut first = make_report();
+    let ledger = super::apply_ledger(&path, &mut first, false).expect("first ledger run");
+    assert_eq!(first.rows[0].status, CurationStatus::PendingDependencies);
+    assert_eq!(first.rows[1].status, CurationStatus::PendingDependencies);
+    assert!(
+        first.rows[1]
+            .quickstatements
+            .iter()
+            .any(|s| s.contains("ATUOYWHBWRKTHZ-UHFFFAOYSA-N")),
+        "second compound in the same batch must not be held back: {:?}",
+        first.rows[1]
+    );
+    assert!(
+        ledger.created.contains_key("P356=10.1000/SHARED-PAPER")
+            && ledger.created.contains_key("P235=LFQSCWFLJHTTHZ-UHFFFAOYSA-N")
+            && ledger.created.contains_key("P235=ATUOYWHBWRKTHZ-UHFFFAOYSA-N"),
+        "{ledger:?}"
+    );
+    std::fs::write(&path, ledger.to_json()).expect("write ledger");
+
+    let mut second = make_report();
+    super::apply_ledger(&path, &mut second, false).expect("second ledger run");
+    assert!(second.statements.is_empty(), "{:?}", second.statements);
+    assert!(second.rows[0].note.contains("earlier batch"));
+    assert!(second.rows[1].note.contains("earlier batch"));
+}
+
+#[test]
+fn ledger_hold_back_precedes_merge_of_new_compound_creates() {
+    let dir = tempfile::TempDir::new().expect("tempdir");
+    let path = dir.path().join("ledger.json");
+    let prior = lotus_curation::CreationLedger {
+        created: std::collections::BTreeMap::from([(
+            "P225=Gentiana nova".into(),
+            "run 2026-01-01".into(),
+        )]),
+    };
+    std::fs::write(&path, prior.to_json()).expect("write prior ledger");
+
+    let input_held = CurationInputRow {
+        name: "Same".into(),
+        smiles: "CCO".into(),
+        taxon: Some("Gentiana nova".into()),
+        doi: None,
+        status: None,
+    };
+    let input_live = CurationInputRow {
+        name: "Same".into(),
+        smiles: "CCO".into(),
+        taxon: Some("Gentiana lutea".into()),
+        doi: None,
+        status: None,
+    };
+    let converted = lotus_curation::ConvertedStructure {
+        inchikey: Some("LFQSCWFLJHTTHZ-UHFFFAOYSA-N".into()),
+        canonical_smiles: Some("CCO".into()),
+        ..lotus_curation::ConvertedStructure::default()
+    };
+    let row0 = lotus_curation::to_result_row(
+        &input_held,
+        &converted,
+        &lotus_curation::WikidataLookup::default(),
+    );
+    let row1 = lotus_curation::to_result_row(
+        &input_live,
+        &converted,
+        &lotus_curation::WikidataLookup {
+            taxon_qid: Some("Q158572".into()),
+            ..lotus_curation::WikidataLookup::default()
+        },
+    );
+    let mut report = CuratedReport {
+        rows: vec![row0, row1],
+        statements: Vec::new(),
+        citation: "",
+    };
+
+    super::apply_ledger(&path, &mut report, false).expect("apply ledger");
+    assert_eq!(report.rows[0].status, CurationStatus::PendingDependencies);
+    assert!(report.rows[0].quickstatements.is_empty());
+    assert_eq!(report.rows[1].status, CurationStatus::NewCompound);
+    let joined = report.statements.join("\n");
+    assert!(
+        joined.contains("CREATE") && joined.contains("LAST|P703|Q158572"),
+        "surviving row must retain CREATE and occurrence: {joined}"
+    );
+}

@@ -138,7 +138,11 @@ pub async fn run_with_err(
     let mut report = curate_findings(&unique, args.offline).await?;
     let ledger = match &args.ledger {
         Some(path) => Some((path, apply_ledger(path, &mut report, args.offline)?)),
-        None => None,
+        None => {
+            lotus_curation::merge_new_compound_creates(&mut report.rows);
+            report.statements = runner::collect_report_statements(&report.rows);
+            None
+        }
     };
 
     if args.log == LogLevel::Debug && !args.quiet {
@@ -236,9 +240,16 @@ fn apply_ledger(
         Err(e) => anyhow::bail!("could not read {}: {e}", path.display()),
     };
     let batch = format!("run {}", crate::clock::now_iso_utc());
-    let earlier = ledger.clone();
+    // Check every row against the ledger as it stood before this run, so rows
+    // in the same batch that share a new DOI or taxon are not held back by one
+    // another. Merge surviving duplicate compound creates before recording.
+    let prior = ledger.clone();
     for row in &mut report.rows {
-        if !earlier.hold_back(row) && !offline {
+        prior.hold_back(row);
+    }
+    lotus_curation::merge_new_compound_creates(&mut report.rows);
+    if !offline {
+        for row in &report.rows {
             ledger.record(row, &batch);
         }
     }

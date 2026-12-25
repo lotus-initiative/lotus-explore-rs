@@ -186,12 +186,9 @@ pub(super) async fn curate_findings(
         rows = curate_findings_online(&http, findings).await?;
     }
 
-    lotus_curation::merge_new_compound_creates(&mut rows);
-    let statements = collect_report_statements(&rows);
-
     Ok(CuratedReport {
         rows,
-        statements,
+        statements: Vec::new(),
         citation: lotus_jsonld::LOTUS_PAPER_URL,
     })
 }
