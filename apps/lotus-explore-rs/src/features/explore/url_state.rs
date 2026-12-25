@@ -64,6 +64,15 @@ pub fn network_query_params(
     )
 }
 
+fn detect_url_locale(params: &QueryParams) -> Locale {
+    Locale::detect(
+        params
+            .get("lang")
+            .or_else(|| params.get("locale"))
+            .map_or("", String::as_str),
+    )
+}
+
 #[cfg_attr(
     all(test, not(target_arch = "wasm32")),
     expect(dead_code, reason = "called from AppShell startup on wasm32")
@@ -72,7 +81,7 @@ pub fn initial_url_state() -> InitialUrlState {
     let params = read_url_query_params();
     InitialUrlState {
         criteria: parse_criteria_from_params(&params),
-        locale: Locale::detect(params.get("lang").map_or("", String::as_str)),
+        locale: detect_url_locale(&params),
         download: parse_startup_action_from_params(&params),
         dark_mode: params.get("dark_mode").is_some_and(|v| is_true_flag(v)),
     }
@@ -101,6 +110,12 @@ fn resolve_base_prefix(attr: Option<&str>, pathname: &str) -> String {
     deployment_base_path(pathname)
 }
 
+pub(crate) fn resolve_deployment_href(attr: Option<&str>, pathname: &str, path: &str) -> String {
+    let mut prefix = resolve_base_prefix(attr, pathname);
+    prefix.push_str(path);
+    prefix
+}
+
 #[cfg(target_arch = "wasm32")]
 pub fn deployment_href(path: &str) -> String {
     let attr = web_sys::window()
@@ -114,9 +129,7 @@ pub fn deployment_href(path: &str) -> String {
     } else {
         String::new()
     };
-    let mut prefix = resolve_base_prefix(attr.as_deref(), &pathname);
-    prefix.push_str(path);
-    prefix
+    resolve_deployment_href(attr.as_deref(), &pathname, path)
 }
 
 #[cfg(not(target_arch = "wasm32"))]

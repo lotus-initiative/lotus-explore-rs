@@ -112,7 +112,19 @@ pub(super) async fn build_execution_plan<R: LotusRepository>(
         resolve_structure::passthrough_structure(normalized_smiles)
     } else {
         on_phase(QueryPhase::ResolvingStructure);
-        resolve_structure::resolve(normalized_smiles, repo, metrics).await?
+        let resolution = resolve_structure::resolve(normalized_smiles, repo, metrics).await?;
+        let trimmed = normalized_smiles.trim();
+        if request.criteria().structure_search != lotus_model::SmilesSearchType::Exact
+            && (lotus_model::looks_like_reference_qid(trimmed)
+                || lotus_model::looks_like_inchikey(trimmed)
+                || lotus_model::looks_like_inchikey_skeleton(trimmed))
+            && resolution.resolved.structure.eq_ignore_ascii_case(trimmed)
+        {
+            return Err(DomainError::Validation(
+                lotus_explore_core::explore::error::ValidationFault::StructureNotAMolecule,
+            ));
+        }
+        resolution
     };
 
     // The reference resolves like the taxon, then is written back into a copy of the

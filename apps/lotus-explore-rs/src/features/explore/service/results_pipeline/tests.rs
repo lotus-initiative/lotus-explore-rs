@@ -288,3 +288,40 @@ fn interactive_ignores_lookup_wdqs_query_and_rewrites_results_query() {
     });
     reset_wdqs_fallback_flag();
 }
+
+#[test]
+fn non_exact_structureless_qid_inchikey_or_skeleton_fails_instead_of_querying_sachem() {
+    use crate::features::explore::structure_cache;
+
+    let no_smiles = b"compound_qid,compound_label,canonical_smiles\n18216,aspirin,\n".to_vec();
+    for input in [
+        "Q18216",
+        "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+        "BCNOPSFIHKUVWY",
+    ] {
+        structure_cache::clear();
+        futures::executor::block_on(async {
+            let request = SearchRequest::new(
+                SearchCriteria {
+                    taxon: String::new(),
+                    structure: input.to_string(),
+                    structure_search: lotus_model::SmilesSearchType::Similarity,
+                    ..SearchCriteria::up_to_year(crate::clock::current_year())
+                },
+                SearchCommand::Interactive,
+            );
+            let repo = MockRepository::sparql_only(no_smiles.clone());
+            let mut metrics = SearchMetrics::default();
+            let outcome = execute(&request, input, &repo, &mut metrics, |_| {}, |_| {}, false).await;
+            assert!(
+                matches!(
+                    outcome,
+                    Err(DomainError::Validation(
+                        ValidationFault::StructureNotAMolecule
+                    ))
+                ),
+                "input={input} must fail before Sachem, got {outcome:?}"
+            );
+        });
+    }
+}

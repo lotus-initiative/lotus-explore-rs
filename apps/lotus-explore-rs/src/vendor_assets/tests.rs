@@ -44,3 +44,32 @@ fn a_traversal_cannot_climb_out_of_the_bundle() {
     }
     assert_eq!(last_segment("a/b/c"), "c");
 }
+
+#[test]
+fn browser_asset_urls_resolve_from_deployment_root_on_nested_routes() {
+    use crate::features::explore::url_state::resolve_deployment_href;
+
+    let ketcher = format!("/{}", in_folder(&web_asset_url("ketcher"), "index.html"));
+    let rdkit = format!(
+        "/{}",
+        in_folder(&web_asset_url("rdkit"), "RDKit_minimal.js")
+    );
+    for (attr, pathname, rel, expected) in [
+        (None, "/", &ketcher, "/assets/ketcher/index.html"),
+        (None, "/draw/", &ketcher, "/assets/ketcher/index.html"),
+        (
+            Some("/lotus-explore-rs/"),
+            "/lotus-explore-rs/draw/",
+            &ketcher,
+            "/lotus-explore-rs/assets/ketcher/index.html",
+        ),
+        (
+            None,
+            "/lotus-explore-rs/curation/",
+            &rdkit,
+            "/lotus-explore-rs/assets/rdkit/RDKit_minimal.js",
+        ),
+    ] {
+        assert_eq!(resolve_deployment_href(attr, pathname, rel), expected);
+    }
+}
