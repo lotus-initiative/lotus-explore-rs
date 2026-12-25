@@ -118,3 +118,26 @@ fn the_runtime_chrome_matches_the_one_in_the_markup() {
         );
     }
 }
+
+#[test]
+fn detect_url_locale_accepts_lang_and_locale_query_parameters() {
+    use crate::i18n::Locale;
+    use std::collections::BTreeMap;
+
+    let params = |pairs: &[(&str, &str)]| -> BTreeMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect()
+    };
+    assert_eq!(super::detect_url_locale(&params(&[("lang", "de")])), Locale::De);
+    assert_eq!(
+        super::detect_url_locale(&params(&[("locale", "fr")])),
+        Locale::Fr
+    );
+    assert_eq!(
+        super::detect_url_locale(&params(&[("lang", "it"), ("locale", "fr")])),
+        Locale::It
+    );
+    assert_eq!(super::detect_url_locale(&params(&[])), Locale::En);
+}

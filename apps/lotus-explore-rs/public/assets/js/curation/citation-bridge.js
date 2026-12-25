@@ -32,7 +32,16 @@
   }
 
   function citationJsSrc() {
-    const fallback = "/assets/vendor/citation-js/citation.js";
+    const baseAttr =
+      document.documentElement &&
+      document.documentElement.getAttribute("data-lotus-base-path");
+    const base =
+      typeof baseAttr === "string" && baseAttr.trim().length > 0
+        ? baseAttr.trim()
+        : "/";
+    const fallback =
+      (base.endsWith("/") ? base : base + "/") +
+      "assets/vendor/citation-js/citation.js";
     const override = window[CITATION_SCRIPT_GLOBAL];
     if (typeof override === "string" && override.length > 0) {
       return safeSameOriginScriptSrc(override, fallback);

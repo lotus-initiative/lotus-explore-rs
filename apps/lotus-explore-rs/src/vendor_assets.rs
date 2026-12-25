@@ -110,17 +110,13 @@ fn bundled_asset_url(asset: &manganis::Asset) -> String {
 /// The URL of Ketcher's entry document, or `None` if it was never fetched.
 #[must_use]
 pub fn ketcher_url() -> Option<String> {
-    KETCHER
-        .as_ref()
-        .map(|asset| in_folder(&bundled_asset_url(asset), "index.html"))
+    asset_file_url(KETCHER.as_ref()?, "index.html").into()
 }
 
 /// The URL of `RDKit`'s loader script, or `None` if it was never fetched.
 #[must_use]
 pub fn rdkit_script_url() -> Option<String> {
-    RDKIT
-        .as_ref()
-        .map(|asset| in_folder(&bundled_asset_url(asset), "RDKit_minimal.js"))
+    asset_file_url(RDKIT.as_ref()?, "RDKit_minimal.js").into()
 }
 
 /// The URL of `RDKit`'s WebAssembly module.
@@ -130,17 +126,30 @@ pub fn rdkit_script_url() -> Option<String> {
 /// their original names in the bundle.
 #[must_use]
 pub fn rdkit_wasm_url() -> Option<String> {
-    RDKIT
-        .as_ref()
-        .map(|asset| in_folder(&bundled_asset_url(asset), "RDKit_minimal.wasm"))
+    asset_file_url(RDKIT.as_ref()?, "RDKit_minimal.wasm").into()
 }
 
 /// The URL of `Citation.js`'s bundle, or `None` if it was never fetched.
 #[must_use]
 pub fn citation_script_url() -> Option<String> {
-    CITATION_JS
-        .as_ref()
-        .map(|asset| in_folder(&bundled_asset_url(asset), "citation.js"))
+    asset_file_url(CITATION_JS.as_ref()?, "citation.js").into()
+}
+
+/// Resolve a bundled asset file URL.
+///
+/// On the web, prefixes the deployment base path so trailing-slash routes such
+/// as `/lotus-explore-rs/draw/` and `/lotus-explore-rs/curation/` address the
+/// shared `assets/` root instead of looking beneath the route segment.
+fn asset_file_url(asset: &manganis::Asset, file: &str) -> String {
+    let rel = in_folder(&bundled_asset_url(asset), file);
+    #[cfg(target_arch = "wasm32")]
+    {
+        crate::features::explore::url_state::deployment_href(&format!("/{rel}"))
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        rel
+    }
 }
 
 /// Join a file name onto a bundled folder path, tolerating either a trailing

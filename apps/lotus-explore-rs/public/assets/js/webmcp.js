@@ -230,47 +230,86 @@
         setField("#mass-max", input.mass_max);
         setField("#year-min", input.year_min);
         setField("#year-max", input.year_max);
-        setField("#formula-exact", input.formula_exact);
-        checkField("#formula-enabled", input.formula_enabled);
+        var wantFormula =
+          input.formula_enabled !== undefined && input.formula_enabled !== null
+            ? Boolean(input.formula_enabled)
+            : Boolean(input.formula_exact);
+        checkField("#formula-enabled", wantFormula);
+        var waitForFormula =
+          wantFormula &&
+          input.formula_exact !== undefined &&
+          input.formula_exact !== null
+            ? whenReady("#formula-exact").then(function () {
+                setField("#formula-exact", input.formula_exact);
+              })
+            : Promise.resolve();
         if (input.stype) chooseRadio(input.stype);
-        setField("#threshold-input", input.similarity_threshold);
-        var prevTbody = document.querySelector("table tbody");
-        var prevSnapshot = prevTbody ? prevTbody.textContent : "";
-        var sawBusyOrClear = !document.querySelector("table tbody tr");
-        submitAndSummarise(form, "Search submitted.");
-        return new Promise(function (resolve) {
-          var deadline = Date.now() + 30000;
-          var settled = false;
-          (function poll() {
-            var busy = Boolean(document.querySelector('[aria-busy="true"]'));
-            if (busy || !document.querySelector("table tbody tr")) {
-              sawBusyOrClear = true;
-            }
-            var alertEl = document.querySelector('[role="alert"]');
-            if (!busy && alertEl && !document.querySelector("table tbody tr")) {
-              resolve(
-                "Search error: " +
-                  (alertEl.textContent || "").replace(/\s+/g, " ").trim(),
-              );
-              return;
-            }
-            var curTbody = document.querySelector("table tbody");
-            var curSnapshot = curTbody ? curTbody.textContent : "";
-            var changed = curSnapshot !== prevSnapshot;
-            if (!busy && document.querySelector("table tbody tr") && (sawBusyOrClear || changed)) {
-              resolve(summariseResults());
-              return;
-            }
-            if (!settled && Date.now() > deadline) {
-              settled = true;
-              resolve(
-                "The search was submitted but no result rows appeared within 30s.",
-              );
-              return;
-            }
-            setTimeout(poll, 250);
-          })();
-        });
+        var similaritySelected =
+          input.stype === "similarity" ||
+          (!input.stype &&
+            Boolean(
+              (
+                form.querySelector('input[name="stype"][value="similarity"]') ||
+                {}
+              ).checked,
+            ));
+        var waitForThreshold =
+          similaritySelected &&
+          input.similarity_threshold !== undefined &&
+          input.similarity_threshold !== null
+            ? whenReady("#threshold-input").then(function () {
+                setField("#threshold-input", input.similarity_threshold);
+              })
+            : Promise.resolve();
+        return Promise.all([waitForFormula, waitForThreshold]).then(
+          function () {
+            var prevTbody = document.querySelector("table tbody");
+            var prevSnapshot = prevTbody ? prevTbody.textContent : "";
+            var sawBusyOrClear = !document.querySelector("table tbody tr");
+            submitAndSummarise(form, "Search submitted.");
+            return new Promise(function (resolve) {
+              var deadline = Date.now() + 30000;
+              var settled = false;
+              (function poll() {
+                var busy = Boolean(document.querySelector('[aria-busy="true"]'));
+                if (busy || !document.querySelector("table tbody tr")) {
+                  sawBusyOrClear = true;
+                }
+                var alertEl = document.querySelector('[role="alert"]');
+                if (
+                  !busy &&
+                  alertEl &&
+                  !document.querySelector("table tbody tr")
+                ) {
+                  resolve(
+                    "Search error: " +
+                      (alertEl.textContent || "").replace(/\s+/g, " ").trim(),
+                  );
+                  return;
+                }
+                var curTbody = document.querySelector("table tbody");
+                var curSnapshot = curTbody ? curTbody.textContent : "";
+                var changed = curSnapshot !== prevSnapshot;
+                if (
+                  !busy &&
+                  document.querySelector("table tbody tr") &&
+                  (sawBusyOrClear || changed)
+                ) {
+                  resolve(summariseResults());
+                  return;
+                }
+                if (!settled && Date.now() > deadline) {
+                  settled = true;
+                  resolve(
+                    "The search was submitted but no result rows appeared within 30s.",
+                  );
+                  return;
+                }
+                setTimeout(poll, 250);
+              })();
+            });
+          },
+        );
       });
     },
   });
