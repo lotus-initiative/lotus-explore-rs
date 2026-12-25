@@ -31,6 +31,11 @@ fn each_uri_carries_its_own_identifier() {
         Some("https://doi.org/10.1000/xyz"),
         "doi: prefix and whitespace should be stripped"
     );
+    assert_eq!(
+        doi_uri("10.1002/(SICI)1097-0290(19991005)65:1<83::AID-BIT10>3.0.CO;2-J").as_deref(),
+        Some("https://doi.org/10.1002/(SICI)1097-0290(19991005)65:1%3C83::AID-BIT10%3E3.0.CO;2-J"),
+        "RFC 3987 disallowed characters in SICI DOIs must be percent-encoded"
+    );
     assert_eq!(doi_uri(""), None);
     assert_eq!(doi_uri("doi:"), None);
     assert_eq!(doi_uri("https://doi.org/"), None);

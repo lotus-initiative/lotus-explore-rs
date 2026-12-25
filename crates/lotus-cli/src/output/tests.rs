@@ -565,6 +565,71 @@ fn write_jsonld_uses_supplied_and_live_rfc3339_timestamps() {
 }
 
 #[test]
+fn write_jsonld_deduplicates_molecular_entity_per_compound_and_merges_citations() {
+    let row = |taxon: &str, doi: Option<&str>| CompoundEntry {
+        compound_qid: Arc::from("Q60235"),
+        name: Arc::from("caffeine"),
+        inchikey: Some(Arc::from("RYYVLZVUVIJVGH-UHFFFAOYSA-N")),
+        smiles: Some(Arc::from("CN1C=NC2=C1C(=O)N(C(=O)N2C)C")),
+        taxon_qid: Arc::from(taxon),
+        ref_doi: doi.map(Arc::from),
+        ..CompoundEntry::default()
+    };
+    let result = SearchResult {
+        query: "SELECT ?c WHERE {}".into(),
+        rows: vec![
+            row("Q10", Some("10.1000/first")),
+            row("Q11", Some("10.1000/first")),
+            row("Q12", Some("10.1000/second")),
+        ],
+        taxon: None,
+        stats: None,
+        truncated: false,
+    };
+    let mut out = Vec::new();
+    write_jsonld_at(&mut out, &result, "2026-07-08T09:10:11Z").expect("jsonld");
+    let doc: serde_json::Value = serde_json::from_slice(&out).expect("valid json");
+    let graph = doc
+        .get("@graph")
+        .and_then(serde_json::Value::as_array)
+        .expect("@graph array");
+    assert_eq!(
+        graph.len(),
+        3,
+        "ResultSet + LOTUS Dataset + 1 deduplicated MolecularEntity"
+    );
+    let entity = graph.get(2).expect("MolecularEntity node");
+    let issues = lotus_jsonld::check(entity, lotus_jsonld::Profile::MolecularEntity);
+    assert!(
+        !issues
+            .iter()
+            .any(|i| i.severity == lotus_jsonld::Severity::Violation),
+        "MolecularEntity must have zero violations: {issues:?}"
+    );
+    assert_eq!(
+        entity.get("citation"),
+        Some(&serde_json::json!([
+            "https://doi.org/10.1000/first",
+            "https://doi.org/10.1000/second"
+        ])),
+        "distinct citation DOIs must be preserved in first-seen order"
+    );
+
+    let single = SearchResult {
+        rows: vec![row("Q10", Some("10.1000/only"))],
+        ..result
+    };
+    let mut single_out = Vec::new();
+    write_jsonld_at(&mut single_out, &single, "2026-07-08T09:10:11Z").expect("jsonld");
+    let single_doc: serde_json::Value = serde_json::from_slice(&single_out).expect("valid json");
+    assert_eq!(
+        single_doc.pointer("/@graph/2/citation"),
+        Some(&serde_json::json!("https://doi.org/10.1000/only")),
+        "single citation DOI stays a JSON string"
+    );
+}
+
+#[test]
 fn delimited_and_table_outputs_match_exact_golden_bytes() {
     let row_one = CompoundEntry {
         compound_qid: Arc::from("Q10"),

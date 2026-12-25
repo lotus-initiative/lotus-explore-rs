@@ -438,13 +438,53 @@ fn write_jsonld_at<W: Write>(
         }),
         lotus_jsonld::dataset_jsonld(),
     ];
-    graph.extend(
-        result
-            .rows
-            .iter()
-            .map(lotus_jsonld::compound_jsonld)
-            .filter(|v| !v.is_null()),
-    );
+    let mut citations_by_qid: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
+    for row in &result.rows {
+        let qid = lotus_model::normalize_qid(&row.compound_qid);
+        if qid.is_empty() {
+            continue;
+        }
+        if let Some(uri) = lotus_jsonld::compound_jsonld(row)
+            .get("citation")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned)
+        {
+            let list = citations_by_qid.entry(qid).or_default();
+            if !list.contains(&uri) {
+                list.push(uri);
+            }
+        }
+    }
+
+    let set = lotus_model::ColumnarResultSet::from_entries(&result.rows);
+    let mut emitted = std::collections::HashSet::new();
+    for idx in 0..set.row_count() {
+        let Some(entry) = set.entry(idx) else {
+            continue;
+        };
+        let qid = lotus_model::normalize_qid(&entry.compound_qid);
+        if qid.is_empty() || !emitted.insert(qid.clone()) {
+            continue;
+        }
+        let mut node = lotus_jsonld::compound_jsonld(&entry);
+        if let Some(object) = node.as_object_mut()
+            && let Some(citations) = citations_by_qid.remove(&qid)
+        {
+            match citations.as_slice() {
+                [] => {}
+                [single] => {
+                    object.insert("citation".into(), serde_json::json!(single));
+                }
+                many => {
+                    object.insert("citation".into(), serde_json::json!(many));
+                }
+            }
+        }
+        if !node.is_null() {
+            graph.push(node);
+        }
+    }
 
     let document = serde_json::json!({
         "@context": lotus_jsonld::jsonld_context(),
