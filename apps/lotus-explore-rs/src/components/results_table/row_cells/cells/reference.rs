@@ -21,8 +21,6 @@ pub(in crate::components::results_table::row_cells) fn reference_cell(
     if reference_qid.trim().is_empty() {
         return rsx! {
             td {
-                "property": "wdt:P248",
-                "typeof": "ScholarlyArticle",
                 class: "min-w-0 px-3 py-2.5 align-middle text-ui shadow-[inset_3px_0_0_var(--footer-wd-reference)]",
             }
         };
@@ -58,6 +56,7 @@ pub(in crate::components::results_table::row_cells) fn reference_cell(
                 if let Some(full_title) = entry.ref_title.as_deref() {
                     a {
                         "property": "name",
+                        "content": "{full_title}",
                         href: "https://www.wikidata.org/entity/{reference_qid}",
                         target: "_blank",
                         rel: "noopener noreferrer",
@@ -67,6 +66,7 @@ pub(in crate::components::results_table::row_cells) fn reference_cell(
                 } else {
                     a {
                         "property": "name",
+                        "content": "{reference_qid}",
                         href: "https://www.wikidata.org/entity/{reference_qid}",
                         target: "_blank",
                         rel: "noopener noreferrer",
