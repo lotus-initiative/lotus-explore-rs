@@ -186,6 +186,30 @@ fn extract_canonical_taxon_name_strips_authorities_and_normalizes_ranks() {
         extract_canonical_taxon_name("Gentiana lutea van other"),
         None
     );
+    assert_eq!(
+        extract_canonical_taxon_name("Aloe dichotoma L. f. ex Aiton").as_deref(),
+        Some("Aloe dichotoma")
+    );
+    assert_eq!(
+        extract_canonical_taxon_name("Gentiana acaulis L. f. in Murray").as_deref(),
+        Some("Gentiana acaulis")
+    );
+    assert_eq!(
+        extract_canonical_taxon_name("Quercus robur Hook. f. et Thomson").as_deref(),
+        Some("Quercus robur")
+    );
+    assert_eq!(
+        extract_canonical_taxon_name("Solanum tuberosum L. f. van Houtte").as_deref(),
+        Some("Solanum tuberosum")
+    );
+    assert_eq!(
+        extract_canonical_taxon_name("Gentiana lutea van der Waals").as_deref(),
+        Some("Gentiana lutea")
+    );
+    assert_eq!(
+        extract_canonical_taxon_name("Gentiana lutea f. ex").as_deref(),
+        Some("Gentiana lutea f. ex")
+    );
 
     assert_eq!(
         taxon_name_candidates("Gentiana lutea"),

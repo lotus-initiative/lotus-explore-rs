@@ -126,6 +126,7 @@ pub async fn check_live<H: Http>(
     lookup: &mut WikidataLookup,
 ) -> LiveCheck {
     let mut out = LiveCheck::default();
+    let mut resolved_unindexed_target = false;
     if lookup.compound.is_none()
         && let Some(key) = converted
             .inchikey
@@ -147,12 +148,23 @@ pub async fn check_live<H: Http>(
         let query_name = canonical.as_deref().unwrap_or(taxon);
         let answer = live_items(http, property::SCIENTIFIC_NAME, query_name).await;
         lookup.taxon_qid = out.record(answer, "taxon name");
+        if lookup.taxon_qid.is_some() {
+            resolved_unindexed_target = true;
+        }
     }
     if lookup.reference_qid.is_none()
         && let Some(doi) = row.doi.as_deref().and_then(lotus_model::normalize_doi)
     {
         let answer = live_items(http, property::DOI, &doi).await;
         lookup.reference_qid = out.record(answer, "DOI");
+        if lookup.reference_qid.is_some() {
+            resolved_unindexed_target = true;
+        }
+    }
+    // A taxon or reference missing from the trailing SPARQL index cannot already
+    // appear on an indexed P703 occurrence statement in that index.
+    if resolved_unindexed_target && lookup.compound.is_some() && lookup.taxon_qid.is_some() {
+        lookup.has_occurrence = Some(false);
     }
     out
 }

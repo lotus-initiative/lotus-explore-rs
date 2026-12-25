@@ -553,3 +553,21 @@ fn inchi_layer_scan_stops_before_fixed_h_and_reconnected_sublayers() {
         "charge inside /r sublayer must not overwrite main-layer /q+1"
     );
 }
+
+#[test]
+fn single_component_stoichiometric_inchi_sums_atoms_instead_of_leading_subscript() {
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/2C2H6O/c2*1-2-3/h2*3H,2H2,1H3").as_deref(),
+        Some("C4H12O2")
+    );
+    assert_eq!(
+        extract_formula_from_inchi("InChI=1S/2H2O/h2*1H2").as_deref(),
+        Some("H4O2")
+    );
+    assert_eq!(
+        normalize_formula_for_wikidata(
+            &extract_formula_from_inchi("InChI=1S/2H2O/h2*1H2").expect("formula")
+        ),
+        "H₄O₂"
+    );
+}
