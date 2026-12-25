@@ -28,11 +28,26 @@ pub fn formula_cell(formula: Option<&str>) -> Element {
     }
 }
 
-pub fn year_cell(pub_year: Option<i16>) -> Element {
+pub fn year_cell(pub_year: Option<i16>, reference_qid: &str) -> Element {
+    let ref_qid = reference_qid.trim();
     rsx! {
         td { class: "min-w-[6ch] px-3 py-2.5 align-top text-right whitespace-nowrap",
             if let Some(y) = pub_year {
-                time { datetime: "{y}", "property": "datePublished", class: "text-ui font-medium text-wd-reference", "{y}" }
+                if !ref_qid.is_empty() {
+                    time {
+                        datetime: "{y}",
+                        "about": "https://www.wikidata.org/entity/{ref_qid}",
+                        "property": "datePublished",
+                        class: "text-ui font-medium text-wd-reference",
+                        "{y}"
+                    }
+                } else {
+                    time {
+                        datetime: "{y}",
+                        class: "text-ui font-medium text-wd-reference",
+                        "{y}"
+                    }
+                }
             } else {
                 span { class: "text-subtle", "-" }
             }

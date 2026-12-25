@@ -61,7 +61,7 @@ fn row_view(
             {formula_cell(entry.formula.as_deref())}
             {taxon_cell(locale, entry, taxon_qid)}
             {reference_cell(locale, text, entry, prepared, reference_qid)}
-            {year_cell(entry.pub_year)}
+            {year_cell(entry.pub_year, reference_qid)}
         }
     }
 }

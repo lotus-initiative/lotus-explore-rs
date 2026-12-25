@@ -25,6 +25,7 @@ pub(in crate::components::results_table::row_cells) fn compound_cell(
             div { class: "flex flex-col gap-1 max-w-[30ch]",
                 a {
                     "property": "name",
+                    "content": "{prepared.display_name}",
                     "resource": "https://www.wikidata.org/entity/{compound_qid}",
                     href: "https://www.wikidata.org/entity/{compound_qid}",
                     target: "_blank",
