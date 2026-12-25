@@ -18,9 +18,8 @@ use clap::{Parser, Subcommand};
     long_about = "Search the LOTUS knowledge graph of chemical compounds, the organisms \
                   they occur in, and the references that report them. The data is the \
                   Wikidata projection of the LOTUS database, queried over SPARQL.\n\n\
-                  Every filter the web explorer offers is available here, and the \
-                  output formats are the same, so a result set can be moved between \
-                  the two without changing anything but the command line."
+                  Every filter the web explorer offers is available here, and both \
+                  run the same SPARQL queries against Wikidata."
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -56,7 +55,8 @@ pub struct CompletionsArgs {
 /// Where the export files are written, and the year and timestamp they carry.
 #[derive(Debug, clap::Args)]
 pub struct ExportArgs {
-    /// Directory to write `frozen.csv` and `frozen_metadata.csv` into.
+    /// Directory to write `frozen.csv`, `frozen_metadata.csv`,
+    /// `frozen.manifest.json`, and `frozen.SHA256SUMS` into.
     /// Defaults to the current working directory.
     #[arg(short, long, value_name = "DIR")]
     pub output: Option<std::path::PathBuf>,
