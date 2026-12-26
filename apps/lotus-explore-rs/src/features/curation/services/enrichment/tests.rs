@@ -915,7 +915,7 @@ fn multiple_live_matches_link_first_qid_and_warn_before_merging() {
 #[test]
 fn resolve_row_dependencies_checks_doi_even_without_taxon() {
     let fixture = Fixture::new();
-    let mut input = fixture.input.clone();
+    let mut input = fixture.input;
     input.taxon = None;
     input.doi = Some("10.1000/xyz".to_owned());
     let empty_map = Map::new();
