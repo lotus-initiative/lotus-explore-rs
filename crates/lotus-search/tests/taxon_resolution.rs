@@ -182,12 +182,12 @@ async fn of_two_homonyms_the_one_with_recorded_compounds_is_used() {
     // fossil first, which has no compound, so the search returned nothing.
     let rows = [
         (
-            "http://www.wikidata.org/entity/Q107310648",
+            "http://www.wikidata.org/entity/Q15287905",
             "Michelia",
             "scientific",
         ),
         (
-            "http://www.wikidata.org/entity/Q15287905",
+            "http://www.wikidata.org/entity/Q107310648",
             "Michelia",
             "scientific",
         ),
@@ -203,20 +203,20 @@ async fn of_two_homonyms_the_one_with_recorded_compounds_is_used() {
     let resolution = resolve_taxon(&http, "Michelia")
         .await
         .expect("the lookup answers");
-    assert_eq!(resolution.qid.as_deref(), Some("Q15287905"));
+    assert_eq!(resolution.qid.as_deref(), Some("Q107310648"));
     assert_eq!(
         resolution.notes,
         vec![TaxonNote::Ambiguous {
             candidates: vec![
-                "Michelia (Q15287905)".to_string(),
                 "Michelia (Q107310648)".to_string(),
+                "Michelia (Q15287905)".to_string(),
             ],
         }],
         "the chosen homonym must appear first in Ambiguous candidates"
     );
     let queries = http.queries();
-    assert!(queries[1].contains("wd:Q107310648") && queries[1].contains("\nLIMIT 1"));
-    assert!(queries[2].contains("wd:Q15287905"));
+    assert!(queries[1].contains("wd:Q15287905") && queries[1].contains("\nLIMIT 1"));
+    assert!(queries[2].contains("wd:Q107310648"));
 }
 
 #[tokio::test]
@@ -357,4 +357,30 @@ async fn duplicate_qids_from_multilingual_common_names_are_not_ambiguous() {
         2,
         "scientific miss + common hit only; no compound-existence probes for duplicate QIDs"
     );
+}
+
+#[tokio::test]
+async fn tied_homonyms_pick_lowest_numeric_qid_regardless_of_row_order() {
+    let empty_probe = "compound,taxon,taxon_name,ref_qid\n";
+    let rows = [
+        (
+            "http://www.wikidata.org/entity/Q900000",
+            "Tiedgenus",
+            "scientific",
+        ),
+        (
+            "http://www.wikidata.org/entity/Q20001",
+            "Tiedgenus",
+            "scientific",
+        ),
+    ];
+    let http = Scripted::new(vec![
+        (200, &lookup_csv(&rows)),
+        (200, empty_probe),
+        (200, empty_probe),
+    ]);
+    let resolution = resolve_taxon(&http, "Tiedgenus")
+        .await
+        .expect("tied homonyms resolve deterministically");
+    assert_eq!(resolution.qid.as_deref(), Some("Q20001"));
 }
