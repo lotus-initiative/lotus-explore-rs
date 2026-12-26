@@ -111,3 +111,20 @@ fn fill_compound_prefers_isomeric_smiles_order_independently() {
         );
     }
 }
+
+#[test]
+fn has_untaxonomised_compounds_tracks_missing_taxon_rows() {
+    let mut builder = ColumnarBuilder::new();
+    builder.push(RawRow {
+        compound_qid: "Q10",
+        taxon_qid: "Q20",
+        ..RawRow::default()
+    });
+    assert!(!builder.has_untaxonomised_compounds());
+
+    builder.push(RawRow {
+        compound_qid: "Q11",
+        ..RawRow::default()
+    });
+    assert!(builder.has_untaxonomised_compounds());
+}

@@ -34,6 +34,8 @@ exclude_globs = [
 # - write_quoted_literal (< vs <=, && vs ||): pure fast-path pre-scan; char-by-char fallback emits identical output.
 # - write_wikidata_formula (* vs + / * vs /): pure `String::reserve` capacity hint.
 # - next_chunk_bounded -> Ok(Some(Default::default())): infinite empty-chunk loop hitting timeout.
+# - set_col / set_least (< vs <=): when val == cur, storing an identical copy is equivalent.
+# - dictionary_queries_for_scope (> vs >=): chunking a slice of exact length DICTIONARY_VALUES_LIMIT emits the single identical query.
 exclude_re = [
   "DomainError::memory_limit",
   "MemoryLimit",
@@ -63,6 +65,9 @@ exclude_re = [
   "export/tabular.rs:.*replace (< with <=|&& with \\|\\|) in write_quoted_literal",
   "export/triples.rs:.*replace \\* with (\\+|/) in write_wikidata_formula",
   "handlers/export/stream.rs:.*replace next_chunk_bounded -> Result<Option<Bytes>, StreamOutcome> with Ok\\(Some",
+  "pipeline/index.rs:.*replace < with <= in set_col",
+  "pubchem_tree/index.rs:.*replace < with <= in set_least",
+  "query/enrich.rs:.*replace > with >= in dictionary_queries_for_scope",
 ]
 
 # Match the test runner used by CI and `./mk test`.
