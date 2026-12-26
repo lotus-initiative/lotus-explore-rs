@@ -232,6 +232,22 @@ fn build_search_params(
     search_params
 }
 
+fn structure_input_format(input: &str, multiline: bool) -> &'static str {
+    if multiline {
+        "molfile"
+    } else if lotus_model::looks_like_reference_qid(input) {
+        "qid"
+    } else if lotus_model::looks_like_inchikey(input) {
+        "inchikey"
+    } else if lotus_model::looks_like_inchikey_skeleton(input) {
+        "inchikey_skeleton"
+    } else if lotus_model::could_be_a_compound_name(input) {
+        "name"
+    } else {
+        "smiles"
+    }
+}
+
 fn build_structure_query(c: &Value) -> Map<String, Value> {
     let smiles_str = c
         .get("smiles")
@@ -250,11 +266,7 @@ fn build_structure_query(c: &Value) -> Map<String, Value> {
     );
     sq.insert(
         "input_format".into(),
-        Value::String(if multiline {
-            "molfile".into()
-        } else {
-            "smiles".into()
-        }),
+        Value::String(structure_input_format(&smiles_str, multiline).into()),
     );
     if let Some(t) = c.get("similarity_threshold").cloned() {
         sq.insert("similarity_threshold".into(), t);

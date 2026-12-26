@@ -330,3 +330,28 @@ fn included_in_data_catalog_matches_lotus_jsonld_catalog_without_context() {
         "embedded DataCatalog must satisfy Profile::DataCatalog: {issues:?}"
     );
 }
+
+#[test]
+fn structure_query_classifies_input_format() {
+    for (input, expected_format) in [
+        ("Q23118", "qid"),
+        ("XUSYGBPHQBWGAD-PJSUUKDQSA-N", "inchikey"),
+        ("BSYNRYMUTXBXSQ", "inchikey_skeleton"),
+        ("carnosol", "name"),
+        ("CCO", "smiles"),
+        ("mol\nM  END", "molfile"),
+    ] {
+        let criteria = SearchCriteria {
+            taxon: "*".into(),
+            structure: input.into(),
+            structure_search: lotus_model::SmilesSearchType::Exact,
+            ..SearchCriteria::up_to_year(YEAR)
+        };
+        let doc = document(&criteria, Some("*"));
+        assert_eq!(
+            at(&doc, "/search_parameters/structure_query/input_format"),
+            json!(expected_format),
+            "input {input:?} must report input_format {expected_format:?}"
+        );
+    }
+}
