@@ -36,6 +36,9 @@ pub(in crate::components::results_table::row_cells) fn compound_cell(
                 if let Some(smiles) = entry.smiles.as_deref() {
                     span { "property": "{smiles_property}", "content": "{smiles}", class: "sr-only" }
                 }
+                if let Some(ik) = entry.inchikey.as_deref() {
+                    span { "property": "inChIKey wdt:P235", "content": "{ik}", class: "sr-only" }
+                }
             }
             div { class: "mt-1 flex flex-wrap items-center gap-2 max-w-[30ch]",
                 a {
@@ -50,9 +53,6 @@ pub(in crate::components::results_table::row_cells) fn compound_cell(
                 }
                 if let Some(ik) = entry.inchikey.as_deref() {
                     a {
-                        "property": "inChIKey wdt:P235",
-                        "content": "{ik}",
-                        "resource": "https://www.wikidata.org/wiki/Special:Search?search={ik}",
                         href: "https://www.wikidata.org/wiki/Special:Search?search={ik}",
                         target: "_blank",
                         rel: "noopener noreferrer",
