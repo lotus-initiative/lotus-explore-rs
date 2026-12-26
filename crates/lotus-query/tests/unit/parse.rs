@@ -319,6 +319,18 @@ fn a_lookup_payload_with_none_of_the_columns_is_no_rows() {
     assert_eq!(parse_taxon_csv(bytes).expect("valid CSV").len(), 0);
 }
 
+#[test]
+fn csv_columnar_reader_tracks_untaxonomised_compounds() {
+    let mut reader = lotus_query::CsvColumnarReader::new();
+    reader
+        .feed(b"compound,taxon,taxon_name,ref_qid\n1,10,Taxon,\n")
+        .expect("feed taxonomised");
+    assert!(!reader.has_untaxonomised_compounds());
+
+    reader.feed(b"2,,,\n").expect("feed untaxonomised");
+    assert!(reader.has_untaxonomised_compounds());
+}
+
 /// A payload that is not a result set is refused, not read as an empty one.
 ///
 /// This test used to assert the opposite, and it said why: the CSV reader was
