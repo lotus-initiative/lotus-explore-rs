@@ -166,10 +166,11 @@ pub const SECTIONS: &[GuideSection] = &[
             ),
             FaqBlock::Heading("A genus is where the switches stop mattering"),
             FaqBlock::Text(
-                "Searching Salvia and searching Rosmarinus return the same rows and the same \
+                "Searching Salvia and searching Rosmarinus return nearly the same rows and \
                  compounds once the closure is followed, because in the current taxonomy they are \
-                 the same genus. With the switches off they diverge sharply, by orders of \
-                 magnitude rather than by a handful.",
+                 the same genus (Rosmarinus misses only Mentha and Lepechinia caulescens, which \
+                 sit outside the synonym hop). With the switches off they diverge sharply, by \
+                 orders of magnitude rather than by a handful.",
             ),
             FaqBlock::Note(
                 "The closure is deliberately not the same as a taxonomic parent walk. Crossing a \
