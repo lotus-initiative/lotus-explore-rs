@@ -222,13 +222,12 @@ fn finalize_report<'a>(
     ledger_path: Option<&'a std::path::PathBuf>,
     offline: bool,
 ) -> anyhow::Result<Option<(&'a std::path::PathBuf, lotus_curation::CreationLedger)>> {
-    match ledger_path {
-        Some(path) => Ok(Some((path, apply_ledger(path, report, offline)?))),
-        None => {
-            lotus_curation::merge_new_compound_creates(&mut report.rows);
-            report.statements = runner::collect_report_statements(&report.rows);
-            Ok(None)
-        }
+    if let Some(path) = ledger_path {
+        Ok(Some((path, apply_ledger(path, report, offline)?)))
+    } else {
+        lotus_curation::merge_new_compound_creates(&mut report.rows);
+        report.statements = runner::collect_report_statements(&report.rows);
+        Ok(None)
     }
 }
 

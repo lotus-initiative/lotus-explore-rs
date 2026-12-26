@@ -1091,11 +1091,7 @@ async fn non_exact_raw_smiles_and_molfile_skip_remote_sachem_lookup() {
 #[tokio::test]
 async fn structureless_identifiers_and_names_fail_before_sachem_in_non_exact_modes() {
     let no_smiles = "compound_qid,compound_label,canonical_smiles,matched_by\n18216,aspirin,,hit\n";
-    for input in [
-        "BCNOPSFIHKUVWY",
-        "DBOVHQOUSDWAPQ-WTONXPSSSA-N",
-        "Aspirin",
-    ] {
+    for input in ["BCNOPSFIHKUVWY", "DBOVHQOUSDWAPQ-WTONXPSSSA-N", "Aspirin"] {
         let http = Scripted::new(vec![(200, no_smiles)]);
         let err = lotus_search::resolve_inputs(
             &http,

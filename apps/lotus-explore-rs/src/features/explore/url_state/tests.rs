@@ -130,7 +130,10 @@ fn detect_url_locale_accepts_lang_and_locale_query_parameters() {
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
             .collect()
     };
-    assert_eq!(super::detect_url_locale(&params(&[("lang", "de")])), Locale::De);
+    assert_eq!(
+        super::detect_url_locale(&params(&[("lang", "de")])),
+        Locale::De
+    );
     assert_eq!(
         super::detect_url_locale(&params(&[("locale", "fr")])),
         Locale::Fr
