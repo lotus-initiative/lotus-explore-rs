@@ -84,6 +84,27 @@ fn a_doi_with_nothing_in_it_is_absent() {
 }
 
 #[test]
+fn doi_url_percent_encodes_rfc3987_disallowed_chars() {
+    assert_eq!(
+        lotus_model::doi_url("10.1000/xyz").as_deref(),
+        Some("https://doi.org/10.1000/xyz")
+    );
+    assert_eq!(
+        lotus_model::doi_url("https://dx.doi.org/10.1000/xyz").as_deref(),
+        Some("https://doi.org/10.1000/xyz")
+    );
+    assert_eq!(
+        lotus_model::doi_url("10.1002/(SICI)1521-3773(19991102)38:21<3194::AID-ANIE3194>3.0.CO;2-2")
+            .as_deref(),
+        Some(
+            "https://doi.org/10.1002/(SICI)1521-3773(19991102)38:21%3C3194::AID-ANIE3194%3E3.0.CO;2-2"
+        )
+    );
+    assert_eq!(lotus_model::doi_url("   "), None);
+    assert_eq!(lotus_model::doi_url("https://doi.org/"), None);
+}
+
+#[test]
 fn emptiness_is_measured_after_trimming() {
     assert_eq!(non_empty("  x "), Some("x"));
     assert_eq!(non_empty(""), None);

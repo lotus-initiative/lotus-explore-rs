@@ -17,7 +17,7 @@ pub use chem::{
 pub use codec::{encode_hex_lower, percent_decode, percent_encode, push_hex_lower};
 pub use formula::{Formula, FormulaQuery, parse_formula};
 pub use normalize::{
-    escape_double_quoted, is_qid, looks_like_doi, looks_like_reference_qid, non_empty,
+    doi_url, escape_double_quoted, is_qid, looks_like_doi, looks_like_reference_qid, non_empty,
     normalize_doi, normalize_formula_subscripts, normalize_qid, qid_number, sanitize_qid,
     standardize_taxon_name, strip_doi_prefix,
 };
