@@ -940,3 +940,20 @@ fn resolve_row_dependencies_checks_doi_even_without_taxon() {
     assert_eq!(resolution.reference_qid.as_deref(), Some("Q77"));
     assert_eq!(resolution.pending_messages, Vec::<String>::new());
 }
+
+#[test]
+fn append_stereo_warning_preserves_existing_note_and_skips_none() {
+    let fixture = Fixture::new();
+    let row = fixture.row(None);
+    let mut result = build_new_compound_row(&row, lotus_curation::MassResolution::default(), false);
+    result.note.clear();
+
+    new_compound::append_stereo_warning(&mut result, None);
+    assert_eq!(result.note, "");
+
+    new_compound::append_stereo_warning(&mut result, Some("stereo unavailable"));
+    assert_eq!(result.note, "stereo unavailable");
+
+    new_compound::append_stereo_warning(&mut result, Some("second warning"));
+    assert_eq!(result.note, "stereo unavailable; second warning");
+}
