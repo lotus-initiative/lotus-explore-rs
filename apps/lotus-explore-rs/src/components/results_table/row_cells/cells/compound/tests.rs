@@ -169,3 +169,25 @@ fn reference_cell_percent_encodes_sici_doi_in_rdfa_resource_and_href() {
         "link href must percent-encode SICI DOI: {html}"
     );
 }
+
+#[test]
+fn inchikey_rdfa_property_stays_on_compound_subject_not_search_link() {
+    let ik = "BSYNRYMUTXBXSQ-UHFFFAOYSA-N";
+    let entry = CompoundEntry {
+        compound_qid: "Q18216".into(),
+        name: "aspirin".into(),
+        inchikey: Some(ik.into()),
+        ..CompoundEntry::default()
+    };
+    let html = rendered(entry);
+    assert!(
+        html.contains(&format!(
+            r#"<span property="inChIKey wdt:P235" content="{ik}""#
+        )),
+        "InChIKey RDFa assertion must sit on a span without href/resource: {html}"
+    );
+    assert!(
+        !html.contains(r#"resource="https://www.wikidata.org/wiki/Special:Search"#),
+        "Special:Search link must not hijack the RDFa subject: {html}"
+    );
+}
