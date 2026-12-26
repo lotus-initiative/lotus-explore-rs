@@ -121,8 +121,22 @@ pub async fn resolve<R: LotusRepository>(
         }));
     }
 
-    // Sort deterministically by QID number so endpoint order cannot change ties.
+    // Sort deterministically by QID number so endpoint order cannot change ties,
+    // then deduplicate by QID while preferring an exact case-folded name match.
     matches.sort_by_key(|m| lotus_model::qid_number(&m.qid));
+    let mut deduped: Vec<TaxonMatch> = Vec::with_capacity(matches.len());
+    for cand in matches {
+        if let Some(existing) = deduped.iter_mut().find(|seen| seen.qid == cand.qid) {
+            if !match_selection::eq_casefold(&existing.name, &sanitized)
+                && match_selection::eq_casefold(&cand.name, &sanitized)
+            {
+                *existing = cand;
+            }
+        } else {
+            deduped.push(cand);
+        }
+    }
+    let mut matches = deduped;
 
     // Homonyms: put the first that has recorded compounds in front, so it is
     // the one picked. A probe that fails decides nothing.
