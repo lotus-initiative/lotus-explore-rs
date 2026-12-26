@@ -170,13 +170,18 @@ pub fn pick(matches: &[CompoundMatch]) -> Option<CachedCompound> {
     let mut distinct: Vec<&CompoundMatch> = Vec::with_capacity(matches.len());
     for m in matches {
         match distinct.iter_mut().find(|seen| seen.qid == m.qid) {
-            Some(seen) if seen.canonical_smiles.is_empty() && !m.canonical_smiles.is_empty() => {
+            Some(seen)
+                if !m.canonical_smiles.is_empty()
+                    && (seen.canonical_smiles.is_empty()
+                        || m.canonical_smiles < seen.canonical_smiles) =>
+            {
                 *seen = m;
             }
             Some(_) => {}
             None => distinct.push(m),
         }
     }
+    distinct.sort_by_key(|m| lotus_model::qid_number(&m.qid));
     let best = distinct.first()?;
     Some(CachedCompound {
         qid: best.qid.clone(),

@@ -499,8 +499,8 @@ async fn compound_name_lookup_sends_case_variants_and_inchikey_guard_and_dedups_
         .expect("duplicate QID rows resolve");
     assert_eq!(
         deduped.compounds,
-        vec!["Q416775".to_string(), "Q18216".to_string()],
-        "duplicate compound QIDs must be deduplicated in first-seen order"
+        vec!["Q18216".to_string(), "Q416775".to_string()],
+        "duplicate compound QIDs must be deduplicated in numeric QID order"
     );
 }
 

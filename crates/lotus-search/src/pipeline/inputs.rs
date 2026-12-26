@@ -201,7 +201,19 @@ async fn query_compound_matches<H: Http>(
     let csv = execute_with_fallback(http, query, ResponseFormat::Csv)
         .await?
         .text()?;
-    parse_compound_lookup_csv(csv.as_bytes()).map_err(|err| map_parse_err(&err, csv.len() as u64))
+    let mut matches = parse_compound_lookup_csv(csv.as_bytes())
+        .map_err(|err| map_parse_err(&err, csv.len() as u64))?;
+    matches.sort_by(|a, b| {
+        lotus_model::qid_number(&a.qid)
+            .cmp(&lotus_model::qid_number(&b.qid))
+            .then_with(|| {
+                a.canonical_smiles
+                    .is_empty()
+                    .cmp(&b.canonical_smiles.is_empty())
+            })
+            .then_with(|| a.canonical_smiles.cmp(&b.canonical_smiles))
+    });
+    Ok(matches)
 }
 
 fn first_canonical_smiles(matches: &[CompoundMatch]) -> Option<String> {
