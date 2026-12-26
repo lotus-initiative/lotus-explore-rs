@@ -32,23 +32,25 @@ fn write_wikidata_formula(formula: &str, out: &mut String) {
     // unsubscripted for monoatomic ions (`Fe2+` -> `Fe2+`) or multi-digit
     // polyatomic tails (`SO42-` -> `SO₄2-`), while subscripting the final atom
     // count on singly charged polyatomic ions (`C20H18NO4+` -> `C₂₀H₁₈NO₄+`).
-    let trailing_charge_start = formula
-        .strip_suffix(['+', '-', '−'])
-        .map_or(formula.len(), |stem| {
-            let last_part = stem
-                .rsplit(['.', '·', '•', '⋅', '*'])
-                .next()
-                .unwrap_or(stem);
-            let trimmed = last_part.trim_end_matches(|ch: char| ch.is_ascii_digit());
-            let digit_run = last_part.len() - trimmed.len();
-            if digit_run >= 2
-                || (digit_run == 1 && trimmed.bytes().filter(u8::is_ascii_uppercase).count() == 1)
-            {
-                stem.len() - 1
-            } else {
-                formula.len()
-            }
-        });
+    let trailing_charge_start =
+        formula
+            .strip_suffix(['+', '-', '−'])
+            .map_or(formula.len(), |stem| {
+                let last_part = stem
+                    .rsplit(['.', '·', '•', '⋅', '*'])
+                    .next()
+                    .unwrap_or(stem);
+                let trimmed = last_part.trim_end_matches(|ch: char| ch.is_ascii_digit());
+                let digit_run = last_part.len() - trimmed.len();
+                if digit_run >= 2
+                    || (digit_run == 1
+                        && trimmed.bytes().filter(u8::is_ascii_uppercase).count() == 1)
+                {
+                    stem.len() - 1
+                } else {
+                    formula.len()
+                }
+            });
     let mut counting = false;
     let mut in_charge = false;
     for (idx, ch) in formula.char_indices() {

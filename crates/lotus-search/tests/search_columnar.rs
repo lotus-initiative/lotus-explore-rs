@@ -311,11 +311,7 @@ fn wide_stream_truncation_falls_back_to_split_stream() {
     const NOTICE: &str = "!!!!>># An error has occurred while exporting the query result. The error message was:\nOperation timed out.\n";
     let truncated_wide = format!("{HEADER}{NOTICE}");
     let http = Scripted::with_chunk_size(
-        vec![
-            (200, &truncated_wide),
-            (200, OCCURRENCES),
-            (200, ENTITIES),
-        ],
+        vec![(200, &truncated_wide), (200, OCCURRENCES), (200, ENTITIES)],
         19,
     );
     // A narrow taxon query tries stream_whole first; truncation must trigger stream_split.

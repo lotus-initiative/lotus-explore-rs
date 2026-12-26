@@ -11,6 +11,7 @@ fn a_formula_is_written_back_with_wikidata_subscripts() {
     assert_eq!(wikidata_formula("C5H6N⁺"), "C₅H₆N⁺");
     assert_eq!(wikidata_formula("Fe2+"), "Fe2+");
     assert_eq!(wikidata_formula("SO42-"), "SO₄2-");
+    assert_eq!(wikidata_formula("Cr2O72-"), "Cr₂O₇2-");
     assert_eq!(wikidata_formula("C20H18NO4+"), "C₂₀H₁₈NO₄+");
     assert_eq!(wikidata_formula("NH4+"), "NH₄+");
     assert_eq!(wikidata_formula("C2H3O2-"), "C₂H₃O₂-");

@@ -816,8 +816,12 @@ fn rows_sharing_a_new_doi_in_one_batch_are_all_emitted_then_held_back_on_rerun()
     );
     assert!(
         ledger.created.contains_key("P356=10.1000/SHARED-PAPER")
-            && ledger.created.contains_key("P235=LFQSCWFLJHTTHZ-UHFFFAOYSA-N")
-            && ledger.created.contains_key("P235=ATUOYWHBWRKTHZ-UHFFFAOYSA-N"),
+            && ledger
+                .created
+                .contains_key("P235=LFQSCWFLJHTTHZ-UHFFFAOYSA-N")
+            && ledger
+                .created
+                .contains_key("P235=ATUOYWHBWRKTHZ-UHFFFAOYSA-N"),
         "{ledger:?}"
     );
     std::fs::write(&path, ledger.to_json()).expect("write ledger");
@@ -884,7 +888,7 @@ fn ledger_hold_back_precedes_merge_of_new_compound_creates() {
         .expect("ledger returned");
     assert_eq!(ledger.0, &path);
     assert_eq!(report.rows[0].status, CurationStatus::PendingDependencies);
-    assert!(report.rows[0].quickstatements.is_empty());
+    assert_eq!(report.rows[0].quickstatements, Vec::<String>::new());
     assert_eq!(report.rows[1].status, CurationStatus::NewCompound);
     let joined = report.statements.join("\n");
     assert!(

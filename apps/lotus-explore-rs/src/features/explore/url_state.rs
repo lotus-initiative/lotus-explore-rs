@@ -110,7 +110,7 @@ fn resolve_base_prefix(attr: Option<&str>, pathname: &str) -> String {
     deployment_base_path(pathname)
 }
 
-pub(crate) fn resolve_deployment_href(attr: Option<&str>, pathname: &str, path: &str) -> String {
+pub fn resolve_deployment_href(attr: Option<&str>, pathname: &str, path: &str) -> String {
     let mut prefix = resolve_base_prefix(attr, pathname);
     prefix.push_str(path);
     prefix

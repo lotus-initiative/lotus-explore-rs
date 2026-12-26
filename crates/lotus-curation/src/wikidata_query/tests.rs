@@ -186,6 +186,22 @@ fn extract_canonical_taxon_name_strips_authorities_and_normalizes_ranks() {
         extract_canonical_taxon_name("Gentiana lutea van other"),
         None
     );
+
+    assert_eq!(
+        taxon_name_candidates("Gentiana lutea"),
+        vec!["Gentiana lutea".to_string()]
+    );
+    assert_eq!(
+        taxon_name_candidates("Gentiana lutea L."),
+        vec![
+            "Gentiana lutea L.".to_string(),
+            "Gentiana lutea".to_string()
+        ]
+    );
+}
+
+#[test]
+fn extract_canonical_taxon_name_handles_filius_and_author_particles() {
     assert_eq!(
         extract_canonical_taxon_name("Aloe dichotoma L. f. ex Aiton").as_deref(),
         Some("Aloe dichotoma")
@@ -209,18 +225,6 @@ fn extract_canonical_taxon_name_strips_authorities_and_normalizes_ranks() {
     assert_eq!(
         extract_canonical_taxon_name("Gentiana lutea f. ex").as_deref(),
         Some("Gentiana lutea f. ex")
-    );
-
-    assert_eq!(
-        taxon_name_candidates("Gentiana lutea"),
-        vec!["Gentiana lutea".to_string()]
-    );
-    assert_eq!(
-        taxon_name_candidates("Gentiana lutea L."),
-        vec![
-            "Gentiana lutea L.".to_string(),
-            "Gentiana lutea".to_string()
-        ]
     );
 }
 

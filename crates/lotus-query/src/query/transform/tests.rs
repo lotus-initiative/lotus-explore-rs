@@ -65,3 +65,15 @@ fn iris_are_skipped_until_closing_bracket_or_newline() {
         "<http://example.org/unclosed\n'       ' ?s"
     );
 }
+
+#[test]
+fn rewrite_reference_by_qid_fallback_requires_both_select_and_exists() {
+    let missing_exists = "SELECT ?ref WHERE {\n  VALUES ?ref { wd:Q20001 }\n}";
+    assert_eq!(
+        super::rewrite_reference_by_qid_fallback(missing_exists),
+        None
+    );
+
+    let wrong_select = "SELECT ?ref ?ref_title WHERE {\n  VALUES ?ref { wd:Q20001 }\n  FILTER EXISTS { ?ref ?_p ?_o }\n}";
+    assert_eq!(super::rewrite_reference_by_qid_fallback(wrong_select), None);
+}

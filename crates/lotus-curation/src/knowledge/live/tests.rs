@@ -201,7 +201,9 @@ async fn live_resolved_taxon_or_reference_emits_occurrence_for_indexed_compound(
         compound: Some(crate::WikidataCompound {
             qid: "Q18216".into(),
             canonical_smiles: Some("CC(=O)OC1=CC=CC=C1C(=O)O".into()),
-            inchi: Some("InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)".into()),
+            inchi: Some(
+                "InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)".into(),
+            ),
             formula: Some("C₉H₈O₄".into()),
             ..crate::WikidataCompound::default()
         }),
@@ -231,7 +233,9 @@ async fn live_resolved_taxon_or_reference_emits_occurrence_for_indexed_compound(
         compound: Some(crate::WikidataCompound {
             qid: "Q18216".into(),
             canonical_smiles: Some("CC(=O)OC1=CC=CC=C1C(=O)O".into()),
-            inchi: Some("InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)".into()),
+            inchi: Some(
+                "InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)".into(),
+            ),
             formula: Some("C₉H₈O₄".into()),
             ..crate::WikidataCompound::default()
         }),
@@ -253,4 +257,44 @@ async fn live_resolved_taxon_or_reference_emits_occurrence_for_indexed_compound(
         "{:?}",
         result_ref.quickstatements
     );
+}
+
+#[tokio::test]
+async fn live_check_preserves_existing_occurrence_and_missing_taxon_state() {
+    // Nothing resolved live: existing occurrence must stay Some(true).
+    let http_none = Scripted::new(vec![]);
+    let mut already_indexed = WikidataLookup {
+        compound: Some(crate::WikidataCompound {
+            qid: "Q18216".into(),
+            ..crate::WikidataCompound::default()
+        }),
+        taxon_qid: Some("Q158572".into()),
+        reference_qid: Some("Q999".into()),
+        has_occurrence: Some(true),
+    };
+    let _ = check_live(&http_none, &row(), &converted(), &mut already_indexed).await;
+    assert_eq!(already_indexed.has_occurrence, Some(true));
+
+    // Reference resolved live without a taxon: has_occurrence must stay None.
+    let http_ref_only = Scripted::new(vec![(200, FOUND)]);
+    let mut no_taxon_row = row();
+    no_taxon_row.taxon = None;
+    let mut no_taxon_lookup = WikidataLookup {
+        compound: Some(crate::WikidataCompound {
+            qid: "Q18216".into(),
+            ..crate::WikidataCompound::default()
+        }),
+        taxon_qid: None,
+        reference_qid: None,
+        has_occurrence: None,
+    };
+    let _ = check_live(
+        &http_ref_only,
+        &no_taxon_row,
+        &converted(),
+        &mut no_taxon_lookup,
+    )
+    .await;
+    assert_eq!(no_taxon_lookup.reference_qid.as_deref(), Some("Q42001"));
+    assert_eq!(no_taxon_lookup.has_occurrence, None);
 }
