@@ -28,6 +28,18 @@ pub(super) fn taxon_dependency_statements(row: &CurationInputRow) -> Vec<String>
     )]
 }
 
+/// Minimal scholarly-article `CREATE` block emitted for an unresolved DOI
+/// before `doi.org` metadata enrichment.
+#[must_use]
+pub fn reference_stub_for_doi(normalized_doi: &str) -> String {
+    let escaped = escape_quickstatements(normalized_doi);
+    format!(
+        "## {escaped} — reference\nCREATE\n  LAST|{label}|\"{escaped}\"\n  LAST|P31|Q13442814\n  LAST|{doi_prop}|\"{escaped}\"",
+        label = property::LABEL,
+        doi_prop = property::DOI,
+    )
+}
+
 /// The statements that would create a scholarly article item for a DOI the row
 /// needs and Wikidata lacks.
 #[must_use]
@@ -35,10 +47,5 @@ pub(super) fn reference_dependency_statements(row: &CurationInputRow) -> Vec<Str
     let Some(doi) = row.doi.as_deref().and_then(lotus_model::normalize_doi) else {
         return Vec::new();
     };
-    let escaped = escape_quickstatements(&doi);
-    vec![format!(
-        "## {escaped} — reference\nCREATE\n  LAST|{label}|\"{escaped}\"\n  LAST|P31|Q13442814\n  LAST|{doi_prop}|\"{escaped}\"",
-        label = property::LABEL,
-        doi_prop = property::DOI,
-    )]
+    vec![reference_stub_for_doi(&doi)]
 }

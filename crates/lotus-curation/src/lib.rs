@@ -14,6 +14,7 @@
     )
 )]
 
+mod csl;
 mod error;
 mod input;
 mod knowledge;
@@ -25,12 +26,17 @@ mod structure;
 mod wikidata;
 mod wikidata_query;
 
+pub use csl::{
+    CslWikidataCache, DOI_CSL_ACCEPT, DoiReferenceCache, enrich_reference_dependencies,
+    enrich_reference_dependencies_with_cache, fetch_doi_reference_block,
+    format_csl_reference_block, issn_lookup_query, orcid_lookup_query,
+};
 pub use error::{CurationError, CurationErrorKind};
 pub use input::{parse_tabular, row_uniqueness_key, rows_to_tsv};
 pub use knowledge::{
     LiveAnswer, LiveCheck, REVISED_ROW_NOTE, StructureKey, WIKIDATA_ACTION_API, WikidataLookup,
-    check_live, is_revised_row, items_in_search_answer, live_items, look_up, revised_row_statement,
-    statement_search_url, to_result_row,
+    check_live, is_revised_row, items_in_search_answer, live_items, look_up,
+    reference_stub_for_doi, revised_row_statement, statement_search_url, to_result_row,
 };
 pub use ledger::{CreationLedger, creation_keys};
 pub use quickstatements::{

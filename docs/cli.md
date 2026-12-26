@@ -250,7 +250,13 @@ Wikidata is asked through its search API (`haswbstatement:P235=…`, `P225=…` 
 `P356=…`). A taxon or reference found there is linked instead of created. A
 compound found there is reported as `pending_dependencies` with its QID and no
 statements, because what it lacks cannot be read until the index has it; run
-curation again later. If the live check cannot run (rate limit, network), the
+curation again later. When a DOI is still absent from Wikidata, its metadata is
+fetched from `doi.org` as CSL-JSON (resolving journal `P236` ISSNs and author
+`P496` ORCIDs against Wikidata) to emit a full scholarly-article `CREATE` block;
+if `doi.org` is unavailable, a minimal `P31`/`P356` stub is kept with a note
+explaining why. Compound monoisotopic mass (`P2067`) is derived from the `InChI`
+formula and net charge using NIST relative isotopic masses and the CODATA
+electron mass. If the live check cannot run (rate limit, network), the
 `CREATE` is kept and the row's note says to confirm the item is absent before
 submitting.
 
