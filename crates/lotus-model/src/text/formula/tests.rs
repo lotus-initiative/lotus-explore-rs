@@ -251,9 +251,7 @@ fn monoisotopic_mass_handles_neutrals_ions_and_synthetic_elements() {
         "anion must add one electron mass: {anion} vs {neutral_parent}"
     );
     assert_eq!(
-        parse_formula("Tc")
-            .expect("parses")
-            .monoisotopic_mass(),
+        parse_formula("Tc").expect("parses").monoisotopic_mass(),
         None,
         "synthetic element Tc has no natural terrestrial isotopic abundance"
     );
