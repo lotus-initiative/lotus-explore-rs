@@ -24,35 +24,40 @@ pub async fn resolve_row_dependencies(
     prefetched_taxa: &HashMap<String, String>,
     prefetched_references: &HashMap<String, String>,
 ) -> Result<Option<DependencyResolution>, CurationError> {
-    let Some(taxon_name) = input
+    let taxon_name = input
         .taxon
         .as_deref()
         .map(str::trim)
-        .filter(|t| !t.is_empty())
-    else {
+        .filter(|t| !t.is_empty());
+    if taxon_name.is_none() && normalized_doi.is_none() {
         return Ok(None);
-    };
-
-    let prefetched_taxon_qid = normalize_taxon_lookup(taxon_name)
-        .and_then(|lookup| prefetched_taxa.get(&lookup))
-        .map(String::as_str);
-    let mut live = lotus_curation::LiveCheck::default();
-    let (mut taxon_qid_opt, mut taxon_new_qs) = repository
-        .resolve_or_create_taxon(taxon_name, prefetched_taxon_qid)
-        .await?;
-    // The index trails Wikidata: a taxon created by the previous batch is
-    // linked, not created again.
-    if taxon_qid_opt.is_none()
-        && let Some(canonical) = lotus_curation::extract_canonical_taxon_name(taxon_name)
-    {
-        let answer = repository
-            .live_items(lotus_curation::property::SCIENTIFIC_NAME, &canonical)
-            .await;
-        if let Some(qid) = live.record(answer, "taxon name") {
-            taxon_qid_opt = Some(qid);
-            taxon_new_qs.clear();
-        }
     }
+
+    let mut live = lotus_curation::LiveCheck::default();
+    let (taxon_qid_opt, taxon_new_qs) = if let Some(taxon_name) = taxon_name {
+        let prefetched_taxon_qid = normalize_taxon_lookup(taxon_name)
+            .and_then(|lookup| prefetched_taxa.get(&lookup))
+            .map(String::as_str);
+        let (mut taxon_qid_opt, mut taxon_new_qs) = repository
+            .resolve_or_create_taxon(taxon_name, prefetched_taxon_qid)
+            .await?;
+        // The index trails Wikidata: a taxon created by the previous batch is
+        // linked, not created again.
+        if taxon_qid_opt.is_none()
+            && let Some(canonical) = lotus_curation::extract_canonical_taxon_name(taxon_name)
+        {
+            let answer = repository
+                .live_items(lotus_curation::property::SCIENTIFIC_NAME, &canonical)
+                .await;
+            if let Some(qid) = live.record(answer, "taxon name") {
+                taxon_qid_opt = Some(qid);
+                taxon_new_qs.clear();
+            }
+        }
+        (taxon_qid_opt, taxon_new_qs)
+    } else {
+        (None, Vec::new())
+    };
     let (ref_qid_opt, ref_new_qs) = match normalized_doi {
         Some(doi) => {
             // The index trails Wikidata: a reference created by the previous
@@ -78,7 +83,9 @@ pub async fn resolve_row_dependencies(
         resolution.dependency_blocks.push(ref_new_qs.join("\n"));
     }
 
-    if resolution.taxon_qid.is_none() {
+    if let Some(taxon_name) = taxon_name
+        && resolution.taxon_qid.is_none()
+    {
         resolution
             .pending_messages
             .push(curation_pending_taxon(locale, taxon_name));
