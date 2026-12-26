@@ -61,11 +61,11 @@ const CSL_LANGUAGE_QIDS: &[(&str, &str)] = &[
 
 const DATE_FIELDS: &[&str] = &["issued", "published-print", "published-online", "published"];
 const NAME_PARTS: &[&str] = &[
-    "dropping-particle",
     "given",
-    "suffix",
+    "dropping-particle",
     "non-dropping-particle",
     "family",
+    "suffix",
 ];
 const ORCID_FIELDS: &[&str] = &["ORCID", "orcid", "_orcid", "_ORCID"];
 
@@ -112,20 +112,30 @@ pub fn orcid_lookup_query(orcids: &[String]) -> String {
     )
 }
 
-/// Strip HTML tags and collapse internal whitespace into single ASCII spaces.
+/// Strip HTML/XML tags and collapse internal whitespace into single ASCII spaces.
+///
+/// Only strips `<…>` spans whose opening `<` is immediately followed by an
+/// ASCII letter, `/`, or `!`, leaving mathematical inequalities such as `<10 nM`
+/// and unclosed `<` intact.
 fn clean_text(raw: &str) -> String {
     let mut no_tags = String::with_capacity(raw.len());
-    let mut in_tag = false;
-    for ch in raw.chars() {
-        if ch == '<' {
-            in_tag = true;
-        } else if ch == '>' && in_tag {
-            in_tag = false;
+    let mut rest = raw;
+    while let Some(open) = rest.find('<') {
+        no_tags.push_str(rest.get(..open).unwrap_or(""));
+        let after_lt = rest.get(open + 1..).unwrap_or("");
+        let starts_tag = after_lt
+            .bytes()
+            .next()
+            .is_some_and(|b| b.is_ascii_alphabetic() || matches!(b, b'/' | b'!'));
+        if starts_tag && let Some(close) = after_lt.find('>') {
             no_tags.push(' ');
-        } else if !in_tag {
-            no_tags.push(ch);
+            rest = after_lt.get(close + 1..).unwrap_or("");
+        } else {
+            no_tags.push('<');
+            rest = after_lt;
         }
     }
+    no_tags.push_str(rest);
     no_tags.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -189,6 +199,16 @@ fn json_u32(value: &Value) -> Option<u32> {
         .or_else(|| value.as_str().and_then(|s| s.trim().parse::<u32>().ok()))
 }
 
+const fn days_in_month(year: u32, month: u32) -> u32 {
+    let is_leap = (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400);
+    match month {
+        2 if is_leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
+
 fn format_date_parts(year: u32, month: Option<u32>, day: Option<u32>) -> Option<String> {
     if !(1..=9999).contains(&year) {
         return None;
@@ -196,7 +216,8 @@ fn format_date_parts(year: u32, month: Option<u32>, day: Option<u32>) -> Option<
     let Some(m) = month.filter(|m| (1..=12).contains(m)) else {
         return Some(format!("+{year:04}-01-01T00:00:00Z/9"));
     };
-    let Some(d) = day.filter(|d| (1..=31).contains(d)) else {
+    let max_day = days_in_month(year, m);
+    let Some(d) = day.filter(|d| (1..=max_day).contains(d)) else {
         return Some(format!("+{year:04}-{m:02}-01T00:00:00Z/10"));
     };
     Some(format!("+{year:04}-{m:02}-{d:02}T00:00:00Z/11"))
