@@ -99,4 +99,11 @@ fn a_note_explains_itself() {
         ambiguous.contains("Gentiana lutea (Q16531)"),
         "and name them: {ambiguous}"
     );
+
+    let common = TaxonNote::CommonName {
+        name: "bitterwort".to_string(),
+        qid: "Q158572".to_string(),
+    }
+    .to_string();
+    assert_eq!(common, "matched common name as bitterwort (Q158572)");
 }

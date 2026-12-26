@@ -78,6 +78,13 @@ pub enum TaxonNote {
         /// Standardized string sent to Wikidata.
         looked_up: String,
     },
+    /// Taxon matched via common name (`P1843`) rather than scientific name (`P225`).
+    CommonName {
+        /// Matched taxon name as returned by Wikidata.
+        name: String,
+        /// Resolved Wikidata QID.
+        qid: String,
+    },
     /// Multiple taxon candidates matched the input.
     Ambiguous {
         /// Up to four candidates formatted as `"Name (QID)"`, chosen first.
@@ -92,6 +99,9 @@ impl fmt::Display for TaxonNote {
                 original,
                 looked_up,
             } => write!(f, "taxon {original:?} was read as {looked_up:?}"),
+            Self::CommonName { name, qid } => {
+                write!(f, "matched common name as {name} ({qid})")
+            }
             Self::Ambiguous { candidates } => write!(
                 f,
                 "several taxa matched ({}); using the first of {}",
