@@ -90,6 +90,7 @@ pub struct SearchArgs {
     pub formula: Option<String>,
 
     /// Atom-count bounds for an element: `--carbon 5..20`, or `--carbon ..20`.
+    /// Server-side SPARQL evaluation reads Wikidata's flat Hill-order `P274` formulas.
     #[arg(long = "carbon", value_name = "MIN..MAX")]
     pub carbon: Option<Range>,
     #[arg(long = "hydrogen", value_name = "MIN..MAX")]

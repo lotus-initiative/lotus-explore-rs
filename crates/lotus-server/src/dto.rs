@@ -49,6 +49,7 @@ pub struct SearchRequest {
     pub year_min: Option<u16>,
     pub year_max: Option<u16>,
     pub formula_exact: Option<String>,
+    /// Minimum carbon count (evaluated server-side against flat Hill-order `P274` formulas).
     pub c_min: Option<u16>,
     pub c_max: Option<u16>,
     pub h_min: Option<u16>,

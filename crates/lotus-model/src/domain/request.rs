@@ -199,6 +199,9 @@ impl SearchCriteria {
     }
 
     /// Returns `(symbol, min, max, default_max)` for the six counted elements.
+    ///
+    /// Server-side SPARQL range filters read the first token per symbol,
+    /// assuming Wikidata's flat Hill-order `P274` formula format.
     #[must_use]
     pub const fn element_ranges(&self) -> [(&'static str, u16, u16, u16); 6] {
         [
