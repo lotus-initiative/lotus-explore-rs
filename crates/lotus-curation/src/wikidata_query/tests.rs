@@ -232,7 +232,14 @@ fn extract_canonical_taxon_name_handles_filius_and_author_particles() {
 fn the_taxon_query_asks_for_both_name_kinds() {
     let query = taxon_by_name_query("Gentiana lutea");
     assert!(query.contains("P225"), "scientific name: {query}");
-    assert!(query.contains("P1843"), "common name: {query}");
+    assert!(
+        query.contains("p:P1843/ps:P1843"),
+        "common name must read all statement values via p:P1843/ps:P1843: {query}"
+    );
+    assert!(
+        !query.contains("wdt:P1843"),
+        "wdt:P1843 hides non-preferred common names: {query}"
+    );
     assert!(
         query.contains("LCASE"),
         "the match is case-insensitive: {query}"

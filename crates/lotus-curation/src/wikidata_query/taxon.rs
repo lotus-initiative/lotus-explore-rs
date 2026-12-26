@@ -24,9 +24,8 @@ pub fn taxon_by_name_query(name: &str) -> String {
     format!(
         "{CURATION_SPARQL_PREFIXES}\n\
          SELECT ?taxon ?taxonName WHERE {{\n  \
-           VALUES ?nameProperty {{ wdt:{scientific} wdt:{common} }}\n  \
-           ?taxon wdt:P31 wd:{entity} ;\n         \
-                 ?nameProperty ?taxonName .\n  \
+           ?taxon wdt:P31 wd:{entity} .\n  \
+           {{ ?taxon wdt:{scientific} ?taxonName . }} UNION {{ ?taxon p:{common}/ps:{common} ?taxonName . }}\n  \
            FILTER({filter_expr})\n\
          }} ORDER BY ?taxon LIMIT 1",
         scientific = property::SCIENTIFIC_NAME,
