@@ -128,7 +128,8 @@ fn reference_cell_percent_encodes_sici_doi_in_rdfa_resource_and_href() {
     use crate::components::results_table::row_cells::row_text::row_text;
 
     let raw_doi = "10.1002/(SICI)1521-3773(19991102)38:21<3194::AID-ANIE3194>3.0.CO;2-2";
-    let encoded_url = "https://doi.org/10.1002/(SICI)1521-3773(19991102)38:21%3C3194::AID-ANIE3194%3E3.0.CO;2-2";
+    let encoded_url =
+        "https://doi.org/10.1002/(SICI)1521-3773(19991102)38:21%3C3194::AID-ANIE3194%3E3.0.CO;2-2";
 
     #[component]
     fn RefCell(entry: CompoundEntry, ref_qid: String) -> Element {
