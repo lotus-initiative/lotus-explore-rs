@@ -15,21 +15,34 @@ use lotus_curation::{
 pub async fn create_new(row: &Row<'_>) -> Result<CurationResultRow, CurationError> {
     let structure = row.structure;
     let mass_resolution = resolve_exact_mass(&row.input.smiles, &structure.canonical_smiles).await;
-    let undefined_stereo = match has_undefined_stereo(&row.input.smiles).await {
-        Ok(flag) => flag,
+    let stereo_warning = match has_undefined_stereo(&row.input.smiles).await {
+        Ok(flag) => (flag, None),
         Err(err) => {
             log::warn!(
                 "event=curation_stereo state=unavailable name={:?} error={err}",
                 row.input.name
             );
-            false
+            (
+                false,
+                Some(format!(
+                    "stereochemistry check unavailable ({err}); defaulted P31 to type of chemical entity ({WD_TYPE_CHEMICAL_ENTITY_QID}) — confirm before submitting"
+                )),
+            )
         }
     };
-    Ok(build_new_compound_row(
-        row,
-        mass_resolution,
-        undefined_stereo,
-    ))
+    let mut result = build_new_compound_row(row, mass_resolution, stereo_warning.0);
+    append_stereo_warning(&mut result, stereo_warning.1.as_deref());
+    Ok(result)
+}
+
+pub(super) fn append_stereo_warning(result: &mut CurationResultRow, warning: Option<&str>) {
+    let Some(warning) = warning else {
+        return;
+    };
+    if !result.note.is_empty() {
+        result.note.push_str("; ");
+    }
+    result.note.push_str(warning);
 }
 
 /// Assemble the `CREATE` statement block and result row from precomputed toolkit properties.
