@@ -54,6 +54,9 @@ pub const WIKIDATA_REFERENCE_BASE: &str = "http://www.wikidata.org/reference/";
 /// HTTPS base URI for Wikidata reference nodes.
 pub const WIKIDATA_REFERENCE_BASE_HTTPS: &str = "https://www.wikidata.org/reference/";
 
+/// Mass of an electron, in daltons (CODATA).
+pub(crate) const ELECTRON_MASS_DA: f64 = 0.000_548_579_909;
+
 /// Upper molecular mass limit in daltons.
 pub const MASS_MAX: f64 = 10_000.0;
 

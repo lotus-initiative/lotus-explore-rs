@@ -571,3 +571,21 @@ fn single_component_stoichiometric_inchi_sums_atoms_instead_of_leading_subscript
         "H₄O₂"
     );
 }
+
+#[test]
+fn converted_structure_exact_mass_derives_from_inchi_with_charge_adjustment() {
+    let berberine = crate::ConvertedStructure {
+        inchi: Some("InChI=1S/C20H18NO4/c1-22-17-4-3-12-7-16-14-9-19-18(24-11-25-19)8-13(14)5-6-21(16)10-15(12)20(17)23-2/h3-4,7-10H,5-6,11H2,1-2H3/q+1".into()),
+        ..crate::ConvertedStructure::default()
+    };
+    let mass = berberine.exact_mass().expect("berberine mass");
+    assert!(
+        (mass - 336.123_034).abs() < 1e-6,
+        "berberine cation exact mass: {mass}"
+    );
+    assert_eq!(
+        crate::ConvertedStructure::default().exact_mass(),
+        None,
+        "missing InChI yields None"
+    );
+}

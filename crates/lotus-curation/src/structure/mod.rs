@@ -62,4 +62,16 @@ impl ConvertedStructure {
             .and_then(extract_formula_from_inchi)
             .map(|f| normalize_formula_for_wikidata(&f))
     }
+
+    /// Exact monoisotopic mass (`P2067`, in daltons) derived from `self.inchi`'s
+    /// formula layer and net charge, when all elements have known NIST natural
+    /// terrestrial isotopic masses.
+    #[must_use]
+    pub fn exact_mass(&self) -> Option<f64> {
+        self.inchi
+            .as_deref()
+            .and_then(extract_formula_from_inchi)
+            .and_then(|f| lotus_model::parse_formula(&f))
+            .and_then(|f| f.monoisotopic_mass())
+    }
 }

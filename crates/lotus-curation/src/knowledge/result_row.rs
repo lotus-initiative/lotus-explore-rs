@@ -75,7 +75,9 @@ pub fn to_result_row(
         formula: compound
             .and_then(|c| c.formula.clone())
             .or_else(|| converted.formula()),
-        exact_mass: compound.and_then(|c| c.mass),
+        exact_mass: compound
+            .and_then(|c| c.mass)
+            .or_else(|| converted.exact_mass()),
         mass_warning: None,
         wikidata_qid: compound.map(|c| c.qid.clone()),
         status,

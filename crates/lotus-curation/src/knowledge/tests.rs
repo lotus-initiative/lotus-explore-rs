@@ -324,6 +324,17 @@ mod unit {
             statements.contains("LAST|P274|\"C₃H₇NO₂\""),
             "formula goes to P274: {statements}"
         );
+        assert!(
+            statements.contains("LAST|P2067|+89.047678U483261|S887|Q113907573"),
+            "monoisotopic mass goes to P2067: {statements}"
+        );
+        assert!(
+            result
+                .exact_mass
+                .is_some_and(|m| (m - 89.047_678).abs() < 1e-6),
+            "result exact_mass populated from InChI: {:?}",
+            result.exact_mass
+        );
     }
 
     #[test]
@@ -357,8 +368,32 @@ mod unit {
                 "Q218642|P2017|\"C[C@@H](C(=O)O)N\"".to_string(),
                 "Q218642|P234|\"InChI=1S/C3H7NO2\"|S887|Q113907573".to_string(),
                 "Q218642|P274|\"C₃H₇NO₂\"|S887|Q113907573".to_string(),
+                "Q218642|P2067|+89.047678U483261|S887|Q113907573".to_string(),
             ]
         );
+
+        let with_mass = WikidataLookup {
+            compound: Some(WikidataCompound {
+                qid: "Q218642".into(),
+                mass: Some(89.05),
+                ..WikidataCompound::default()
+            }),
+            ..WikidataLookup::default()
+        };
+        let existing_mass_row = to_result_row(
+            &row("L-alanine", "C[C@@H](C(=O)O)N", None, None),
+            &converted,
+            &with_mass,
+        );
+        assert!(
+            !existing_mass_row
+                .quickstatements
+                .iter()
+                .any(|s| s.contains("|P2067|")),
+            "existing P2067 mass must not emit duplicate P2067: {:?}",
+            existing_mass_row.quickstatements
+        );
+        assert_eq!(existing_mass_row.exact_mass, Some(89.05));
     }
 
     #[test]

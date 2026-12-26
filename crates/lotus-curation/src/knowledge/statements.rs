@@ -8,7 +8,7 @@ use super::lookup::WikidataLookup;
 use crate::{
     CurationInputRow, QS_REF_INFERRED_FROM_SMILES, WikidataCompound, create_compound_statements,
     escape_quickstatements, property, qs_canonical_smiles_statement, qs_inchi_statement,
-    qs_inchikey_statement, qs_isomeric_smiles_statement, qs_statement_with_refs,
+    qs_inchikey_statement, qs_isomeric_smiles_statement, qs_mass_statement, qs_statement_with_refs,
 };
 
 /// Shared note explaining why `status=revised` rows suppress automated writes.
@@ -92,6 +92,11 @@ fn missing_compound_property_statements(
             &[QS_REF_INFERRED_FROM_SMILES],
         ));
     }
+    if compound.mass.is_none()
+        && let Some(mass) = converted.exact_mass()
+    {
+        lines.push(qs_mass_statement(qid, mass));
+    }
 
     lines
 }
@@ -135,6 +140,10 @@ pub(super) fn statements_for(
                     &formula,
                     &[QS_REF_INFERRED_FROM_SMILES],
                 );
+                let _ = write!(block, "\n  {stmt}");
+            }
+            if let Some(mass) = converted.exact_mass() {
+                let stmt = qs_mass_statement("LAST", mass);
                 let _ = write!(block, "\n  {stmt}");
             }
             if let Some(taxon) = lookup.taxon_qid.as_deref()

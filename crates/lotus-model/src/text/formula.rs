@@ -65,6 +65,25 @@ impl Formula {
         self.to_string()
     }
 
+    /// Exact monoisotopic mass in daltons using the NIST *Atomic Weights and
+    /// Isotopic Compositions* relative isotopic masses and CODATA electron-mass
+    /// adjustment (`-charge * m_e`), matching Wikidata `P2067` for organic ions
+    /// (e.g. berberine `C20H18NO4+` = `336.123034 Da`) and [`crate::Adduct::mz_of_charged`].
+    ///
+    /// Returns `None` when any element lacks a natural terrestrial isotopic
+    /// abundance (such as `Tc` or `Pm`) or when the adjusted mass is non-positive
+    /// or non-finite.
+    #[must_use]
+    pub fn monoisotopic_mass(&self) -> Option<f64> {
+        let mut total = 0.0_f64;
+        for &(symbol, count) in &self.atoms {
+            let mass = super::monoisotopic::monoisotopic_element_mass(symbol)?;
+            total = f64::from(count).mul_add(mass, total);
+        }
+        let adjusted = (-f64::from(self.charge)).mul_add(crate::ELECTRON_MASS_DA, total);
+        (adjusted.is_finite() && adjusted > 0.0).then_some(adjusted)
+    }
+
     fn from_counts(counts: Vec<(&'static str, u32)>, charge: i32) -> Self {
         let has_carbon = counts.iter().any(|(element, _)| *element == "C");
         let mut atoms = counts;
