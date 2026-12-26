@@ -5,7 +5,7 @@
 use std::future::Future;
 
 use lotus_model::ColumnarResultSet;
-use lotus_query::{CsvColumnarReader, dictionary_queries};
+use lotus_query::{CsvColumnarReader, dictionary_queries_for_scope};
 
 use crate::transport::{ChunkedBody, FetchError};
 
@@ -72,7 +72,11 @@ where
     let compound_qids: Vec<u32> = reader.compound_qids().collect();
     let reference_qids: Vec<u32> = reader.reference_qids().collect();
 
-    for dict_query in dictionary_queries(&compound_qids, &reference_qids) {
+    for dict_query in dictionary_queries_for_scope(
+        &compound_qids,
+        &reference_qids,
+        reader.has_untaxonomised_compounds(),
+    ) {
         let bytes = reader.byte_count() as u64;
         reader
             .next_enrichment_stream()
