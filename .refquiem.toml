@@ -27,7 +27,10 @@
 # - `SparseStrings`, `RowExporter`, `write_turtle_row`: internal representation
 #   / private scratch-buffer changes only; public contracts and cited docs remain
 #   accurate.
+# - `"ADDUCTS"`: `ELECTRON` was unified into shared `ELECTRON_MASS_DA` with the
+#   identical CODATA value; every adduct mass offset is unchanged.
 allow = [
+  "ADDUCTS",
   "compound_cid",
   "compound_smiles_can",
   "compound_smiles_iso",
