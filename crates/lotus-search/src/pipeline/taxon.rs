@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Taxon name resolution and homonym disambiguation over SPARQL.
 
-use lotus_model::{TaxonMatch, TaxonNameSource, is_qid, standardize_taxon_name};
+use lotus_model::{TaxonMatch, TaxonNameSource, is_qid, qid_number, standardize_taxon_name};
 use lotus_query::{
     has_data_row, parse_taxon_csv, taxon_common_name_lookup_query, taxon_has_compounds_query,
     taxon_lookup_query,
@@ -41,6 +41,7 @@ pub async fn resolve_taxon<H: Http>(http: &H, input: &str) -> Result<TaxonResolu
         candidates =
             fetch_taxon_candidates(http, &taxon_common_name_lookup_query(&looked_up)).await?;
     }
+    candidates.sort_by_key(|cand| qid_number(&cand.qid));
     let candidates = deduplicate_candidates(candidates, &looked_up);
 
     let Some(mut chosen) = select_taxon_qid(&looked_up, &candidates) else {
