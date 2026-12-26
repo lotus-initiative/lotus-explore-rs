@@ -238,6 +238,10 @@ fn monoisotopic_mass_handles_neutrals_ions_and_synthetic_elements() {
     assert_close("C20H18NO4+", 336.123_034);
     assert_close("C9H7O4-", 179.034_982);
     assert_close("Ru", 101.904_344_1);
+    assert_close("Ce", 139.905_443_1);
+    assert_close("Cd", 113.903_365_09);
+    assert_close("Sn", 119.902_201_63);
+    assert_close("Gd", 157.924_112_3);
     assert_eq!(
         parse_formula("H^1838+")
             .expect("parses")
