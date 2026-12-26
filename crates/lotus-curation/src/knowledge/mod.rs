@@ -25,6 +25,7 @@ use lookup::{ask, binding_qid, first_bindings};
 #[cfg(test)]
 mod tests;
 
+pub use dependencies::reference_stub_for_doi;
 pub use live::{
     LiveAnswer, LiveCheck, WIKIDATA_ACTION_API, check_live, items_in_search_answer, live_items,
     statement_search_url,

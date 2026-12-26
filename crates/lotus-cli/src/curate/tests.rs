@@ -914,3 +914,85 @@ fn ledger_hold_back_precedes_merge_of_new_compound_creates() {
         "without ledger, shared compound merges into one compound CREATE plus the taxon dependency: {merged}"
     );
 }
+
+#[tokio::test]
+async fn curate_findings_online_enriches_shared_doi_once_and_records_full_block() {
+    let empty = r#"{"results":{"bindings":[]}}"#;
+    let live_none = r#"{"query":{"search":[]}}"#;
+    let csl_body = serde_json::json!({
+        "type": "article-journal",
+        "title": "LOTUS Shared Reference",
+        "issued": { "date-parts": [[2025, 3, 1]] },
+        "author": [{ "given": "Jane", "family": "Doe" }]
+    })
+    .to_string();
+
+    let http = lotus_search::testing::Scripted::new(vec![
+        // Batch structure conversion (inchikey, canonicalsmiles, inchi) for 2 SMILES.
+        (
+            200,
+            r#"{"results":[{"success":true,"output":"LFQSCWFLJHTTHZ-UHFFFAOYSA-N"},{"success":true,"output":"OKKJLVBELUTLKV-UHFFFAOYSA-N"}]}"#,
+        ),
+        (
+            200,
+            r#"{"results":[{"success":true,"output":"CCO"},{"success":true,"output":"CO"}]}"#,
+        ),
+        (
+            200,
+            r#"{"results":[{"success":true,"output":"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3"},{"success":true,"output":"InChI=1S/CH4O/c1-2/h2H,1H3"}]}"#,
+        ),
+        // Row 1: compound, ref lookup, live compound, live ref, then doi.org fetch.
+        (200, empty),
+        (200, empty),
+        (200, live_none),
+        (200, live_none),
+        (200, csl_body.as_str()),
+        // Row 2: compound, ref lookup, live compound, live ref (reuses cached doi.org block!).
+        (200, empty),
+        (200, empty),
+        (200, live_none),
+        (200, live_none),
+    ]);
+    let rows = vec![
+        CurationInputRow {
+            name: "Ethanol".into(),
+            smiles: "CCO".into(),
+            taxon: None,
+            doi: Some("10.1000/shared".into()),
+            status: None,
+        },
+        CurationInputRow {
+            name: "Methanol".into(),
+            smiles: "CO".into(),
+            taxon: None,
+            doi: Some("10.1000/SHARED".into()),
+            status: None,
+        },
+    ];
+    let curated = super::curate_findings_online(&http, &rows)
+        .await
+        .expect("online batch curation succeeds");
+    assert_eq!(
+        http.call_count(),
+        12,
+        "shared unresolved DOI must be fetched from doi.org only once"
+    );
+    let collected = super::collect_report_statements(&curated).join("\n\n");
+    assert!(
+        collected.contains("LAST|P1476|en:\"LOTUS Shared Reference\""),
+        "{collected}"
+    );
+    assert!(
+        collected.contains("LAST|P2093|\"Jane Doe\"|P1545|\"1\""),
+        "{collected}"
+    );
+    assert!(
+        collected.contains("LAST|P2067|+46.041865U483261|S887|Q113907573"),
+        "ethanol monoisotopic mass P2067 emitted: {collected}"
+    );
+    assert_eq!(
+        collected.matches("LAST|P356|\"10.1000/SHARED\"").count(),
+        1,
+        "shared reference CREATE block must be deduplicated: {collected}"
+    );
+}

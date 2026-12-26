@@ -15,10 +15,21 @@ use super::CuratedReport;
 /// thing Wikidata can be asked about: a `SMILES` is not an identity, and
 /// matching on one would report a compound as new whenever the row happened to
 /// write it in a different valid order.
+#[cfg(test)]
 pub(super) async fn curate_row<H: lotus_search::Http>(
     http: &H,
     finding: &CurationInputRow,
     converted: &lotus_curation::ConvertedStructure,
+) -> lotus_curation::CurationResultRow {
+    let mut doi_cache = lotus_curation::DoiReferenceCache::default();
+    curate_row_with_doi_cache(http, finding, converted, &mut doi_cache).await
+}
+
+pub(super) async fn curate_row_with_doi_cache<H: lotus_search::Http>(
+    http: &H,
+    finding: &CurationInputRow,
+    converted: &lotus_curation::ConvertedStructure,
+    doi_cache: &mut lotus_curation::DoiReferenceCache,
 ) -> lotus_curation::CurationResultRow {
     match lotus_curation::look_up(http, finding, converted).await {
         Ok(lookup) if lotus_curation::is_revised_row(finding) => {
@@ -30,6 +41,12 @@ pub(super) async fn curate_row<H: lotus_search::Http>(
             let live = lotus_curation::check_live(http, finding, converted, &mut lookup).await;
             let mut result = lotus_curation::to_result_row(finding, converted, &lookup);
             live.apply(&mut result);
+            lotus_curation::enrich_reference_dependencies_with_cache(
+                http,
+                std::slice::from_mut(&mut result),
+                doi_cache,
+            )
+            .await;
             result
         }
         Err(err) => {
@@ -214,19 +231,25 @@ pub(super) async fn curate_findings_online(
         by_smiles.insert(smiles, structure);
     }
 
+    let mut doi_cache = lotus_curation::DoiReferenceCache::default();
     for finding in findings {
         let key = finding.smiles.trim();
         match by_smiles.get(key) {
-            Some(structure) => rows.push(curate_row(http, finding, structure).await),
+            Some(structure) => {
+                rows.push(
+                    curate_row_with_doi_cache(http, finding, structure, &mut doi_cache).await,
+                );
+            }
             // No entry means the file had no structure to convert, which
             // `parse_tabular` should have caught; a row that gets here has no
             // structure at all and is reported rather than skipped.
             None => {
                 rows.push(
-                    curate_row(
+                    curate_row_with_doi_cache(
                         http,
                         finding,
                         &lotus_curation::ConvertedStructure::default(),
+                        &mut doi_cache,
                     )
                     .await,
                 );
