@@ -305,7 +305,7 @@ fn validates_pmcid_pmid_orcid_pages_truncation_and_non_objects() {
 
     let unknown_type_and_lang = format_csl_reference_block(
         "10.1000/x",
-        &json!({ "type": "unknown", "language": "zz", "ISSN": "1234-5678", "title": "T" }),
+        &json!({ "type": "unknown", "language": "sv", "ISSN": "1234-5678", "title": "T" }),
         &CslWikidataCache {
             journals_by_issn: HashMap::from([("1234-5678".to_owned(), "Q99".to_owned())]),
             authors_by_orcid: HashMap::new(),
@@ -314,7 +314,35 @@ fn validates_pmcid_pmid_orcid_pages_truncation_and_non_objects() {
     .expect("formats");
     assert!(unknown_type_and_lang.contains("LAST|P31|Q13442814"));
     assert!(!unknown_type_and_lang.contains("P407|"));
+    assert!(
+        !unknown_type_and_lang.contains("P1476|en:"),
+        "unmapped non-English title must not be falsely tagged en: {unknown_type_and_lang}"
+    );
+    assert!(unknown_type_and_lang.contains("LAST|Len|\"T\""));
     assert!(unknown_type_and_lang.contains("LAST|P1433|Q99"));
+
+    for (work_type, expected_qid) in [
+        ("book-chapter", "Q1980247"),
+        ("proceedings-article", "Q23927052"),
+        ("posted-content", "Q580922"),
+        ("dissertation", "Q1266946"),
+        ("journal-article", "Q13442814"),
+    ] {
+        let block = format_csl_reference_block(
+            "10.1000/x",
+            &json!({ "type": work_type, "title": "Work", "language": "  " }),
+            &CslWikidataCache::default(),
+        )
+        .expect("formats");
+        assert!(
+            block.contains(&format!("LAST|P31|{expected_qid}")),
+            "Crossref type {work_type} must map to {expected_qid}: {block}"
+        );
+        assert!(
+            block.contains("LAST|P1476|en:\"Work\""),
+            "blank language defaults to en: {block}"
+        );
+    }
 }
 
 #[test]

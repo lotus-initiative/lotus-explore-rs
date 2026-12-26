@@ -32,11 +32,16 @@ const CSL_TYPE_QIDS: &[(&str, &str)] = &[
     ("article-magazine", "Q30070590"),
     ("article-newspaper", "Q5707594"),
     ("book", "Q3331189"),
+    ("book-chapter", "Q1980247"),
     ("chapter", "Q1980247"),
     ("dataset", "Q1172284"),
+    ("dissertation", "Q1266946"),
     ("document", "Q386724"),
+    ("journal-article", "Q13442814"),
     ("paper-conference", "Q23927052"),
     ("patent", "Q253623"),
+    ("posted-content", "Q580922"),
+    ("proceedings-article", "Q23927052"),
     ("report", "Q10870555"),
     ("review", "Q265158"),
     ("software", "Q7397"),
@@ -176,9 +181,9 @@ fn csl_type_qid(csl: &Value) -> &'static str {
         .unwrap_or(DEFAULT_SCHOLARLY_TYPE_QID)
 }
 
-fn csl_language(csl: &Value) -> (&'static str, Option<&'static str>) {
+fn csl_language(csl: &Value) -> (Option<&'static str>, Option<&'static str>) {
     let Some(raw) = csl.get("language").and_then(Value::as_str) else {
-        return ("en", None);
+        return (Some("en"), None);
     };
     let primary = raw
         .trim()
@@ -186,10 +191,13 @@ fn csl_language(csl: &Value) -> (&'static str, Option<&'static str>) {
         .next()
         .unwrap_or("")
         .to_ascii_lowercase();
+    if primary.is_empty() {
+        return (Some("en"), None);
+    }
     CSL_LANGUAGE_QIDS
         .iter()
         .find(|&&(code, _)| code == primary)
-        .map_or(("en", None), |&(code, qid)| (code, Some(qid)))
+        .map_or((None, None), |&(code, qid)| (Some(code), Some(qid)))
 }
 
 fn json_u32(value: &Value) -> Option<u32> {
@@ -436,9 +444,11 @@ pub fn format_csl_reference_block(
         "## {escaped_doi} — reference\nCREATE\n  LAST|Len|\"{label}\"\n  LAST|P31|{type_qid}\n  LAST|{}|\"{escaped_doi}\"",
         property::DOI,
     );
-    if let Some(ref t) = title {
+    if let Some(ref t) = title
+        && let Some(code) = lang_code
+    {
         let escaped_title = escape_quickstatements(&truncate_chars(t, MAX_TITLE_CHARS));
-        let _ = write!(out, "\n  LAST|P1476|{lang_code}:\"{escaped_title}\"");
+        let _ = write!(out, "\n  LAST|P1476|{code}:\"{escaped_title}\"");
     }
     if let Some(qid) = lang_qid {
         let _ = write!(out, "\n  LAST|P407|{qid}");
