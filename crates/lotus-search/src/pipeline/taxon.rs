@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Taxon name resolution and homonym disambiguation over SPARQL.
 
-use lotus_model::{TaxonMatch, is_qid, standardize_taxon_name};
+use lotus_model::{TaxonMatch, TaxonNameSource, is_qid, standardize_taxon_name};
 use lotus_query::{
     has_data_row, parse_taxon_csv, taxon_common_name_lookup_query, taxon_has_compounds_query,
     taxon_lookup_query,
@@ -71,6 +71,14 @@ pub async fn resolve_taxon<H: Http>(http: &H, input: &str) -> Result<TaxonResolu
         notes.push(TaxonNote::Standardized {
             original: trimmed.to_owned(),
             looked_up: looked_up.clone(),
+        });
+    }
+    if let Some(chosen_cand) = candidates.iter().find(|cand| cand.qid == chosen)
+        && chosen_cand.source == TaxonNameSource::Common
+    {
+        notes.push(TaxonNote::CommonName {
+            name: chosen_cand.name.clone(),
+            qid: chosen.clone(),
         });
     }
     if candidates.len() > 1 {

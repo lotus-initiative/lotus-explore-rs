@@ -91,6 +91,27 @@ async fn a_taxon_falls_back_to_its_common_name_when_the_scientific_name_matches_
         "common-name lookup runs second: {}",
         queries[1]
     );
+    assert!(
+        resolution.notes.contains(&TaxonNote::CommonName {
+            name: "bitterwort".to_string(),
+            qid: "Q158572".to_string(),
+        }),
+        "common-name fallback must emit TaxonNote::CommonName: {:?}",
+        resolution.notes
+    );
+
+    let http_cap = Scripted::new(vec![(200, &empty), (200, &found)]);
+    let cap_resolution = resolve_taxon(&http_cap, "Bitterwort")
+        .await
+        .expect("capitalized common-name fallback resolves");
+    assert_eq!(
+        cap_resolution.notes,
+        vec![TaxonNote::CommonName {
+            name: "bitterwort".to_string(),
+            qid: "Q158572".to_string(),
+        }],
+        "capitalized common-name lookup must still emit CommonName without Standardized"
+    );
 }
 
 #[tokio::test]
@@ -120,7 +141,7 @@ async fn an_underscored_lower_case_genus_is_standardised_and_says_so() {
                 original,
                 looked_up,
             } => Some((original.as_str(), looked_up.as_str())),
-            TaxonNote::Ambiguous { .. } => None,
+            TaxonNote::Ambiguous { .. } | TaxonNote::CommonName { .. } => None,
         })
         .expect("the rewrite must be reported");
     assert_eq!(
@@ -225,7 +246,7 @@ async fn several_matches_produce_an_ambiguity_notice_naming_the_alternatives() {
         .iter()
         .find_map(|note| match note {
             TaxonNote::Ambiguous { candidates } => Some(candidates),
-            TaxonNote::Standardized { .. } => None,
+            TaxonNote::Standardized { .. } | TaxonNote::CommonName { .. } => None,
         })
         .expect("more than one match must be reported");
     assert_eq!(
@@ -269,7 +290,7 @@ async fn the_ambiguity_notice_lists_four_and_not_every_match() {
         .iter()
         .find_map(|note| match note {
             TaxonNote::Ambiguous { candidates } => Some(candidates),
-            TaxonNote::Standardized { .. } => None,
+            TaxonNote::Standardized { .. } | TaxonNote::CommonName { .. } => None,
         })
         .expect("more than one match must be reported");
     assert_eq!(
@@ -323,10 +344,13 @@ async fn duplicate_qids_from_multilingual_common_names_are_not_ambiguous() {
         Some("Q34687"),
         "unique QID must be returned"
     );
-    assert!(
-        resolution.notes.is_empty(),
-        "duplicate rows for one QID must not emit an ambiguity note: {:?}",
-        resolution.notes
+    assert_eq!(
+        resolution.notes,
+        vec![TaxonNote::CommonName {
+            name: "Rose".to_string(),
+            qid: "Q34687".to_string(),
+        }],
+        "duplicate rows for one QID must emit CommonName only, not Ambiguous"
     );
     assert_eq!(
         http.call_count(),
