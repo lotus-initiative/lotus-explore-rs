@@ -30,9 +30,11 @@ fn formats_full_scholarly_article_create_block_and_matches_creation_ledger() {
                 "ORCID": "https://orcid.org/0000-0003-0443-9902"
             },
             {
-                "dropping-particle": "van",
-                "given": "Maria",
-                "family": "Example",
+                "given": "Jean",
+                "dropping-particle": "de",
+                "non-dropping-particle": "La",
+                "family": "Fontaine",
+                "suffix": "Jr.",
                 "ORCID": "http://orcid.org/0000-0002-1825-009x"
             },
             {
@@ -66,7 +68,7 @@ fn formats_full_scholarly_article_create_block_and_matches_creation_ledger() {
         "  LAST|P698|\"35616148\"",
         "  LAST|P932|\"9135406\"",
         "  LAST|P50|Q56565656|P1545|\"1\"|P1932|\"Adriano Rutz\"",
-        "  LAST|P2093|\"van Maria Example\"|P1545|\"2\"|P496|\"0000-0002-1825-009X\"",
+        "  LAST|P2093|\"Jean de La Fontaine Jr.\"|P1545|\"2\"|P496|\"0000-0002-1825-009X\"",
         "  LAST|P2093|\"LOTUS Consortium\"|P1545|\"3\"",
     ];
     assert_eq!(block, expected_lines.join("\n"));
@@ -148,6 +150,92 @@ fn date_precisions_and_boundaries_are_validated() {
         fmt(json!({ "issued": { "date-parts": [[2020, 5, 32]] } }))
             .contains("P577|+2020-05-01T00:00:00Z/10")
     );
+
+    // Impossible Gregorian calendar dates degrade to precision /10; valid leap days keep /11.
+    assert!(
+        fmt(json!({ "issued": { "date-parts": [[2023, 2, 29]] } }))
+            .contains("P577|+2023-02-01T00:00:00Z/10")
+    );
+    assert!(
+        fmt(json!({ "issued": { "date-parts": [[2023, 2, 30]] } }))
+            .contains("P577|+2023-02-01T00:00:00Z/10")
+    );
+    assert!(
+        fmt(json!({ "issued": { "date-parts": [[1900, 2, 29]] } }))
+            .contains("P577|+1900-02-01T00:00:00Z/10")
+    );
+    assert!(
+        fmt(json!({ "issued": { "date-parts": [[2023, 4, 31]] } }))
+            .contains("P577|+2023-04-01T00:00:00Z/10")
+    );
+    assert!(
+        fmt(json!({ "issued": { "date-parts": [[2023, 6, 31]] } }))
+            .contains("P577|+2023-06-01T00:00:00Z/10")
+    );
+    assert!(
+        fmt(json!({ "issued": { "date-parts": [[2023, 9, 31]] } }))
+            .contains("P577|+2023-09-01T00:00:00Z/10")
+    );
+    assert!(
+        fmt(json!({ "issued": { "date-parts": [[2023, 11, 31]] } }))
+            .contains("P577|+2023-11-01T00:00:00Z/10")
+    );
+    assert!(
+        fmt(json!({ "issued": { "date-parts": [[2024, 2, 29]] } }))
+            .contains("P577|+2024-02-29T00:00:00Z/11")
+    );
+    assert!(
+        fmt(json!({ "issued": { "date-parts": [[2000, 2, 29]] } }))
+            .contains("P577|+2000-02-29T00:00:00Z/11")
+    );
+    assert!(
+        fmt(json!({ "issued": { "date-parts": [[2023, 2, 28]] } }))
+            .contains("P577|+2023-02-28T00:00:00Z/11")
+    );
+    assert!(
+        fmt(json!({ "issued": { "date-parts": [[2023, 4, 30]] } }))
+            .contains("P577|+2023-04-30T00:00:00Z/11")
+    );
+}
+
+#[test]
+fn clean_text_strips_html_tags_without_dropping_math_inequalities() {
+    assert_eq!(
+        clean_text("<i>LOTUS</i>  natural\tproducts"),
+        "LOTUS natural products"
+    );
+    assert_eq!(
+        clean_text("Inhibitors with IC50 <10 nM from Gentiana lutea"),
+        "Inhibitors with IC50 <10 nM from Gentiana lutea"
+    );
+    assert_eq!(
+        clean_text("Activity at <10 µM and selectivity >100-fold"),
+        "Activity at <10 µM and selectivity >100-fold"
+    );
+    assert_eq!(
+        clean_text("Value <!-- note --> <10 <em class=\"x\">active</em> <unclosed"),
+        "Value <10 active <unclosed"
+    );
+}
+
+#[test]
+fn extract_issns_and_extract_orcids_deduplicate_and_filter_blanks() {
+    assert_eq!(
+        extract_issns(&json!({ "ISSN": ["", "  ", "2050-084X", "2050-084X", "1234-5678"] })),
+        vec!["2050-084X".to_owned(), "1234-5678".to_owned()]
+    );
+    assert_eq!(
+        extract_orcids(&json!({
+            "author": [
+                { "family": "NoOrcid" },
+                { "family": "Bad", "ORCID": "invalid" },
+                { "family": "One", "ORCID": "https://orcid.org/0000-0001-2345-6789" },
+                { "family": "Dup", "orcid": "0000-0001-2345-6789" }
+            ]
+        })),
+        vec!["0000-0001-2345-6789".to_owned()]
+    );
+    assert_eq!(extract_orcids(&json!({})), Vec::<String>::new());
 }
 
 #[test]
@@ -330,6 +418,13 @@ async fn fetch_and_enrich_reference_dependencies_cache_hits_and_fallback_notes()
         3,
         "second row must reuse cached DOI block"
     );
+    let queries = http.queries();
+    assert!(
+        queries
+            .iter()
+            .any(|q| q.contains("wdt:P496") && q.contains("\"0000-0001-2345-6789\"")),
+        "ORCID lookup query must send the extracted ORCID: {queries:?}"
+    );
     for row in &rows {
         let dep = row.dependency_blocks.join("\n");
         assert!(dep.contains("LAST|P1476|en:\"Shared Paper\""), "{dep}");
@@ -340,8 +435,36 @@ async fn fetch_and_enrich_reference_dependencies_cache_hits_and_fallback_notes()
         );
         assert!(dep.contains("LAST|P577|+2024-01-01T00:00:00Z/9"), "{dep}");
     }
+}
 
-    // HTTP 404 keeps the stub and appends a curator note.
+#[tokio::test]
+async fn enrich_reference_dependencies_preserves_stub_and_handles_degraded_replies() {
+    let make_row = |name: &str, key: &str, doi: &str| {
+        to_result_row(
+            &CurationInputRow {
+                name: name.into(),
+                smiles: "CCO".into(),
+                taxon: None,
+                doi: Some(doi.into()),
+                status: None,
+            },
+            &ConvertedStructure {
+                inchikey: Some(key.into()),
+                ..ConvertedStructure::default()
+            },
+            &WikidataLookup::default(),
+        )
+    };
+    let csl_body = json!({
+        "type": "article-journal",
+        "title": "Shared Paper",
+        "ISSN": ["2050-084X"],
+        "issued": { "date-parts": [[2024]] },
+        "author": [{ "given": "Ada", "family": "Lovelace", "ORCID": "0000-0001-2345-6789" }]
+    })
+    .to_string();
+
+    // HTTP 404 keeps the stub and appends a curator note cleanly for empty and non-empty notes.
     let http_404 = Scripted::new(vec![(404, "not found")]);
     let mut missing = vec![make_row(
         "C",
@@ -350,13 +473,30 @@ async fn fetch_and_enrich_reference_dependencies_cache_hits_and_fallback_notes()
     )];
     let stub = missing[0].dependency_blocks[0].clone();
     enrich_reference_dependencies(&http_404, &mut missing).await;
-    assert_eq!(missing[0].dependency_blocks, vec![stub]);
+    assert_eq!(missing[0].dependency_blocks, vec![stub.clone()]);
     assert!(
         missing[0]
             .note
-            .contains("doi.org metadata unavailable (HTTP 404)"),
-        "{}",
+            .contains("; doi.org metadata unavailable (HTTP 404)"),
+        "non-empty note must use '; ' separator: {}",
         missing[0].note
+    );
+
+    let http_404_empty = Scripted::new(vec![(404, "not found")]);
+    let mut missing_empty = vec![make_row(
+        "D",
+        "LFQSCWFLJHTTHZ-UHFFFAOYSA-N",
+        "10.1000/missing",
+    )];
+    missing_empty[0].note.clear();
+    enrich_reference_dependencies(&http_404_empty, &mut missing_empty).await;
+    assert_eq!(missing_empty[0].dependency_blocks, vec![stub]);
+    assert!(
+        missing_empty[0]
+            .note
+            .starts_with("doi.org metadata unavailable (HTTP 404)"),
+        "empty note must not start with '; ': {}",
+        missing_empty[0].note
     );
 
     // Non-JSON 200 reply and SPARQL failure degrade cleanly.
