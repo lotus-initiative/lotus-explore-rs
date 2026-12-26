@@ -248,7 +248,7 @@ pub struct SearchStats {
     /// Unique `(compound, taxon, reference)` entry count.
     #[serde(rename = "n_entries_unique")]
     pub unique_entries: usize,
-    /// Distinct Murcko/connectivity skeletons (`InChIKey` block 1).
+    /// Distinct 2D connectivity skeletons (`InChIKey` block 1); `0` when not known (e.g. server-aggregated `COUNT` responses).
     #[serde(rename = "n_skeletons")]
     pub skeletons: usize,
 }
