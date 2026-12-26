@@ -56,7 +56,7 @@ macro_rules! occ_ref_query {
 }
 
 macro_rules! archive_smiles_query {
-    ($vars:expr, $ik_clause:expr) => {
+    ($vars:expr, $ik_clause:expr, $order_by:expr) => {
         concat!(
             "\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\n",
             "PREFIX p: <http://www.wikidata.org/prop/>\n",
@@ -69,7 +69,9 @@ macro_rules! archive_smiles_query {
             "  {\n    ?compound wdt:P233 ?smiles .\n    BIND(\"canonical\" AS ?smilesKind)\n  }\n",
             "  UNION\n",
             "  {\n    ?compound wdt:P2017 ?smiles .\n    BIND(\"isomeric\" AS ?smilesKind)\n  }\n",
-            "}\nORDER BY ?compound ?smilesKind ?smiles\n",
+            "}\nORDER BY ",
+            $order_by,
+            "\n",
         )
     };
 }
@@ -242,7 +244,8 @@ pub const ARCHIVE_SMILES_QUERY: &str = archive_smiles_query!(
         "  ?compound p:P703 ?statement ;\n            wdt:P235 ?inchiKey .\n",
         "  ?statement ps:P703 ?taxon ;\n             wikibase:rank ?_rank .\n",
         "  FILTER(?_rank != wikibase:DeprecatedRank)\n",
-    )
+    ),
+    "?compound ?smilesKind ?smiles ?inchiKey"
 );
 
 /// Paginated `SMILES` archive query for occurring compounds lacking an `InChIKey`.
@@ -253,5 +256,6 @@ pub const ARCHIVE_SMILES_WITHOUT_INCHIKEY_QUERY: &str = archive_smiles_query!(
         "  ?statement ps:P703 ?taxon ;\n             wikibase:rank ?_rank .\n",
         "  FILTER(?_rank != wikibase:DeprecatedRank)\n",
         "  FILTER NOT EXISTS { ?compound wdt:P235 ?inchiKey }\n",
-    )
+    ),
+    "?compound ?smilesKind ?smiles"
 );

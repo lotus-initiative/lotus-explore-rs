@@ -52,7 +52,7 @@ impl<'a, H: Http + 'a> QleverClient<'a, H> {
     }
 
     /// Executes every page of [`ARCHIVE_SMILES_QUERY`] (ordered by `?compound
-    /// ?smilesKind ?smiles` and excluding deprecated `P703` ranks) and returns
+    /// ?smilesKind ?smiles ?inchiKey` and excluding deprecated `P703` ranks) and returns
     /// the duplicate-free source records.
     ///
     /// # Errors
