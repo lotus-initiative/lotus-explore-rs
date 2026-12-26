@@ -101,7 +101,7 @@ pub struct DepositMetadata {
     pub creators: Vec<Creator>,
     /// Access right vocabulary string (e.g. `"open"`).
     pub access_right: &'static str,
-    /// Open-access license identifier (e.g. `"cc-by-4.0"`).
+    /// Open-access license identifier (e.g. `"cc-zero"`).
     pub license: &'static str,
     /// Subject keywords.
     pub keywords: Vec<String>,

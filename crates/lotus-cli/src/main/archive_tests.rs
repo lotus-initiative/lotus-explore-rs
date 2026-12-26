@@ -91,7 +91,7 @@ fn zenodo_metadata_builds_with_valid_inputs() {
     assert_eq!(metadata.creators.len(), 1);
     assert_eq!(metadata.upload_type, "dataset");
     assert_eq!(metadata.access_right, "open");
-    assert_eq!(metadata.license, "cc-by-4.0");
+    assert_eq!(metadata.license, "cc-zero");
     assert_eq!(metadata.publication_date, "2025-01-15");
     assert_eq!(metadata.keywords.len(), 3);
     assert_eq!(metadata.related_identifiers.len(), 1);

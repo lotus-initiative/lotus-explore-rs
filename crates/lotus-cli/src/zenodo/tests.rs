@@ -75,7 +75,7 @@ fn deposit_metadata_serializes_zenodo_description_key_and_fields() {
             name: "The LOTUS Initiative".to_string(),
         }],
         access_right: "open",
-        license: "cc-by-4.0",
+        license: "cc-zero",
         keywords: vec!["LOTUS".to_string()],
         related_identifiers: vec![RelatedIdentifier {
             identifier: "https://github.com/lotus-initiative/lotus-explore-rs/commit/0123456789abcdef0123456789abcdef01234567".to_string(),
@@ -99,6 +99,10 @@ fn deposit_metadata_serializes_zenodo_description_key_and_fields() {
     assert_eq!(
         json.get("access_right").and_then(serde_json::Value::as_str),
         Some("open")
+    );
+    assert_eq!(
+        json.get("license").and_then(serde_json::Value::as_str),
+        Some("cc-zero")
     );
     assert_eq!(
         json.get("publication_date")
@@ -227,7 +231,7 @@ fn sample_metadata() -> DepositMetadata {
             name: "LOTUS".to_string(),
         }],
         access_right: "open",
-        license: "cc-by-4.0",
+        license: "cc-zero",
         keywords: vec!["LOTUS".to_string()],
         related_identifiers: Vec::new(),
         communities: vec![Community {
@@ -579,7 +583,7 @@ async fn trimmed_token_is_sent_and_cross_origin_bucket_is_refused() {
             name: "LOTUS".to_string(),
         }],
         access_right: "open",
-        license: "cc-by-4.0",
+        license: "cc-zero",
         keywords: vec!["LOTUS".to_string()],
         related_identifiers: vec![],
         communities: vec![],
