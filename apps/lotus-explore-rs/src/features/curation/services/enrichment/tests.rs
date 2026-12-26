@@ -911,3 +911,32 @@ fn multiple_live_matches_link_first_qid_and_warn_before_merging() {
         multi_created.note
     );
 }
+
+#[test]
+fn resolve_row_dependencies_checks_doi_even_without_taxon() {
+    let fixture = Fixture::new();
+    let mut input = fixture.input.clone();
+    input.taxon = None;
+    input.doi = Some("10.1000/xyz".to_owned());
+    let empty_map = Map::new();
+    let repo = LiveRepo {
+        index_taxon: None,
+        live_taxon: lotus_curation::LiveAnswer::Absent,
+        live_doi: lotus_curation::LiveAnswer::Present(vec!["Q77".to_owned()]),
+    };
+
+    let resolution = block_on(resolve_row_dependencies(
+        Locale::En,
+        &input,
+        Some("10.1000/XYZ"),
+        &repo,
+        &empty_map,
+        &empty_map,
+    ));
+    let Ok(Some(resolution)) = resolution else {
+        unreachable!("DOI without taxon must still resolve dependencies: {resolution:?}");
+    };
+    assert_eq!(resolution.taxon_qid, None);
+    assert_eq!(resolution.reference_qid.as_deref(), Some("Q77"));
+    assert_eq!(resolution.pending_messages, Vec::<String>::new());
+}
