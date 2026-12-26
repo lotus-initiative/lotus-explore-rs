@@ -582,6 +582,7 @@ fn write_jsonld_deduplicates_molecular_entity_per_compound_and_merges_citations(
             row("Q11", Some("10.1000/first")),
             row("Q12", Some("10.1000/second")),
         ],
+        input_notes: Vec::new(),
         taxon: None,
         stats: None,
         truncated: false,
