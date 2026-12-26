@@ -254,6 +254,17 @@ fn occurrences_and_dictionary_queries_respect_projection_and_values_bounds() {
         let half_a = vec![1u32; DICTIONARY_VALUES_LIMIT - 1];
         assert_eq!(dictionary_queries(&half_a, &[2]).len(), 1);
         assert_eq!(dictionary_queries(&half_a, &[2, 3]).len(), 2);
+
+        let chunked = lotus_query::dictionary_queries_for_scope(&over_limit, &[], true);
+        assert_eq!(chunked.len(), 2, "must chunk >50k untaxonomised compounds");
+        assert!(chunked[0].contains("VALUES ?c {") && !chunked[0].contains("p:P703"));
+        assert!(chunked[0].contains("wd:Q1 ") && chunked[0].contains("wd:Q50000 "));
+        assert!(chunked[1].contains("VALUES ?c {") && !chunked[1].contains("p:P703"));
+        assert!(chunked[1].contains("wd:Q50001 "));
+
+        let scoped = lotus_query::dictionary_queries_for_scope(&over_limit, &[], false);
+        assert_eq!(scoped.len(), 1);
+        assert!(scoped[0].contains("p:P703"));
     }
 }
 

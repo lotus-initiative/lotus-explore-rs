@@ -72,6 +72,12 @@ impl CsvColumnarReader {
         self.sink.cols.is_some_and(|c| c.label.is_none())
     }
 
+    /// Returns `true` if any ingested occurrence row lacks a taxon QID.
+    #[must_use]
+    pub fn has_untaxonomised_compounds(&self) -> bool {
+        self.sink.builder.has_untaxonomised_compounds()
+    }
+
     /// Seeds known compound and reference metadata from `previous` before enrichment.
     pub fn seed_from(&mut self, previous: &ColumnarResultSet) {
         self.sink.builder.seed_from(previous);

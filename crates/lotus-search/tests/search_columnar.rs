@@ -361,6 +361,41 @@ fn truncated_final_dictionary_stream_fails_before_after_enrichment() {
     );
 }
 
+#[test]
+fn untaxonomised_compounds_over_values_limit_are_enriched_in_chunks() {
+    use std::fmt::Write as _;
+
+    let total = lotus_query::DICTIONARY_VALUES_LIMIT + 1;
+    let mut occ = String::from("compound,taxon,taxon_name,ref_qid\n");
+    for id in 1..total {
+        let _ = writeln!(occ, "{id},100,Taxon,");
+    }
+    let _ = writeln!(occ, "{total},,,");
+
+    let chunk1 = "compound,compoundLabel,compound_inchikey,compound_smiles_conn,compound_smiles_iso,compound_mass,compound_formula\n1,first,IK-1,C,,12.0,C\n";
+    let chunk2 = "compound,compoundLabel,compound_inchikey,compound_smiles_conn,compound_smiles_iso,compound_mass,compound_formula\n50001,untaxed,IK-50001,CC,,24.0,C2\n";
+    let http = Scripted::new(vec![(200, &occ), (200, chunk1), (200, chunk2)]);
+    let query = lotus_query::all_compounds_including_untaxonomised_query();
+    let result = block_on(lotus_search::stream_columnar(
+        &http,
+        &query,
+        &mut |_| {},
+        &mut (),
+    ))
+    .expect("chunked enrichment succeeds");
+
+    let queries = http.queries();
+    assert_eq!(queries.len(), 3, "occurrences plus two VALUES ?c chunks");
+    for dict_query in queries.iter().skip(1) {
+        assert!(
+            dict_query.contains("VALUES ?c {") && !dict_query.contains("p:P703"),
+            "chunked dictionary query must not filter out untaxonomised compounds"
+        );
+    }
+    assert_eq!(result.set.compound_label(total - 1), Some("untaxed"));
+    assert_eq!(result.set.inchikey(total - 1), Some("IK-50001"));
+}
+
 /// Drive a future that waits (the transport's one retry sleeps) on a runtime
 /// with a timer.
 fn with_timers<F: std::future::Future>(future: F) -> F::Output {

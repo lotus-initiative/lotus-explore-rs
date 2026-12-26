@@ -237,6 +237,21 @@ pub fn entity_dictionary_query(compound_qids: &[u32], reference_qids: &[u32]) ->
 /// and `reference_qids`.
 #[must_use]
 pub fn dictionary_queries(compound_qids: &[u32], reference_qids: &[u32]) -> Vec<String> {
+    dictionary_queries_for_scope(compound_qids, reference_qids, false)
+}
+
+/// Plans dictionary enrichment queries for `compound_qids` and `reference_qids`.
+///
+/// When `include_untaxonomised` is `true` and `compound_qids` exceeds
+/// [`DICTIONARY_VALUES_LIMIT`], compound lookups are chunked into `VALUES ?c`
+/// batches instead of falling back to a `p:P703`-scoped scan so untaxonomised
+/// compounds are not silently dropped.
+#[must_use]
+pub fn dictionary_queries_for_scope(
+    compound_qids: &[u32],
+    reference_qids: &[u32],
+    include_untaxonomised: bool,
+) -> Vec<String> {
     if !compound_qids.is_empty()
         && !reference_qids.is_empty()
         && compound_qids.len().saturating_add(reference_qids.len()) <= DICTIONARY_VALUES_LIMIT
@@ -245,7 +260,13 @@ pub fn dictionary_queries(compound_qids: &[u32], reference_qids: &[u32]) -> Vec<
     }
     let mut queries = Vec::new();
     if !compound_qids.is_empty() {
-        queries.push(compound_dictionary_query(compound_qids));
+        if include_untaxonomised && compound_qids.len() > DICTIONARY_VALUES_LIMIT {
+            for chunk in compound_qids.chunks(DICTIONARY_VALUES_LIMIT) {
+                queries.push(compound_dictionary_query(chunk));
+            }
+        } else {
+            queries.push(compound_dictionary_query(compound_qids));
+        }
     }
     if !reference_qids.is_empty() {
         queries.push(reference_dictionary_query(reference_qids));

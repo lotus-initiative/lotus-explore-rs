@@ -18,7 +18,8 @@ pub use chem_query::{
 pub use clause::{limit_query, with_filters};
 pub use enrich::{
     DICTIONARY_VALUES_LIMIT, compound_dictionary_query, counts_query, dictionary_queries,
-    entity_dictionary_query, occurrences_query, reference_dictionary_query,
+    dictionary_queries_for_scope, entity_dictionary_query, occurrences_query,
+    reference_dictionary_query,
 };
 pub use names::{compound_alias_query, compound_label_query};
 pub use probes::{

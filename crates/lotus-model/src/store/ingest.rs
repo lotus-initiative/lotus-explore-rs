@@ -236,6 +236,12 @@ impl ColumnarBuilder {
             self.set.reference_years.push(None);
         }
     }
+
+    /// Returns `true` if any ingested occurrence row lacks a taxon QID.
+    #[must_use]
+    pub fn has_untaxonomised_compounds(&self) -> bool {
+        self.set.taxon_ids.contains(&NO_VALUE)
+    }
 }
 
 fn unseeded_qids<'a>(
