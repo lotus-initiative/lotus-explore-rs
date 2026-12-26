@@ -34,6 +34,10 @@ pub fn validate_source_code_url(url: &str) -> anyhow::Result<String> {
 }
 
 /// Build the Zenodo `DepositMetadata` for a LOTUS archive.
+///
+/// Uses Zenodo REST API v1 license identifier `"cc-zero"` (Creative Commons
+/// CC0 1.0 Universal, <https://creativecommons.org/publicdomain/zero/1.0/>),
+/// matching Wikidata's public-domain data license.
 pub fn zenodo_metadata(
     title: &str,
     creator: &str,
@@ -54,7 +58,7 @@ pub fn zenodo_metadata(
             name: creator.to_string(),
         }],
         access_right: "open",
-        license: "cc-by-4.0",
+        license: "cc-zero",
         keywords: vec![
             "LOTUS".to_string(),
             "Wikidata".to_string(),

@@ -437,6 +437,8 @@ override the other subcommands use.
 
 ### Zenodo publishing
 
+Deposits declare the CC0 1.0 Universal (`cc-zero`) data license to match Wikidata.
+
 By default, `lotus archive` writes the three files and exits without contacting
 Zenodo. Real publishing requires `--publish` **and** the `ZENODO_TOKEN`
 environment variable (`ZENODO_SANDBOX_TOKEN` for the sandbox); `archive.yml` only enables both when manually dispatched
