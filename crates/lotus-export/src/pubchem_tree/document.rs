@@ -158,7 +158,7 @@ fn documentation(kind: TreeKind, texts: &Texts) -> Value {
             "node_fields": node_fields,
             "descriptors_fields": {
                 "InChIKey": "IUPAC International Chemical Identifier Key",
-                "SMILES": "Simplified Molecular Input Line Entry System (isomeric preferred over canonical)",
+                "SMILES": "Simplified Molecular Input Line Entry System (distinct isomeric P2017 and canonical P233 values sorted lexicographically; string when single, array when multiple)",
                 "SMARTS": "SMILES Arbitrary Target Specification (substructure patterns)",
                 "CXSMILES": "ChemAxon Extended SMILES",
             },

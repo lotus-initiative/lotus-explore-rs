@@ -329,6 +329,17 @@ async fn biological_tree_keeps_taxa_with_inchikey_compounds() {
             "References"
         ]
     );
+    let smiles_doc = bio["_documentation"]["structure"]["descriptors_fields"]["SMILES"]
+        .as_str()
+        .expect("SMILES descriptor doc");
+    assert!(
+        !smiles_doc.contains("preferred over"),
+        "SMILES descriptor doc must not claim preference over canonical: {smiles_doc}"
+    );
+    assert!(
+        smiles_doc.contains("P2017") && smiles_doc.contains("P233"),
+        "SMILES descriptor doc must describe both P2017 and P233: {smiles_doc}"
+    );
 }
 
 #[tokio::test]
