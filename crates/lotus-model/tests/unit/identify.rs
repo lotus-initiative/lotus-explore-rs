@@ -102,6 +102,23 @@ fn doi_url_percent_encodes_rfc3987_disallowed_chars() {
             "https://doi.org/10.1002/(SICI)1521-3773(19991102)38:21%3C3194::AID-ANIE3194%3E3.0.CO;2-2"
         )
     );
+    assert_eq!(
+        lotus_model::doi_url(
+            "10.1002/(SICI)1521-3951(199911)216:1<135::AID-PSSB135>3.0.CO;2-#"
+        )
+        .as_deref(),
+        Some(
+            "https://doi.org/10.1002/(SICI)1521-3951(199911)216:1%3C135::AID-PSSB135%3E3.0.CO;2-%23"
+        )
+    );
+    assert_eq!(
+        lotus_model::doi_url("10.1000/foo?bar").as_deref(),
+        Some("https://doi.org/10.1000/foo%3Fbar")
+    );
+    assert_eq!(
+        lotus_model::doi_url("10.1000/a[1]").as_deref(),
+        Some("https://doi.org/10.1000/a%5B1%5D")
+    );
     assert_eq!(lotus_model::doi_url("   "), None);
     assert_eq!(lotus_model::doi_url("https://doi.org/"), None);
 }
