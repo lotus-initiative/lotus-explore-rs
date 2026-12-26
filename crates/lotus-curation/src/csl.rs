@@ -125,16 +125,15 @@ pub fn orcid_lookup_query(orcids: &[String]) -> String {
 fn clean_text(raw: &str) -> String {
     let mut no_tags = String::with_capacity(raw.len());
     let mut rest = raw;
-    while let Some(open) = rest.find('<') {
-        no_tags.push_str(rest.get(..open).unwrap_or(""));
-        let after_lt = rest.get(open + 1..).unwrap_or("");
+    while let Some((before, after_lt)) = rest.split_once('<') {
+        no_tags.push_str(before);
         let starts_tag = after_lt
             .bytes()
             .next()
             .is_some_and(|b| b.is_ascii_alphabetic() || matches!(b, b'/' | b'!'));
-        if starts_tag && let Some(close) = after_lt.find('>') {
+        if starts_tag && let Some((_, after_gt)) = after_lt.split_once('>') {
             no_tags.push(' ');
-            rest = after_lt.get(close + 1..).unwrap_or("");
+            rest = after_gt;
         } else {
             no_tags.push('<');
             rest = after_lt;

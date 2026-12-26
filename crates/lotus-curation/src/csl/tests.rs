@@ -386,6 +386,23 @@ fn issn_and_orcid_queries_escape_values_and_use_expected_properties() {
     assert!(orcid_q.contains("\"0000-0003-0443-9902\""));
 }
 
+fn make_doi_row(name: &str, key: &str, doi: &str) -> crate::CurationResultRow {
+    to_result_row(
+        &CurationInputRow {
+            name: name.into(),
+            smiles: "CCO".into(),
+            taxon: None,
+            doi: Some(doi.into()),
+            status: None,
+        },
+        &ConvertedStructure {
+            inchikey: Some(key.into()),
+            ..ConvertedStructure::default()
+        },
+        &WikidataLookup::default(),
+    )
+}
+
 #[tokio::test]
 async fn fetch_and_enrich_reference_dependencies_cache_hits_and_fallback_notes() {
     let csl_body = json!({
@@ -420,25 +437,9 @@ async fn fetch_and_enrich_reference_dependencies_cache_hits_and_fallback_notes()
         (200, issn_reply.as_str()),
         (200, orcid_reply.as_str()),
     ]);
-    let make_row = |name: &str, key: &str, doi: &str| {
-        to_result_row(
-            &CurationInputRow {
-                name: name.into(),
-                smiles: "CCO".into(),
-                taxon: None,
-                doi: Some(doi.into()),
-                status: None,
-            },
-            &ConvertedStructure {
-                inchikey: Some(key.into()),
-                ..ConvertedStructure::default()
-            },
-            &WikidataLookup::default(),
-        )
-    };
     let mut rows = vec![
-        make_row("A", "LFQSCWFLJHTTHZ-UHFFFAOYSA-N", "10.1000/shared"),
-        make_row("B", "OKKJLVBELUTLKV-UHFFFAOYSA-N", "10.1000/SHARED"),
+        make_doi_row("A", "LFQSCWFLJHTTHZ-UHFFFAOYSA-N", "10.1000/shared"),
+        make_doi_row("B", "OKKJLVBELUTLKV-UHFFFAOYSA-N", "10.1000/SHARED"),
     ];
     enrich_reference_dependencies(&http, &mut rows).await;
     assert_eq!(
@@ -467,22 +468,6 @@ async fn fetch_and_enrich_reference_dependencies_cache_hits_and_fallback_notes()
 
 #[tokio::test]
 async fn enrich_reference_dependencies_preserves_stub_and_handles_degraded_replies() {
-    let make_row = |name: &str, key: &str, doi: &str| {
-        to_result_row(
-            &CurationInputRow {
-                name: name.into(),
-                smiles: "CCO".into(),
-                taxon: None,
-                doi: Some(doi.into()),
-                status: None,
-            },
-            &ConvertedStructure {
-                inchikey: Some(key.into()),
-                ..ConvertedStructure::default()
-            },
-            &WikidataLookup::default(),
-        )
-    };
     let csl_body = json!({
         "type": "article-journal",
         "title": "Shared Paper",
@@ -494,7 +479,7 @@ async fn enrich_reference_dependencies_preserves_stub_and_handles_degraded_repli
 
     // HTTP 404 keeps the stub and appends a curator note cleanly for empty and non-empty notes.
     let http_404 = Scripted::new(vec![(404, "not found")]);
-    let mut missing = vec![make_row(
+    let mut missing = vec![make_doi_row(
         "C",
         "LFQSCWFLJHTTHZ-UHFFFAOYSA-N",
         "10.1000/missing",
@@ -511,7 +496,7 @@ async fn enrich_reference_dependencies_preserves_stub_and_handles_degraded_repli
     );
 
     let http_404_empty = Scripted::new(vec![(404, "not found")]);
-    let mut missing_empty = vec![make_row(
+    let mut missing_empty = vec![make_doi_row(
         "D",
         "LFQSCWFLJHTTHZ-UHFFFAOYSA-N",
         "10.1000/missing",
