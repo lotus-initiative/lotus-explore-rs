@@ -121,3 +121,50 @@ fn rdfa_name_links_carry_literal_content_and_empty_entities_omit_assertions() {
         "empty reference cell must not assert phantom ScholarlyArticle: {empty_html}"
     );
 }
+
+#[test]
+fn reference_cell_percent_encodes_sici_doi_in_rdfa_resource_and_href() {
+    use super::super::reference::reference_cell;
+    use crate::components::results_table::row_cells::row_text::row_text;
+
+    let raw_doi = "10.1002/(SICI)1521-3773(19991102)38:21<3194::AID-ANIE3194>3.0.CO;2-2";
+    let encoded_url = "https://doi.org/10.1002/(SICI)1521-3773(19991102)38:21%3C3194::AID-ANIE3194%3E3.0.CO;2-2";
+
+    #[component]
+    fn RefCell(entry: CompoundEntry, ref_qid: String) -> Element {
+        let prepared = PreparedRow::from_entry(&entry);
+        let text = row_text(Locale::En);
+        rsx! {
+            table {
+                tbody {
+                    tr { {reference_cell(Locale::En, text, &entry, &prepared, &ref_qid)} }
+                }
+            }
+        }
+    }
+
+    let entry = CompoundEntry {
+        reference_qid: "Q20001".into(),
+        ref_title: Some("Angew. Chem.".into()),
+        ref_doi: Some(raw_doi.into()),
+        ..CompoundEntry::default()
+    };
+    let mut dom = VirtualDom::new_with_props(
+        RefCell,
+        RefCellProps {
+            entry,
+            ref_qid: "Q20001".into(),
+        },
+    );
+    dom.rebuild_in_place();
+    let html = dioxus_ssr::render(&dom);
+
+    assert!(
+        html.contains(&format!(r#"resource="{encoded_url}""#)),
+        "RDFa resource must percent-encode SICI DOI: {html}"
+    );
+    assert!(
+        html.contains(&format!(r#"href="{encoded_url}""#)),
+        "link href must percent-encode SICI DOI: {html}"
+    );
+}

@@ -86,11 +86,13 @@ pub(in crate::components::results_table::row_cells) fn reference_cell(
                     class: "inline-flex min-h-[44px] min-w-[44px] items-center rounded-full border border-wd-reference/35 bg-surface px-3 py-2 text-micro font-semibold uppercase tracking-wide text-wd-reference hover:bg-bg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                     "{reference_qid} • Scholia"
                 }
-                if let Some(d) = doi {
+                if let Some(d) = doi
+                    && let Some(doi_href) = lotus_model::doi_url(d)
+                {
                     a {
                         "property": "identifier",
-                        "resource": "https://doi.org/{d}",
-                        href: "https://doi.org/{d}",
+                        "resource": "{doi_href}",
+                        href: "{doi_href}",
                         target: "_blank",
                         rel: "noopener noreferrer",
                         class: "inline-flex min-h-[44px] min-w-[44px] items-center rounded-full border border-wd-reference/35 bg-surface px-3 py-2 text-micro font-semibold uppercase tracking-wide text-wd-reference hover:bg-bg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",

@@ -174,9 +174,11 @@ pub(super) fn SelectedNodeView(
                     class: ENTITY_LINK_PILL_CLASS,
                     "{qid} · Scholia"
                 }
-                if let Some(ref d) = doi {
+                if let Some(ref d) = doi
+                    && let Some(doi_href) = lotus_model::doi_url(d)
+                {
                     a {
-                        href: "https://doi.org/{d}",
+                        href: "{doi_href}",
                         target: "_blank",
                         rel: "noopener noreferrer",
                         aria_label: "{d} — {t(locale, TextKey::OpenDoi)}",
