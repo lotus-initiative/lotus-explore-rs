@@ -8,9 +8,8 @@
 //! converted to the neutral monoisotopic mass and filtered against `P2067`.
 
 use super::request::ChargedMass;
+use crate::ELECTRON_MASS_DA;
 
-/// Mass of an electron, in daltons.
-const ELECTRON: f64 = 0.000_548_579_909;
 /// Mass of a proton, in daltons.
 const PROTON: f64 = 1.007_276_466_6;
 
@@ -39,19 +38,19 @@ pub const ADDUCTS: [Adduct; 12] = [
     Adduct {
         name: "[M+Na]+",
         molecules: 1,
-        delta: 22.989_769_28 - ELECTRON,
+        delta: 22.989_769_28 - ELECTRON_MASS_DA,
         charge: 1,
     },
     Adduct {
         name: "[M+K]+",
         molecules: 1,
-        delta: 38.963_706_49 - ELECTRON,
+        delta: 38.963_706_49 - ELECTRON_MASS_DA,
         charge: 1,
     },
     Adduct {
         name: "[M+NH4]+",
         molecules: 1,
-        delta: 18.034_374_13 - ELECTRON,
+        delta: 18.034_374_13 - ELECTRON_MASS_DA,
         charge: 1,
     },
     Adduct {
@@ -75,7 +74,7 @@ pub const ADDUCTS: [Adduct; 12] = [
     Adduct {
         name: "[M]+",
         molecules: 1,
-        delta: -ELECTRON,
+        delta: -ELECTRON_MASS_DA,
         charge: 1,
     },
     Adduct {
@@ -87,13 +86,13 @@ pub const ADDUCTS: [Adduct; 12] = [
     Adduct {
         name: "[M+Cl]-",
         molecules: 1,
-        delta: 34.968_852_68 + ELECTRON,
+        delta: 34.968_852_68 + ELECTRON_MASS_DA,
         charge: -1,
     },
     Adduct {
         name: "[M+HCOO]-",
         molecules: 1,
-        delta: 44.997_654_0 + ELECTRON,
+        delta: 44.997_654_0 + ELECTRON_MASS_DA,
         charge: -1,
     },
     Adduct {

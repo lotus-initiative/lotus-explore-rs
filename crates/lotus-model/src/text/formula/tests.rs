@@ -220,3 +220,41 @@ fn overflow_empty_groups_and_invalid_charges_are_refused() {
     }
     assert_eq!(hill("CuSO4 · 5H2O"), Some("CuH10O9S".to_owned()));
 }
+
+#[test]
+fn monoisotopic_mass_handles_neutrals_ions_and_synthetic_elements() {
+    let assert_close = |formula: &str, expected: f64| {
+        let actual = parse_formula(formula)
+            .expect("formula parses")
+            .monoisotopic_mass()
+            .expect("mass computed");
+        assert!(
+            (actual - expected).abs() < 1e-6,
+            "{formula}: got {actual}, expected {expected}"
+        );
+    };
+    assert_close("C9H8O4", 180.042_259);
+    assert_close("C3H7NO2", 89.047_678);
+    assert_close("C20H18NO4+", 336.123_034);
+    assert_close("C9H7O4-", 179.034_982);
+    // Charge adjustment must equal -charge * m_e (cation lighter, anion heavier than neutral parent).
+    let neutral_parent = parse_formula("C9H7O4")
+        .expect("parses")
+        .monoisotopic_mass()
+        .expect("mass");
+    let anion = parse_formula("C9H7O4-")
+        .expect("parses")
+        .monoisotopic_mass()
+        .expect("mass");
+    assert!(
+        (anion - neutral_parent - 0.000_548_579_909).abs() < 1e-12,
+        "anion must add one electron mass: {anion} vs {neutral_parent}"
+    );
+    assert_eq!(
+        parse_formula("Tc")
+            .expect("parses")
+            .monoisotopic_mass(),
+        None,
+        "synthetic element Tc has no natural terrestrial isotopic abundance"
+    );
+}

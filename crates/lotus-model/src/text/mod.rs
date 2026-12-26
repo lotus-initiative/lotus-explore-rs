@@ -5,6 +5,7 @@
 mod chem;
 mod codec;
 mod formula;
+mod monoisotopic;
 mod normalize;
 
 use crate::{WIKIDATA_ENTITY_BASE, WIKIDATA_ENTITY_BASE_HTTPS};
