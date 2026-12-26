@@ -12,9 +12,11 @@
 
 use lotus_model::{SearchCriteria, SmilesSearchType};
 use lotus_query::{
-    compound_inchikey_query, compound_inchikey_skeleton_query, compounds_by_taxon_query,
-    counts_query, entity_dictionary_query, occurrences_query, reference_by_doi_query,
-    reference_dictionary_query, structure_search_query, wdqs_fallback, with_filters,
+    COMPOUND_TAXON_REFERENCE_QUERY, EXPORT_COMPOUNDS_QUERY, EXPORT_REFERENCES_QUERY,
+    EXPORT_TAXA_QUERY, compound_inchikey_query, compound_inchikey_skeleton_query,
+    compounds_by_taxon_query, counts_query, entity_dictionary_query, occurrences_query,
+    reference_by_doi_query, reference_dictionary_query, structure_search_query, wdqs_fallback,
+    with_filters,
 };
 
 fn assert_parses(label: &str, query: &str) {
@@ -59,6 +61,13 @@ fn queries() -> Vec<(&'static str, String)> {
             "InChIKey skeleton lookup",
             compound_inchikey_skeleton_query("BSYNRYMUTXBXSQ"),
         ),
+        (
+            "export compound-taxon-reference",
+            COMPOUND_TAXON_REFERENCE_QUERY.to_owned(),
+        ),
+        ("export compounds", EXPORT_COMPOUNDS_QUERY.to_owned()),
+        ("export taxa", EXPORT_TAXA_QUERY.to_owned()),
+        ("export references", EXPORT_REFERENCES_QUERY.to_owned()),
     ]
 }
 

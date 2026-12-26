@@ -121,12 +121,18 @@ pub const TAXON_PARENT_QUERY: &str = distinct_where!(
 );
 
 /// Consolidated `SMILES` and `PubChem` CID export query for occurring compounds.
+///
+/// Requires a non-deprecated `P703` statement qualified with
+/// `prov:wasDerivedFrom/pr:P248`, matching [`COMPOUND_TAXON_REFERENCE_QUERY`] so
+/// `frozen.manifest.json` compound counts match `frozen.csv`.
 pub const EXPORT_COMPOUNDS_QUERY: &str = concat!(
     base_prefixes!(),
     "\nSELECT ?compound ?compound_smiles_can ?compound_smiles_iso ?compound_cid WHERE {\n",
     "  {\n    SELECT DISTINCT ?compound WHERE {\n",
     "      ?compound wdt:P235 ?inchikey ;\n                p:P703 ?statement .\n",
-    "      ?statement ps:P703 ?taxon ;\n                 wikibase:rank ?_rank .\n",
+    "      ?statement ps:P703 ?taxon ;\n                 ",
+    "prov:wasDerivedFrom/pr:P248 ?reference ;\n                 ",
+    "wikibase:rank ?_rank .\n",
     "      FILTER(?_rank != wikibase:DeprecatedRank)\n    }\n  }\n",
     "  OPTIONAL { ?compound wdt:P233 ?compound_smiles_can . }\n",
     "  OPTIONAL { ?compound wdt:P2017 ?compound_smiles_iso . }\n",
@@ -134,6 +140,10 @@ pub const EXPORT_COMPOUNDS_QUERY: &str = concat!(
 );
 
 /// Consolidated taxon metadata export query scoped to occurring taxa.
+///
+/// Requires a non-deprecated `P703` statement qualified with
+/// `prov:wasDerivedFrom/pr:P248`, matching [`COMPOUND_TAXON_REFERENCE_QUERY`] so
+/// `frozen.manifest.json` taxon counts match `frozen.csv`.
 ///
 /// `?taxon_gbif` is `P846`, the numeric key `GBIF` gave a taxon before its 2026
 /// change of identifiers (`gbif.org/species/<key>`). The identifier `GBIF` uses
@@ -145,7 +155,9 @@ pub const EXPORT_TAXA_QUERY: &str = concat!(
     "?taxon_parent ?taxon_rank ?taxon_rank_label WHERE {\n",
     "  {\n    SELECT DISTINCT ?taxon WHERE {\n",
     "      ?compound wdt:P235 ?inchikey ;\n                p:P703 ?statement .\n",
-    "      ?statement ps:P703 ?taxon ;\n                 wikibase:rank ?_rank .\n",
+    "      ?statement ps:P703 ?taxon ;\n                 ",
+    "prov:wasDerivedFrom/pr:P248 ?reference ;\n                 ",
+    "wikibase:rank ?_rank .\n",
     "      FILTER(?_rank != wikibase:DeprecatedRank)\n    }\n  }\n",
     "  OPTIONAL { ?taxon wdt:P225 ?taxon_name . }\n",
     "  OPTIONAL { ?taxon wdt:P685 ?taxon_ncbi . }\n",

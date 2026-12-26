@@ -368,3 +368,51 @@ fn the_wdqs_fallback_finds_reference_qids_in_either_split_graph() {
         );
     }
 }
+
+#[test]
+fn export_compound_and_taxon_queries_exclude_unreferenced_p703_statements() {
+    let store = qlever();
+    SparqlEvaluator::new()
+        .parse_update(
+            "PREFIX wd: <http://www.wikidata.org/entity/>
+             PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+             PREFIX p: <http://www.wikidata.org/prop/>
+             PREFIX ps: <http://www.wikidata.org/prop/statement/>
+             PREFIX wds: <http://www.wikidata.org/entity/statement/>
+             PREFIX wikibase: <http://wikiba.se/ontology#>
+             INSERT DATA {
+               wd:Q90001 wdt:P235 \"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA-N\" ;
+                         p:P703 wds:Q90001-unref .
+               wds:Q90001-unref ps:P703 wd:Q90002 ;
+                                wikibase:rank wikibase:NormalRank .
+             }",
+        )
+        .expect("the update parses")
+        .on_store(&store)
+        .execute()
+        .expect("the fixture updates");
+
+    let expected_compounds = column(
+        &run(&store, lotus_query::COMPOUND_TAXON_REFERENCE_QUERY, None),
+        "compound",
+    );
+    let expected_taxa = column(
+        &run(&store, lotus_query::COMPOUND_TAXON_REFERENCE_QUERY, None),
+        "taxon",
+    );
+
+    let export_compounds = column(
+        &run(&store, lotus_query::EXPORT_COMPOUNDS_QUERY, None),
+        "compound",
+    );
+    let export_taxa = column(&run(&store, lotus_query::EXPORT_TAXA_QUERY, None), "taxon");
+
+    assert_eq!(
+        export_compounds, expected_compounds,
+        "EXPORT_COMPOUNDS_QUERY must exclude compounds whose only P703 statement lacks prov:wasDerivedFrom/pr:P248"
+    );
+    assert_eq!(
+        export_taxa, expected_taxa,
+        "EXPORT_TAXA_QUERY must exclude taxa whose only P703 statement lacks prov:wasDerivedFrom/pr:P248"
+    );
+}
