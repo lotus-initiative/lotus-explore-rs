@@ -60,8 +60,8 @@ pub(crate) fn pubchem_uri(inchikey: &str) -> String {
 /// The `doi.org` URL for a DOI (stripping any resolver prefix or whitespace),
 /// or `None` when nothing remains after stripping.
 ///
-/// Control characters, spaces, and characters disallowed in IRIs by RFC 3987
-/// (such as `<` and `>` in SICI DOIs) are percent-encoded.
+/// Control characters, spaces, `#`, `?`, brackets, and characters disallowed in
+/// IRIs by RFC 3987 (such as `<` and `>` in SICI DOIs) are percent-encoded.
 #[must_use]
 pub(crate) fn doi_uri(doi: &str) -> Option<String> {
     lotus_model::doi_url(doi)

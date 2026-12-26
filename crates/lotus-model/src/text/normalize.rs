@@ -71,8 +71,10 @@ pub fn normalize_doi(value: &str) -> Option<String> {
 /// Returns the `https://doi.org/` URL for a DOI (stripping any resolver prefix
 /// or whitespace), or `None` when nothing remains after stripping.
 ///
-/// Control characters, spaces, and characters disallowed in IRIs by RFC 3987
-/// (such as `<` and `>` in SICI DOIs) are percent-encoded as uppercase `%XX`.
+/// Control characters, spaces, `#`, `?`, brackets, and characters disallowed in
+/// IRIs by RFC 3987 (such as `<` and `>` in SICI DOIs) are percent-encoded as
+/// uppercase `%XX` per RFC 3986 §3.3–§3.5 and the DOI Handbook, while leaving
+/// `%` intact so already-encoded `https://doi.org/` inputs stay idempotent.
 #[must_use]
 pub fn doi_url(doi: &str) -> Option<String> {
     const HEX_UPPER: &[u8; 16] = b"0123456789ABCDEF";
@@ -83,7 +85,12 @@ pub fn doi_url(doi: &str) -> Option<String> {
     let mut out = String::with_capacity("https://doi.org/".len() + bare.len());
     out.push_str("https://doi.org/");
     for ch in bare.chars() {
-        if ch <= '\u{20}' || matches!(ch, '<' | '>' | '"' | '{' | '}' | '|' | '^' | '`' | '\\') {
+        if ch <= '\u{20}'
+            || matches!(
+                ch,
+                '#' | '?' | '<' | '>' | '"' | '{' | '}' | '|' | '^' | '`' | '\\' | '[' | ']'
+            )
+        {
             if let Ok(byte) = u8::try_from(u32::from(ch))
                 && let (Some(&hi), Some(&lo)) = (
                     HEX_UPPER.get(usize::from(byte >> 4)),
