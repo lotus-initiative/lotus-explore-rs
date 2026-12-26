@@ -94,8 +94,10 @@ fn doi_url_percent_encodes_rfc3987_disallowed_chars() {
         Some("https://doi.org/10.1000/xyz")
     );
     assert_eq!(
-        lotus_model::doi_url("10.1002/(SICI)1521-3773(19991102)38:21<3194::AID-ANIE3194>3.0.CO;2-2")
-            .as_deref(),
+        lotus_model::doi_url(
+            "10.1002/(SICI)1521-3773(19991102)38:21<3194::AID-ANIE3194>3.0.CO;2-2"
+        )
+        .as_deref(),
         Some(
             "https://doi.org/10.1002/(SICI)1521-3773(19991102)38:21%3C3194::AID-ANIE3194%3E3.0.CO;2-2"
         )
