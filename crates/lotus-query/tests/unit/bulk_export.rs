@@ -266,6 +266,18 @@ fn archive_queries_exclude_deprecated_p703_statements() {
 }
 
 #[test]
+fn archive_queries_order_by_every_projected_variable() {
+    assert!(
+        ARCHIVE_SMILES_QUERY.contains("ORDER BY ?compound ?smilesKind ?smiles ?inchiKey\n"),
+        "{ARCHIVE_SMILES_QUERY}"
+    );
+    assert!(
+        ARCHIVE_SMILES_WITHOUT_INCHIKEY_QUERY.contains("ORDER BY ?compound ?smilesKind ?smiles\n"),
+        "{ARCHIVE_SMILES_WITHOUT_INCHIKEY_QUERY}"
+    );
+}
+
+#[test]
 fn extract_qid_strips_both_http_and_https_entity_prefixes() {
     assert_eq!(
         extract_qid("http://www.wikidata.org/entity/Q153"),
