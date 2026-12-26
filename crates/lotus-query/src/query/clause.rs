@@ -11,6 +11,12 @@ use lotus_model::{
 
 use super::shared::{escape_sparql_string, fold_subscripts_sparql};
 
+/// Binds the count of `symbol` from the first matching token in `?_formula_tokens`.
+///
+/// Numeric element-count bounds assume Wikidata's flat Hill-order `P274` format
+/// (Wikidata `Property:P274`, e.g. `C₁₅H₁₀O₇`); repeated tokens, parenthesized
+/// groups, and hydrate multipliers are not summed in SPARQL 1.1 so server-side
+/// `rows`, `counts_query`, `--explain`, and `/v1/export-url` evaluate identically.
 fn push_element_count_bind(out: &mut String, symbol: &str) -> String {
     let var = format!("?_count_{}", symbol.to_ascii_lowercase());
     let bare = format!(r"\\|{symbol}(\\||$|[^a-z0-9])");
@@ -104,6 +110,11 @@ fn append_formula_clauses(criteria: &SearchCriteria, required: &mut String, filt
 }
 
 /// Injects active mass, year, reference, and formula filters into `base`.
+///
+/// Numeric `element_ranges` (`C`, `H`, `N`, `O`, `P`, `S`) read the first
+/// element token in `wdt:P274`, assuming Wikidata's flat Hill-order format
+/// constraint; `halogen_states` presence/exclusion and exact-formula Hill
+/// folding hold regardless.
 #[must_use]
 pub fn with_filters(base: &str, criteria: &SearchCriteria, year_max: u16) -> String {
     let mut required = String::new();

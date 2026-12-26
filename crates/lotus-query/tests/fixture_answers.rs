@@ -416,3 +416,80 @@ fn export_compound_and_taxon_queries_exclude_unreferenced_p703_statements() {
         "EXPORT_TAXA_QUERY must exclude taxa whose only P703 statement lacks prov:wasDerivedFrom/pr:P248"
     );
 }
+
+#[test]
+fn element_ranges_read_flat_hill_order_and_halogens_detect_multi_token_formulas() {
+    let store = qlever();
+    SparqlEvaluator::new()
+        .parse_update(
+            "PREFIX wd: <http://www.wikidata.org/entity/>
+             PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+             PREFIX p: <http://www.wikidata.org/prop/>
+             PREFIX ps: <http://www.wikidata.org/prop/statement/>
+             PREFIX prov: <http://www.w3.org/ns/prov#>
+             PREFIX pr: <http://www.wikidata.org/prop/reference/>
+             PREFIX wds: <http://www.wikidata.org/entity/statement/>
+             PREFIX wikibase: <http://wikiba.se/ontology#>
+             INSERT DATA {
+               wd:Q91001 wdt:P235 \"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB-N\" ;
+                         wdt:P274 \"C₂H₅OOCH·H₂O\" ;
+                         p:P703 wds:Q91001-occ .
+               wds:Q91001-occ ps:P703 wd:Q158572 ;
+                              wikibase:rank wikibase:NormalRank ;
+                              prov:wasDerivedFrom [ pr:P248 wd:Q20001 ] .
+               wd:Q91002 wdt:P235 \"CCCCCCCCCCCCCCCCCCCCCCCCCCCCCC-N\" ;
+                         wdt:P274 \"Ca(OH)₂·CuCl₂\" ;
+                         p:P703 wds:Q91002-occ .
+               wds:Q91002-occ ps:P703 wd:Q158572 ;
+                              wikibase:rank wikibase:NormalRank ;
+                              prov:wasDerivedFrom [ pr:P248 wd:Q20001 ] .
+             }",
+        )
+        .expect("the update parses")
+        .on_store(&store)
+        .execute()
+        .expect("the fixture updates");
+
+    let base = compounds_by_taxon_query(TAXON);
+
+    // Flat Hill-order SPARQL regex reads the first C token (`C₂` -> 2), not the sum (3).
+    let mut carbon_two = SearchCriteria {
+        formula_enabled: true,
+        ..SearchCriteria::up_to_year(YEAR)
+    };
+    carbon_two.c_min = 2;
+    carbon_two.c_max = 2;
+    assert_eq!(
+        column(
+            &run(&store, &with_filters(&base, &carbon_two, YEAR), None),
+            "compound"
+        ),
+        set(&["91001"]),
+        "first-token SPARQL regex matches C2 in C2H5OOCH·H2O"
+    );
+
+    // Halogen presence/exclusion still detects Cl inside a multi-token hydrate formula.
+    let mut require_cl = SearchCriteria {
+        formula_enabled: true,
+        cl_state: lotus_model::ElementState::Required,
+        ..SearchCriteria::up_to_year(YEAR)
+    };
+    assert_eq!(
+        column(
+            &run(&store, &with_filters(&base, &require_cl, YEAR), None),
+            "compound"
+        ),
+        set(&["91002"]),
+        "required Cl must match Ca(OH)2·CuCl2"
+    );
+
+    require_cl.cl_state = lotus_model::ElementState::Excluded;
+    assert!(
+        !column(
+            &run(&store, &with_filters(&base, &require_cl, YEAR), None),
+            "compound"
+        )
+        .contains("91002"),
+        "excluded Cl must reject Ca(OH)2·CuCl2"
+    );
+}

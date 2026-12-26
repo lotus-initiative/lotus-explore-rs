@@ -102,6 +102,10 @@ The ions known are `[M+H]+`, `[M+Na]+`, `[M+K]+`, `[M+NH4]+`, `[M+H-H2O]+`,
 An element range is written `MIN..MAX`, and either end may be omitted:
 `--carbon ..20` is at most 20 carbons, `--carbon 5..` is at least 5. A bare
 number is an upper bound, because that is the bound a chemist narrows with.
+Element ranges are evaluated server-side against Wikidata's flat Hill-order
+`P274` formulas (such as `C₁₅H₁₀O₇`); repeated element tokens, parenthesized
+groups, and hydrate multipliers are not summed in SPARQL 1.1, while halogen
+`required`/`excluded` checks and exact-formula Hill folding apply regardless.
 
 Any of the formula filters turns the formula section on by itself: typing
 `--carbon 10..20` is filtering by formula, and you do not also need `--formula`.
