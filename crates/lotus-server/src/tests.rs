@@ -767,12 +767,26 @@ fn openapi_contains_core_paths() {
 #[test]
 fn openapi_contains_error_and_search_schemas() {
     let doc = ApiDoc::openapi();
-    let components = doc.components.expect("openapi components");
+    let components = doc.components.as_ref().expect("openapi components");
 
     assert!(components.schemas.contains_key("ErrorResponse"));
     assert!(components.schemas.contains_key("SearchRequest"));
     assert!(components.schemas.contains_key("SearchResponse"));
     assert!(components.schemas.contains_key("ExportUrlResponse"));
+
+    let json = serde_json::to_value(&doc).expect("openapi serializes");
+    let desc = json
+        .pointer("/components/schemas/SearchStats/properties/n_skeletons/description")
+        .and_then(serde_json::Value::as_str)
+        .expect("SearchStats.n_skeletons description");
+    assert!(
+        !desc.contains("Murcko"),
+        "InChIKey block 1 is not a Bemis-Murcko scaffold: {desc}"
+    );
+    assert!(
+        desc.contains("InChIKey") && desc.contains("block 1") && desc.contains('0'),
+        "SearchStats.n_skeletons must describe InChIKey block 1 and 0 when unknown: {desc}"
+    );
 }
 
 #[tokio::test]
