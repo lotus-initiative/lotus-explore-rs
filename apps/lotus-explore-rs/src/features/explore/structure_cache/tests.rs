@@ -162,3 +162,15 @@ fn cache_evicts_when_reaching_capacity() {
     }
     CACHE.with(|c| assert!(c.borrow().len() <= MAX_CACHE_ENTRIES));
 }
+
+#[test]
+fn pick_sorts_distinct_compounds_by_numeric_qid() {
+    let cached = pick(&[
+        match_with("Q900000", "Beta", "CCO"),
+        match_with("Q20001", "Alpha", "CC"),
+    ])
+    .expect("two matches");
+    assert_eq!(cached.qid, "Q20001");
+    assert_eq!(cached.canonical_smiles, "CC");
+    assert_eq!(cached.all_qids, vec!["Q20001", "Q900000"]);
+}

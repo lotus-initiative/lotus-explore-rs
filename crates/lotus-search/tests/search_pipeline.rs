@@ -1110,3 +1110,27 @@ async fn structureless_identifiers_and_names_fail_before_sachem_in_non_exact_mod
         );
     }
 }
+
+#[tokio::test]
+async fn resolve_reference_picks_lowest_numeric_qid_independently_of_row_order() {
+    let csv =
+        "ref\nhttp://www.wikidata.org/entity/Q900000\nhttp://www.wikidata.org/entity/Q20001\n";
+    let http = Scripted::new(vec![(200, csv)]);
+    let resolved = lotus_search::resolve_reference(&http, "10.1000/dup")
+        .await
+        .expect("duplicate DOI resolves deterministically");
+    assert_eq!(resolved, vec!["Q20001", "Q900000"]);
+}
+
+#[tokio::test]
+async fn resolve_structure_picks_lowest_numeric_qid_independently_of_row_order() {
+    let csv = "compound_qid,compound_label,canonical_smiles,matched_by\n\
+900000,Beta,CCO,label\n\
+20001,Alpha,CC,label\n";
+    let http = Scripted::new(vec![(200, csv)]);
+    let resolved = lotus_search::resolve_structure(&http, "carnosol")
+        .await
+        .expect("compound lookup resolves deterministically");
+    assert_eq!(resolved.compounds, vec!["Q20001", "Q900000"]);
+    assert_eq!(resolved.smiles, "CC");
+}
