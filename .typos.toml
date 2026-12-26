@@ -17,6 +17,8 @@ extend-ignore-re = [
   # The periodic table in the formula parser: two-letter element symbols
   # such as `Ba` and `Nd` are not misspellings.
   "(?s)const ELEMENTS: \\[&str; 118\\] = \\[.*?\\];",
+  # NIST monoisotopic mass table: two-letter element symbols (`Ba`, `Nd`).
+  "(?s)const MONOISOTOPIC_MASSES: &\\[\\(&str, f64\\)\\] = &\\[.*?\\];",
 ]
 
 [default.extend-words]
