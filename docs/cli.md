@@ -266,10 +266,12 @@ Because matching is on the InChIKey rather than the SMILES, a compound written
 
 A genus on its own (`Gentiana`) or open nomenclature (`Gentiana sp.`) is not
 resolved: it matches hundreds of species, and curating an occurrence against an
-ambiguous taxon is a data error. Author citations such as `(Pers.) Fr.` or `L.`
-are stripped to the canonical binomial or infraspecific name (`subsp.`, `var.`,
-`f.`), while rows without a resolved taxonomic epithet are reported instead of
-guessed at.
+ambiguous taxon is a data error. Curation matches taxon scientific names
+(`P225`) only so vernacular common-name (`P1843`) homonyms cannot misattribute
+`P703` occurrences, and selects the lowest numeric QID on ties. Author
+citations such as `(Pers.) Fr.` or `L.` are stripped to the canonical binomial
+or infraspecific name (`subsp.`, `var.`, `f.`), while rows without a resolved
+taxonomic epithet are reported instead of guessed at.
 
 ### Offline
 

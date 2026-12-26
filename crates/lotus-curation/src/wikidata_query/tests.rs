@@ -229,16 +229,15 @@ fn extract_canonical_taxon_name_handles_filius_and_author_particles() {
 }
 
 #[test]
-fn the_taxon_query_asks_for_both_name_kinds() {
+fn the_taxon_query_matches_scientific_names_only() {
     let query = taxon_by_name_query("Gentiana lutea");
-    assert!(query.contains("P225"), "scientific name: {query}");
     assert!(
-        query.contains("p:P1843/ps:P1843"),
-        "common name must read all statement values via p:P1843/ps:P1843: {query}"
+        query.contains("wdt:P225 ?taxonName"),
+        "scientific name must be queried via wdt:P225: {query}"
     );
     assert!(
-        !query.contains("wdt:P1843"),
-        "wdt:P1843 hides non-preferred common names: {query}"
+        !query.contains("P1843"),
+        "curation writes must not match vernacular P1843 common names: {query}"
     );
     assert!(
         query.contains("LCASE"),
@@ -550,7 +549,10 @@ fn build_single_taxon_lookup_query_uses_values_without_lcase_filter() {
     assert!(query.contains("wdt:P31 wd:Q16521"));
     assert!(!query.contains("LCASE"));
     assert!(!query.contains("FILTER"));
-    assert!(query.contains("ORDER BY ?taxon LIMIT 1"), "{query}");
+    assert!(
+        query.contains("ORDER BY STRLEN(STR(?taxon)) ?taxon LIMIT 1"),
+        "{query}"
+    );
 }
 
 #[test]
@@ -586,12 +588,14 @@ fn limit_one_lookup_queries_have_deterministic_ordering() {
         "compound lookup must order by IRI string length before IRI so Q20 precedes Q100"
     );
     assert!(
-        taxon_by_name_query("Gentiana lutea").contains("ORDER BY ?taxon LIMIT 1"),
-        "taxon ordering missing"
+        taxon_by_name_query("Gentiana lutea")
+            .contains("ORDER BY STRLEN(STR(?taxon)) ?taxon LIMIT 1"),
+        "taxon lookup must order by IRI string length before IRI so Q20 precedes Q1000"
     );
     assert!(
-        reference_by_doi_query("10.1000/xyz123").contains("ORDER BY ?ref LIMIT 1"),
-        "reference ordering missing"
+        reference_by_doi_query("10.1000/xyz123")
+            .contains("ORDER BY STRLEN(STR(?ref)) ?ref LIMIT 1"),
+        "reference lookup must order by IRI string length before IRI so Q20 precedes Q1000"
     );
 }
 

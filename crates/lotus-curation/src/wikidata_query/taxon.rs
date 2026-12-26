@@ -6,7 +6,11 @@ use super::statements::{escape_sparql_string, property};
 use super::taxon_name::extract_canonical_taxon_name;
 use crate::CURATION_SPARQL_PREFIXES;
 
-/// The item for a taxon name, or `None` if Wikidata has no such taxon.
+/// The item for a taxon scientific name, or `None` if Wikidata has no such taxon.
+///
+/// Curation writes match scientific names (`P225`) only so vernacular `P1843`
+/// homonyms cannot misattribute `P703` occurrences, and order by IRI length
+/// before IRI so lower numeric QIDs win (`Q20` before `Q1000`).
 #[must_use]
 pub fn taxon_by_name_query(name: &str) -> String {
     let trimmed = name.trim();
@@ -25,11 +29,10 @@ pub fn taxon_by_name_query(name: &str) -> String {
         "{CURATION_SPARQL_PREFIXES}\n\
          SELECT ?taxon ?taxonName WHERE {{\n  \
            ?taxon wdt:P31 wd:{entity} .\n  \
-           {{ ?taxon wdt:{scientific} ?taxonName . }} UNION {{ ?taxon p:{common}/ps:{common} ?taxonName . }}\n  \
+           ?taxon wdt:{scientific} ?taxonName .\n  \
            FILTER({filter_expr})\n\
-         }} ORDER BY ?taxon LIMIT 1",
+         }} ORDER BY STRLEN(STR(?taxon)) ?taxon LIMIT 1",
         scientific = property::SCIENTIFIC_NAME,
-        common = "P1843",
         entity = crate::WD_TAXON_QID,
     )
 }
@@ -89,6 +92,8 @@ pub fn taxon_name_candidates(name: &str) -> Vec<String> {
 }
 
 /// The single-taxon lookup query using `VALUES ?taxonName` over candidate spellings.
+///
+/// Orders by IRI length before IRI so lower numeric QIDs win (`Q20` before `Q1000`).
 #[must_use]
 pub fn build_single_taxon_lookup_query(name: &str) -> Option<String> {
     let candidates = taxon_name_candidates(name);
@@ -108,7 +113,7 @@ pub fn build_single_taxon_lookup_query(name: &str) -> Option<String> {
            VALUES ?taxonName {{ {values} }}\n  \
            ?taxon wdt:{scientific} ?taxonName ;\n        \
                   wdt:P31 wd:{entity} .\n\
-         }} ORDER BY ?taxon LIMIT 1",
+         }} ORDER BY STRLEN(STR(?taxon)) ?taxon LIMIT 1",
         scientific = property::SCIENTIFIC_NAME,
         entity = crate::WD_TAXON_QID,
     ))
