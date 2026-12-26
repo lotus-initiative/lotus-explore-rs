@@ -22,39 +22,19 @@ pub(super) const TURTLE_PREAMBLE: &str = concat!(
     "@prefix lotus: <https://lotus-initiative.github.io/lotus-explore-rs/ns#> .\n\n",
 );
 
-/// Writes `formula` in the form Wikidata stores in `P274`: atom/group counts
-/// as subscripts, leaving multipliers (`·5H2O`) and trailing charges (`Fe2+`,
-/// `SO42-`, `C5H6N+`) unsubscripted.
+/// Writes `formula` in the form Wikidata stores in `P274`: atom and group
+/// counts as Unicode subscripts, preserving Unicode superscript charges and
+/// isotopes (`O4S²⁻`, `Fe²⁺`, `¹³C6H12O6`) and explicit `^`/`+`/`-`-prefixed
+/// charges (`Fe^2+`, `SO4-2`). Per Wikidata's `Property:P274` format
+/// constraint, bare ASCII digits immediately after an element or closing group
+/// are always atom counts, matching [`lotus_model::parse_formula`].
 fn write_wikidata_formula(formula: &str, out: &mut String) {
     out.clear();
     out.reserve(formula.len() * 2);
-    // Leave a single trailing ASCII charge digit immediately before `+`/`-`/`−`
-    // unsubscripted for monoatomic ions (`Fe2+` -> `Fe2+`) or multi-digit
-    // polyatomic tails (`SO42-` -> `SO₄2-`), while subscripting the final atom
-    // count on singly charged polyatomic ions (`C20H18NO4+` -> `C₂₀H₁₈NO₄+`).
-    let trailing_charge_start =
-        formula
-            .strip_suffix(['+', '-', '−'])
-            .map_or(formula.len(), |stem| {
-                let last_part = stem
-                    .rsplit(['.', '·', '•', '⋅', '*'])
-                    .next()
-                    .unwrap_or(stem);
-                let trimmed = last_part.trim_end_matches(|ch: char| ch.is_ascii_digit());
-                let digit_run = last_part.len() - trimmed.len();
-                if digit_run >= 2
-                    || (digit_run == 1
-                        && trimmed.bytes().filter(u8::is_ascii_uppercase).count() == 1)
-                {
-                    stem.len() - 1
-                } else {
-                    formula.len()
-                }
-            });
     let mut counting = false;
     let mut in_charge = false;
-    for (idx, ch) in formula.char_indices() {
-        if matches!(ch, '^' | '+' | '-' | '−' | '⁺' | '⁻') || idx >= trailing_charge_start {
+    for ch in formula.chars() {
+        if matches!(ch, '^' | '+' | '-' | '−' | '⁺' | '⁻') {
             in_charge = true;
             counting = false;
             out.push(ch);
