@@ -294,7 +294,12 @@ fn non_exact_structureless_qid_inchikey_or_skeleton_fails_instead_of_querying_sa
     use crate::features::explore::structure_cache;
 
     let no_smiles = b"compound_qid,compound_label,canonical_smiles\n18216,aspirin,\n".to_vec();
-    for input in ["Q18216", "BSYNRYMUTXBXSQ-UHFFFAOYSA-N", "BCNOPSFIHKUVWY"] {
+    for input in [
+        "Q18216",
+        "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+        "BCNOPSFIHKUVWY",
+        "Aspirin",
+    ] {
         structure_cache::clear();
         futures::executor::block_on(async {
             let request = SearchRequest::new(
