@@ -62,11 +62,11 @@ struct MetaLine {
 pub struct ExportSummary {
     /// How many compound-taxon-reference triplet rows were fetched.
     pub triplets: usize,
-    /// How many distinct compounds were indexed from the structure tables.
+    /// How many distinct compounds with referenced `P703` occurrences were indexed.
     pub compounds: usize,
-    /// How many distinct taxa were indexed from the taxon tables.
+    /// How many distinct taxa with referenced `P703` occurrences were indexed.
     pub taxa: usize,
-    /// How many distinct references were indexed from the reference tables.
+    /// How many distinct references cited by `P703` occurrences were indexed.
     pub references: usize,
     /// How many joined rows were written to `frozen.csv`.
     pub rows_written: usize,

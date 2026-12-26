@@ -53,6 +53,7 @@ SELECT ?compound ?compound_smiles_can ?compound_smiles_iso ?compound_cid WHERE {
       ?compound wdt:P235 ?inchikey ;
                 p:P703 ?statement .
       ?statement ps:P703 ?taxon ;
+                 prov:wasDerivedFrom/pr:P248 ?reference ;
                  wikibase:rank ?_rank .
       FILTER(?_rank != wikibase:DeprecatedRank)
     }
@@ -73,6 +74,7 @@ SELECT ?taxon ?taxon_name ?taxon_ncbi ?taxon_ott ?taxon_gbif ?taxon_parent ?taxo
       ?compound wdt:P235 ?inchikey ;
                 p:P703 ?statement .
       ?statement ps:P703 ?taxon ;
+                 prov:wasDerivedFrom/pr:P248 ?reference ;
                  wikibase:rank ?_rank .
       FILTER(?_rank != wikibase:DeprecatedRank)
     }
