@@ -233,3 +233,52 @@ fn of_two_homonyms_the_one_with_recorded_compounds_is_used() {
         "the other taxon is still named, so the reader can pick it"
     );
 }
+
+#[derive(Clone)]
+struct DuplicateCommonRepo(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+impl LotusRepository for DuplicateCommonRepo {
+    async fn api_search(
+        &self,
+        _: &SearchCriteria,
+        _: usize,
+        _: bool,
+    ) -> Option<Result<SearchResponse, RepositoryError>> {
+        None
+    }
+
+    async fn sparql_body(
+        &self,
+        query: &str,
+    ) -> Result<lotus_search::ResponseBody, RepositoryError> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let csv = if query.contains("p:P1843/ps:P1843") {
+            "taxon,taxon_name,matched_by\nQ158572,bitterwort,common\nQ158572,Bitterwort,common\n"
+        } else {
+            "taxon,taxon_name,matched_by\n"
+        };
+        Ok(csv.as_bytes().to_vec().into())
+    }
+}
+
+#[test]
+fn duplicate_qids_from_common_name_lookup_do_not_emit_ambiguity_or_probe() {
+    crate::features::explore::taxon_cache::clear();
+    let repo = DuplicateCommonRepo(std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+    let resolution =
+        futures::executor::block_on(resolve("Bitterwort", &repo, &mut SearchMetrics::default()))
+            .expect("resolves");
+    assert_eq!(resolution.qid.as_deref(), Some("Q158572"));
+    assert_eq!(
+        resolution.warnings,
+        vec![LookupNotice::CommonName {
+            chosen_name: "bitterwort".into(),
+            chosen_qid: "Q158572".into(),
+        }],
+        "duplicate QID rows must emit CommonName only, not AmbiguousTaxon"
+    );
+    assert_eq!(
+        repo.0.load(std::sync::atomic::Ordering::SeqCst),
+        2,
+        "scientific miss + common hit only; zero homonym probes"
+    );
+}
