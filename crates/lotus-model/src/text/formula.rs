@@ -81,7 +81,7 @@ impl Formula {
             total = f64::from(count).mul_add(mass, total);
         }
         let adjusted = (-f64::from(self.charge)).mul_add(crate::ELECTRON_MASS_DA, total);
-        (adjusted.is_finite() && adjusted > 0.0).then_some(adjusted)
+        (adjusted > 0.0).then_some(adjusted)
     }
 
     fn from_counts(counts: Vec<(&'static str, u32)>, charge: i32) -> Self {

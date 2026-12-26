@@ -237,6 +237,14 @@ fn monoisotopic_mass_handles_neutrals_ions_and_synthetic_elements() {
     assert_close("C3H7NO2", 89.047_678);
     assert_close("C20H18NO4+", 336.123_034);
     assert_close("C9H7O4-", 179.034_982);
+    assert_close("Ru", 101.904_344_1);
+    assert_eq!(
+        parse_formula("H^1838+")
+            .expect("parses")
+            .monoisotopic_mass(),
+        None,
+        "charge exceeding total mass yields non-positive mass and returns None"
+    );
     // Charge adjustment must equal -charge * m_e (cation lighter, anion heavier than neutral parent).
     let neutral_parent = parse_formula("C9H7O4")
         .expect("parses")
