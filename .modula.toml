@@ -1,0 +1,8 @@
+# cargo-modula config. Read by `./mk modula` (unknown keys are rejected).
+# Accept an intentional finding with `// modula: allow(new-cycle)` or
+# `// modula: allow(over-exposed)` above the item with an inline rationale
+# (and an ADR under docs/decisions/ for architectural exceptions).
+
+[rules]
+new-cycle = "deny"
+over-exposed = "deny"

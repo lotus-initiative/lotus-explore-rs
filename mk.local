@@ -15,7 +15,7 @@
 # Any ./mk task name the standard runner does not know runs that cargo-make task.
 
 # dx builds the release wasm bundle in check-wasm (check-wasm-build).
-LOCAL_CARGO_TOOLS=(cargo-make@0.37.24 dioxus-cli@0.7.10:dx)
+LOCAL_CARGO_TOOLS=(cargo-make@0.38.0 dioxus-cli@0.7.10:dx)
 LOCAL_SYSTEM_PACKAGES=()
 # Dev tools for working on the app (dx, cargo-edit, ...): ./mk setup-extra
 
