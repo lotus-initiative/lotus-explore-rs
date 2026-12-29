@@ -15,7 +15,8 @@ LIB_TARGET_KINDS = frozenset({"lib", "rlib", "dylib", "cdylib", "staticlib", "pr
 
 ROOT_TRIGGER_FILES = frozenset({
     "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "clippy.toml",
-    ".cargo/config.toml", ".cargo/mutants.toml", "mk", "mk.versions", "mk.local",
+    ".cargo/config", ".cargo/config.toml", ".cargo/mutants.toml", ".modula.toml",
+    "mk", "mk.versions", "mk.local",
 })
 
 PACKAGE_TRIGGER_DIRS = frozenset({"src", "tests", "benches", "examples"})

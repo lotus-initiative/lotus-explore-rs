@@ -159,14 +159,32 @@ require_modula() {
 # shellcheck disable=SC2154  # MODULA_REV, MODULA_VERSION from mk.versions
 install_modula() {
     if modula_cached; then return; fi
-    local root
+    local root parent staging lock waited=0
     root="$(tool_root cargo-modula "$MODULA_REV")"
-    mkdir -p "$root"
+    parent="$(dirname "$root")"
+    mkdir -p "$parent"
+    staging="$(mktemp -d "$parent/.cargo-modula-${MODULA_REV}.XXXXXX")"
     if ! cargo install --git https://github.com/LucaCappelletti94/modula-rs \
-        --rev "$MODULA_REV" --locked --force --root "$root" --no-track cargo-modula; then
-        rm -rf "$root"
+        --rev "$MODULA_REV" --locked --force --root "$staging" --no-track cargo-modula; then
+        rm -rf "$staging"
         die "failed to install cargo-modula $MODULA_VERSION ($MODULA_REV)"
     fi
+    lock="$parent/.cargo-modula-${MODULA_REV}.lock"
+    while ! mkdir "$lock" 2>/dev/null; do
+        waited=$((waited + 1))
+        if [ "$waited" -ge 100 ]; then
+            rm -rf "$staging"
+            die "timed out waiting for lock $lock"
+        fi
+        sleep 0.1
+    done
+    if modula_cached; then
+        rm -rf "$staging"
+    else
+        rm -rf "$root"
+        mv "$staging" "$root"
+    fi
+    rmdir "$lock" 2>/dev/null || true
     refresh_tool_path
     require_modula
 }

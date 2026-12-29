@@ -326,13 +326,15 @@ modula_translate_args() {
 }
 
 run_modula_for_packages() {
-    local pkg failed=0
+    local pkg count=0 failed=0
     local -a args=("$@")
     while IFS= read -r pkg; do
         [ -n "$pkg" ] || continue
+        count=$((count + 1))
         echo "modula: $pkg"
         cargo modula --package "$pkg" "${args[@]}" || failed=1
     done
+    [ "$count" -gt 0 ] || die "no packages in modula scope"
     return "$failed"
 }
 
@@ -345,7 +347,7 @@ check_modula_sysroot() {
 
 cmd_modula() {
     require_modula
-    local key arg explicit=0 base mb touched scope_pkgs selected
+    local key arg has_base=0 base mb cfg_changed touched scope_pkgs selected
     local -a args=() extra=()
     for key in 'new-cycle = "deny"' 'over-exposed = "deny"'; do
         grep -q "^$key" .modula.toml 2>/dev/null || die ".modula.toml must set '$key'"
@@ -353,28 +355,37 @@ cmd_modula() {
     check_modula_sysroot
     modula_translate_args "$@"
     args=("${_MK_MODULA_ARGS[@]}")
-    if has_pkg_flag "${args[@]}"; then
-        cargo modula "${args[@]}"
-        return
-    fi
     for arg in "${args[@]}"; do
         case "$arg" in
-            --base | --base=* | --min-headline | --min-headline=* | --require-acyclic | --max-overexposed | --max-overexposed=* | --emit-ir | --emit-ir-to | --emit-ir-to=*)
-                explicit=1
-                ;;
+            --base | --base=*) has_base=1 ;;
         esac
     done
+    if has_pkg_flag "${args[@]}"; then
+        if [ "$has_base" = 0 ]; then
+            base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
+            mb="$(merge_base "$base")"
+            extra=(--base "$mb")
+            if [ "${GITHUB_ACTIONS:-}" = true ]; then extra+=(--github); fi
+        fi
+        cargo modula "${extra[@]}" "${args[@]}"
+        return
+    fi
     scope_pkgs="$(modula_packages_in_scope)"
-    if [ "$explicit" = 1 ]; then
+    if [ "$has_base" = 1 ]; then
         run_modula_for_packages "${args[@]}" <<<"$scope_pkgs"
         return
     fi
     base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
     mb="$(merge_base "$base")"
-    touched="$(changed_rust_packages "$base")"
-    selected="$(LC_ALL=C comm -12 <(LC_ALL=C sort -u <<<"$touched") <(LC_ALL=C sort -u <<<"$scope_pkgs") | awk 'NF')"
+    cfg_changed="$(git_changed_files "$base" -- .modula.toml)"
+    if [ -n "$cfg_changed" ]; then
+        selected="$scope_pkgs"
+    else
+        touched="$(changed_rust_packages "$base")"
+        selected="$(LC_ALL=C comm -12 <(LC_ALL=C sort -u <<<"$touched") <(LC_ALL=C sort -u <<<"$scope_pkgs") | awk 'NF')"
+    fi
     [ -n "$selected" ] ||
-        skip "no Rust changes in modula scope against $base (run './mk modula-audit' to score the full workspace)"
+        skip "no Rust or .modula.toml changes in modula scope against $base (run './mk modula-audit' to score the full workspace)"
     extra=(--base "$mb")
     if [ "${GITHUB_ACTIONS:-}" = true ]; then extra+=(--github); fi
     run_modula_for_packages "${extra[@]}" "${args[@]}" <<<"$selected"
@@ -383,6 +394,7 @@ cmd_modula() {
 cmd_modula_audit() {
     require_modula
     check_modula_sysroot
+    local scope_pkgs
     local -a args=()
     modula_translate_args "$@"
     args=("${_MK_MODULA_ARGS[@]}")
@@ -390,7 +402,8 @@ cmd_modula_audit() {
         cargo modula "${args[@]}"
         return
     fi
-    run_modula_for_packages "${args[@]}" < <(modula_packages_in_scope)
+    scope_pkgs="$(modula_packages_in_scope)"
+    run_modula_for_packages "${args[@]}" <<<"$scope_pkgs"
 }
 
 cmd_semver() {
