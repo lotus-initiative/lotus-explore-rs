@@ -2,10 +2,8 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! The tests for `client`, in their own file.
 
-#[cfg(target_arch = "wasm32")]
 use super::*;
 
-#[cfg(target_arch = "wasm32")]
 #[test]
 fn resolve_api_url_joins_relative_paths() {
     assert_eq!(
@@ -24,7 +22,6 @@ fn resolve_api_url_joins_relative_paths() {
     );
 }
 
-#[cfg(target_arch = "wasm32")]
 #[test]
 fn normalize_export_urls_drops_blank_optional_gz_urls() {
     let normalized = normalize_export_urls(
@@ -36,7 +33,6 @@ fn normalize_export_urls_drops_blank_optional_gz_urls() {
             csv_gz_url: Some(String::new()),
             json_gz_url: Some("  ".into()),
             rdf_gz_url: Some("/v1/export-file/k/ttl?gz=1".into()),
-            expires_in_secs: 600,
         },
     );
     assert_eq!(normalized.csv_gz_url, None, "empty csv_gz_url becomes None");
