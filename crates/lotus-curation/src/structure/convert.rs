@@ -40,7 +40,7 @@ impl Converted {
 }
 
 /// Ask for one representation of every structure, in a single request.
-pub(super) async fn convert_all<H: Http>(
+async fn convert_all<H: Http>(
     http: &H,
     smiles: &[&str],
     output_format: &str,

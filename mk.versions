@@ -4,14 +4,19 @@
 # (see renovate.json), except for RUST_NIGHTLY, which is bumped by hand.
 
 # Nightly is only used for miri (nightly tier).
-RUST_NIGHTLY="nightly-2026-11-03"
+RUST_NIGHTLY="nightly-2026-12-29"
 
 # crate@version, installed with cargo-binstall (prebuilt where available).
-CARGO_TOOLS_CI=(typos-cli@1.52.0 cargo-deny@0.21.0 cargo-audit@0.23.0 cargo-machete@0.10.1 cargo-nextest@0.9.151 cargo-semver-checks@0.51.0 echoes@0.12.0 refquiem@0.3.5 zizmor@1.32.0 cargo-mutants@27.1.0 cargo-hack@0.6.46)
-CARGO_TOOLS_NIGHTLY=(cargo-llvm-cov@0.9.1 cargo-outdated@0.19.0)
+CARGO_TOOLS_CI=(typos-cli@1.53.0 cargo-deny@0.22.3 cargo-audit@0.23.0 cargo-machete@0.10.1 cargo-nextest@0.9.154 cargo-semver-checks@0.52.0 echoes@0.12.1 refquiem@0.4.5 zizmor@1.33.1 cargo-mutants@27.1.0 cargo-hack@0.6.48)
+CARGO_TOOLS_NIGHTLY=(cargo-llvm-cov@0.9.4 cargo-outdated@0.20.0)
 
 # Not on crates.io; installed from their GitHub releases.
 # renovate: github-releases tombi-toml/tombi
-TOMBI_VERSION="1.11.3"
+TOMBI_VERSION="1.12.11"
 # renovate: github-releases koalaman/shellcheck
-SHELLCHECK_VERSION="0.11.0"
+SHELLCHECK_VERSION="0.12.0"
+
+# Not on crates.io yet; built from a pinned LucaCappelletti94/modula-rs commit.
+# renovate: git-refs https://github.com/LucaCappelletti94/modula-rs main
+MODULA_REV="562455e2c8a1f63f289a51fba1809dbf2c439ace"
+MODULA_VERSION="0.1.0"

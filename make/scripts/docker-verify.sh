@@ -88,7 +88,7 @@ if [ -n "$port" ]; then
   fi
   miss_resp=$(curl -sS -w $'\n%{http_code}' --max-time 10 "http://127.0.0.1:$port/definitely-not-a-route" || true)
   miss_code=$(printf '%s\n' "$miss_resp" | tail -n1)
-  if [ "$miss_code" = "404" ] && printf '%s\n' "$miss_resp" | grep -qiE '<!doctype html>|<html'; then
+  if [ "$miss_code" = "404" ] && grep -qiE '<!doctype html>|<html' <<<"$miss_resp"; then
     echo "ok    GET /definitely-not-a-route -> $miss_code (HTML)"
   else
     echo "FAIL  GET /definitely-not-a-route returned HTTP '$miss_code' without HTML body" >&2

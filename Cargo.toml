@@ -17,7 +17,7 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.100.0"
+rust-version = "1.101.0"
 # Declared here so `cargo metadata` reports a repository for every package, and
 # so the citation metadata this workspace generates can read it instead of
 # carrying a second copy of the URL.
@@ -58,7 +58,7 @@ tempfile = "3.27"
 thiserror = "2.0"
 tokio = { version = "1", features = ["net", "time"] }
 tower = "0.5"
-tower-http = { version = "0.6", features = ["compression-gzip", "cors", "fs", "request-id"] }
+tower-http = { version = "0.7", features = ["compression-gzip", "cors", "fs", "request-id"] }
 utoipa = "6"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
