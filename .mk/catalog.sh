@@ -84,7 +84,7 @@ gate_hint() {
         ratchet) echo "ratchets in mk.local and Cargo.toml may only tighten relative to base branch" ;;
         echoes) echo "deduplicate code, or run './mk echoes-baseline' on initial adoption (see docs/GATES.md)" ;;
         refquiem) echo "update stale doc/comment references, or add '// refquiem: allow(name)' with docs/DEBT.md entry" ;;
-        modula) echo "narrow item visibility, break the new module cycle, or add '// modula: allow(rule)' with docs/DEBT.md entry" ;;
+        modula) echo "narrow item visibility, break the new module cycle, or add '// modula: allow(rule)' with a rationale" ;;
         mutants | mutants-diff) echo "add a test that kills the surviving mutant, or document an exclusion in .cargo/mutants.toml" ;;
         coverage) echo "add tests to restore line coverage, or run './mk coverage-baseline' when raising the floor" ;;
         msrv) echo "avoid APIs newer than rust-version in Cargo.toml, or bump rust-version intentionally" ;;
