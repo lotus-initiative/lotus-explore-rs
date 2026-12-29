@@ -163,16 +163,16 @@ fn index_compounds(data: &PubChemData) -> FxHashMap<String, CompoundProps> {
         }
     }
     for row in &data.compound_label {
-        if row.compound.is_empty() {
+        if row.compound.is_empty() || row.label.is_empty() {
             continue;
         }
         let is_mul = row.lang == "mul";
         let entry = compounds.entry(row.compound.clone()).or_default();
-        if (is_mul || !entry.label_is_mul)
-            && let Some(label) = non_empty(&row.label)
-        {
-            entry.label = Some(label);
-            entry.label_is_mul = is_mul;
+        if is_mul && !entry.label_is_mul {
+            entry.label = Some(row.label.clone());
+            entry.label_is_mul = true;
+        } else if is_mul == entry.label_is_mul {
+            set_least(&mut entry.label, &row.label);
         }
     }
     compounds

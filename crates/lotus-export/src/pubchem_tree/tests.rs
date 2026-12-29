@@ -894,15 +894,27 @@ fn index_prefers_mul_compound_labels_over_english_regardless_of_row_order() {
             lbl("Q1", "Caffeine (en)", "en"),
             lbl("Q2", "Theobromine (en)", "en"),
             lbl("Q2", "Theobromine (mul)", "mul"),
-            lbl("Q3", "First en", "en"),
             lbl("Q3", "Second en", "en"),
+            lbl("Q3", "First en", "en"),
+            lbl("Q4", "Alpha (en)", "en"),
+            lbl("Q4", "Zeta (mul)", "mul"),
+            lbl("Q5", "Kept en", "en"),
+            lbl("Q5", "", "mul"),
+            lbl("Q5", "Alpha en", "en"),
+            lbl("Q6", "Zeta (mul)", "mul"),
+            lbl("Q6", "Alpha (mul)", "mul"),
+            lbl("", "Ignored", "mul"),
         ],
         ..Default::default()
     };
     let index = Index::new(&data);
     assert_eq!(index.compound_node("Q1").name, "Caffeine (mul)");
     assert_eq!(index.compound_node("Q2").name, "Theobromine (mul)");
-    assert_eq!(index.compound_node("Q3").name, "Second en");
+    assert_eq!(index.compound_node("Q3").name, "First en");
+    assert_eq!(index.compound_node("Q4").name, "Zeta (mul)");
+    assert_eq!(index.compound_node("Q5").name, "Alpha en");
+    assert_eq!(index.compound_node("Q6").name, "Alpha (mul)");
+    assert!(!index.compounds.contains_key(""));
 }
 
 #[test]
@@ -1252,11 +1264,19 @@ fn the_index_does_not_depend_on_row_order() {
     let mut data = PubChemData {
         taxon_name: vec![kv("Q101", "Gentiana b"), kv("Q101", "Gentiana a")],
         compound_smiles_can: vec![kv("Q1", "CO"), kv("Q1", "OC")],
+        compound_label: vec![
+            lbl("Q1", "Zulu", "en"),
+            lbl("Q1", "Alpha", "en"),
+            lbl("Q2", "Alpha (en)", "en"),
+            lbl("Q2", "Zeta (mul)", "mul"),
+            lbl("Q2", "Beta (mul)", "mul"),
+        ],
         ..PubChemData::default()
     };
     let forward = Index::new(&data);
     data.taxon_name.reverse();
     data.compound_smiles_can.reverse();
+    data.compound_label.reverse();
     let backward = Index::new(&data);
     assert_eq!(forward.taxa, backward.taxa, "taxa");
     assert_eq!(forward.compounds, backward.compounds, "compounds");
