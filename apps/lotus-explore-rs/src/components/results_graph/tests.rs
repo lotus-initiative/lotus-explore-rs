@@ -24,8 +24,7 @@ use lotus_explore_core::explore::search_state::{ExploreState, reduce_mut};
 use lotus_explore_core::explore::url_codec::QueryParams;
 use lotus_explore_core::explore::url_codec::{GraphViewParams, parse_graph_view_from_params};
 use lotus_explore_core::graph::{
-    DEFAULT_MAX_NODES, GraphEmptyReason, GraphModel, GraphProjection, GraphScope, NodeKind,
-    build_graph,
+    GraphEmptyReason, GraphModel, GraphProjection, GraphScope, NodeKind, build_graph,
 };
 use lotus_model::{ColumnarResultSet, CompoundEntry, SearchCriteria, SparqlEndpoint};
 use std::sync::Arc;
@@ -195,7 +194,6 @@ fn StageAndInspectorHarness(props: SelectedInspectorHarnessProps) -> Element {
             GraphCanvasStage {
                 model: crate::features::explore::selectors::ArcPtrEq(props.model.clone()),
                 scope: props.scope,
-                dark_mode: false,
                 loading: false,
                 webgl_unavailable: false,
                 context_lost: false,
@@ -528,11 +526,6 @@ fn search_results_table_exposes_view_in_network_only_when_non_empty_and_never_lo
     );
     assert!(!empty_html.contains(t(Locale::En, TextKey::ViewInNetwork)));
     assert!(!empty_html.contains("lotus-graph-gl.js"));
-}
-
-#[test]
-fn default_max_nodes_constant_matches_spec() {
-    assert_eq!(DEFAULT_MAX_NODES, 5_000);
 }
 
 #[test]

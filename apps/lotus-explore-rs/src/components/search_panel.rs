@@ -2,11 +2,9 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Search panel and its subsection components.
 //!
-//! Three groups — compound, taxon, reference — not one input per criteria field.
-//! Every filter constrains one of the three things a result row is about; the four
-//! boxes this replaced were grouped by input type, which is why a molecular mass
-//! and a publication year looked like peers of a taxon name. See
-//! `form_sections::entity_group` for what is always visible and what collapses.
+//! Three groups — compound, taxon, reference — one per entity a result row
+//! describes. See `form_sections::entity_group` for what stays visible and what
+//! collapses.
 
 use crate::components::form_sections::{
     EntityFilters, FieldExamples, FilterEntity, FormulaSection, MassRangeInput, TaxonInput,

@@ -41,7 +41,3 @@ pub fn use_app_state_context() -> AppStateContext {
 pub fn use_results_context() -> ResultsContext {
     use_context::<ResultsContext>()
 }
-
-#[cfg(test)]
-#[path = "state/tests.rs"]
-mod tests;

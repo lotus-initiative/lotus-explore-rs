@@ -11,7 +11,7 @@ fn rendered(entry: CompoundEntry) -> String {
         rsx! {
             table {
                 tbody {
-                    tr { {compound_cell(Locale::En, &entry, &prepared, "", "Q1")} }
+                    tr { {compound_cell(Locale::En, &entry, &prepared, "Q1")} }
                 }
             }
         }

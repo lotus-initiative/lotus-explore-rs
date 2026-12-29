@@ -11,7 +11,7 @@ use crate::i18n::{TextKey, t};
 use crate::services::error_presenter::{
     error_hint_text, format_domain_error, format_taxon_warnings,
 };
-use crate::state::{use_app_state_context, use_results_context};
+use crate::state::use_results_context;
 use crate::ui::notice::{NoticeBar, NoticeTone};
 use dioxus::prelude::*;
 use lotus_explore_core::explore::error::ErrorKind;
@@ -21,7 +21,6 @@ use std::sync::Arc;
 #[component]
 pub fn ShareNotice(shareable_url: Memo<Option<Arc<str>>>) -> Element {
     let locale = crate::hooks::use_locale::use_locale();
-    let dark_mode = use_app_state_context().state.read().dark_mode;
     let share_input_id = "share-url-field";
     let share = shareable_url.read();
     let Some(share) = share.as_deref() else {
@@ -37,9 +36,8 @@ pub fn ShareNotice(shareable_url: Memo<Option<Arc<str>>>) -> Element {
             tone: NoticeTone::Warning,
             role: "status",
             aria_live: "polite",
-            dark: dark_mode,
-            // Real <label for>: the old `aria-label` named the copy button
-            // beside the field, and overrode the visible text besides.
+            // Real <label for>: a separate label names the field itself
+            // rather than pointing at the copy button beside it.
             label {
                 r#for: share_input_id,
                 class: "shrink-0 text-ui font-semibold text-muted",
@@ -69,7 +67,6 @@ pub fn ShareNotice(shareable_url: Memo<Option<Arc<str>>>) -> Element {
 #[component]
 pub fn LookupNotice() -> Element {
     let locale = crate::hooks::use_locale::use_locale();
-    let dark_mode = use_app_state_context().state.read().dark_mode;
     let explore = use_results_context().explore;
     let notices = use_result_selector(explore, |result| result.lookup_notices.clone());
     let notices = notices.read();
@@ -86,7 +83,6 @@ pub fn LookupNotice() -> Element {
             tone: NoticeTone::Warning,
             role: "status",
             aria_live: "polite",
-            dark: dark_mode,
             ul { class: "flex-1 min-w-0 list-none space-y-0.5",
                 for line in lines.iter() {
                     li { class: "text-ui text-muted break-words leading-snug", "{line}" }
@@ -99,7 +95,6 @@ pub fn LookupNotice() -> Element {
 #[component]
 pub fn ErrorNotice() -> Element {
     let locale = crate::hooks::use_locale::use_locale();
-    let dark_mode = use_app_state_context().state.read().dark_mode;
     let explore = use_results_context().explore;
     let interactions = use_explore_interactions();
     let domain_error = use_lifecycle_selector(explore, |lifecycle| lifecycle.error.clone());
@@ -116,7 +111,6 @@ pub fn ErrorNotice() -> Element {
             tone: NoticeTone::Warning,
             role: "alert",
             aria_live: "assertive",
-            dark: dark_mode,
             span { class: "flex-1 min-w-0 text-ui text-muted break-words leading-snug", "{msg}" }
             span { class: "min-w-0 text-ui text-subtle break-words leading-snug", "{error_hint_text(locale, kind)}" }
             if retry::is_retryable_error(domain_err) && !*is_loading.read() {

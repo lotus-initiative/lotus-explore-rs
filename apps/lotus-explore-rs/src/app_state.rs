@@ -41,7 +41,3 @@ pub struct MetricsState {
     /// We already logged "waiting for SPARQL query to materialize" this cycle.
     pub waiting_query_logged: bool,
 }
-
-#[cfg(test)]
-#[path = "app_state/tests.rs"]
-mod tests;

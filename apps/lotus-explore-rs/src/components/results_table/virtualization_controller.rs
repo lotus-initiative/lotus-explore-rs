@@ -47,7 +47,7 @@ pub(super) fn use_results_table_virtualization(
     // The browser half knows its own first visible row and viewport height;
     // a native render has neither, and derives the height from the row count.
     #[cfg(target_arch = "wasm32")]
-    let state = use_virtualization::use_virtualization(
+    let state = use_virtualization::compute_virtualization_state(
         config,
         total_rows,
         *scroll.first_visible_row.read(),
@@ -55,7 +55,7 @@ pub(super) fn use_results_table_virtualization(
     );
 
     #[cfg(not(target_arch = "wasm32"))]
-    let state = use_virtualization::use_virtualization(
+    let state = use_virtualization::compute_virtualization_state(
         config,
         total_rows,
         0,
@@ -157,7 +157,6 @@ impl ResultsTableVirtualizationController {
         let frame = scroll_runtime::ScrollFrameState {
             scroll_host: self.scroll.scroll_host,
             raf_scheduled: self.scroll.raf_scheduled,
-            raf_id: self.scroll.raf_id,
         };
         scroll_runtime::schedule_virtual_scroll_frame(
             frame,

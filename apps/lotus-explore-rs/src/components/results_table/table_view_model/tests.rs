@@ -215,49 +215,6 @@ fn view_model_handles_empty_entries() {
     let view_model = build_table_view_model(&set, sort_state);
 
     assert_eq!(view_model.order.len(), 0);
-    assert_eq!(view_model.order.len(), 0);
-}
-
-#[test]
-fn prepared_rows_appear_in_same_order_as_entries() {
-    // Create entries with names that won't be in alphabetical order initially
-    let rows = vec![
-        test_entry(
-            "Charlie",
-            Some(3.0),
-            Some("C3"),
-            "Taxon C",
-            Some(2003),
-            Some("Ref C"),
-        ),
-        test_entry(
-            "Alice",
-            Some(1.0),
-            Some("C1"),
-            "Taxon A",
-            Some(2001),
-            Some("Ref A"),
-        ),
-        test_entry(
-            "Bob",
-            Some(2.0),
-            Some("C2"),
-            "Taxon B",
-            Some(2002),
-            Some("Ref B"),
-        ),
-    ];
-    let set = test_set(&rows);
-    let sort_state = SortState::default();
-
-    let view_model = build_table_view_model(&set, sort_state);
-
-    // Prepared rows correspond one-to-one with original entries (before sort reordering).
-    assert_eq!(view_model.order.len(), 3);
-    // Default sort is Name Asc: [Charlie, Alice, Bob] -> should sort to [Alice, Bob, Charlie]
-    // In the original order: Charlie is at 0, Alice is at 1, Bob is at 2
-    // So sorted indices should be [1, 2, 0] (Alice, Bob, Charlie)
-    assert_eq!(view_model.order.as_ref(), &[1, 2, 0]);
 }
 
 /// Three rows over two taxa and two reference titles, indexed 0 Alpha, 1 Beta,

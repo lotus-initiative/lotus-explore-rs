@@ -68,8 +68,7 @@ pub fn TsvImportCard(
                     disabled: processing || !has_tsv_input,
                     onclick: Some(EventHandler::new(move |_: Event<MouseData>| on_parse_tsv.call(()))),
                 }
-                // Visible <label for>: the old aria-label was hardcoded English
-                // in a four-locale app and there was no visible label at all.
+                // Visible <label for> so the control has a localized accessible name.
                 label {
                     r#for: "curation-tsv-file-input",
                     class: "text-ui font-semibold text-muted",

@@ -83,10 +83,6 @@ impl<OnFetching, OnProcessing, OnProgress> FetchHooks<OnFetching, OnProcessing, 
     }
 }
 
-struct PlannedResultsFetch<'a> {
-    execution_query: &'a str,
-}
-
 /// Fetch the whole result set with a single query.
 ///
 /// `fetching` is called before the network fetch begins and `on_processing`
@@ -114,7 +110,6 @@ pub(super) async fn fetch<
     // Clear any previous WDQS fallback state from taxon resolution or other operations
     crate::repositories::hybrid::reset_wdqs_fallback_flag();
 
-    let plan = plan_full_results_fetch(execution_query);
     let FetchHooks {
         fetching,
         processing,
@@ -124,7 +119,8 @@ pub(super) async fn fetch<
     telemetry::results_fetch_started();
 
     #[cfg(target_arch = "wasm32")]
-    let result = wasm::fetch_results(repo, &plan, metrics, &processing, &mut progress).await;
+    let result =
+        wasm::fetch_results(repo, execution_query, metrics, &processing, &mut progress).await;
 
     // The native path buffers the body in memory for host tests without a chunked
     // progress stream. Dropped explicitly, because "no progress on this path" is
@@ -132,7 +128,7 @@ pub(super) async fn fetch<
     #[cfg(not(target_arch = "wasm32"))]
     let result = {
         drop(progress);
-        fetch_native(repo, &plan, metrics, &processing).await
+        fetch_native(repo, execution_query, metrics, &processing).await
     };
 
     match result {
@@ -158,12 +154,12 @@ pub(super) async fn fetch<
 #[cfg(not(target_arch = "wasm32"))]
 async fn fetch_native<R: LotusRepository, OnProcessing: Fn()>(
     repo: &R,
-    plan: &PlannedResultsFetch<'_>,
+    execution_query: &str,
     metrics: &mut SearchMetrics,
     on_processing: &OnProcessing,
 ) -> Result<FetchResult, DomainError> {
     let fetch_timer = crate::perf::Timer::start("LOTUS:results_fetch");
-    let body = repo.sparql_body(plan.execution_query).await;
+    let body = repo.sparql_body(execution_query).await;
     metrics.add_network(fetch_timer.end());
     let body = body.map_err(DomainError::transport_at(QueryStage::ResultsQuery))?;
     on_processing();
@@ -176,10 +172,6 @@ async fn fetch_native<R: LotusRepository, OnProcessing: Fn()>(
         })
     })?;
     Ok(FetchResult::from_set(Arc::new(set)))
-}
-
-const fn plan_full_results_fetch(execution_query: &str) -> PlannedResultsFetch<'_> {
-    PlannedResultsFetch { execution_query }
 }
 
 #[cfg(test)]

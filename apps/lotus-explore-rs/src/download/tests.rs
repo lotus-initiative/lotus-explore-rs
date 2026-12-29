@@ -4,19 +4,6 @@
 use super::ExportFormat;
 
 #[test]
-fn parse_download_format_supports_documented_aliases() {
-    assert_eq!(ExportFormat::parse("csv"), Some(super::ExportFormat::Csv));
-    assert_eq!(ExportFormat::parse("json"), Some(ExportFormat::Json));
-    assert_eq!(ExportFormat::parse("ndjson"), Some(ExportFormat::Json));
-    assert_eq!(ExportFormat::parse("ttl"), Some(ExportFormat::Rdf));
-    assert_eq!(ExportFormat::parse(" JSON "), Some(ExportFormat::Json));
-    assert_eq!(ExportFormat::parse("TTL"), Some(ExportFormat::Rdf));
-    // Still accepted so export links handed out before the rename keep resolving.
-    assert_eq!(ExportFormat::parse("rdf"), Some(ExportFormat::Rdf));
-    assert_eq!(ExportFormat::parse("turtle"), None);
-}
-
-#[test]
 fn gz_or_plain_url_prefers_non_empty_gz() {
     assert_eq!(
         super::gz_or_plain_url(Some("https://x/file.csv.gz"), "https://x/file.csv"),

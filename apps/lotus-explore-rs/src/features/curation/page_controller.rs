@@ -92,7 +92,7 @@ impl CurationPageController {
 
     pub fn load_example_rows(mut self) {
         let samples = example_rows();
-        self.tsv_input.set(rows_to_tsv(&samples));
+        self.tsv_input.set(lotus_curation::rows_to_tsv(&samples));
         let outcome = append_unique_rows(&mut self.rows.write(), samples);
         self.status_message.set(Some(msg_examples_loaded(
             self.locale,
@@ -248,8 +248,6 @@ pub fn import_tsv_rows(
         }
     }
 }
-
-pub use lotus_curation::rows_to_tsv;
 
 #[cfg(test)]
 #[path = "page_controller/tests.rs"]

@@ -108,8 +108,9 @@ When a user submits the search form or loads a shared URL:
      `lotus_query::dictionary_queries` hydration on timeout or truncation (and
      falling back to the 15-column WDQS query if QLever is unavailable).
    - **Native fetch ([`service/fetch_results/mod.rs`](../src/features/explore/service/fetch_results/mod.rs)):**
-     `fetch_native` reads the 15-column CSV response body and folds it into a
-     `ColumnarResultSet` via `lotus_query::parse_compounds_columnar`.
+     `fetch_native` reads the 15-column CSV response body for `execution_query`
+     and folds it into a `ColumnarResultSet` via
+     `lotus_query::parse_compounds_columnar`.
 5. **Columnar state commit & rendering ([`components/results_table.rs`](../src/components/results_table.rs)):**
    Fetched rows live in an `Arc<lotus_model::ColumnarResultSet>`. Client-side
    per-column filtering (`lotus_explore_core::filters::ColumnFilters`) and

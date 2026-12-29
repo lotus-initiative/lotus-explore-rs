@@ -42,7 +42,7 @@ pub(super) async fn execute_download_from_rows(
     filename: &str,
     dl_timer: perf::Timer,
 ) -> Result<(), DownloadError> {
-    let safe = super::browser_trigger::sanitize_filename(filename);
+    let safe = lotus_query::sanitize_download_filename(filename);
     let rows = set.row_count();
     log::info!(
         "event=download format={} phase=rows state=started rows={rows} source=local_rows",

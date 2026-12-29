@@ -109,8 +109,6 @@ pub(super) fn measure_row_height_px(
 #[cfg(target_arch = "wasm32")]
 pub(super) type RafClosure = wasm_bindgen::closure::Closure<dyn FnMut(f64)>;
 #[cfg(target_arch = "wasm32")]
-type RafIdSignal = Signal<Option<i32>>;
-#[cfg(target_arch = "wasm32")]
 type ScrollHostSignal = Signal<Option<web_sys::HtmlElement>>;
 
 /// Park a closure the browser now holds a handle to.
@@ -174,7 +172,6 @@ fn try_write_if_changed<T: Copy + PartialEq + 'static>(mut sig: Signal<T>, next:
 pub(super) struct ScrollFrameState {
     pub scroll_host: ScrollHostSignal,
     pub raf_scheduled: Signal<bool>,
-    pub raf_id: RafIdSignal,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -189,7 +186,6 @@ pub(super) fn schedule_virtual_scroll_frame(
     let ScrollFrameState {
         mut scroll_host,
         raf_scheduled: mut scroll_raf_scheduled,
-        raf_id: mut scroll_raf_id,
     } = frame;
     let div = if let Some(existing) = scroll_host.peek().as_ref() {
         existing.clone()
@@ -218,7 +214,6 @@ pub(super) fn schedule_virtual_scroll_frame(
     let first_visible_row_sig = first_visible_row;
     let viewport_height_px_sig = viewport_height_px;
     let mut scroll_raf_scheduled_sig = scroll_raf_scheduled;
-    let mut scroll_raf_id_sig = scroll_raf_id;
     let div_for_raf = div;
     let fired = Rc::new(Cell::new(false));
     let fired_in_cb = Rc::clone(&fired);
@@ -233,9 +228,6 @@ pub(super) fn schedule_virtual_scroll_frame(
         if height > 0 {
             try_write_if_changed(viewport_height_px_sig, height);
         }
-        if let Ok(mut slot) = scroll_raf_id_sig.try_write() {
-            *slot = None;
-        }
         if let Ok(mut slot) = scroll_raf_scheduled_sig.try_write() {
             *slot = false;
         }
@@ -245,14 +237,12 @@ pub(super) fn schedule_virtual_scroll_frame(
         win.request_animation_frame(raf_cb.as_ref().unchecked_ref())
             .ok()
     });
-    if let Some(id) = scheduled_id {
+    if scheduled_id.is_some() {
         // The browser holds the handle from here on, so the closure has to be kept.
         retain_frame_closure(fired, raf_cb);
-        *scroll_raf_id.write() = Some(id);
     } else {
         // Nothing was queued, so nothing holds the handle and letting the closure go
         // now is safe.
-        *scroll_raf_id.write() = None;
         *scroll_raf_scheduled.write() = false;
     }
 }

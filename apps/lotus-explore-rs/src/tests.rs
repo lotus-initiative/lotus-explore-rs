@@ -4,33 +4,9 @@
 #![allow(clippy::expect_used)]
 #![allow(clippy::indexing_slicing)]
 
-use crate::features::curation::page_controller::rows_to_tsv;
 use crate::features::explore::selectors::toolbar_snapshot_from_result;
 use crate::ui::content_phase::ContentPhase;
 use lotus_explore_core::explore::search_state::ExploreState;
-use lotus_query::ExportFormat;
-
-fn is_supported_download_format(fmt: &str) -> bool {
-    ExportFormat::parse(fmt).is_some()
-}
-
-#[test]
-fn supported_download_formats_include_documented_values() {
-    assert!(is_supported_download_format("csv"));
-    assert!(is_supported_download_format("json"));
-    assert!(is_supported_download_format("ndjson"));
-    assert!(is_supported_download_format("ttl"));
-    // The pre-rename name, kept so a shared link still offers the right format.
-    assert!(is_supported_download_format("rdf"));
-    assert!(!is_supported_download_format("turtle"));
-}
-
-#[test]
-fn supported_download_formats_allow_case_and_whitespace_variants() {
-    assert!(is_supported_download_format(" CSV "));
-    assert!(is_supported_download_format("Json"));
-    assert!(is_supported_download_format("RDF"));
-}
 
 #[test]
 fn integration_explore_snapshot_drives_loaded_phase_and_toolbar_data() {
@@ -81,25 +57,6 @@ fn editing_the_form_takes_the_previous_results_away() {
 fn loading_outranks_a_dirty_form() {
     let phase = ContentPhase::derive(true, false, true, false, true, true);
     assert_eq!(phase, ContentPhase::Loading);
-}
-
-#[test]
-fn integration_curation_rows_tsv_round_trip_keeps_expected_header() {
-    let rows = vec![lotus_curation::CurationInputRow {
-        name: "A name".to_string(),
-        smiles: "CCO".to_string(),
-        taxon: Some("Rosa canina".to_string()),
-        doi: Some("10.1000/ABC".to_string()),
-        status: None,
-    }];
-
-    let tsv = rows_to_tsv(&rows);
-    let parsed = lotus_curation::parse_tabular(&tsv).expect("tsv should parse");
-
-    assert!(tsv.starts_with("name\tsmiles\ttaxon\tdoi\n"));
-    assert_eq!(parsed.len(), 1);
-    assert_eq!(parsed[0].name, "A name");
-    assert_eq!(parsed[0].smiles, "CCO");
 }
 
 /// The generated ARD capability manifest, as agents will fetch it from

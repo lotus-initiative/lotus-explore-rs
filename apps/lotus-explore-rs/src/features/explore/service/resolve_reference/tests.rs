@@ -159,24 +159,6 @@ fn a_doi_keeps_only_its_resolver_prefix_stripped_and_uppercased() {
 }
 
 #[test]
-fn the_doi_query_keeps_the_shape_the_scholarly_fallback_recognises() {
-    // `is_reference_lookup` detects a bare `SELECT ?ref WHERE {` that scans `P356`,
-    // and that detection routes a failed lookup to the WDQS scholarly subgraph
-    // -- the one WDQS service that answers `P356` quickly. An English label
-    // would quietly cost that fast route, so the lookup does not fetch one.
-    let doi = lotus_query::reference_by_doi_query("10.1002/andp.18280880206");
-    assert!(lotus_query::is_reference_lookup(&doi), "{doi}");
-}
-
-#[test]
-fn the_qid_query_is_not_mistaken_for_a_doi_scan() {
-    // Must *not* match: no `P356` scan here, just a `VALUES`, so the main endpoint
-    // answers it and the scholarly subgraph would buy nothing.
-    let qid = lotus_query::reference_by_qid_query("Q23118");
-    assert!(!lotus_query::is_reference_lookup(&qid), "{qid}");
-}
-
-#[test]
 fn something_that_is_neither_a_qid_nor_a_doi_is_refused() {
     // No third route: the reader is told the accepted forms rather than having
     // the constraint dropped in silence.

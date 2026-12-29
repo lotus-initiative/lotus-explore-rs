@@ -2,14 +2,10 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Clickable examples for a text field.
 //!
-//! Replaces an inert row of `<span>`s styled like buttons, and examples folded into
-//! the field's `placeholder`. Both advertise an affordance the control lacks: a span
-//! chip is not focusable, not announced as actionable, and clicking it does nothing;
-//! a `placeholder` is not a label, vanishes on first keystroke, is the
-//! lowest-contrast text on the page, and is announced inconsistently or not at all.
-//!
-//! So: real buttons under a visible heading, each named for what it does, each
-//! putting the cursor in the field it filled. Two details make it work:
+//! Real buttons under a visible heading, each named for what it does, each
+//! putting the cursor in the field it filled (rather than inert chips or
+//! low-contrast placeholders that vanish on first keystroke). Two details make
+//! it work:
 //!
 //! - **Focus moves to the field**, so the user need not Tab back and the screen
 //!   reader announces the value just set — cheaper and more reliable than an

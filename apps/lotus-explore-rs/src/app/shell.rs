@@ -267,7 +267,7 @@ pub(crate) fn ExplorePage() -> Element {
                 div { class: "page-body flex min-h-0 flex-col gap-4 px-4 pb-4 pt-5 sm:px-6 sm:pb-6 sm:pt-6",
                     LookupNotice {}
                     ErrorNotice {}
-                    SearchPanelInline {}
+                    crate::components::search_panel::SearchPanel {}
                     SearchExamples {}
                     if searched_once {
                         ShareNotice { shareable_url }
@@ -282,9 +282,4 @@ pub(crate) fn ExplorePage() -> Element {
             }
         }
     }
-}
-
-#[component]
-fn SearchPanelInline() -> Element {
-    crate::components::search_panel::SearchPanel()
 }

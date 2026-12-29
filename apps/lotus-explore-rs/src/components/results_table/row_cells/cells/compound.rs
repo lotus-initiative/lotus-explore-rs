@@ -12,7 +12,6 @@ pub(in crate::components::results_table::row_cells) fn compound_cell(
     locale: Locale,
     entry: &CompoundEntry,
     prepared: &PreparedRow,
-    _name: &str,
     compound_qid: &str,
 ) -> Element {
     let smiles_property = if entry.smiles_isomeric {

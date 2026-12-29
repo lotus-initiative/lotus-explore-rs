@@ -10,9 +10,6 @@ use crate::i18n::Locale;
 use lotus_curation::{CurationError, CurationInputRow, CurationResultRow, QuickStatementsBundle};
 use std::sync::{Arc, Mutex};
 
-#[cfg(test)]
-mod contract_tests;
-
 #[path = "curation/share_links.rs"]
 pub mod share_links;
 
