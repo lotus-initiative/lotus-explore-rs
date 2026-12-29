@@ -1,4 +1,4 @@
-name: Setup lotus-explore-rs gates
+name: Setup rusti-graben gates
 description: Pinned toolchain, Cargo cache and the tools from mk.versions for one tier.
 
 inputs:
@@ -23,7 +23,7 @@ runs:
       if: inputs.cache == 'true'
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
-        shared-key: lotus-explore-rs
+        shared-key: rusti-graben
         save-if: ${{ inputs.save-cache }}
 
     - name: Cache pinned tools
@@ -43,9 +43,9 @@ runs:
         restore-keys: ${{ runner.os }}-mk-tools-${{ inputs.tier }}-
 
     - name: Install cargo-binstall
-      uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+      uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
       with:
-        tool: cargo-binstall@1.26.2
+        tool: cargo-binstall@1.31.0
 
     - name: Install pinned tools (mk.versions)
       shell: bash

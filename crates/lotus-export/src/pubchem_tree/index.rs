@@ -16,7 +16,7 @@ pub(super) fn non_empty_str(value: &str) -> Option<&str> {
 }
 
 /// Owned variant of [`non_empty_str`] for index maps.
-pub(super) fn non_empty(value: &str) -> Option<String> {
+fn non_empty(value: &str) -> Option<String> {
     non_empty_str(value).map(str::to_owned)
 }
 
@@ -38,7 +38,7 @@ pub(super) struct CompoundProps {
 impl CompoundProps {
     /// Whether the compound has an `InChIKey` and a taxon, which is what puts
     /// it in the biological tree and keeps it in the chemical one.
-    pub(super) fn has_taxa(&self) -> bool {
+    pub(super) const fn has_taxa(&self) -> bool {
         !self.inchikeys.is_empty()
     }
 

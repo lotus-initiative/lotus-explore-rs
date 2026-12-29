@@ -60,7 +60,7 @@ pub(super) struct Descriptors {
 
 impl Descriptors {
     /// No descriptor at all, which leaves the `Descriptors` key out.
-    pub(super) const fn is_empty(&self) -> bool {
+    const fn is_empty(&self) -> bool {
         self.inchikey.is_empty()
             && self.smiles.is_empty()
             && self.smarts.is_none()

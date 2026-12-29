@@ -46,6 +46,17 @@
       "extractVersionTemplate": "^v?(?<version>.*)$"
     },
     {
+      "description": "Git-pinned tools in mk.versions (built from source at an exact commit)",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^mk\\.versions$/"
+      ],
+      "matchStrings": [
+        "# renovate: git-refs (?<depName>\\S+) (?<currentValue>\\S+)\\n[A-Z_]+=\"(?<currentDigest>[0-9a-f]{40})\""
+      ],
+      "datasourceTemplate": "git-refs"
+    },
+    {
       "description": "Pinned stable toolchain",
       "customType": "regex",
       "managerFilePatterns": [

@@ -4,8 +4,10 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 missing=0
 while IFS= read -r -d '' f; do
-  if ! head -1 "$f" | grep -qxF '// SPDX-License-Identifier: AGPL-3.0-only' \
-     || ! head -2 "$f" | tail -1 | grep -qxF '// SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project'; then
+  l1="" l2=""
+  { IFS= read -r l1 || true; IFS= read -r l2 || true; } < "$f"
+  if [ "$l1" != '// SPDX-License-Identifier: AGPL-3.0-only' ] \
+     || [ "$l2" != '// SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project' ]; then
     echo "missing or misplaced SPDX header: $f" >&2
     missing=1
   fi

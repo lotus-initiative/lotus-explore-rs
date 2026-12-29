@@ -12,15 +12,15 @@ tier_gates() {
     case "$1" in
         ci)
             printf '%s\n' tools actions shell commits ratchet fmt tombi typos lint lints-inherit \
-                test doc deny audit machete msrv echoes refquiem semver wasm mutants-diff
+                test doc deny audit machete msrv echoes refquiem modula semver wasm mutants-diff
             ;;
         ci-core)
             printf '%s\n' tools actions shell commits ratchet fmt tombi typos lint lints-inherit \
-                test doc deny audit machete msrv echoes refquiem semver wasm
+                test doc deny audit machete msrv echoes refquiem modula semver wasm
             ;;
         ci-fast)
             printf '%s\n' tools actions shell commits ratchet fmt tombi typos lint lints-inherit \
-                test-fast doc deny machete msrv echoes refquiem semver wasm
+                test-fast doc deny machete msrv echoes refquiem modula semver wasm
             ;;
         ci-nightly) printf '%s\n' mutants coverage powerset miri outdated ;;
         ci-nightly-checks) printf '%s\n' coverage powerset miri outdated ;;
@@ -34,6 +34,7 @@ normalize_cmd_alias() {
         unused-deps) echo machete ;;
         duplication | dup) echo echoes ;;
         stale-refs) echo refquiem ;;
+        modularity) echo modula ;;
         feature-powerset | hack) echo powerset ;;
         cov) echo coverage ;;
         *) echo "$1" ;;
@@ -61,6 +62,7 @@ gate_desc() {
         msrv) echo "minimum supported Rust version check" ;;
         echoes) echo "code duplication & dependency API reuse" ;;
         refquiem) echo "stale symbol reference detection" ;;
+        modula) echo "module cycle & visibility over-exposure check" ;;
         semver) echo "semver API compatibility check" ;;
         wasm) echo "wasm32 target compilation check" ;;
         mutants-diff) echo "mutation testing on branch Rust diff" ;;
@@ -80,8 +82,9 @@ gate_hint() {
         lints-inherit) echo "add '[lints] workspace = true' to every member Cargo.toml" ;;
         commits) echo "use Conventional Commits format: feat|fix|docs|chore|refactor|test: <description>" ;;
         ratchet) echo "ratchets in mk.local and Cargo.toml may only tighten relative to base branch" ;;
-        echoes) echo "deduplicate code, or run './mk echoes-baseline' on initial adoption (see .echoes.toml)" ;;
-        refquiem) echo "update stale doc/comment references, or add '// refquiem: allow(name)' with a reason at the site" ;;
+        echoes) echo "deduplicate code, or run './mk echoes-baseline' on initial adoption (see docs/GATES.md)" ;;
+        refquiem) echo "update stale doc/comment references, or add '// refquiem: allow(name)' with docs/DEBT.md entry" ;;
+        modula) echo "narrow item visibility, break the new module cycle, or add '// modula: allow(rule)' with a rationale" ;;
         mutants | mutants-diff) echo "add a test that kills the surviving mutant, or document an exclusion in .cargo/mutants.toml" ;;
         coverage) echo "add tests to restore line coverage, or run './mk coverage-baseline' when raising the floor" ;;
         msrv) echo "avoid APIs newer than rust-version in Cargo.toml, or bump rust-version intentionally" ;;
@@ -93,7 +96,7 @@ print_help() {
 Usage: ./mk <task> [args...]
 
 Tiers:
-  check             Fast inner loop (<10s): fmt + tombi + typos + lint (supports -p <crate>)
+  check             Fast inner loop: fmt + tombi + typos + lint (supports -p <crate>)
   check-changed     Inner loop scoped to changed packages + reverse-dependents
   fix               Auto-fix formatting, TOML, typos, and clippy
   test-fast         Unit & integration tests (nextest / cargo test, no doctests; supports -p <crate>)
@@ -101,12 +104,13 @@ Tiers:
   watch             Continuous feedback via bacon / cargo-watch
   ci-fast           Local pre-push gate (skips mutants-diff & network audit; change-aware)
   ci-core           All blocking PR gates except mutants-diff (change-aware)
-  ci                Full blocking PR gate (all 21 blocking gates, including mutants-diff; change-aware)
+  ci                Full blocking PR gate (all 22 blocking gates, including mutants-diff; change-aware)
   ci-nightly-checks Nightly non-mutation sweeps (coverage, powerset, miri, outdated)
   ci-nightly        Scheduled deep sweep (mutants, coverage, powerset, miri, outdated)
   ci-release        Release gate (./mk ci + cargo publish --dry-run)
 
-Mutation helpers:
+Mutation & modularity helpers:
+  modula-audit      Score full-workspace modularity, cycles, leaks & over-exposure
   mutants-diff      Mutation testing on branch Rust diff (supports --iterate, -f, -p)
   mutants-affected  Mutation testing on changed packages + reverse-dependents
   mutants-plan      Emit JSON shard plan [--mode diff|affected|full] [--base <ref>]
@@ -116,6 +120,7 @@ Gate aliases (alongside canonical tool names):
   unused-deps       -> machete   (unused dependency detection)
   duplication, dup  -> echoes    (code duplication & dependency API reuse)
   stale-refs        -> refquiem  (stale mentions of deleted or changed symbols)
+  modularity        -> modula    (module cycles & over-exposed item visibility)
   feature-powerset, hack -> powerset (cargo-hack --feature-powerset check)
   cov               -> coverage  (line coverage floor check)
 
@@ -130,7 +135,7 @@ EOF
 print_task_list() {
     {
         printf '%s\n' help setup check check-changed fix test-fast test-changed watch bench udeps cov hack \
-            toml unused-deps duplication dup stale-refs feature-powerset \
+            toml unused-deps duplication dup stale-refs modularity modula-audit feature-powerset \
             mutants-affected mutants-plan \
             ci ci-core ci-fast ci-nightly ci-nightly-checks ci-release coverage-baseline echoes-baseline selftest
         tier_gates ci

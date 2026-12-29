@@ -1,23 +1,11 @@
 # shellcheck shell=bash
-# Layer 3: Tier orchestrator, local cargo-make bridge, and LOCAL_OVERRIDES guard/dispatch.
+# Layer 3: Tier orchestrator and LOCAL_OVERRIDES guard/lookup.
 
-cargo_make() {
-    if declare -F "task_$1" >/dev/null; then
-        local task="task_$1"
-        shift
-        "$task" "$@"
-        return
-    fi
-    [ -f Makefile.toml ] || die "no Makefile.toml or task_$1 function for local task '$1'"
-    need cargo-make
-    cargo make --no-workspace "$@"
-}
-
-# A standard gate this repository implements itself: `gate` or `gate=task`.
+# Prints the task this repository runs in place of standard gate $1, if any:
+# LOCAL_OVERRIDES lists them as `gate` or `gate=task`.
 # shellcheck disable=SC2154  # LOCAL_OVERRIDES from mk/mk.local
-dispatch_local_override() {
+local_override_task() {
     local target_cmd="$1" override
-    shift
     for override in ${LOCAL_OVERRIDES[@]+"${LOCAL_OVERRIDES[@]}"}; do
         case "${override%%=*}" in
             # Overriding them would bypass run_mutants' limits and watchdog.
@@ -26,12 +14,10 @@ dispatch_local_override() {
                 ;;
         esac
         if [ "${override%%=*}" = "$target_cmd" ]; then
-            echo "($target_cmd: this repository's own task '${override#*=}', see LOCAL_OVERRIDES in mk.local)"
-            cargo_make "${override#*=}" "$@" || exit $?
-            exit 0
+            echo "${override#*=}"
+            return
         fi
     done
-    return 1
 }
 
 # Runs every gate as its own process (so `set -e` holds inside each), keeps
