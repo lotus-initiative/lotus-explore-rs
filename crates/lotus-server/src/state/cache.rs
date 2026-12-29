@@ -27,11 +27,6 @@ pub struct CachedEntry<V> {
     pub value: V,
 }
 
-#[cfg(test)]
-pub type CachedTaxonResolution = CachedEntry<(Option<String>, Option<String>)>;
-#[cfg(test)]
-pub type CachedExportResponse = CachedEntry<ExportUrlResponse>;
-
 #[derive(Debug)]
 struct TimedCacheInner<V> {
     entries: HashMap<String, CachedEntry<V>>,
@@ -236,44 +231,6 @@ fn ensure_capacity<V, F>(
         return;
     }
     prune_cache_at(cache, ttl, max_entries.saturating_sub(1), now, inserted_at);
-}
-
-#[cfg(test)]
-pub fn maybe_prune_cache_at<V, F>(
-    cache: &mut HashMap<String, V>,
-    prune_after: &Arc<Mutex<Instant>>,
-    ttl: Duration,
-    max_entries: usize,
-    now: Instant,
-    inserted_at: F,
-) where
-    F: Fn(&V) -> Instant,
-{
-    let should_prune = {
-        let mut next_prune = lock_or_recover(prune_after, "prune_after");
-        if now < *next_prune {
-            false
-        } else {
-            *next_prune = now + CACHE_PRUNE_INTERVAL;
-            true
-        }
-    };
-
-    if should_prune {
-        prune_cache_at(cache, ttl, max_entries, now, inserted_at);
-    }
-}
-
-#[cfg(test)]
-pub fn prune_cache<V, F>(
-    cache: &mut HashMap<String, V>,
-    ttl: Duration,
-    max_entries: usize,
-    inserted_at: F,
-) where
-    F: Fn(&V) -> Instant,
-{
-    prune_cache_at(cache, ttl, max_entries, Instant::now(), inserted_at);
 }
 
 fn prune_cache_at<V, F>(

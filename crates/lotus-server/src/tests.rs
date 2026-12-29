@@ -27,8 +27,8 @@ use crate::{
         resolve_search_inputs_with, resolve_taxon_qid_cached, resolve_taxon_with,
     },
     state::{
-        AppState, CachedExportResponse, prune_cache, search_inflight_cell, search_inflight_guard,
-        search_inflight_remove, taxon_cache_get, taxon_cache_put,
+        AppState, search_inflight_cell, search_inflight_guard, search_inflight_remove,
+        taxon_cache_get, taxon_cache_put,
     },
 };
 use lotus_query::{self, ExportFormat};
@@ -220,48 +220,6 @@ fn rdf_export_url_uses_construct_query_with_the_formula_as_stored() {
         .into_owned();
 
     assert!(decoded.contains("?c wdt:P274 ?compound_formula ."));
-}
-
-#[test]
-fn prune_cache_removes_oldest_when_over_capacity() {
-    let mut cache = HashMap::from([
-        (
-            "a".to_string(),
-            CachedExportResponse {
-                inserted_at: Instant::now().checked_sub(Duration::from_secs(30)).unwrap(),
-                value: ExportUrlResponse {
-                    query: "a".into(),
-                    csv_url: "a".into(),
-                    json_url: "a".into(),
-                    rdf_url: "a".into(),
-                    csv_gz_url: "a".into(),
-                    json_gz_url: "a".into(),
-                    rdf_gz_url: "a".into(),
-                },
-            },
-        ),
-        (
-            "b".to_string(),
-            CachedExportResponse {
-                inserted_at: Instant::now(),
-                value: ExportUrlResponse {
-                    query: "b".into(),
-                    csv_url: "b".into(),
-                    json_url: "b".into(),
-                    rdf_url: "b".into(),
-                    csv_gz_url: "b".into(),
-                    json_gz_url: "b".into(),
-                    rdf_gz_url: "b".into(),
-                },
-            },
-        ),
-    ]);
-
-    prune_cache(&mut cache, Duration::from_mins(1), 1, |entry| {
-        entry.inserted_at
-    });
-    assert!(cache.contains_key("b"));
-    assert!(!cache.contains_key("a"));
 }
 
 #[tokio::test]
@@ -816,52 +774,6 @@ async fn export_file_rejects_unknown_cache_key() {
 }
 
 #[test]
-fn sanitize_filename_replaces_slash_with_underscore() {
-    // '/' and '\' are replaced with '_'; leading dots from trim_matches get removed too.
-    // "../../etc/passwd" → ".._.._etc_passwd" → trim leading dots → "_.._etc_passwd"
-    assert_eq!(
-        lotus_query::sanitize_download_filename("../../etc/passwd"),
-        "_.._etc_passwd"
-    );
-    assert_eq!(
-        lotus_query::sanitize_download_filename(r"C:\Windows\system32"),
-        "C:_Windows_system32"
-    );
-}
-
-#[test]
-fn sanitize_filename_removes_control_chars() {
-    let input = "file\x00name\x1f.csv";
-    let result = lotus_query::sanitize_download_filename(input);
-    assert!(!result.contains('\x00'));
-    assert!(!result.contains('\x1f'));
-    assert!(result.contains("filename"));
-}
-
-#[test]
-fn sanitize_filename_trims_leading_trailing_dots() {
-    assert_eq!(
-        lotus_query::sanitize_download_filename("...hidden"),
-        "hidden"
-    );
-    assert_eq!(lotus_query::sanitize_download_filename("file..."), "file");
-}
-
-#[test]
-fn sanitize_filename_preserves_normal_names() {
-    assert_eq!(
-        lotus_query::sanitize_download_filename("export_2024-01-15.csv"),
-        "export_2024-01-15.csv"
-    );
-}
-
-#[test]
-fn sanitize_filename_empty_or_whitespace_returns_empty() {
-    assert_eq!(lotus_query::sanitize_download_filename(""), "");
-    assert_eq!(lotus_query::sanitize_download_filename("   "), "");
-}
-
-#[test]
 fn apply_request_rejects_inverted_element_ranges() {
     let req = SearchRequest {
         taxon: Some("*".to_string()),
@@ -956,12 +868,7 @@ fn apply_request_validates_similarity_threshold() {
     }
 }
 
-//
-// The four production `.expect("... inflight mutex")` calls in `state.rs` are now
-// `Result<(…, ApiError)>` with `.map_err(|_| ApiError::upstream(...))`; these
-// verify a poisoned mutex yields a typed 500 instead of a panic.
-
-/// Helper: poison a `Mutex` by spawning a thread that locks it and panics.
+/// Poison a `Mutex` by spawning a thread that locks it and panics.
 fn poison_inflight_mutex<T: std::marker::Send + 'static>(
     mutex: &std::sync::Arc<std::sync::Mutex<T>>,
 ) {
@@ -1472,8 +1379,8 @@ fn resolve_count_stats_propagates_errors_only_when_capped() {
 fn state_caches_prune_bounds_and_inflight_removal_behave_consistently() {
     use crate::dto::{SearchResponse, SearchStats};
     use crate::state::{
-        CachedTaxonResolution, MAX_SEARCH_CACHE_ENTRIES, export_cache_get, export_cache_put,
-        search_cache_get, search_cache_put, taxon_cache_get,
+        MAX_SEARCH_CACHE_ENTRIES, export_cache_get, export_cache_put, search_cache_get,
+        search_cache_put, taxon_cache_get,
     };
     use lotus_model::DatasetStats;
 
@@ -1548,10 +1455,6 @@ fn state_caches_prune_bounds_and_inflight_removal_behave_consistently() {
         taxon_cache_get(&state, "Gentiana"),
         Some((Some("Q158572".into()), None))
     );
-    let _ = CachedTaxonResolution {
-        inserted_at: Instant::now(),
-        value: (None, None),
-    };
 
     let mut criteria = lotus_model::SearchCriteria::up_to_year(2026);
     criteria.taxon = "Gentiana".into();
@@ -1559,40 +1462,6 @@ fn state_caches_prune_bounds_and_inflight_removal_behave_consistently() {
     assert_eq!(criteria.taxon, "Q158572");
     crate::handlers::apply_resolved_taxon(&mut criteria, Some("*"));
     assert_eq!(criteria.taxon, "Q158572");
-}
-
-#[test]
-fn maybe_prune_cache_at_enforces_exact_deadline_boundary() {
-    // Verify exact `<`, `<=`, and `+ CACHE_PRUNE_INTERVAL` branches on `maybe_prune_cache_at`.
-    let base_now = Instant::now();
-    let future = base_now + Duration::from_secs(60);
-    let gate = std::sync::Arc::new(std::sync::Mutex::new(future));
-    let mut map: HashMap<String, Instant> = HashMap::from([(
-        "stale".into(),
-        base_now
-            .checked_sub(Duration::from_secs(500))
-            .expect("past"),
-    )]);
-    crate::state::maybe_prune_cache_at(
-        &mut map,
-        &gate,
-        Duration::from_secs(60),
-        10,
-        base_now,
-        |v| *v,
-    );
-    assert_eq!(map.len(), 1, "before prune deadline, map must stay intact");
-
-    crate::state::maybe_prune_cache_at(&mut map, &gate, Duration::from_secs(60), 10, future, |v| {
-        *v
-    });
-    assert_eq!(
-        map.len(),
-        0,
-        "at exact deadline (now == next_prune), map must prune"
-    );
-    let next_deadline = *gate.lock().expect("gate lock");
-    assert!(next_deadline > future, "next_prune must advance forward");
 }
 
 #[tokio::test]

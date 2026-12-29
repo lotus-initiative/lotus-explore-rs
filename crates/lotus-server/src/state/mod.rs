@@ -19,10 +19,6 @@ use crate::{config::AppConfig, dto::SearchResponse, errors::ApiError};
 
 #[cfg(test)]
 pub use self::cache::MAX_CACHED_SEARCH_ROWS;
-#[cfg(test)]
-pub use self::cache::{
-    CachedExportResponse, CachedTaxonResolution, maybe_prune_cache_at, prune_cache,
-};
 pub use self::cache::{
     TimedCache, default_export_cache, default_search_cache, default_taxon_cache, export_cache_get,
     export_cache_put, search_cache_get, search_cache_put, taxon_cache_get, taxon_cache_put,
