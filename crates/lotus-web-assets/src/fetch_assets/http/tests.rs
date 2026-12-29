@@ -310,29 +310,27 @@ fn a_commit_id_is_forty_hex_characters_and_nothing_else() {
 }
 
 #[test]
-fn a_commit_is_read_out_of_the_feed() {
+fn extracts_github_commit_from_atom_feed_and_rejects_invalid_ids() {
     let body = format!("<entry>Grit::Commit/{}\n</entry>", commit_id('0'));
-    assert_eq!(github_commit(&body).unwrap_or_default(), commit_id('0'));
-}
+    assert_eq!(
+        github_commit(&body).as_deref(),
+        Some(commit_id('0').as_str())
+    );
 
-#[test]
-fn a_feed_with_no_commit_id_yields_nothing() {
+    let tag_body =
+        "<id>tag:github.com,2008:Grit::Commit/0123456789abcdef0123456789abcdef01234567</id>";
+    assert_eq!(
+        github_commit(tag_body).as_deref(),
+        Some("0123456789abcdef0123456789abcdef01234567")
+    );
+
     assert!(github_commit("<entry>nothing here</entry>").is_none());
+    assert!(github_commit("<id>not-a-commit</id>").is_none());
     assert!(github_commit(&format!("Grit::Commit/{}", &commit_id('a')[..39])).is_none());
     assert!(
         github_commit(&format!("Grit::Commit/{}", commit_id('z'))).is_none(),
         "a non-hex id is not a commit"
     );
-}
-
-#[test]
-fn extracts_github_commit_from_atom_feed() {
-    let body = "<id>tag:github.com,2008:Grit::Commit/0123456789abcdef0123456789abcdef01234567</id>";
-    assert_eq!(
-        github_commit(body).as_deref(),
-        Some("0123456789abcdef0123456789abcdef01234567")
-    );
-    assert!(github_commit("<id>not-a-commit</id>").is_none());
 }
 
 #[test]

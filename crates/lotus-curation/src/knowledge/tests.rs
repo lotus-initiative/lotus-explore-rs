@@ -57,7 +57,7 @@ mod unit {
     #![allow(clippy::expect_used, clippy::indexing_slicing)]
 
     use super::super::*;
-    use crate::{create_compound_statements, parse_tabular};
+    use crate::create_compound_statements;
     fn row(name: &str, smiles: &str, taxon: Option<&str>, doi: Option<&str>) -> CurationInputRow {
         CurationInputRow {
             name: name.into(),
@@ -91,9 +91,8 @@ mod unit {
 
     #[test]
     fn a_row_with_no_key_is_not_reported_as_new() {
-        // The distinction that matters: "could not look it up" and "it is not
-        // there" both produce no compound, and only one of them means a
-        // statement should be written.
+        // Without a key, a `CREATE` would duplicate an existing item, so the row
+        // must fail with an explicit error and emit no creation statements.
         let unknown = crate::ConvertedStructure::default();
         assert!(!unknown.is_known());
         let result = to_result_row(
@@ -106,6 +105,11 @@ mod unit {
             result.note.contains("no InChIKey"),
             "the row must say why: {}",
             result.note
+        );
+        assert!(
+            !result.quickstatements.join("\n").contains("CREATE"),
+            "nothing identifiable, so nothing to create: {:?}",
+            result.quickstatements
         );
     }
 
@@ -397,23 +401,6 @@ mod unit {
     }
 
     #[test]
-    fn a_new_compound_whose_structure_is_unknown_gets_no_create() {
-        // Without a key, a `CREATE` would make a second item for a molecule that
-        // may already have one. The row says so instead of guessing.
-        let result = to_result_row(
-            &row("Unknown", "CCO", None, None),
-            &crate::ConvertedStructure::default(),
-            &WikidataLookup::default(),
-        );
-        assert_eq!(result.status, CurationStatus::Error);
-        assert!(
-            !result.quickstatements.join("\n").contains("CREATE"),
-            "nothing identifiable, so nothing to create: {:?}",
-            result.quickstatements
-        );
-    }
-
-    #[test]
     fn a_row_without_a_doi_is_not_told_it_is_missing_one() {
         // The note is conditional on a DOI being present. Mutation testing
         // found the guard could be dropped, which made every row that
@@ -528,14 +515,6 @@ mod unit {
             one_isomer.contains("C[C@@H](O)C"),
             "the isomeric structure is missing: {one_isomer}"
         );
-    }
-
-    #[test]
-    fn the_shipped_example_still_parses() {
-        // The two front-ends read the same file; this is the one in the docs.
-        let tsv = "name\tsmiles\ttaxon\tdoi\nQuercetin\tCCO\tGentiana lutea\t10.1/a\n";
-        let rows = parse_tabular(tsv).expect("the example parses");
-        assert_eq!(rows.len(), 1);
     }
 }
 
@@ -669,27 +648,6 @@ mod networked {
         assert!(
             !compound_query.contains(r#""CCO""#),
             "must not match on SMILES: {compound_query}"
-        );
-    }
-
-    #[tokio::test]
-    async fn a_genus_is_not_looked_up_at_all() {
-        // "Gentiana" matches hundreds of species, so no request is made and the
-        // row is reported instead of guessed.
-        let mut ambiguous = row();
-        ambiguous.taxon = Some("Gentiana".into());
-        let http = Scripted::new(vec![(200, COMPOUND_FOUND), (200, REFERENCE_FOUND)]);
-
-        let lookup = look_up(&http, &ambiguous, &key())
-            .await
-            .expect("the lookups succeed");
-
-        assert_eq!(lookup.taxon_qid, None);
-        assert_eq!(http.call_count(), 2, "no taxon query for a genus");
-        assert!(
-            to_result_row(&ambiguous, &key(), &lookup)
-                .note
-                .contains("genus"),
         );
     }
 
@@ -853,6 +811,11 @@ mod networked {
             "so no taxon request may have been made: {:?}",
             http.raw_bodies()
         );
+        assert!(
+            to_result_row(&genus, &key(), &lookup)
+                .note
+                .contains("genus"),
+        );
     }
 
     /// Open nomenclature (`Gentiana sp.`), bare genera, lower-case names, and
@@ -993,20 +956,6 @@ mod networked {
         assert!(
             matches!(&error, crate::CurationError::Http(_)),
             "expected Http error, got {error:?}"
-        );
-    }
-
-    /// An unknown converted structure (`!converted.is_known()`) never produces
-    /// `CREATE` statements and maps to `CurationStatus::Error`.
-    #[test]
-    fn an_unknown_structure_never_produces_creation_statements() {
-        let unknown = crate::ConvertedStructure::default();
-        let result = to_result_row(&row(), &unknown, &crate::WikidataLookup::default());
-        assert_eq!(result.status, CurationStatus::Error);
-        assert!(
-            !result.quickstatements.join("\n").contains("CREATE"),
-            "an unknown structure must never emit CREATE statements: {:?}",
-            result.quickstatements
         );
     }
 

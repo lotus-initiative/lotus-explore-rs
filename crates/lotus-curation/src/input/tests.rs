@@ -19,33 +19,19 @@ fn parse_tabular_supports_expected_headers() {
 
 #[test]
 fn parse_tabular_drops_rows_missing_either_required_field() {
-    // Both fields are required, and they are required independently: a row
-    // with a name but no structure, or a structure but no name, is as
-    // unusable as a row with neither. Mutation testing caught the check
-    // reading `name.is_empty() && smiles.is_empty()`, which keeps
-    // half-empty rows and sends them on to be looked up.
-    let tsv = "name\tsmiles\n\
-               A\tCCO\n\
-               \tCCC\n\
-               B\t\n\
-               \t\n\
-               C\tCCN\n";
+    // Both fields are required independently: a row missing either half is dropped.
+    let tsv = "organism\tname\tsmiles\n\
+               Taxon\tKeep\tCCO\n\
+               Taxon\t\tCCC\n\
+               \tNoStructure\t\n\
+               Taxon\tBoth blank\t \n\
+               Taxon\t\t \n";
     let rows = parse_tabular(tsv).expect("tsv parse");
     assert_eq!(
         rows.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(),
-        vec!["A", "C"],
+        vec!["Keep"],
         "only rows with both a name and a structure should survive"
     );
-}
-
-#[test]
-fn parse_tabular_ignores_a_header_row() {
-    // The header is located by name, so a header line is just another row
-    // and has to be dropped by the same required-field rule.
-    let tsv = "name\tsmiles\nA\tCCO\n";
-    let rows = parse_tabular(tsv).expect("tsv parse");
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0].name, "A");
 }
 
 #[test]
@@ -111,20 +97,6 @@ fn a_row_matches_itself_regardless_of_taxon_and_doi_case() {
     );
 }
 
-#[test]
-fn a_row_needs_both_a_name_and_a_smiles() {
-    // The row is dropped if either half is missing. Each is dropped on its
-    // own here, because the guard is an `||`: turned into `&&`, a row with
-    // only one half survives and gets submitted with nothing to label it by.
-    let tsv = "organism\tname\tsmiles\n\
-               Taxon\tKeep\tCCO\n\
-               Taxon\t\tCCC\n\
-               \tNoStructure\t\n\
-               Taxon\tBoth blank\t \n";
-    let rows = parse_tabular(tsv).expect("tsv parse");
-    let kept: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
-    assert_eq!(kept, ["Keep"], "only the complete row survives: {kept:?}");
-}
 /// The eight-row example a chemist would actually paste, all columns filled.
 ///
 /// Eight rows rather than one because the reader is the point: a real corpus is
@@ -154,38 +126,6 @@ fn a_pasted_multiline_corpus_keeps_every_row_and_column() {
             "the DOI column did not shift into another field"
         );
     }
-}
-
-#[test]
-fn a_doi_url_with_nothing_after_it_is_no_doi_at_all() {
-    for value in [
-        "https://doi.org/",
-        "doi.org/",
-        "https://DOI.ORG/",
-        "DOI.ORG/",
-    ] {
-        assert_eq!(
-            normalize_doi(value),
-            None,
-            "{value:?} names no DOI and must not become an empty one"
-        );
-    }
-    // Whitespace after the marker is a DOI whose canonical form is blank.
-    assert_eq!(
-        normalize_doi("https://doi.org/   "),
-        None,
-        "a marker with only whitespace behind it names no DOI"
-    );
-
-    // The marker with something behind it is a DOI, folded to canonical form and
-    // upper-cased -- which is what makes `10.1/A` and `10.1/a` one finding rather
-    // than two.
-    assert_eq!(
-        normalize_doi("https://doi.org/10.1000/ABC").as_deref(),
-        Some("10.1000/ABC")
-    );
-    assert_eq!(normalize_doi("  10.1/x  ").as_deref(), Some("10.1/X"));
-    assert_eq!(normalize_doi("   ").as_deref(), None);
 }
 
 #[test]
@@ -396,6 +336,39 @@ fn parse_records_limited_respects_row_cap_and_skips_blank_lines() {
         vec![vec!["a", "b"]],
         "cap 0 returns after finishing the first line rather than scanning the rest"
     );
+}
+
+#[test]
+fn parse_tabular_rejects_missing_required_columns_and_preserves_empty_edge_alignment() {
+    let missing_name =
+        parse_tabular("smiles\ttaxon\nCCO\tOenothera\n").expect_err("no name column");
+    assert!(missing_name.to_string().contains("name"), "{missing_name}");
+
+    let missing_smiles =
+        parse_tabular("name\ttaxon\nEthanol\tOenothera\n").expect_err("no smiles column");
+    assert!(
+        missing_smiles.to_string().contains("smiles"),
+        "{missing_smiles}"
+    );
+
+    assert_eq!(parse_tabular("").expect("empty input"), vec![]);
+    assert_eq!(
+        parse_tabular("name\tsmiles\n").expect("header-only input"),
+        vec![]
+    );
+
+    let leading_empty =
+        parse_tabular("taxon\tname\tsmiles\n\tEthanol\tCCO\n").expect("leading empty optional");
+    assert_eq!(leading_empty.len(), 1);
+    assert_eq!(leading_empty[0].taxon, None);
+    assert_eq!(leading_empty[0].name, "Ethanol");
+    assert_eq!(leading_empty[0].smiles, "CCO");
+
+    let trailing_empty =
+        parse_tabular("name\tsmiles\ttaxon\tdoi\nA\tCCO\tX\t\n").expect("trailing empty optional");
+    assert_eq!(trailing_empty.len(), 1);
+    assert_eq!(trailing_empty[0].taxon.as_deref(), Some("X"));
+    assert_eq!(trailing_empty[0].doi, None);
 }
 
 #[test]

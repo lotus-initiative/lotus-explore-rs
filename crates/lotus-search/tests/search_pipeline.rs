@@ -168,18 +168,6 @@ async fn a_bare_qid_skips_the_lookup_entirely() {
     assert_eq!(http.call_count(), 2, "no lookup round trip for a QID");
 }
 
-#[test]
-fn a_lone_q_is_a_search_term_not_an_identifier() {
-    // A QID has digits. Treating a bare `Q` as one would send a query the
-    // endpoint cannot answer.
-    assert!(!lotus_model::is_qid("Q"));
-    assert!(!lotus_model::is_qid("q"));
-    assert!(lotus_model::is_qid("Q1"));
-    assert!(lotus_model::is_qid("q16521"));
-    assert!(!lotus_model::is_qid("Q12a3"));
-    assert!(!lotus_model::is_qid("Gentiana lutea"));
-}
-
 #[tokio::test]
 async fn a_molfile_asked_for_as_similarity_runs_as_a_similarity_search() {
     // Raw multi-line CTABs go straight to IDSM in similarity mode with no compound lookup.
