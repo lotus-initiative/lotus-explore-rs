@@ -80,7 +80,7 @@ fn rows_sharing_a_compound_agree_on_its_properties() {
     assert_eq!(
         set.compound_mass(0),
         Some(100.0),
-        "one slot per compound, filled by the first row that mentions it"
+        "one slot per compound, keeping the order-independent least value"
     );
 }
 

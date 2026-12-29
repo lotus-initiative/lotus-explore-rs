@@ -225,15 +225,14 @@ A single coalesced column would give those bytes back, at a cost:
   coalescing merged 1,136 such rows on `Q21754` (32,160 to 31,024); the outer
   `SELECT` is not `DISTINCT`, so that figure no longer describes the query.
 
-## Sort performance: direct value comparison vs pre-ranking
+## Sort performance: dictionary pre-ranking and counting sort
 
-Pre-ranking string dictionary values into `u32` ordinals via `BTreeSet` is slower than
-comparing dictionary strings directly during `sort_unstable_by`: assigning ranks still
-performs `O(distinct log distinct)` string comparisons, turning a single comparison pass into
-two passes. Keying ranks by dictionary slot instead of resolved string value is also
-invalid because two distinct slots with absent values compare unequally by slot ID and
-break tie-breaking. Direct by-value sorting in `ColumnarResultSet` stays authoritative;
-release sort scaling measurements are run with:
+`ColumnarResultSet` sorts in `crates/lotus-model/src/store/ordering.rs` via
+`rank_counting_sort`: it sorts the distinct dictionary entries once, assigns
+rank `0` to absent/`NO_VALUE` entries (so distinct absent slots compare equal
+and preserve row-offset tie-breaking), assigns shared ranks to equal keys, and
+places all row indices in one `O(rows)` counting-sort pass. Release scaling
+benchmarks are run with:
 
 ```bash
 cargo test -p lotus-query --release --locked -- --ignored --nocapture bench_sort_scaling
