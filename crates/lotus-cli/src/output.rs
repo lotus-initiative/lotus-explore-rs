@@ -445,10 +445,11 @@ fn write_jsonld_at<W: Write>(
         if qid.is_empty() {
             continue;
         }
-        if let Some(uri) = lotus_jsonld::compound_jsonld(row)
-            .get("citation")
-            .and_then(serde_json::Value::as_str)
-            .map(str::to_owned)
+        if let Some(uri) = row
+            .ref_doi
+            .as_deref()
+            .and_then(lotus_model::non_empty)
+            .and_then(lotus_model::doi_url)
         {
             let list = citations_by_qid.entry(qid).or_default();
             if !list.contains(&uri) {

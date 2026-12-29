@@ -204,8 +204,8 @@ fn no_two_statuses_share_a_key() {
 /// wrong claim from "I found no rows in what you gave me".
 #[tokio::test]
 async fn an_input_with_no_usable_rows_fails_rather_than_reporting_nothing() {
-    let dir = temp_dir("no-usable-rows");
-    let input = dir.join("empty.tsv");
+    let dir = tempfile::TempDir::new().expect("tempdir");
+    let input = dir.path().join("empty.tsv");
     std::fs::write(&input, "name\tsmiles\ttaxon\tdoi\n").expect("the fixture is writable");
 
     let args = CurateArgs {
@@ -224,7 +224,6 @@ async fn an_input_with_no_usable_rows_fails_rather_than_reporting_nothing() {
         format!("{:?}", std::process::ExitCode::FAILURE),
         "zero usable rows must be a failure exit"
     );
-    std::fs::remove_dir_all(&dir).ok();
 }
 
 /// A path that does not exist is an error naming the path.
@@ -424,18 +423,6 @@ fn offline_revised_row_suppresses_create_statements() {
     });
     assert!(blank.canonical_smiles.is_none());
     assert!(blank.isomeric_smiles.is_none());
-}
-
-/// A scratch directory under the temp dir, removed by the caller.
-///
-/// Hand-rolled rather than a `tempfile` dev-dependency: the earlier session
-/// removed `tempfile` from this crate for having no call site, and three call
-/// sites now is not a reason to put a dependency and a transitive graph back.
-fn temp_dir(label: &str) -> std::path::PathBuf {
-    let mut dir = std::env::temp_dir();
-    dir.push(format!("lotus-curate-{label}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("the temp directory is creatable");
-    dir
 }
 
 #[tokio::test]

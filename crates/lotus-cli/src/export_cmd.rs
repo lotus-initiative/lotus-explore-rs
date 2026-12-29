@@ -111,7 +111,7 @@ pub async fn export(args: ExportArgs) -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// Stream `frozen.csv` directly into a same-directory temporary file, sync and
+/// Writer wrapper that computes a streaming SHA-256 digest of all written bytes.
 pub struct HashingWriter<W> {
     inner: W,
     hasher: sha2::Sha256,
@@ -149,6 +149,7 @@ impl<W: Write> Write for HashingWriter<W> {
     }
 }
 
+/// Stream `frozen.csv` directly into a same-directory temporary file, sync and
 /// persist it atomically, then write `frozen_metadata.csv` atomically.
 pub async fn run_export_to_dir<H: lotus_search::Http, W: Write>(
     http: &H,

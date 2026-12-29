@@ -63,7 +63,17 @@ fn search_help_lists_every_filter_the_explorer_offers() {
 fn every_output_format_is_offered() {
     let help = lotus().arg("search").arg("--help").assert().success();
     let help = String::from_utf8(help.get_output().stdout.clone()).expect("UTF-8");
-    for format in ["table", "tsv", "csv", "json", "jsonl", "jsonld", "query"] {
+    for format in [
+        "table",
+        "tsv",
+        "csv",
+        "json",
+        "jsonl",
+        "jsonld",
+        "rdf",
+        "candidates",
+        "query",
+    ] {
         assert!(help.contains(format), "{format} is missing from --format");
     }
 }
