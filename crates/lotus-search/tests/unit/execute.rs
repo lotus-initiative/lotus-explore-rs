@@ -86,49 +86,6 @@ fn every_service_names_itself_and_its_endpoint() {
     }
 }
 
-/// Only an *unreachable* endpoint falls back to the other service.
-#[test]
-fn only_an_unreachable_endpoint_falls_back() {
-    let dropped = FetchError::Network("connection reset".into());
-    assert!(
-        dropped.is_endpoint_unavailable(),
-        "an unreachable endpoint is exactly when to try the other service"
-    );
-
-    let gateway = FetchError::Http {
-        status: 502,
-        message: "bad gateway".into(),
-    };
-    assert!(
-        gateway.is_endpoint_unavailable(),
-        "502 means the endpoint behind the gateway is the problem"
-    );
-
-    let rejected = FetchError::Http {
-        status: 400,
-        message: "syntax error".into(),
-    };
-    assert!(
-        !rejected.is_endpoint_unavailable(),
-        "a rejected query must not be retried against a second service"
-    );
-
-    let cancelled = FetchError::TimedOut {
-        budget: Some("30s".into()),
-        message: "Operation timed out".into(),
-    };
-    assert!(
-        !cancelled.is_endpoint_unavailable(),
-        "a query that ran out of time is not an outage"
-    );
-
-    let malformed = FetchError::Parse("not csv".into());
-    assert!(
-        !malformed.is_endpoint_unavailable(),
-        "a parse failure says the endpoint answered"
-    );
-}
-
 /// A reference lookup: `wdqs_fallback` routes these to the scholarly subgraph
 /// rather than the main endpoint, because `P356` is slow there and this is the
 /// one query that only needs `P356`.

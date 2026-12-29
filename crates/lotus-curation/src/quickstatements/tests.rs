@@ -97,6 +97,26 @@ fn deduplicates_dependencies_and_joins_sections() {
     assert_eq!(bundle.main.as_ref(), "MAIN-1A\nMAIN-1B\n\nMAIN-2");
 }
 
+#[test]
+fn bundle_handles_empty_input_prefix_dependencies_and_silent_rows() {
+    assert_eq!(
+        build_quickstatements_bundle(&[]),
+        QuickStatementsBundle::default()
+    );
+
+    let mut first = new_compound("A", "KEY-A", &[]);
+    first.dependency_blocks = vec!["CREATE".into()];
+    let mut second = new_compound("B", "KEY-B", &["B1"]);
+    second.dependency_blocks = vec!["CREATE\nLAST|P31|Q16521".into()];
+
+    let bundle = build_quickstatements_bundle(&[first, second]);
+    assert_eq!(
+        bundle.dependencies.as_ref(),
+        "CREATE\n\nCREATE\nLAST|P31|Q16521"
+    );
+    assert_eq!(bundle.main.as_ref(), "B1");
+}
+
 /// The bundle is what gets pasted into `QuickStatements` V1, which has no `#`
 /// comment lines: a heading pasted as-is is a malformed command.
 #[test]
