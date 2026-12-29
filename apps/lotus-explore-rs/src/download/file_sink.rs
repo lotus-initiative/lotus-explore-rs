@@ -340,7 +340,7 @@ impl OpfsSink {
         let url = web_sys::Url::create_object_url_with_blob(&blob)
             .map_err(|error| describe_js_error("preparing the download", &error))?;
 
-        let safe_name = super::browser_trigger::sanitize_filename(filename);
+        let safe_name = lotus_query::sanitize_download_filename(filename);
         if let Err(err) = super::browser_trigger::trigger_blob_url(url, &safe_name) {
             let _ = remove_entry(&exports, &self.name).await;
             return Err(err);

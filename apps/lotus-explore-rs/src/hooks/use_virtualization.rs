@@ -171,18 +171,6 @@ pub fn compute_virtualization_state(
     }
 }
 
-/// Hook that manages virtual scrolling state and calculations.
-/// Always returns consistent state for SSR compatibility.
-#[must_use]
-pub fn use_virtualization(
-    config: VirtualizationConfig,
-    total_rows: usize,
-    first_visible_row: usize,
-    viewport_height_px: usize,
-) -> VirtualizationState {
-    compute_virtualization_state(config, total_rows, first_visible_row, viewport_height_px)
-}
-
 #[cfg(test)]
 #[path = "use_virtualization/tests.rs"]
 mod tests;

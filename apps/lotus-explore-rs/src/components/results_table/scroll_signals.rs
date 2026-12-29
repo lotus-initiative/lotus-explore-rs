@@ -3,10 +3,8 @@
 //! The signals the browser half of the results table owns.
 //!
 //! Every field is read by a `requestAnimationFrame` callback, so on a target with
-//! no frames they have no meaning and no writer. They were seven `#[cfg]`-gated
-//! fields on the controller, meaning seven gated initialisations, seven gated
-//! struct-literal entries and seven gated resets to keep in step per field.
-//! Grouping them makes the split one field wide.
+//! no frames they have no meaning and no writer. Grouping them makes the split
+//! one field wide.
 
 #[cfg(target_arch = "wasm32")]
 use dioxus::prelude::*;
@@ -20,7 +18,6 @@ pub(super) struct ScrollSignals {
     pub(super) viewport_height_px: Signal<usize>,
     pub(super) scroll_host: Signal<Option<web_sys::HtmlElement>>,
     pub(super) raf_scheduled: Signal<bool>,
-    pub(super) raf_id: Signal<Option<i32>>,
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -34,7 +31,6 @@ impl ScrollSignals {
             viewport_height_px: use_signal(|| viewport_fallback_px),
             scroll_host: use_signal(|| None::<web_sys::HtmlElement>),
             raf_scheduled: use_signal(|| false),
-            raf_id: use_signal(|| None::<i32>),
         }
     }
 }

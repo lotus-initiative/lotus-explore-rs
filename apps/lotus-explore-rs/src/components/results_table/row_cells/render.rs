@@ -56,7 +56,7 @@ fn row_view(
             // scroll container keeps its own `tabindex`.
             class: "data-row border-b border-shell-border hover:bg-surface/40 [contain:layout_paint]",
             {structure_cell(locale, prepared.depict_url.clone(), name)}
-            {compound_cell(locale, entry, prepared, name, compound_qid)}
+            {compound_cell(locale, entry, prepared, compound_qid)}
             {mass_cell(entry.mass)}
             {formula_cell(entry.formula.as_deref())}
             {taxon_cell(locale, entry, taxon_qid)}

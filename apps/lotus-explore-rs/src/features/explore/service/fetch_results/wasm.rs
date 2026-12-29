@@ -4,19 +4,10 @@
 //! Fetching the whole result set in the browser.
 //!
 //! One query, no row limit, and a body folded into a columnar set a chunk at a
-//! time. Three things it replaced, each gone for a reason:
-//!
-//! - **`LIMIT`.** Appended server-side, so the table's filters could only ever see
-//!   the first 500 rows; the truncation happened before the request left.
-//! - **The `COUNT` query.** The set holds every row and deduplicates nothing, so
-//!   its statistics are the counts. That also retires `counts_query`, whose
-//!   construction deletes two named blocks from the query text and whose filter
-//!   re-binding can silently make a filter count nothing.
-//! - **The response cache of CSV bodies.** It held eight whole payloads with no
-//!   bound on body size. What is cached now is the finished set, and an `Arc` of
-//!   it costs nothing to share: one copy rather than eight.
+//! time so table filters see every row, statistics come directly from the set,
+//! and repeat navigation reuses the single shared `Arc<ColumnarResultSet>`.
 
-use super::{FetchResult, PlannedResultsFetch};
+use super::FetchResult;
 use super::{PROGRESS_ROW_STEP, ProgressThrottle};
 use crate::perf;
 use crate::services::search_telemetry as telemetry;
@@ -28,14 +19,14 @@ use std::sync::Arc;
 
 pub(super) async fn fetch_results<R: LotusRepository>(
     repo: &R,
-    plan: &PlannedResultsFetch<'_>,
+    execution_query: &str,
     metrics: &mut SearchMetrics,
     on_processing: &impl Fn(),
     on_progress: &mut impl FnMut(usize),
 ) -> Result<FetchResult, DomainError> {
     // Reuse a previously built set on back/repeat navigation instead of re-hitting
     // QLever. The key is the query text, which is the whole request.
-    let key = plan.execution_query.to_owned();
+    let key = execution_query.to_owned();
 
     let timer = perf::Timer::start("LOTUS:results_columnar_query");
     let (set, fetched_remote) = if let Some(cached) = crate::cache::take_cached_set(&key) {
@@ -60,7 +51,7 @@ pub(super) async fn fetch_results<R: LotusRepository>(
             }
         };
         let fetched = repo
-            .sparql_columnar(plan.execution_query, &mut progress)
+            .sparql_columnar(execution_query, &mut progress)
             .await
             .map_err(DomainError::transport_at(QueryStage::ResultsQuery))?;
         if !processing_emitted {

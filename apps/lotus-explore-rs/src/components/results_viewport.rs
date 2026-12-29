@@ -97,17 +97,12 @@ fn StaleNotice() -> Element {
     }
 }
 
-/// The query that failed, behind a disclosure rather than in the open.
+/// The query that failed, behind a disclosure rather than in the open, so the
+/// error banner stays prominent while letting the reader inspect and adjust the
+/// attempted query on demand.
 ///
-/// This was an always-expanded `<pre>`, and it made the largest element on the
-/// page the least useful one: a reader whose search failed was looking at a wall
-/// of SPARQL and the reason it failed was in a banner above it. The query is worth
-/// having -- it is the only way to see what was actually attempted -- but it is a
-/// detail, and it is the reader who asks for it.
-///
-/// Collapsed by default, matching the SPARQL panel in the results toolbar, and the
-/// warning is the summary rather than something beside it: a summary that has to be
-/// expanded to find out whether the search worked is the wrong summary.
+/// Collapsed by default, matching the SPARQL panel in the results toolbar, with
+/// the warning in the summary itself.
 ///
 /// Note this is a *reconstruction* of the query, rebuilt from the criteria rather
 /// than remembered byte for byte, so a search that resolved a name shows the

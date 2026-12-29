@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use crate::perf;
 
+#[cfg(target_arch = "wasm32")]
 mod browser_trigger;
 mod error;
 

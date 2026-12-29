@@ -1,34 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
-//! Browser download triggers (Blob URLs, anchor clicks, and hidden POST forms)
-//! plus filename sanitization shared with native file downloads.
+//! Browser download triggers (Blob URLs, anchor clicks, and hidden POST forms).
 
-#[cfg(target_arch = "wasm32")]
 use super::DownloadError;
-#[cfg(target_arch = "wasm32")]
 use js_sys::Array;
-#[cfg(target_arch = "wasm32")]
 use wasm_bindgen::{JsCast, JsValue};
-#[cfg(target_arch = "wasm32")]
 use web_sys::{Blob, HtmlAnchorElement, Url};
-
-/// Strip control characters; replace path separators and quotes with `_`.
-#[must_use]
-pub fn sanitize_filename(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    for c in input.trim().chars() {
-        if c.is_control() {
-            continue;
-        }
-        match c {
-            '/' | '\\' | '"' | '\'' | '\n' | '\r' => out.push('_'),
-            _ => out.push(c),
-        }
-    }
-    out.trim_matches('.').trim().to_string()
-}
-
-#[cfg(target_arch = "wasm32")]
 fn blob_url_from_str(content: &str, mime: &str) -> Result<String, DownloadError> {
     let parts = Array::new();
     parts.push(&JsValue::from_str(content));
@@ -52,9 +29,8 @@ fn schedule_revoke_object_url(url: String) {
     });
 }
 
-#[cfg(target_arch = "wasm32")]
 fn target_download_filename(filename: &str, extension: &str) -> String {
-    let name = sanitize_filename(filename);
+    let name = lotus_query::sanitize_download_filename(filename);
     if extension.is_empty() || name.ends_with(extension) {
         name
     } else {
@@ -62,7 +38,6 @@ fn target_download_filename(filename: &str, extension: &str) -> String {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
 pub(super) fn trigger_blob_url(url: String, safe_name: &str) -> Result<(), DownloadError> {
     match click_download_anchor(&url, safe_name, false) {
         Ok(_) => {
@@ -92,7 +67,6 @@ pub(super) fn trigger_blob_url(url: String, safe_name: &str) -> Result<(), Downl
 ///
 /// # Errors
 /// Returns [`DownloadError::Browser`] if the download cannot be triggered.
-#[cfg(target_arch = "wasm32")]
 pub(super) fn download_byte_chunks_as_blob(
     chunks: &[js_sys::Uint8Array],
     filename: &str,
@@ -122,7 +96,6 @@ pub(super) fn download_byte_chunks_as_blob(
 ///
 /// # Errors
 /// Returns [`DownloadError::Browser`] if the download cannot be triggered.
-#[cfg(target_arch = "wasm32")]
 pub(super) fn download_text_as_blob(
     content: &str,
     filename: &str,
@@ -137,9 +110,8 @@ pub(super) fn download_text_as_blob(
 /// Triggers a browser download of a URL: a `QLever` export URL, a remote file.
 /// Opens the URL in a new tab / triggers an anchor click. Returns `false` if
 /// the browser does not support programmatic clicks (extremely rare).
-#[cfg(target_arch = "wasm32")]
 pub(super) fn download_url(url: &str, filename: &str) -> bool {
-    let safe_name = sanitize_filename(filename);
+    let safe_name = lotus_query::sanitize_download_filename(filename);
     click_download_anchor(url, &safe_name, true).unwrap_or_else(|_| {
         web_sys::window()
             .and_then(|w| w.open_with_url(url).ok())
@@ -147,7 +119,6 @@ pub(super) fn download_url(url: &str, filename: &str) -> bool {
     })
 }
 
-#[cfg(target_arch = "wasm32")]
 fn click_download_anchor(href: &str, filename: &str, new_tab: bool) -> Result<bool, DownloadError> {
     let window =
         web_sys::window().ok_or_else(|| DownloadError::Browser("no window object".into()))?;
@@ -182,7 +153,6 @@ fn click_download_anchor(href: &str, filename: &str, new_tab: bool) -> Result<bo
 ///
 /// # Errors
 /// Returns [`DownloadError::Browser`] if the form cannot be created or submitted.
-#[cfg(target_arch = "wasm32")]
 pub(super) async fn submit_download_form(
     endpoint: &str,
     fields: &[(&str, &str)],
@@ -230,7 +200,3 @@ pub(super) async fn submit_download_form(
     lotus_search::reqwest_client::yield_to_browser().await;
     Ok(())
 }
-
-#[cfg(test)]
-#[path = "browser_trigger/tests.rs"]
-mod tests;

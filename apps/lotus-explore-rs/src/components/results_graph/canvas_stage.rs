@@ -24,7 +24,6 @@ use lotus_explore_core::graph::{
 pub(super) fn GraphCanvasStage(
     model: crate::features::explore::selectors::ArcPtrEq<GraphModel>,
     scope: GraphScope,
-    dark_mode: bool,
     loading: bool,
     webgl_unavailable: bool,
     context_lost: bool,
@@ -64,7 +63,6 @@ pub(super) fn GraphCanvasStage(
                     tone: NoticeTone::Warning,
                     role: "status",
                     aria_live: "polite",
-                    dark: dark_mode,
                     span { class: "flex-1 min-w-0 text-ui text-muted",
                         "{t(locale, TextKey::GraphWebglUnavailable)}"
                     }
@@ -76,7 +74,6 @@ pub(super) fn GraphCanvasStage(
                     tone: NoticeTone::Warning,
                     role: "status",
                     aria_live: "polite",
-                    dark: dark_mode,
                     span { class: "flex-1 min-w-0 text-ui text-muted",
                         "{t(locale, TextKey::GraphContextLost)}"
                     }

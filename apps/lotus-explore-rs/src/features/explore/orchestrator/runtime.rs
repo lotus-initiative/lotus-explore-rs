@@ -27,13 +27,6 @@ use std::time::Duration;
 
 const MAX_RETRIES: u32 = 3;
 
-#[cfg(not(test))]
-struct RunFinishGuard {
-    controller: SearchTaskController,
-    run_id: u64,
-}
-
-#[cfg(test)]
 pub(super) struct RunFinishGuard {
     pub(super) controller: SearchTaskController,
     pub(super) run_id: u64,
@@ -162,16 +155,6 @@ async fn handle_search_error(
     }
 }
 
-#[cfg(not(test))]
-fn validate_search_criteria(criteria: &SearchCriteria) -> Result<(), DomainError> {
-    lotus_explore_core::explore::form_validation::validate_dispatch_criteria(
-        criteria,
-        crate::clock::current_year(),
-    )
-    .map_err(DomainError::Validation)
-}
-
-#[cfg(test)]
 pub(super) fn validate_search_criteria(criteria: &SearchCriteria) -> Result<(), DomainError> {
     lotus_explore_core::explore::form_validation::validate_dispatch_criteria(
         criteria,
@@ -180,20 +163,7 @@ pub(super) fn validate_search_criteria(criteria: &SearchCriteria) -> Result<(), 
     .map_err(DomainError::Validation)
 }
 
-#[cfg(not(test))]
-fn build_search_succeeded_action(request: &SearchRequest, outcome: SearchOutcome) -> ExploreAction {
-    build_search_succeeded_action_inner(request, outcome)
-}
-
-#[cfg(test)]
 pub(super) fn build_search_succeeded_action(
-    request: &SearchRequest,
-    outcome: SearchOutcome,
-) -> ExploreAction {
-    build_search_succeeded_action_inner(request, outcome)
-}
-
-fn build_search_succeeded_action_inner(
     request: &SearchRequest,
     outcome: SearchOutcome,
 ) -> ExploreAction {

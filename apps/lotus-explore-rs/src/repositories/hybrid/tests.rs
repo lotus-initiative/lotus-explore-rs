@@ -26,39 +26,6 @@ fn map_fetch_error_keeps_network_as_network() {
 }
 
 #[test]
-fn qlever_unavailability_includes_502_and_network_failures() {
-    let gateway = FetchError::Http {
-        status: 502,
-        message: "upstream gateway error (HTML payload)".into(),
-    };
-    assert!(gateway.is_endpoint_unavailable());
-    assert!(FetchError::Network("connection failed".into()).is_endpoint_unavailable());
-    assert!(
-        !FetchError::Http {
-            status: 500,
-            message: "boom".into()
-        }
-        .is_endpoint_unavailable()
-    );
-    assert!(
-        !FetchError::Http {
-            status: 400,
-            message: "bad query".into()
-        }
-        .is_endpoint_unavailable()
-    );
-    assert!(!FetchError::Empty.is_endpoint_unavailable());
-    assert!(
-        FetchError::Http {
-            status: 429,
-            message: "Too Many Requests".into()
-        }
-        .is_endpoint_unavailable(),
-        "a rate-limited QLever is skipped for WDQS"
-    );
-}
-
-#[test]
 fn prepare_wdqs_fallback_query_routes_scholarly_and_main_queries() {
     reset_wdqs_fallback_flag();
     let doi_query = lotus_query::reference_by_doi_query("10.1000/xyz");

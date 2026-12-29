@@ -61,7 +61,6 @@ fn initial_graph_view_params() -> GraphViewParams {
 pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewParams>) -> Element {
     let locale = crate::hooks::use_locale::use_locale();
     let app_state = use_app_state_context().state;
-    let dark_mode = app_state.read().dark_mode;
     let explore = use_results_context().explore;
     let form = use_form_criteria_context();
     let interactions = use_explore_interactions();
@@ -246,7 +245,6 @@ pub fn ResultsGraphWorkspace(#[props(default)] initial_view: Option<GraphViewPar
                         GraphCanvasStage {
                             model: current_model_wrap.clone(),
                             scope: *scope.read(),
-                            dark_mode,
                             loading: is_loading,
                             webgl_unavailable: *webgl_unavailable.read(),
                             context_lost: *context_lost.read(),

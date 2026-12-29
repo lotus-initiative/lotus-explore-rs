@@ -21,8 +21,6 @@ pub struct NoticeBarProps {
     pub role: &'static str,
     #[props(default = "polite")]
     pub aria_live: &'static str,
-    #[props(default = false)]
-    pub dark: bool,
     #[props(default)]
     pub trailing: Option<Element>,
     #[props(default)]

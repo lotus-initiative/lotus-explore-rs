@@ -54,8 +54,6 @@ pub fn ShareBar(locale: Locale, share: Arc<str>) -> Element {
 #[component]
 pub fn StatusNotice(locale: Locale, message: Arc<str>) -> Element {
     rsx! {
-        // The shared NoticeBar: the hand-rolled copy this replaced had drifted
-        // out of its min-height reserve and its badge weight.
         NoticeBar {
             label: t(locale, TextKey::Notice).to_string(),
             tone: NoticeTone::Warning,

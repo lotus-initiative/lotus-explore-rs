@@ -5,21 +5,6 @@
 use super::*;
 
 #[test]
-fn rows_to_tsv_writes_expected_header_and_cells() {
-    let rows = vec![CurationInputRow {
-        name: "  A\tB\nC\r ".into(),
-        smiles: "CCO".into(),
-        taxon: Some("Tax\ton".into()),
-        doi: Some("10.1/ABC".into()),
-        status: None,
-    }];
-
-    let tsv = rows_to_tsv(&rows);
-    assert!(tsv.starts_with("name\tsmiles\ttaxon\tdoi\n"));
-    assert!(tsv.contains("A B C\tCCO\tTax on\t10.1/ABC\n"));
-}
-
-#[test]
 fn should_autorun_only_when_pending_with_rows_and_no_results() {
     assert!(should_autorun(true, 2, false, 0));
     assert!(!should_autorun(false, 2, false, 0));

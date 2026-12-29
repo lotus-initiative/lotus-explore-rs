@@ -72,11 +72,9 @@ pub fn Button(props: ButtonProps) -> Element {
     let is_disabled = props.disabled || props.loading;
     let default_class = "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl bg-accent text-bg font-semibold shadow-xs hover:bg-accent-2 active:bg-accent-2 min-h-[44px] min-w-[44px] gap-2 px-3.5 py-2 text-ui active:scale-[0.98]";
     let class = with_cursor(props.class.as_deref().unwrap_or(default_class), is_disabled);
-    // Only the attributes that were given. An empty `aria-label=""` is not the
-    // absence of a label: it overrides the visible text as the accessible name,
-    // so a button with a label on it and an empty `aria-label` on it is announced
-    // as nothing. Every one of these was `unwrap_or_default()` before, which
-    // rendered all five on every button in the app.
+    // Only emit attributes that were given. An empty `aria-label=""` overrides
+    // the visible text as the accessible name, leaving a labelled button
+    // announced as nothing.
     let optional: Vec<dioxus_core::Attribute> = [
         ("title", props.title.clone()),
         ("aria-label", props.aria_label.clone()),

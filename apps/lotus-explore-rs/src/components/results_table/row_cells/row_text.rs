@@ -9,9 +9,6 @@ use crate::i18n::{Locale, TextKey, t};
 /// each `row_view` call, avoiding repeated locale lookups per cell.
 #[derive(Clone, Copy, PartialEq)]
 pub(in crate::components::results_table) struct RowText {
-    pub(super) open_full_size_depiction: &'static str,
-    pub(super) open_in_wikidata: &'static str,
-    pub(super) open_in_scholia: &'static str,
     pub(super) open_doi: &'static str,
     pub(super) statement: &'static str,
 }
@@ -20,9 +17,6 @@ pub(in crate::components::results_table) struct RowText {
 #[must_use]
 pub(in crate::components::results_table) const fn row_text(locale: Locale) -> RowText {
     RowText {
-        open_full_size_depiction: t(locale, TextKey::OpenFullSizeDepiction),
-        open_in_wikidata: t(locale, TextKey::OpenInWikidata),
-        open_in_scholia: t(locale, TextKey::OpenInScholia),
         open_doi: t(locale, TextKey::OpenDoi),
         statement: t(locale, TextKey::Statement),
     }

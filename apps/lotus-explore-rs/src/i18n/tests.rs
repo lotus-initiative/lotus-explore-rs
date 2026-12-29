@@ -325,9 +325,7 @@ const ALL_TEXT_KEYS: &[TextKey] = &[
     TextKey::FooterForData,
     TextKey::FooterForCode,
     TextKey::TableTriplesAria,
-    TextKey::OpenFullSizeDepiction,
     TextKey::OpenInWikidata,
-    TextKey::OpenInScholia,
     TextKey::OpenInCompoundScholia,
     TextKey::OpenInTaxonScholia,
     TextKey::OpenInReferenceScholia,
@@ -566,9 +564,7 @@ const fn assert_exhaustive_text_key(key: TextKey) -> TextKey {
         | TextKey::FooterForData
         | TextKey::FooterForCode
         | TextKey::TableTriplesAria
-        | TextKey::OpenFullSizeDepiction
         | TextKey::OpenInWikidata
-        | TextKey::OpenInScholia
         | TextKey::OpenInCompoundScholia
         | TextKey::OpenInTaxonScholia
         | TextKey::OpenInReferenceScholia
