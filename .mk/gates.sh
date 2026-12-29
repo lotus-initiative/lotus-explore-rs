@@ -3,11 +3,12 @@
 # supply-chain, and ratchet gates).
 
 run_for_affected_packages() {
-    local subcmd="$1" empty_mode="$2" empty_msg="$3" base p
+    local subcmd="$1" empty_mode="$2" empty_msg="$3" base names p
     shift 3
     if base="$(base_ref)"; then
         local -a pkgs=()
-        while IFS= read -r p; do [ -n "$p" ] && pkgs+=("$p"); done < <(affected_packages "$base")
+        names="$(affected_packages "$base")"
+        while IFS= read -r p; do [ -n "$p" ] && pkgs+=("$p"); done <<<"$names"
         if [ "${#pkgs[@]}" -eq 0 ]; then
             if [ "$empty_mode" = skip ]; then skip "$empty_msg against $base"; fi
             echo "[skip] $empty_msg against $base"
@@ -84,24 +85,28 @@ cmd_actions() {
 # shellcheck disable=SC2154  # SHELLCHECK_VERSION from mk.versions
 cmd_shell() {
     require shellcheck "$SHELLCHECK_VERSION"
-    local f
+    local f files
     local -a scripts=()
+    files="$(git ls-files)"
     while IFS= read -r f; do
+        [ -f "$f" ] || continue
         case "$f" in
             *.sh) scripts+=("$f") ;;
-            *) if head -n1 "$f" 2>/dev/null | grep -Eq '^#!.*[/ ](bash|sh)\b'; then scripts+=("$f"); fi ;;
+            *) if head -n1 "$f" 2>/dev/null | grep -Eq '^#!.*[/ ](bash|sh)([[:space:]]|$)'; then scripts+=("$f"); fi ;;
         esac
-    done < <(git ls-files)
+    done <<<"$files"
     [ "${#scripts[@]}" -gt 0 ] || skip "no shell scripts"
     shellcheck --external-sources --severity=style "${scripts[@]}"
 }
 
-count_lint_allows() {
-    awk '/^\[(workspace\.)?lints\./{s=1;next} /^\[/{s=0} s && $0 !~ /^[[:space:]]*#/ && /=[[:space:]]*"allow"/{c++} END{print c+0}'
+# Every allowed lint as `[lints.table] lint`, sorted, the same for workspace and single-crate tables.
+lint_allows() {
+    awk '/^\[(workspace\.)?lints\./{s=$1;sub(/workspace\./,"",s);next} /^\[/{s=""}
+        s && $0 !~ /^[[:space:]]*#/ && /[[:space:]]*=[[:space:]]*["'\'']allow["'\'']/{sub(/^[[:space:]]*/,"");sub(/[[:space:]]*=.*/,"");print s, $0}' | LC_ALL=C sort -u
 }
 
 ratchet_old_value() {
-    sed -n "s/^$1=\"*\([0-9][0-9]*\)\"*.*/\1/p" <<<"$2" | head -1
+    sed -n "s/^$1=\"*\([0-9][0-9]*\)\"*.*/\1/p" <<<"$2" | tail -1
 }
 
 # shellcheck disable=SC2154  # ratchet vars from mk/mk.local
@@ -117,44 +122,44 @@ validate_ratchet_inputs() {
 # shellcheck disable=SC2154  # ratchet vars from mk/mk.local
 cmd_ratchet() {
     validate_ratchet_inputs
-    local base mb base_cargo old_allows new_allows base_local old key
+    local base mb base_cargo new_allows base_local old key
     base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
-    mb="$(git merge-base "$base" HEAD)"
-    base_cargo="$(git show "$mb:Cargo.toml" 2>/dev/null || true)"
+    mb="$(merge_base "$base")"
+    base_cargo="$(git show "$mb:./Cargo.toml" 2>/dev/null || true)"
     if grep -Eq '^\[(workspace\.)?lints\.' <<<"$base_cargo"; then
-        old_allows="$(count_lint_allows <<<"$base_cargo")"
-        new_allows="$(count_lint_allows <Cargo.toml)"
-        [ "$new_allows" -le "$old_allows" ] ||
-            die "Cargo.toml lint allow count went up from $old_allows to $new_allows (use #[expect(.., reason)] at the site)"
+        new_allows="$(LC_ALL=C comm -13 <(lint_allows <<<"$base_cargo") <(lint_allows <Cargo.toml))"
+        [ -z "$new_allows" ] ||
+            die "Cargo.toml has new lint allows (use #[expect(.., reason)] at the site): $new_allows"
     fi
-    base_local="$(git show "$mb:mk.local" 2>/dev/null || true)"
+    base_local="$(git show "$mb:./mk.local" 2>/dev/null || true)"
     old="$(ratchet_old_value COVERAGE_FAIL_UNDER_LINES "$base_local")"
-    if [ -z "$old" ] && git cat-file -e "$mb:mk" 2>/dev/null; then old=100; fi
+    if [ -z "$old" ] && git cat-file -e "$mb:./mk" 2>/dev/null; then old=100; fi
     if [ -n "$old" ] && [ "$COVERAGE_FAIL_UNDER_LINES" -lt "$old" ]; then
         die "COVERAGE_FAIL_UNDER_LINES went down from $old to $COVERAGE_FAIL_UNDER_LINES"
     fi
     for key in ECHOES_MAX_APPROXIMATE ECHOES_MAX_REUSE; do
         old="$(ratchet_old_value "$key" "$base_local")"
-        if [ -z "$old" ] && git cat-file -e "$mb:.echoes.toml" 2>/dev/null; then old=0; fi
+        if [ -z "$old" ] && git cat-file -e "$mb:./.echoes.toml" 2>/dev/null; then old=0; fi
         if [ -n "$old" ] && [ "${!key}" -gt "$old" ]; then die "$key went up from $old to ${!key}"; fi
     done
 }
 
 # shellcheck disable=SC2154  # CONVENTIONAL_COMMIT_RE from .mk/catalog.sh
 cmd_commits() {
-    local subject base bad=0
+    local subject base mb bad=0
     if [ $# -gt 0 ] && [ -f "$1" ]; then
         subject="$(grep -v '^#' "$1" | head -1 || true)"
         grep -Eq "$CONVENTIONAL_COMMIT_RE" <<<"$subject" || die "not a conventional commit: $subject"
         return 0
     fi
     base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
+    mb="$(merge_base "$base")"
     while IFS= read -r subject; do
         if ! grep -Eq "$CONVENTIONAL_COMMIT_RE" <<<"$subject"; then
             echo "not a conventional commit: $subject"
             bad=1
         fi
-    done < <(git log --no-merges --format=%s "$(git merge-base "$base" HEAD)..HEAD")
+    done < <(git log --no-merges --format=%s "$mb..HEAD")
     [ "$bad" = 0 ]
 }
 
@@ -177,7 +182,7 @@ cmd_lint() {
 }
 
 cmd_lints_inherit() {
-    local sec manifest missing=0
+    local sec manifest manifests missing=0
     if ! grep -q '^\[workspace\.lints' Cargo.toml; then
         for sec in clippy rust rustdoc; do
             grep -q "^\[lints\.$sec\]" Cargo.toml || die "Cargo.toml is missing [lints.$sec]"
@@ -187,10 +192,11 @@ cmd_lints_inherit() {
     for sec in clippy rust rustdoc; do
         grep -q "^\[workspace\.lints\.$sec\]" Cargo.toml || die "Cargo.toml is missing [workspace.lints.$sec]"
     done
+    manifests="$(meta_py manifests --locked)"
     while IFS= read -r manifest; do
         awk '/^\[lints\]/{s=1;next} /^\[/{s=0} s && /^workspace *= *true/{f=1} END{exit !f}' "$manifest" ||
             { echo "missing '[lints] workspace = true' in $manifest"; missing=1; }
-    done < <(meta_py manifests --locked)
+    done <<<"$manifests"
     [ "$missing" = 0 ]
 }
 
@@ -209,16 +215,22 @@ cmd_deny() { need cargo-deny; cargo deny --all-features --locked check; }
 cmd_audit() { need cargo-audit; cargo audit --deny warnings; }
 cmd_machete() { need cargo-machete; cargo machete; }
 
+# Checks each crate on the rust-version it declares.
 cmd_msrv() {
-    local v active_rustc
-    v="$(msrv)"
-    [ -n "$v" ] || die "set rust-version in Cargo.toml"
+    local msrvs v names active_rustc=""
+    local -a pkgs
+    msrvs="$(meta_py msrv --locked)"
+    [ -n "$msrvs" ] || die "set rust-version in Cargo.toml"
     if [ "${MK_NESTED:-0}" = 1 ] && [ "${MK_LINT_PASSED:-0}" = 1 ]; then
         active_rustc="$(rustc --version 2>/dev/null | awk '{print $2}')"
-        [ "$v" != "$active_rustc" ] || skip "already verified by lint on rustc $v"
+        [ "${msrvs%% *}" != "$active_rustc" ] || [[ "$msrvs" == *$'\n'* ]] || skip "already verified by lint on rustc $active_rustc"
     fi
-    rustup run "$v" true 2>/dev/null || die "MSRV toolchain $v is not installed; run ./mk setup"
-    cargo "+$v" check --workspace --all-targets --all-features --locked
+    while read -r v names; do
+        if [ "$v" = "$active_rustc" ]; then continue; fi
+        rustup run "$v" true 2>/dev/null || die "MSRV toolchain $v is not installed; run ./mk setup"
+        read -ra pkgs <<<"$names"
+        cargo "+$v" check "${pkgs[@]/#/--package=}" --all-targets --all-features --locked
+    done <<<"$msrvs"
 }
 
 echoes_metric() {
@@ -277,21 +289,121 @@ cmd_refquiem() {
         case "$arg" in --base | --base=* | --since | --since=*) has_range=1 ;; esac
     done
     if [ "$has_range" = 0 ] && base="$(base_ref)"; then
-        mb="$(git merge-base "$base" HEAD)"
+        mb="$(merge_base "$base")"
         if [ "$mb" != "$(git rev-parse HEAD)" ] || ! git diff --quiet HEAD; then
             cargo refquiem --config .refquiem.toml --base "$mb" "$@"
         fi
     fi
 }
 
+# shellcheck disable=SC2154  # MODULA_PACKAGES from mk/mk.local
+modula_packages_in_scope() {
+    if [ "${#MODULA_PACKAGES[@]}" -gt 0 ]; then
+        printf '%s\n' "${MODULA_PACKAGES[@]}"
+    else
+        meta_py packages --locked
+    fi
+}
+
+modula_translate_args() {
+    local expect_pkg=0 arg
+    _MK_MODULA_ARGS=()
+    for arg in "$@"; do
+        if [ "$expect_pkg" = 1 ]; then
+            _MK_MODULA_ARGS+=("$arg")
+            expect_pkg=0
+            continue
+        fi
+        case "$arg" in
+            -p)
+                _MK_MODULA_ARGS+=(--package)
+                expect_pkg=1
+                ;;
+            -p=*) _MK_MODULA_ARGS+=("--package=${arg#-p=}") ;;
+            *) _MK_MODULA_ARGS+=("$arg") ;;
+        esac
+    done
+}
+
+run_modula_for_packages() {
+    local pkg failed=0
+    local -a args=("$@")
+    while IFS= read -r pkg; do
+        [ -n "$pkg" ] || continue
+        echo "modula: $pkg"
+        cargo modula --package "$pkg" "${args[@]}" || failed=1
+    done
+    return "$failed"
+}
+
+check_modula_sysroot() {
+    local sysroot
+    sysroot="$(rustc --print sysroot 2>/dev/null)" || die "could not locate rustc sysroot"
+    [ -d "$sysroot/lib/rustlib/src/rust/library" ] ||
+        die "rust-src component is missing on active toolchain; run ./mk setup"
+}
+
+cmd_modula() {
+    require_modula
+    local key arg explicit=0 base mb touched scope_pkgs selected
+    local -a args=() extra=()
+    for key in 'new-cycle = "deny"' 'over-exposed = "deny"'; do
+        grep -q "^$key" .modula.toml 2>/dev/null || die ".modula.toml must set '$key'"
+    done
+    check_modula_sysroot
+    modula_translate_args "$@"
+    args=("${_MK_MODULA_ARGS[@]}")
+    if has_pkg_flag "${args[@]}"; then
+        cargo modula "${args[@]}"
+        return
+    fi
+    for arg in "${args[@]}"; do
+        case "$arg" in
+            --base | --base=* | --min-headline | --min-headline=* | --require-acyclic | --max-overexposed | --max-overexposed=* | --emit-ir | --emit-ir-to | --emit-ir-to=*)
+                explicit=1
+                ;;
+        esac
+    done
+    scope_pkgs="$(modula_packages_in_scope)"
+    if [ "$explicit" = 1 ]; then
+        run_modula_for_packages "${args[@]}" <<<"$scope_pkgs"
+        return
+    fi
+    base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
+    mb="$(merge_base "$base")"
+    touched="$(changed_rust_packages "$base")"
+    selected="$(LC_ALL=C comm -12 <(LC_ALL=C sort -u <<<"$touched") <(LC_ALL=C sort -u <<<"$scope_pkgs") | awk 'NF')"
+    [ -n "$selected" ] ||
+        skip "no Rust changes in modula scope against $base (run './mk modula-audit' to score the full workspace)"
+    extra=(--base "$mb")
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then extra+=(--github); fi
+    run_modula_for_packages "${extra[@]}" "${args[@]}" <<<"$selected"
+}
+
+cmd_modula_audit() {
+    require_modula
+    check_modula_sysroot
+    local -a args=()
+    modula_translate_args "$@"
+    args=("${_MK_MODULA_ARGS[@]}")
+    if has_pkg_flag "${args[@]}"; then
+        cargo modula "${args[@]}"
+        return
+    fi
+    run_modula_for_packages "${args[@]}" < <(modula_packages_in_scope)
+}
+
 cmd_semver() {
     need cargo-semver-checks
-    meta_py has-lib --locked || skip "no library target"
-    meta_py has-stable-version --locked || skip "every crate is pre-1.0 (in development), so breaking changes are allowed"
-    local base
-    base="$(git tag --merged HEAD --no-contains HEAD --list 'v*' --sort=-v:refname | head -1)"
+    local base names p
+    local -a pkgs=()
+    names="$(meta_py stable-libs --locked)"
+    while IFS= read -r p; do [ -n "$p" ] && pkgs+=("$p"); done <<<"$names"
+    [ "${#pkgs[@]}" -gt 0 ] || skip "no library crate at 1.0.0 or later; pre-1.0 crates are in development, so breaking changes are allowed"
+    # Without the suffix setting git sorts v1.0.0-rc.1 after v1.0.0.
+    base="$(git -c versionsort.suffix=- tag --merged HEAD --no-contains HEAD --list 'v[0-9]*' --sort=-v:refname | head -1)"
     [ -n "$base" ] || skip "no earlier v* release tag to compare against"
-    cargo semver-checks --workspace --all-features --baseline-rev "$base"
+    cargo semver-checks "${pkgs[@]/#/--package=}" --all-features --baseline-rev "$base"
 }
 
 cmd_wasm() {

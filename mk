@@ -20,14 +20,15 @@ export _MK_BASE_PATH="${_MK_BASE_PATH:-$PATH}"
 . ./mk.versions
 
 # Repository-specific settings (see the template's mk.local for every key).
-LOCAL_CI_GATES=()       # cargo-make tasks added to ./mk ci
-LOCAL_NIGHTLY_GATES=()  # cargo-make tasks added to ./mk ci-nightly
-LOCAL_OVERRIDES=()      # standard gates this repository runs as its own cargo-make task
-LOCAL_SETUP=()          # cargo-make tasks ./mk setup runs in every tier (installs mk cannot pin)
+LOCAL_CI_GATES=()       # task_<name>() or cargo-make tasks added to ./mk ci
+LOCAL_NIGHTLY_GATES=()  # task_<name>() or cargo-make tasks added to ./mk ci-nightly
+LOCAL_OVERRIDES=()      # standard gates this repository runs as its own task
+LOCAL_SETUP=()          # task_<name>() or cargo-make tasks ./mk setup runs in every tier (installs mk cannot pin)
 LOCAL_CARGO_TOOLS=()    # extra crate@version tools, installed and version-checked
 LOCAL_SYSTEM_PACKAGES=() # apt packages ./mk setup installs on CI (Linux runners)
 MIRI_PACKAGES=()        # crates miri tests (default: the whole workspace)
 MUTANTS_PACKAGES=()     # crates cargo-mutants mutates (default: the whole workspace)
+MODULA_PACKAGES=()      # crates cargo-modula analyzes (default: the whole workspace)
 COVERAGE_FAIL_UNDER_LINES=100
 ECHOES_MAX_APPROXIMATE=0 # ratcheted approximate duplicate blocks (only down)
 ECHOES_MAX_REUSE=0       # ratcheted dependency-reuse opportunities (only down)
@@ -56,7 +57,12 @@ refresh_tool_path
 cmd="$(normalize_cmd_alias "${1:-ci}")"
 shift || true
 
-if dispatch_local_override "$cmd" "$@"; then exit 0; fi
+override_task="$(local_override_task "$cmd")"
+if [ -n "$override_task" ]; then
+    echo "($cmd: this repository's own task '$override_task', see LOCAL_OVERRIDES in mk.local)"
+    cargo_make "$override_task" "$@"
+    exit 0
+fi
 
 case "$cmd" in
     -h | --help | help) print_help ;;
@@ -91,6 +97,8 @@ case "$cmd" in
     echoes) cmd_echoes "$@" ;;
     echoes-baseline) cmd_echoes_baseline ;;
     refquiem) cmd_refquiem "$@" ;;
+    modula) cmd_modula "$@" ;;
+    modula-audit) cmd_modula_audit "$@" ;;
     semver) cmd_semver ;;
     wasm) cmd_wasm ;;
     mutants) run_mutants "$@" ;;

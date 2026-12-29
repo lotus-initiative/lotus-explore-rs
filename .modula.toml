@@ -1,0 +1,7 @@
+# cargo-modula config. Read by `./mk modula` (unknown keys are rejected).
+# Accept an intentional finding with `// modula: allow(new-cycle)` or
+# `// modula: allow(over-exposed)` above the item, and record it in docs/DEBT.md.
+
+[rules]
+new-cycle = "deny"
+over-exposed = "deny"

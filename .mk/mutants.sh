@@ -82,8 +82,24 @@ mutants_parse_flags() {
     fi
 }
 
+validate_mutants_jobs() {
+    if [ -n "${MUTANTS_JOBS:-}" ]; then
+        [[ "$MUTANTS_JOBS" =~ ^[1-9][0-9]*$ ]] ||
+            die "MUTANTS_JOBS must be a positive integer, got '$MUTANTS_JOBS'"
+    fi
+}
+
+validate_mutants_env() {
+    [[ "$MUTANTS_MIN_FREE_MEM_PCT" =~ ^[0-9]+$ ]] && [ "$MUTANTS_MIN_FREE_MEM_PCT" -le 100 ] ||
+        die "MUTANTS_MIN_FREE_MEM_PCT must be an integer 0..=100, got '$MUTANTS_MIN_FREE_MEM_PCT'"
+    [[ "$MUTANTS_MIN_FREE_DISK_GB" =~ ^[0-9]+$ ]] ||
+        die "MUTANTS_MIN_FREE_DISK_GB must be a non-negative integer, got '$MUTANTS_MIN_FREE_DISK_GB'"
+    validate_mutants_jobs
+}
+
 mutants_compute_budget() {
     local in_place="$1" n="$2"
+    validate_mutants_jobs
     if [ "$in_place" = 1 ]; then
         _MK_M_JOBS=1
         if [ -n "${CI:-}" ]; then _MK_M_THREADS="$n"; else _MK_M_THREADS=$((n / 2)); fi
@@ -176,6 +192,7 @@ mutants_print_banner() {
 # shellcheck disable=SC2154  # MUTANTS_PACKAGES from mk/mk.local
 run_mutants() {
     need cargo-mutants
+    validate_mutants_env
     local n reason inc="${MUTANTS_INCREMENTAL:-1}"
     n="$(cores)"
     mutants_parse_flags "$@"

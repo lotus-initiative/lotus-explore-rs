@@ -54,6 +54,7 @@ cmd_selftest() {
     tests/gate_selftest.sh
 }
 
+# shellcheck disable=SC2154  # LOCAL_CI_GATES, LOCAL_NIGHTLY_GATES from mk/mk.local
 cmd_fallback_task() {
     local target_cmd="$1"
     shift
@@ -61,6 +62,6 @@ cmd_fallback_task() {
         cargo_make "$target_cmd" "$@"
         return 0
     fi
-    echo "Usage: ./mk {$(./mk --list | grep -v '^(' | paste -sd'|' -)}"
+    echo "Usage: ./mk {$(print_task_list ${LOCAL_CI_GATES[@]+"${LOCAL_CI_GATES[@]}"} ${LOCAL_NIGHTLY_GATES[@]+"${LOCAL_NIGHTLY_GATES[@]}"} | grep -v '^(' | paste -sd'|' -)}"
     return 1
 }
