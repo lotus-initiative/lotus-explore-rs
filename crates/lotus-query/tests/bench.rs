@@ -240,23 +240,12 @@ fn bench(rows: usize) {
     // Sorting is the expensive one: it is a full sort of every row, cached per
     // column, so this is what a click on a column header costs.
     let start = Instant::now();
-    let order = sorted_order(&set);
+    let order = set.sort_by_name();
     println!(
         "sort by name      {:>9.1} ms   ({} rows)",
         millis(start.elapsed()),
         order.len()
     );
-}
-
-/// Every row offset, sorted by compound label.
-fn sorted_order(set: &ColumnarResultSet) -> Vec<u32> {
-    let mut order: Vec<u32> = (0..u32::try_from(set.row_count()).unwrap_or(0)).collect();
-    order.sort_unstable_by(|&a, &b| {
-        set.compound_label(a as usize)
-            .cmp(&set.compound_label(b as usize))
-            .then_with(|| a.cmp(&b))
-    });
-    order
 }
 
 #[test]
@@ -279,7 +268,7 @@ fn bench_the_whole_graph() {
 
 /// Is the sort linear, or is there a cliff at a round number of rows?
 ///
-/// The main `bench` above times `sorted_order` once per size, and once told a story: 8.6 ms
+/// The main `bench` above times `ColumnarResultSet::sort_by_name` once per size, and once told a story: 8.6 ms
 /// at 1,000,000 rows against 840.9 ms at 2,000,000. A 98x jump for twice the data is not a
 /// property of a sort, and 8.6 ms for a million-row string sort implies ~2 ns per
 /// comparison, which is not achievable either. One of the two numbers was wrong, and a
@@ -316,12 +305,12 @@ fn bench_sort_scaling() {
 
         // One untimed pass, so the first timed sample is not paying for a cold
         // cache and a cold allocator.
-        let _ = sorted_order(&set);
+        let _ = set.sort_by_name();
 
         let mut samples = Vec::with_capacity(SAMPLES);
         for _ in 0..SAMPLES {
             let start = Instant::now();
-            let order = sorted_order(&set);
+            let order = set.sort_by_name();
             samples.push(start.elapsed().as_secs_f64() * 1000.0);
             std::hint::black_box(order.len());
         }

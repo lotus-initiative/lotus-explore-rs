@@ -52,9 +52,8 @@ fn full_row() -> CompoundEntry {
     }
 }
 
-/// A second row for the same compound, so interning and the "first write wins"
-/// rule in [`SparseStrings`] (whose interning index is frozen on build) are
-/// exercised rather than trivially satisfied.
+/// A second occurrence for the same compound under a different reference, so
+/// shared-compound dictionary interning across multiple rows is exercised.
 fn second_occurrence() -> CompoundEntry {
     CompoundEntry {
         compound_qid: arc("Q3613679"),
