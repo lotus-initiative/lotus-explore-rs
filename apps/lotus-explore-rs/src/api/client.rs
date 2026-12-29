@@ -86,7 +86,7 @@ fn build_http_client() -> Result<reqwest::Client, ClientInitError> {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 fn normalize_export_urls(
     base: &str,
     mut response: lotus_explore_core::api::dto::ExportUrlResponse,
@@ -100,7 +100,7 @@ fn normalize_export_urls(
     response
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 fn resolve_opt_api_url(base: &str, url: Option<String>) -> Option<String> {
     url.and_then(|value| {
         let resolved = resolve_api_url(base, &value);
@@ -108,7 +108,7 @@ fn resolve_opt_api_url(base: &str, url: Option<String>) -> Option<String> {
     })
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 fn resolve_api_url(base: &str, url: &str) -> String {
     let trimmed = url.trim();
     if trimmed.is_empty() {
