@@ -49,6 +49,7 @@ jobs:
 
   mutants-plan:
     name: Plan diff mutants
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -65,7 +66,8 @@ jobs:
       - name: Setup
         uses: $/.github/actions/setup
         with:
-          tier: ci
+          tier: mutants-plan
+          rust-cache: "false"
           save-cache: "false"
 
       - name: Compute diff mutant shards
@@ -85,7 +87,7 @@ jobs:
   mutants-diff:
     name: ./mk mutants-diff (${{ matrix.shard }})
     needs: [ci-core, mutants-plan]
-    if: ${{ needs.mutants-plan.outputs.mutants != '0' && needs.mutants-plan.outputs.shards != '0' }}
+    if: ${{ github.event_name == 'pull_request' && needs.mutants-plan.outputs.mutants != '0' && needs.mutants-plan.outputs.shards != '0' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -102,7 +104,7 @@ jobs:
       - name: Setup
         uses: $/.github/actions/setup
         with:
-          tier: ci
+          tier: mutants
           save-cache: "false"
 
       - name: Run diff mutation shard
@@ -140,6 +142,8 @@ jobs:
       # The ~115 MB asset fetch is the slow part and it is inside the image build, so
       # the timeout is generous by necessity rather than by caution.
       - name: Build the runtime image
+        env:
+          DOCKER_BUILDX_CACHE_ARGS: --cache-from type=gha,scope=runtime --cache-to type=gha,mode=max,scope=runtime
         run: ./mk docker-build
       - name: Assert the image runs as non-root and passes its healthcheck
         run: ./mk docker-verify

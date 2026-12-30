@@ -71,6 +71,7 @@ exclude_re = [
 
 # Match the test runner used by CI and `./mk test`.
 test_tool = "nextest"
+additional_cargo_test_args = ["--profile", "mutants"]
 
 timeout_multiplier = 1.5
 
