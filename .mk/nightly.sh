@@ -15,6 +15,78 @@ cmd_coverage() {
     run_llvm_cov --lcov --output-path lcov.info --fail-under-lines "$COVERAGE_FAIL_UNDER_LINES"
 }
 
+format_llvm_cov_uncovered() {
+    require_python3
+    python3 -B - "$@" <<'EOF'
+import json, os, sys
+
+json_path = sys.argv[1]
+filt = sys.argv[2] if len(sys.argv) > 2 else ""
+with open(json_path, "r", encoding="utf-8") as fh:
+    data = json.load(fh)
+
+totals = data["data"][0]["totals"]["lines"]
+pct = totals["percent"]
+covered = totals["covered"]
+count = totals["count"]
+print(f"TOTAL line coverage: {pct:.2f}% ({covered}/{count})")
+
+root = os.path.abspath(os.getcwd()) + os.sep
+rows = []
+for fobj in data["data"][0].get("files", []):
+    fname = fobj["filename"]
+    rel = fname[len(root):] if fname.startswith(root) else fname
+    if filt and filt not in rel:
+        continue
+    # Segments: [line, col, count, has_count, is_region_entry, is_gap_region]
+    uncovered = set()
+    active = False
+    prev_line = None
+    for seg in fobj.get("segments", []):
+        line, _col, cnt, has_cnt, _is_entry, is_gap = seg[0], seg[1], seg[2], seg[3], seg[4], seg[5]
+        if prev_line is not None and active:
+            for ln in range(prev_line, line):
+                uncovered.add(ln)
+        if has_cnt and not is_gap and cnt == 0:
+            uncovered.add(line)
+            active = True
+        else:
+            active = False
+        prev_line = line
+    if not uncovered:
+        continue
+    sorted_lines = sorted(uncovered)
+    ranges = []
+    start = end = sorted_lines[0]
+    for ln in sorted_lines[1:]:
+        if ln == end + 1:
+            end = ln
+        else:
+            ranges.append(f"{start}-{end}" if start != end else str(start))
+            start = end = ln
+    ranges.append(f"{start}-{end}" if start != end else str(start))
+    rows.append((len(sorted_lines), rel, ", ".join(ranges[:12]) + (" ..." if len(ranges) > 12 else "")))
+
+rows.sort(key=lambda r: (-r[0], r[1]))
+if not rows:
+    print("No uncovered lines matching filter." if filt else "100% covered.")
+else:
+    for missed, rel, rng in rows[:35]:
+        print(f"  {rel} ({missed} missed): {rng}")
+    if len(rows) > 35:
+        print(f"  ... ({len(rows) - 35} more files with uncovered lines)")
+EOF
+}
+
+cmd_coverage_uncovered() {
+    local tmp
+    tmp="$(mktemp -t llvm-cov-XXXXXX.json)"
+    # shellcheck disable=SC2064  # expand tmp now so the trap deletes this file
+    trap "rm -f '$tmp'" EXIT
+    run_llvm_cov --json --output-path "$tmp" >/dev/null
+    format_llvm_cov_uncovered "$tmp" "${1:-}"
+}
+
 # shellcheck disable=SC2154  # COVERAGE_FAIL_UNDER_LINES from mk/mk.local
 cmd_coverage_baseline() {
     local pct
