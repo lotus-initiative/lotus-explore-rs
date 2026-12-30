@@ -235,26 +235,71 @@ cargo_make() {
     cargo make --no-workspace "$@"
 }
 
+run_local_setup_shell_tasks() {
+    local t
+    for t in ${LOCAL_SETUP[@]+"${LOCAL_SETUP[@]}"}; do
+        if declare -F "task_$t" >/dev/null; then
+            "task_$t"
+        fi
+    done
+}
+
 # shellcheck disable=SC2154  # reads mk.versions/mk.local setup pins
 cmd_setup() {
     local tier="${1:-all}" t v msrvs
-    if [ "$tier" = nightly ] && idle_scheduled_nightly; then
-        echo "note: no commits in the last 24h on scheduled run; installing only audit and outdated"
-        install_cargo_tools "$(spec_of cargo-audit)" "$(spec_of cargo-outdated)"
+    case "$tier" in
+        all | ci | mutants-plan | mutants | nightly) ;;
+        *) die "unknown setup tier '$tier' (expected ci, mutants-plan, mutants, nightly, or all)" ;;
+    esac
+    if [ "$tier" = mutants-plan ]; then
+        run_local_setup_shell_tasks
+        install_cargo_tools "$(spec_of cargo-mutants)"
+        return 0
+    fi
+    if [ "$tier" = mutants ]; then
+        install_system_packages
+        rustup toolchain install # from rust-toolchain.toml
+        run_local_setup_shell_tasks
+        install_cargo_tools "$(spec_of cargo-mutants)" "$(spec_of cargo-nextest)"
+        return 0
+    fi
+    if [ "$tier" = nightly ]; then
+        if idle_scheduled_nightly; then
+            echo "note: no commits in the last 24h on scheduled run; installing only audit and outdated"
+            install_cargo_tools "$(spec_of cargo-audit)" "$(spec_of cargo-outdated)"
+            return 0
+        fi
+        install_system_packages
+        if [ "${#LOCAL_NIGHTLY_GATES[@]}" -gt 0 ]; then
+            install_cargo_tools ${LOCAL_CARGO_TOOLS[@]+"${LOCAL_CARGO_TOOLS[@]}"}
+        fi
+        rustup toolchain install # from rust-toolchain.toml
+        run_local_setup_shell_tasks
+        rustup toolchain install "$RUST_NIGHTLY" --profile minimal --component miri,rust-src
+        rustup component add llvm-tools
+        install_cargo_tools \
+            "$(spec_of cargo-nextest)" \
+            "$(spec_of cargo-hack)" \
+            "$(spec_of cargo-audit)" \
+            "$(spec_of cargo-mutants)" \
+            "${CARGO_TOOLS_NIGHTLY[@]}"
         return 0
     fi
     install_system_packages
     install_cargo_tools ${LOCAL_CARGO_TOOLS[@]+"${LOCAL_CARGO_TOOLS[@]}"}
     for t in ${LOCAL_SETUP[@]+"${LOCAL_SETUP[@]}"}; do cargo_make "$t"; done
     rustup toolchain install # from rust-toolchain.toml
-    rustup component add rust-src rust-analyzer
+    rustup component add rust-src
+    if [ "${CI:-}" != true ] && [ "${CI:-}" != 1 ]; then
+        rustup component add rust-analyzer
+    fi
     msrvs="$(meta_py msrv | cut -d' ' -f1)"
     for v in $msrvs; do rustup toolchain install "$v" --profile minimal; done
     install_tombi
     install_shellcheck
     install_modula
     install_cargo_tools "${CARGO_TOOLS_CI[@]}"
-    if [ "$tier" = all ] || [ "$tier" = nightly ]; then
+    if [ "$tier" = all ]; then
         rustup toolchain install "$RUST_NIGHTLY" --profile minimal --component miri,rust-src
         rustup component add llvm-tools
         install_cargo_tools "${CARGO_TOOLS_NIGHTLY[@]}"

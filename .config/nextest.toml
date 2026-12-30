@@ -74,3 +74,7 @@ status-level = "fail"
 final-status-level = "fail"
 # Anything reaching a real endpoint deserves more room than a fixture does.
 slow-timeout = { period = "300s" }
+
+[profile.mutants]
+retries = 0
+fail-fast = { max-fail = 1, terminate = "immediate" }
