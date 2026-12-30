@@ -114,7 +114,7 @@ validate_ratchet_inputs() {
     [[ "$COVERAGE_FAIL_UNDER_LINES" =~ ^[0-9]+$ ]] && [ "$COVERAGE_FAIL_UNDER_LINES" -le 100 ] ||
         die "COVERAGE_FAIL_UNDER_LINES must be an integer 0..=100, got '$COVERAGE_FAIL_UNDER_LINES'"
     local key
-    for key in ECHOES_MAX_APPROXIMATE ECHOES_MAX_REUSE; do
+    for key in ECHOES_MAX_APPROXIMATE ECHOES_MAX_REUSE MAX_RUST_FILE_LINES; do
         [[ "${!key}" =~ ^[0-9]+$ ]] || die "$key must be a non-negative integer, got '${!key}'"
     done
 }
@@ -142,24 +142,90 @@ cmd_ratchet() {
         if [ -z "$old" ] && git cat-file -e "$mb:./.echoes.toml" 2>/dev/null; then old=0; fi
         if [ -n "$old" ] && [ "${!key}" -gt "$old" ]; then die "$key went up from $old to ${!key}"; fi
     done
+    old="$(ratchet_old_value MAX_RUST_FILE_LINES "$base_local")"
+    if [ -n "$old" ] && [ "$old" -gt 0 ]; then
+        if [ "$MAX_RUST_FILE_LINES" -eq 0 ] || [ "$MAX_RUST_FILE_LINES" -gt "$old" ]; then
+            die "MAX_RUST_FILE_LINES weakened from $old to $MAX_RUST_FILE_LINES"
+        fi
+    fi
+}
+
+# shellcheck disable=SC2154  # MAX_RUST_FILE_LINES from mk/mk.local
+cmd_file_sizes() {
+    [[ "$MAX_RUST_FILE_LINES" =~ ^[0-9]+$ ]] || die "MAX_RUST_FILE_LINES must be a non-negative integer, got '$MAX_RUST_FILE_LINES'"
+    [ "$MAX_RUST_FILE_LINES" -gt 0 ] || skip "MAX_RUST_FILE_LINES=0 (opt in via mk.local)"
+    local f lines bad=0
+    while IFS= read -r -d '' f; do
+        [ -f "$f" ] || continue
+        lines="$(wc -l <"$f" | tr -d ' ')"
+        if [ "$lines" -gt "$MAX_RUST_FILE_LINES" ]; then
+            echo "oversized Rust file ($lines > $MAX_RUST_FILE_LINES lines): $f"
+            bad=1
+        fi
+    done < <(git ls-files -z '*.rs')
+    [ "$bad" = 0 ] || die "Rust file(s) exceed MAX_RUST_FILE_LINES=$MAX_RUST_FILE_LINES"
+}
+
+# shellcheck disable=SC2154  # MAX_TRACKED_FILE_KB from mk/mk.local
+cmd_large_files() {
+    [[ "$MAX_TRACKED_FILE_KB" =~ ^[0-9]+$ ]] || die "MAX_TRACKED_FILE_KB must be a non-negative integer, got '$MAX_TRACKED_FILE_KB'"
+    [ "$MAX_TRACKED_FILE_KB" -gt 0 ] || skip "MAX_TRACKED_FILE_KB=0 (disabled)"
+    local max_bytes=$((MAX_TRACKED_FILE_KB * 1024)) f bytes attr base bad=0 staged=0
+    if [ "${1:-}" = "--staged" ]; then staged=1; fi
+    local -a files=()
+    if [ "$staged" = 1 ]; then
+        while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(git diff --cached --name-only --diff-filter=AM)
+    else
+        base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
+        while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(git_changed_files "$base")
+    fi
+    for f in ${files[@]+"${files[@]}"}; do
+        [ -f "$f" ] || continue
+        attr="$(git check-attr filter -- "$f" 2>/dev/null || true)"
+        if [[ "$attr" == *": filter: lfs" ]]; then continue; fi
+        bytes="$(wc -c <"$f" | tr -d ' ')"
+        if [ "$bytes" -gt "$max_bytes" ]; then
+            echo "oversized non-LFS file ($((bytes / 1024)) KiB > ${MAX_TRACKED_FILE_KB} KiB): $f"
+            bad=1
+        fi
+    done
+    [ "$bad" = 0 ] || die "non-LFS file(s) exceed MAX_TRACKED_FILE_KB=$MAX_TRACKED_FILE_KB"
 }
 
 # shellcheck disable=SC2154  # CONVENTIONAL_COMMIT_RE from .mk/catalog.sh
 cmd_commits() {
-    local subject base mb bad=0
+    local subject author body rec base mb bad=0
+    local bad_author_re='^(--get|Claude|Jcode)$'
+    local ai_trailer_re='^Co-Authored-By:.*(noreply@anthropic\.com|Claude|Copilot|noreply@openai\.com)'
     if [ $# -gt 0 ] && [ -f "$1" ]; then
         subject="$(grep -v '^#' "$1" | head -1 || true)"
         grep -Eq "$CONVENTIONAL_COMMIT_RE" <<<"$subject" || die "not a conventional commit: $subject"
+        if grep -Eiq "$ai_trailer_re" "$1"; then
+            die "AI Co-Authored-By trailer is forbidden in commit messages"
+        fi
         return 0
     fi
     base="$(base_ref)" || skip "no base branch to compare with (set MK_BASE)"
     mb="$(merge_base "$base")"
-    while IFS= read -r subject; do
+    while IFS= read -r -d $'\x1e' rec; do
+        rec="${rec#"${rec%%[![:space:]]*}"}"
+        [ -n "$rec" ] || continue
+        author="$(printf '%s' "$rec" | awk -F $'\x1f' '{print $1}')"
+        subject="$(printf '%s' "$rec" | awk -F $'\x1f' '{print $2}')"
+        body="$(printf '%s' "$rec" | awk -F $'\x1f' '{for(i=3;i<=NF;i++) printf "%s%s", (i>3?FS:""), $i}')"
         if ! grep -Eq "$CONVENTIONAL_COMMIT_RE" <<<"$subject"; then
             echo "not a conventional commit: $subject"
             bad=1
         fi
-    done < <(git log --no-merges --format=%s "$mb..HEAD")
+        if grep -Eq "$bad_author_re" <<<"$author"; then
+            echo "disallowed commit author '$author' on: $subject"
+            bad=1
+        fi
+        if grep -Eiq "$ai_trailer_re" <<<"$body"; then
+            echo "disallowed AI Co-Authored-By trailer on: $subject"
+            bad=1
+        fi
+    done < <(git log --no-merges --format='%an%x1f%s%x1f%b%x1e' "$mb..HEAD")
     [ "$bad" = 0 ]
 }
 

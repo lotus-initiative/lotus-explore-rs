@@ -30,6 +30,8 @@ MIRI_PACKAGES=()        # crates miri tests (default: the whole workspace)
 MUTANTS_PACKAGES=()     # crates cargo-mutants mutates (default: the whole workspace)
 MODULA_PACKAGES=()      # crates cargo-modula analyzes (default: the whole workspace)
 COVERAGE_FAIL_UNDER_LINES=100
+MAX_RUST_FILE_LINES=0    # opt-in per-repo line limit for tracked .rs files (0 = disabled)
+MAX_TRACKED_FILE_KB=1024 # max size for changed/staged non-LFS tracked files (0 = disabled)
 ECHOES_MAX_APPROXIMATE=0 # ratcheted approximate duplicate blocks (only down)
 ECHOES_MAX_REUSE=0       # ratcheted dependency-reuse opportunities (only down)
 MK_TOOLS_DIR="${MK_TOOLS_DIR:-${CARGO_HOME:-$HOME/.cargo}/mk-tools}"
@@ -82,6 +84,8 @@ case "$cmd" in
     actions) cmd_actions ;;
     shell) cmd_shell ;;
     ratchet) cmd_ratchet ;;
+    file-sizes) cmd_file_sizes ;;
+    large-files) cmd_large_files "$@" ;;
     commits) cmd_commits "$@" ;;
     fmt) cmd_fmt ;;
     tombi) cmd_tombi ;;
@@ -106,6 +110,7 @@ case "$cmd" in
     mutants-affected) cmd_mutants_affected "$@" ;;
     mutants-plan) cmd_mutants_plan "$@" ;;
     coverage) cmd_coverage ;;
+    coverage-uncovered) cmd_coverage_uncovered "$@" ;;
     coverage-baseline) cmd_coverage_baseline ;;
     powerset) cmd_powerset ;;
     miri) cmd_miri ;;
