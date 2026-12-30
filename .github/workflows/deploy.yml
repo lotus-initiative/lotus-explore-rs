@@ -145,7 +145,7 @@ jobs:
       - name: Strip editor and OS junk from the export
         run: find _final_site -name '.DS_Store*' -delete
 
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         with:
           path: _final_site
           # Defaults to false, which tars the bundle with `--exclude=.[^/]*` and
