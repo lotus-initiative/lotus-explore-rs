@@ -79,13 +79,13 @@ COPY --from=planner /build/recipe.json recipe.json
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     cargo chef cook --release --recipe-path recipe.json
 
-# Stage: builder (the server binary).
+# Stage: builder (the server and healthcheck binaries).
 FROM rust:${RUST_VERSION}-slim-trixie AS builder
 
 ARG TARGETARCH
 
 # `ca-certificates`, `pkg-config`, `libssl-dev`, and `musl-tools` support building
-# the server binary and static musl CLI/healthcheck binaries.
+# the server binary and static musl healthcheck binary.
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && apt-get install -y --no-install-recommends \
@@ -97,12 +97,7 @@ WORKDIR /build
 COPY --from=chef /build/target /build/target
 COPY . .
 
-# The two artefacts this Dockerfile ships: `server`, the native binary that is the
-# HTTP API plus a static file server for the web client, so the whole runtime in
-# one process; and `lotus`, the CLI, statically linked so the runtime stage can be
-# distroless/cc with no dynamic loader and no libc. The two musl artefacts land in
-# /out, which has no architecture in its name, so the stages that copy them do not
-# have to know which target produced them.
+# The server binary (native) and healthcheck probe (static musl into /out).
 RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
       amd64) musl="x86_64-unknown-linux-musl" ;; \
       arm64) musl="aarch64-unknown-linux-musl" ;; \
@@ -111,12 +106,35 @@ RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
  && rustup target add "$musl" \
  && cargo build --release --locked -p lotus-server --bin lotus-server \
  && mkdir -p /out \
- && cargo build --release --locked --target "$musl" \
-      -p lotus-cli --bin lotus \
- && cp "target/$musl/release/lotus" /out/lotus \
  && cargo build --release --locked --target "$musl" --no-default-features \
       -p lotus-web-assets --bin lotus-healthcheck \
  && cp "target/$musl/release/lotus-healthcheck" /out/lotus-healthcheck
+
+# Stage: cli-builder (the static musl CLI binary, built only for `--target cli`).
+FROM rust:${RUST_VERSION}-slim-trixie AS cli-builder
+
+ARG TARGETARCH
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates pkg-config libssl-dev musl-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+COPY --from=chef /build/target /build/target
+COPY . .
+
+RUN case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      amd64) musl="x86_64-unknown-linux-musl" ;; \
+      arm64) musl="aarch64-unknown-linux-musl" ;; \
+      *) echo "unsupported architecture: ${TARGETARCH:-$(dpkg --print-architecture)}" >&2; exit 1 ;; \
+    esac \
+ && rustup target add "$musl" \
+ && mkdir -p /out \
+ && cargo build --release --locked --target "$musl" \
+      -p lotus-cli --bin lotus \
+ && cp "target/$musl/release/lotus" /out/lotus
 
 # Stage: wasm-builder (the web client).
 # On the same trixie base as the builder, for one concrete reason: the pre-built
@@ -310,7 +328,7 @@ LABEL org.opencontainers.image.title="lotus" \
       org.opencontainers.image.revision="${VCS_REF}" \
       org.opencontainers.image.version="0.1.0"
 
-COPY --from=builder /out/lotus /usr/local/bin/lotus
+COPY --from=cli-builder /out/lotus /usr/local/bin/lotus
 
 USER nonroot:nonroot
 

@@ -130,7 +130,7 @@ Gate aliases (alongside canonical tool names):
   cov               -> coverage  (line coverage floor check)
 
 Setup & baselines:
-  setup [ci|nightly|all]  Install pinned toolchains and tools from mk.versions
+  setup [ci|mutants-plan|mutants|nightly|all]  Install pinned toolchains and tools from mk.versions
   coverage-uncovered [f]  Print compact uncovered line ranges (optional substring filter)
   coverage-baseline       Record today's line coverage floor in mk.local
   echoes-baseline         Record today's echoes ratchet counts in mk.local

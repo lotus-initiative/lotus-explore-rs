@@ -48,6 +48,8 @@ jobs:
             mkdir -p _final_site
             if docker buildx build \
               --target export \
+              --cache-from type=gha,scope=pages \
+              --cache-to type=gha,mode=max,scope=pages \
               --build-arg DX_BASE_PATH="/${REPONAME}" \
               --output "_final_site" .; then
               exit 0

@@ -10,6 +10,7 @@ cwd = "${REPO_ROOT}"
 description = "Build the runtime image (the API and the web client)."
 script = """
 docker buildx build --target runtime --load \\
+  ${DOCKER_BUILDX_CACHE_ARGS:-} \\
   --build-arg "VCS_REF=$(git rev-parse --short HEAD)" \\
   -t lotus-explore-rs:local .
 """
