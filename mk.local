@@ -24,7 +24,7 @@ LOCAL_OVERRIDES=(
   wasm=check-wasm  # only the wasm-compatible crates; the CLI and server are native-only
 )
 # Repository gates added to ./mk ci.
-LOCAL_CI_GATES=(license-headers check-default boundary lint-wasm metadata opt-levels)
+LOCAL_CI_GATES=(license-headers check-default boundary metadata opt-levels)
 
 # Ratchet: may only go up (./mk ratchet). Set with ./mk coverage-baseline.
 COVERAGE_FAIL_UNDER_LINES="82"

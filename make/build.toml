@@ -9,8 +9,8 @@ script = "cargo check --workspace --all-targets --locked"
 # Check wasm-compatible library crates in isolation so IO/runtime accidental imports fail early.
 [tasks."check-wasm"]
 cwd = "${REPO_ROOT}"
-description = "Type-check the wasm-compatible crates for wasm32."
-dependencies = ["check-wasm-pure", "check-wasm-search", "check-wasm-app", "check-wasm-build"]
+description = "Clippy and link the wasm-compatible crates for wasm32."
+dependencies = ["lint-wasm-pure", "lint-wasm-search", "lint-wasm-app", "check-wasm-build"]
 
 [tasks."check-wasm-pure"]
 cwd = "${REPO_ROOT}"
