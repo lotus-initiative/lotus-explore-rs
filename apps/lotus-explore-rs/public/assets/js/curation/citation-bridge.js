@@ -15,6 +15,7 @@
   "use strict";
 
   const CITATION_SCRIPT_GLOBAL = "__lotusCitationJs";
+  const CITATION_SCRIPT_SUFFIX = "assets/vendor/citation-js/citation.js";
 
   function safeSameOriginScriptSrc(candidate, fallbackSrc) {
     try {
@@ -31,17 +32,56 @@
     return fallbackSrc;
   }
 
+  function safeBasePath(candidate) {
+    if (typeof candidate !== "string") {
+      return "/";
+    }
+    const trimmed = candidate.trim();
+    if (
+      !trimmed.startsWith("/") ||
+      trimmed.startsWith("//") ||
+      /[?#\\]/.test(trimmed)
+    ) {
+      return "/";
+    }
+    const rawSegments = trimmed
+      .split("/")
+      .filter((segment) => segment.length > 0);
+    const encodedSegments = [];
+    for (let i = 0; i < rawSegments.length; i += 1) {
+      let decoded;
+      try {
+        decoded = decodeURIComponent(rawSegments[i]);
+      } catch (_error) {
+        return "/";
+      }
+      if (
+        decoded === "." ||
+        decoded === ".." ||
+        decoded.includes("/") ||
+        decoded.includes("\\")
+      ) {
+        return "/";
+      }
+      for (let j = 0; j < decoded.length; j += 1) {
+        const code = decoded.charCodeAt(j);
+        if (code < 0x20 || code === 0x7f) {
+          return "/";
+        }
+      }
+      encodedSegments.push(encodeURIComponent(decoded));
+    }
+    return encodedSegments.length > 0
+      ? `/${encodedSegments.join("/")}/`
+      : "/";
+  }
+
   function citationJsSrc() {
     const baseAttr =
       document.documentElement &&
       document.documentElement.getAttribute("data-lotus-base-path");
-    const base =
-      typeof baseAttr === "string" && baseAttr.trim().length > 0
-        ? baseAttr.trim()
-        : "/";
-    const fallback =
-      (base.endsWith("/") ? base : base + "/") +
-      "assets/vendor/citation-js/citation.js";
+    const base = safeBasePath(baseAttr);
+    const fallback = `${base}${CITATION_SCRIPT_SUFFIX}`;
     const override = window[CITATION_SCRIPT_GLOBAL];
     if (typeof override === "string" && override.length > 0) {
       return safeSameOriginScriptSrc(override, fallback);
