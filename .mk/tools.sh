@@ -235,6 +235,15 @@ cargo_make() {
     cargo make --no-workspace "$@"
 }
 
+run_local_setup_shell_tasks() {
+    local t
+    for t in ${LOCAL_SETUP[@]+"${LOCAL_SETUP[@]}"}; do
+        if declare -F "task_$t" >/dev/null; then
+            "task_$t"
+        fi
+    done
+}
+
 # shellcheck disable=SC2154  # reads mk.versions/mk.local setup pins
 cmd_setup() {
     local tier="${1:-all}" t v msrvs
@@ -243,12 +252,14 @@ cmd_setup() {
         *) die "unknown setup tier '$tier' (expected ci, mutants-plan, mutants, nightly, or all)" ;;
     esac
     if [ "$tier" = mutants-plan ]; then
+        run_local_setup_shell_tasks
         install_cargo_tools "$(spec_of cargo-mutants)"
         return 0
     fi
     if [ "$tier" = mutants ]; then
         install_system_packages
         rustup toolchain install # from rust-toolchain.toml
+        run_local_setup_shell_tasks
         install_cargo_tools "$(spec_of cargo-mutants)" "$(spec_of cargo-nextest)"
         return 0
     fi
@@ -263,6 +274,7 @@ cmd_setup() {
             install_cargo_tools ${LOCAL_CARGO_TOOLS[@]+"${LOCAL_CARGO_TOOLS[@]}"}
         fi
         rustup toolchain install # from rust-toolchain.toml
+        run_local_setup_shell_tasks
         rustup toolchain install "$RUST_NIGHTLY" --profile minimal --component miri,rust-src
         rustup component add llvm-tools
         install_cargo_tools \
