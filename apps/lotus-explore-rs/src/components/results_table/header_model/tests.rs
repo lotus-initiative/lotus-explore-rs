@@ -19,7 +19,7 @@ fn active_ascending_column_switches_to_descending_on_next_toggle() {
         .expect("mass header should be present");
 
     assert_eq!(mass.aria_sort, "ascending");
-    assert_eq!(mass.sort_icon, "▴");
+    assert_eq!(mass.sort_icon, IconShape::SortAscending);
     assert!(mass.next_descending);
 }
 
@@ -36,7 +36,7 @@ fn inactive_columns_report_neutral_sort_state() {
         .expect("name header should be present");
 
     assert_eq!(name.aria_sort, "none");
-    assert_eq!(name.sort_icon, "⇅");
+    assert_eq!(name.sort_icon, IconShape::SortNone);
     assert!(!name.next_descending);
 }
 
@@ -53,6 +53,6 @@ fn descending_active_column_stays_non_descending_for_aria_prompt() {
         .expect("reference header should be present");
 
     assert_eq!(reference.aria_sort, "descending");
-    assert_eq!(reference.sort_icon, "▾");
+    assert_eq!(reference.sort_icon, IconShape::SortDescending);
     assert!(!reference.next_descending);
 }

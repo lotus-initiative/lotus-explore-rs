@@ -44,16 +44,16 @@ pub fn TsvImportCard(
                     on_parse_tsv.call(());
                 }
             },
-            class: "flex flex-col gap-4 rounded-xl border border-border bg-panel-soft p-4",
+            class: "flex flex-col gap-4 rounded-xl border border-panel-border bg-panel-soft p-4",
             SectionHeading { text: heading_tsv_import(locale).to_string() }
             p { class: "text-body text-subtle leading-relaxed", "{hint_expected_tsv_headers(locale)}" }
-            label { class: "text-body font-semibold text-text", r#for: "curation-tsv-input", "TSV / CSV" }
+            label { class: "text-body font-medium text-text", r#for: "curation-tsv-input", "TSV / CSV" }
             textarea {
                 id: "curation-tsv-input",
                 name: "tsv",
                 "toolparamdescription": "TSV or CSV rows with name, SMILES, taxon, and DOI columns.",
                 autocomplete: "off",
-                class: "form-textarea mono w-full min-h-[130px] rounded-xl border border-border bg-surface p-2.5 font-mono text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                class: "form-textarea mono w-full min-h-[130px] rounded-lg border border-border bg-surface p-3 font-mono text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 aria_describedby: "curation-tsv-hint",
                 value: "{tsv_input}",
                 oninput: move |e| tsv_input.set(e.value()),
@@ -61,7 +61,7 @@ pub fn TsvImportCard(
             p { id: "curation-tsv-hint", class: "sr-only",
                 "{hint_expected_tsv_headers(locale)}"
             }
-            div { class: "flex flex-wrap items-center gap-2.5",
+            div { class: "flex flex-wrap items-center gap-2",
                 Button {
                     label: button_append_tsv_rows(locale).to_string(),
                     class: SECONDARY_BUTTON_CLASS,
@@ -71,7 +71,7 @@ pub fn TsvImportCard(
                 // Visible <label for> so the control has a localized accessible name.
                 label {
                     r#for: "curation-tsv-file-input",
-                    class: "text-ui font-semibold text-muted",
+                    class: "text-ui font-medium text-muted",
                     "{t(locale, TextKey::TsvFileUpload)}"
                 }
                 input {
@@ -79,7 +79,7 @@ pub fn TsvImportCard(
                     name: "tsv_file",
                     "toolparamdescription": "Upload a TSV file instead of pasting. An agent cannot set a file input, so it should use the tsv property instead.",
                     autocomplete: "off",
-                    class: "curation-file-input min-h-[44px] w-full max-w-full cursor-pointer rounded-xl border border-border bg-surface px-3 py-2 text-body text-muted shadow-xs hover:border-accent/50 hover:bg-bg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-ui file:font-semibold file:text-bg hover:file:bg-accent-2",
+                    class: "curation-file-input min-h-[44px] w-full max-w-full cursor-pointer rounded-lg border border-border bg-surface px-3 py-2 text-body text-muted shadow-xs hover:border-accent/50 hover:bg-bg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-accent file:px-3 file:py-2 file:text-ui file:font-medium file:text-bg hover:file:bg-accent-2",
                     r#type: "file",
                     accept: ".tsv,.csv,text/tab-separated-values,text/csv,text/plain",
                     disabled: processing,

@@ -54,7 +54,7 @@ fn row_view(
             // No `tabindex`: the row is not a control, so a focusable one is
             // just a dead tab stop. Hover tint stays (no cursor change); the
             // scroll container keeps its own `tabindex`.
-            class: "data-row border-b border-shell-border hover:bg-surface/40 [contain:layout_paint]",
+            class: "data-row border-b border-panel-border hover:bg-surface/40 [contain:layout_paint]",
             {structure_cell(locale, prepared.depict_url.clone(), name)}
             {compound_cell(locale, entry, prepared, compound_qid)}
             {mass_cell(entry.mass)}

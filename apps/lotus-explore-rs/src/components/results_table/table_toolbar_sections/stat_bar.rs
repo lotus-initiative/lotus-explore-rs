@@ -60,9 +60,9 @@ fn StatBadge(
         article {
             class: "relative flex min-w-[140px] flex-[1_1_180px] flex-col gap-1 overflow-hidden rounded-xl border p-3 shadow-xs {bg} {border} {stripe_class}",
             div {
-                class: "flex items-baseline gap-1.5",
+                class: "flex items-baseline gap-2",
                 span {
-                    class: "text-stat font-bold leading-tight text-text tabular-nums",
+                    class: "text-stat font-semibold leading-tight text-text tabular-nums",
                     "{display_value}"
                 }
                 if let Some(secondary_text) = secondary_inline.as_ref() {
@@ -73,7 +73,7 @@ fn StatBadge(
                 }
             }
             span {
-                class: "truncate text-micro font-semibold uppercase tracking-wider text-subtle",
+                class: "truncate text-micro font-medium text-subtle",
                 "{label}"
             }
         }

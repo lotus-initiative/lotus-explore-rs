@@ -74,7 +74,7 @@ pub fn SearchPanel() -> Element {
     rsx! {
         form {
             id: "lotus-search-form",
-            class: "shrink-0 flex flex-col gap-2 rounded-xl border border-border bg-panel-soft p-3.5 w-full min-w-0 min-h-[300px]",
+            class: "shrink-0 flex flex-col gap-2 rounded-xl border border-panel-border bg-panel-soft p-4 w-full min-w-0 min-h-[300px]",
             aria_label: t(locale, TextKey::Search).to_string(),
             // WebMCP declarative tool registration. These four `tool*` attributes are
             // what a WebMCP-capable browser reads: it synthesises the input schema from
@@ -111,7 +111,7 @@ pub fn SearchPanel() -> Element {
                 p {
                     id: "whole-graph-warning",
                     role: "alert",
-                    class: "m-0 rounded-lg border border-border bg-panel p-2.5 text-ui text-muted",
+                    class: "m-0 rounded-lg border border-border bg-panel p-3 text-ui text-muted",
                     "{t(locale, TextKey::WholeGraphSearchWarning)}"
                 }
             }
@@ -210,9 +210,9 @@ fn ReferenceInput() -> Element {
     let reference = use_criteria_selector(ctx.criteria, |criteria| criteria.reference.clone());
 
     rsx! {
-        div { class: "flex min-w-0 flex-col gap-1.5",
+        div { class: "flex min-w-0 flex-col gap-2",
             label {
-                class: "text-body font-semibold text-text",
+                class: "text-body font-medium text-text",
                 r#for: "reference-input",
                 "{t(locale, TextKey::ReferenceField)}"
             }
@@ -228,7 +228,7 @@ fn ReferenceInput() -> Element {
                 value: "{reference.read()}",
                 list: "reference-suggestions",
                 oninput: move |e| ctx.update(FormAction::Reference(e.value())),
-                class: "min-h-[44px] font-mono w-full rounded-xl border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                class: "min-h-[44px] font-mono w-full rounded-lg border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
             }
             datalist { id: "reference-suggestions",
                 for item in REFERENCE_INPUT_EXAMPLES {
@@ -256,9 +256,9 @@ fn StructureInput() -> Element {
     let smiles = use_criteria_selector(ctx.criteria, |criteria| criteria.structure.clone());
 
     rsx! {
-        div { class: "flex min-w-0 flex-col gap-1.5",
+        div { class: "flex min-w-0 flex-col gap-2",
             label {
-                class: "text-body font-semibold text-text",
+                class: "text-body font-medium text-text",
                 r#for: "smiles-input",
                 "{t(locale, TextKey::StructureSmilesOrMol)}"
             }
@@ -273,7 +273,7 @@ fn StructureInput() -> Element {
                 value: "{smiles.read()}",
                 oninput: move |e| ctx.update(FormAction::Smiles(e.value())),
                 rows: "2",
-                class: "resize-field min-h-16 font-mono w-full rounded-xl border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                class: "resize-field min-h-16 font-mono w-full rounded-lg border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
             }
             FieldExamples {
                 target: "smiles-input",
@@ -307,13 +307,13 @@ fn StructureSearchOptions() -> Element {
     let show_similarity_threshold = smiles_search_type == SmilesSearchType::Similarity;
 
     rsx! {
-        fieldset { class: "m-0 flex flex-col gap-1.5 border-0 p-0",
+        fieldset { class: "m-0 flex flex-col gap-2 border-0 p-0",
             // On the fieldset, not on each radio: WebMCP describes a radio group as one
             // parameter, and repeating it synthesises a conflicting property that fails
             // schema validation.
             "toolparamdescription": "How the resolved compound is searched: exact (that compound; a pasted structure can also match its stereoisomers), substructure, or similarity.",
-            legend { class: "text-micro font-semibold uppercase tracking-wide text-subtle", "{t(locale, TextKey::StructureSearchMode)}" }
-            label { class: "flex min-h-[44px] cursor-pointer items-center gap-2.5 py-2 text-ui text-muted",
+            legend { class: "text-micro font-medium text-subtle", "{t(locale, TextKey::StructureSearchMode)}" }
+            label { class: "flex min-h-[44px] cursor-pointer items-center gap-2 py-2 text-ui text-muted",
                 input {
                     r#type: "radio",
                     id: "smiles-search-type-exact",
@@ -328,7 +328,7 @@ fn StructureSearchOptions() -> Element {
                 }
                 "{t(locale, TextKey::Exact)}"
             }
-            label { class: "flex min-h-[44px] cursor-pointer items-center gap-2.5 py-2 text-ui text-muted",
+            label { class: "flex min-h-[44px] cursor-pointer items-center gap-2 py-2 text-ui text-muted",
                 input {
                     r#type: "radio",
                     id: "smiles-search-type-substructure",
@@ -343,7 +343,7 @@ fn StructureSearchOptions() -> Element {
                 }
                 "{t(locale, TextKey::Substructure)}"
             }
-            label { class: "flex min-h-[44px] cursor-pointer items-center gap-2.5 py-2 text-ui text-muted",
+            label { class: "flex min-h-[44px] cursor-pointer items-center gap-2 py-2 text-ui text-muted",
                 input {
                     r#type: "radio",
                     id: "smiles-search-type-similarity",
@@ -361,7 +361,7 @@ fn StructureSearchOptions() -> Element {
             if show_similarity_threshold {
                 div { class: "flex flex-col gap-1",
                     label {
-                        class: "text-micro font-semibold uppercase tracking-wide text-subtle",
+                        class: "text-micro font-medium text-subtle",
                         r#for: "threshold-input",
                         "{threshold_label(locale, similarity_threshold)}"
                     }

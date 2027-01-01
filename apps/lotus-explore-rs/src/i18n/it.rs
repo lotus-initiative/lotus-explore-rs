@@ -16,7 +16,7 @@ pub const fn it_t(key: TextKey) -> &'static str {
         TextKey::ShareableLink => "Link condivisibile",
         TextKey::TsvFileUpload => "File TSV / CSV",
         TextKey::Copy => "Copia",
-        TextKey::Copied => "Copiato!",
+        TextKey::Copied => "Copiato",
         TextKey::CopyToClipboard => "Copia negli appunti",
         TextKey::Notice => "Nota",
         TextKey::Error => "Errore",
@@ -125,8 +125,6 @@ pub const fn it_t(key: TextKey) -> &'static str {
 
         TextKey::FormulaFilter => "Filtro formula",
         TextKey::ExactFormula => "Formula esatta",
-        TextKey::MinCount => "min",
-        TextKey::MaxCount => "max",
         TextKey::MinCountAria => "conteggio minimo",
         TextKey::MaxCountAria => "conteggio massimo",
         TextKey::ElementRequirement => "vincolo",

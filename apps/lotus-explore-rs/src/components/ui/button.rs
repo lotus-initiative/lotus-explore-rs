@@ -70,7 +70,7 @@ fn with_cursor(class: &str, disabled: bool) -> String {
 #[component]
 pub fn Button(props: ButtonProps) -> Element {
     let is_disabled = props.disabled || props.loading;
-    let default_class = "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl bg-accent text-bg font-semibold shadow-xs hover:bg-accent-2 active:bg-accent-2 min-h-[44px] min-w-[44px] gap-2 px-3.5 py-2 text-ui active:scale-[0.98]";
+    let default_class = "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-lg bg-accent text-bg font-semibold shadow-xs hover:bg-accent-2 active:bg-accent-2 min-h-[44px] min-w-[44px] gap-2 px-4 py-2 text-ui active:scale-[0.98]";
     let class = with_cursor(props.class.as_deref().unwrap_or(default_class), is_disabled);
     // Only emit attributes that were given. An empty `aria-label=""` overrides
     // the visible text as the accessible name, leaving a labelled button
@@ -105,7 +105,7 @@ pub fn Button(props: ButtonProps) -> Element {
             ..optional,
             if props.loading {
                 span {
-                    class: "inline-block size-3.5 rounded-full border-2 border-current border-t-transparent animate-spin",
+                    class: "inline-block size-4 rounded-full border-2 border-current border-t-transparent animate-spin",
                     "aria-hidden": "true",
                 }
             }

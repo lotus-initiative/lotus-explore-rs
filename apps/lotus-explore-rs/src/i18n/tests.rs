@@ -252,8 +252,6 @@ const ALL_TEXT_KEYS: &[TextKey] = &[
     TextKey::CopyExtendedSmilesMol,
     TextKey::FormulaFilter,
     TextKey::ExactFormula,
-    TextKey::MinCount,
-    TextKey::MaxCount,
     TextKey::MinCountAria,
     TextKey::MaxCountAria,
     TextKey::ElementRequirement,
@@ -491,8 +489,6 @@ const fn assert_exhaustive_text_key(key: TextKey) -> TextKey {
         | TextKey::CopyExtendedSmilesMol
         | TextKey::FormulaFilter
         | TextKey::ExactFormula
-        | TextKey::MinCount
-        | TextKey::MaxCount
         | TextKey::MinCountAria
         | TextKey::MaxCountAria
         | TextKey::ElementRequirement

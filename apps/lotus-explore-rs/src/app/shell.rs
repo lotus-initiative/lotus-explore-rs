@@ -237,7 +237,7 @@ pub fn AppShell() -> Element {
                  class: "flex flex-col shrink-0 w-full bg-shell-chrome min-h-[80px]",
 
                 div {
-                    class: "w-full max-w-[1600px] mx-auto px-5 pt-[3px] pb-[6px] box-border lg:px-8",
+                    class: "w-full max-w-[1600px] mx-auto px-5 py-2 box-border lg:px-8",
                     Footer {}
                 }
                 SimpleAnalyticsBadge { domain: env!("LOTUS_SITE_HOST") }

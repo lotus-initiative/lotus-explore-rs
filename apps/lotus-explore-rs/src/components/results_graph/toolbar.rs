@@ -8,6 +8,7 @@ use super::presentation::{
 };
 use crate::app::routes::Route;
 use crate::components::ui::button::Button;
+use crate::components::ui::icon::{Icon, IconShape};
 use crate::i18n::{TextKey, format_count, t};
 use crate::ui::segmented_control::{SegmentedControl, SegmentedControlItem};
 use dioxus::prelude::*;
@@ -70,7 +71,7 @@ pub(super) fn GraphToolbar(
         String::from("false")
     };
     let mode_value = if is_3d { "3d" } else { "2d" };
-    let back_label = format!("← {}", t(locale, TextKey::PreviousSearch));
+    let back_label = t(locale, TextKey::PreviousSearch);
     let clear_filters_label = t(locale, TextKey::ClearFilters).to_string();
     let table_filters_label = t(locale, TextKey::TableAndFilters).to_string();
     let zoom_in_label = t(locale, TextKey::GraphZoomIn).to_string();
@@ -79,19 +80,19 @@ pub(super) fn GraphToolbar(
     let download_png_label = t(locale, TextKey::GraphDownloadPng).to_string();
     let pause_label_owned = pause_label.to_string();
     let summary = criteria_summary(&criteria);
-    let btn_class = "inline-flex shrink-0 items-center justify-center rounded-xl border border-border bg-surface px-3 py-2 text-ui font-semibold text-text shadow-xs hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px]";
+    let btn_class = "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-ui font-medium text-text shadow-xs hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 min-h-[44px] min-w-[44px]";
 
     rsx! {
         nav {
             aria_label: "{t(locale, TextKey::NetworkControlsNavAria)}",
-            class: "flex flex-col gap-2.5 rounded-xl border border-panel-border bg-panel p-3 shadow-xs",
+            class: "flex flex-col gap-2 rounded-xl border border-panel-border bg-panel p-3 shadow-xs",
             div { class: "flex flex-wrap items-center gap-2",
                 span {
-                    class: "inline-flex max-w-[28ch] items-center truncate rounded-full border border-panel-border bg-panel-soft px-2.5 py-1 text-ui font-semibold text-text",
+                    class: "inline-flex max-w-[28ch] items-center truncate rounded-md border border-panel-border bg-panel-soft px-3 py-1 text-ui font-medium text-text",
                     "{summary}"
                 }
                 if filters.is_active() {
-                    span { class: "inline-flex items-center gap-1.5 rounded-full border border-stat-reference-border bg-stat-reference px-2.5 py-1 text-ui font-semibold text-text-wd-reference",
+                    span { class: "inline-flex items-center gap-2 rounded-md border border-stat-reference-border bg-stat-reference px-3 py-1 text-ui font-medium text-text-wd-reference",
                         "{t(locale, TextKey::GraphActiveFilters)}"
                     }
                     Button {
@@ -104,9 +105,10 @@ pub(super) fn GraphToolbar(
                 if can_go_back {
                     Button {
                         r#type: "button",
-                        label: back_label,
                         class: btn_class,
                         onclick: move |_| on_back.call(()),
+                        Icon { shape: IconShape::ArrowLeft }
+                        "{back_label}"
                     }
                 }
                 Button {
@@ -117,16 +119,16 @@ pub(super) fn GraphToolbar(
                 }
 
                 div { class: "flex max-w-full min-w-0 flex-wrap items-center gap-2 sm:ml-auto",
-                    div { class: "flex max-w-full min-w-0 flex-wrap items-center gap-1.5",
+                    div { class: "flex max-w-full min-w-0 flex-wrap items-center gap-2",
                         label {
                             r#for: "graph-projection-select",
-                            class: "text-ui font-semibold text-muted",
+                            class: "text-ui font-medium text-muted",
                             "{t(locale, TextKey::GraphProjectionLabel)}"
                         }
                         select {
                             id: "graph-projection-select",
                             value: "{effective_projection.as_str()}",
-                            class: "min-h-[44px] min-w-0 max-w-full cursor-pointer rounded-xl border border-border bg-surface px-2.5 py-1.5 text-body font-semibold text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                            class: "min-h-[44px] min-w-0 max-w-full cursor-pointer rounded-lg border border-border bg-surface px-3 py-2 text-body font-medium text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                             onchange: move |evt| {
                                 if let Some(next) = GraphProjection::parse(&evt.value()) {
                                     on_projection_change.call(next);
@@ -175,7 +177,7 @@ pub(super) fn GraphToolbar(
                         r#type: "search",
                         value: "{finder_query}",
                         placeholder: "{t(locale, TextKey::GraphNodeSearchPlaceholder)}",
-                        class: "min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 py-1.5 text-body text-text shadow-xs placeholder:text-subtle focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                        class: "min-h-[44px] w-full rounded-lg border border-border bg-surface px-3 py-2 text-body text-text shadow-xs placeholder:text-subtle focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                         oninput: move |evt| finder_query.set(evt.value()),
                     }
                     if !matches.is_empty() {
@@ -260,12 +262,12 @@ fn FinderResultItem(
             button {
                 r#type: "button",
                 role: "option",
-                class: "flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-ui hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                class: "flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-ui hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 onclick: move |_| on_pick.call(item.key),
                 EntityShapeIcon { kind: item.key.kind }
                 span { class: label_class, "{item.label}" }
                 span { class: "shrink-0 font-mono text-micro text-subtle", "{item.qid_text}" }
-                span { class: "shrink-0 rounded-full border px-1.5 py-0.5 text-micro font-semibold tabular-nums {badge}",
+                span { class: "shrink-0 rounded-md border px-2 py-0.5 text-micro font-medium tabular-nums {badge}",
                     "{occ_text}"
                 }
             }

@@ -86,7 +86,7 @@ pub fn FaqPage(query: RouteQuery, hash: String) -> Element {
                             li {
                                 a {
                                     href: "#{category_anchor(*category)}",
-                                    class: "inline-flex min-h-[44px] items-center px-1.5 text-body text-accent underline",
+                                    class: "inline-flex min-h-[44px] items-center px-2 text-body text-accent underline",
                                     "{category.label(locale)}"
                                 }
                             }
@@ -161,7 +161,7 @@ pub fn FaqPage(query: RouteQuery, hash: String) -> Element {
                                     "{section.summary(locale)}"
                                 }
                             }
-                            div { class: "border-t border-shell-border px-4 py-4",
+                            div { class: "border-t border-panel-border px-4 py-4",
                                 for (index, block) in section.blocks.iter().enumerate() {
                                     {render_block(*block, index == 0)}
                                 }
@@ -222,7 +222,7 @@ fn render_block(block: FaqBlock, first: bool) -> Element {
                             tr {
                                 for cell in rows.first().copied().unwrap_or_default().iter() {
                                     th {
-                                        class: "border-b border-shell-border px-2 py-1.5 font-semibold text-text",
+                                        class: "border-b border-panel-border px-2 py-2 font-medium text-text",
                                         scope: "col",
                                         "{*cell}"
                                     }
@@ -235,13 +235,13 @@ fn render_block(block: FaqBlock, first: bool) -> Element {
                                     for (index, cell) in row.iter().enumerate() {
                                         if index == 0 {
                                             th {
-                                                class: "border-b border-shell-border px-2 py-1.5 text-left font-medium text-text",
+                                                class: "border-b border-panel-border px-2 py-2 text-left font-medium text-text",
                                                 scope: "row",
                                                 "{*cell}"
                                             }
                                         } else {
                                             td {
-                                                class: "border-b border-shell-border px-2 py-1.5 align-top text-muted",
+                                                class: "border-b border-panel-border px-2 py-2 align-top text-muted",
                                                 "{*cell}"
                                             }
                                         }

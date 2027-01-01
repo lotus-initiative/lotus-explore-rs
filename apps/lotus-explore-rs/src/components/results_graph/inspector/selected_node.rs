@@ -17,8 +17,8 @@ use lotus_explore_core::graph::{GraphModel, GraphNode, GraphScope, NodeKey, Node
 use std::sync::Arc;
 
 const MAX_RENDERED_NEIGHBORS: usize = 200;
-const ENTITY_LINK_PILL_CLASS: &str = "inline-flex min-h-[44px] min-w-[44px] items-center rounded-full border border-border bg-surface px-3 py-2 text-micro font-semibold text-text hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
-const INSPECTOR_ACTION_BUTTON_CLASS: &str = "inline-flex items-center justify-center rounded-xl border border-border bg-surface px-3 py-2 text-ui font-semibold text-text shadow-xs hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 min-h-[44px]";
+const ENTITY_LINK_PILL_CLASS: &str = "inline-flex min-h-[44px] min-w-[44px] items-center rounded-lg border border-border bg-surface px-3 py-2 text-micro font-medium text-text hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
+const INSPECTOR_ACTION_BUTTON_CLASS: &str = "inline-flex items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-ui font-medium text-text shadow-xs hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 min-h-[44px]";
 
 #[component]
 pub(super) fn SelectedNodeView(
@@ -82,14 +82,14 @@ pub(super) fn SelectedNodeView(
     rsx! {
         div { class: "flex flex-col gap-3",
             div { class: "flex items-center justify-between gap-2",
-                span { class: "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-micro font-semibold {badge}",
+                span { class: "inline-flex items-center gap-2 rounded-md border px-3 py-0.5 text-micro font-medium {badge}",
                     EntityShapeIcon { kind: node.key.kind }
                     "{kind_label}"
                 }
                 Button {
                     r#type: "button",
                     label: t(locale, TextKey::CloseInspector).to_string(),
-                    class: "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-ui font-semibold text-text hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                    class: "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-ui font-medium text-text hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                     onclick: move |_| on_clear.call(()),
                 }
             }
@@ -104,24 +104,24 @@ pub(super) fn SelectedNodeView(
                 }
             }
 
-            div { class: "grid grid-cols-2 gap-2 rounded-xl border border-panel-border bg-panel-soft p-2.5 text-ui",
+            div { class: "grid grid-cols-2 gap-2 rounded-xl border border-panel-border bg-panel-soft p-3 text-ui",
                 div { class: "flex flex-col",
                     span { class: "text-micro text-subtle", "{t(locale, TextKey::NodeDegreeLabel)}" }
-                    span { class: "font-semibold text-text tabular-nums", "{deg_str}" }
+                    span { class: "font-medium text-text tabular-nums", "{deg_str}" }
                 }
                 div { class: "flex flex-col",
                     span { class: "text-micro text-subtle", "{t(locale, TextKey::NodeOccurrencesLabel)}" }
-                    span { class: "font-semibold text-text tabular-nums", "{occ_str}" }
+                    span { class: "font-medium text-text tabular-nums", "{occ_str}" }
                 }
             }
 
             if let Some(url) = depict_url {
-                div { class: "flex flex-col gap-2 rounded-xl border border-panel-border bg-panel-soft p-2.5",
+                div { class: "flex flex-col gap-2 rounded-xl border border-panel-border bg-panel-soft p-3",
                     img {
                         src: "{url}",
                         alt: "{node.label}",
                         referrerpolicy: "no-referrer",
-                        class: "mx-auto max-h-40 w-auto rounded-lg bg-white p-1.5",
+                        class: "mx-auto max-h-40 w-auto rounded-lg bg-white p-2",
                     }
                     if let Some(ref sm) = smiles {
                         div { class: "flex items-center justify-between gap-2",
@@ -144,7 +144,7 @@ pub(super) fn SelectedNodeView(
                     }
                 }
             } else if let Some(ref sm) = smiles {
-                div { class: "flex items-center justify-between gap-2 rounded-xl border border-panel-border bg-panel-soft p-2.5",
+                div { class: "flex items-center justify-between gap-2 rounded-xl border border-panel-border bg-panel-soft p-3",
                     span { class: "min-w-0 flex-1 truncate font-mono text-micro text-muted",
                         "{t(locale, TextKey::GraphSmilesLabel)}: {sm}"
                     }
@@ -182,7 +182,7 @@ pub(super) fn SelectedNodeView(
                         target: "_blank",
                         rel: "noopener noreferrer",
                         aria_label: "{d} — {t(locale, TextKey::OpenDoi)}",
-                        class: "inline-flex min-h-[44px] min-w-[44px] items-center rounded-full border border-stat-reference-border bg-surface px-3 py-2 text-micro font-semibold text-text-wd-reference hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                        class: "inline-flex min-h-[44px] min-w-[44px] items-center rounded-lg border border-stat-reference-border bg-surface px-3 py-2 text-micro font-medium text-text-wd-reference hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                         "{d}"
                     }
                 }
@@ -192,7 +192,7 @@ pub(super) fn SelectedNodeView(
                 Button {
                     r#type: "button",
                     label: t(locale, TextKey::ExploreInLotus).to_string(),
-                    class: "inline-flex w-full items-center justify-center rounded-xl bg-primary px-3 py-2 text-ui font-semibold text-white shadow-xs hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 min-h-[44px]",
+                    class: "inline-flex w-full items-center justify-center rounded-lg bg-primary px-3 py-2 text-ui font-semibold text-white shadow-xs hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 min-h-[44px]",
                     onclick: move |_| on_pivot.call((node.key.kind, qid_for_pivot.clone())),
                 }
                 div { class: "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1",
@@ -223,7 +223,7 @@ pub(super) fn SelectedNodeView(
                 }
             }
 
-            div { class: "flex flex-col gap-1.5 border-t border-panel-border pt-3",
+            div { class: "flex flex-col gap-2 border-t border-panel-border pt-3",
                 h4 { class: "m-0 text-ui font-semibold text-text",
                     "{t(locale, TextKey::LinkedEntities)} ({format_count(locale, total_neighbors)})"
                 }
@@ -270,7 +270,7 @@ fn NeighborRowButton(
         li {
             button {
                 r#type: "button",
-                class: "flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-ui hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                class: "flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-ui hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 onclick: move |_| on_pick.call(neighbor_idx),
                 EntityShapeIcon { kind: neighbor.key.kind }
                 span { class: label_cls, "{neighbor.label}" }

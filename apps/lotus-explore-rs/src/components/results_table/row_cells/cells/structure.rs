@@ -26,7 +26,7 @@ pub(in crate::components::results_table::row_cells) fn structure_cell(
 ) -> Element {
     let alt_text = truncate_alt(&aria_chemical_structure(locale, name), 100);
     rsx! {
-        td { class: "min-w-0 px-3 py-2.5 align-middle text-ui text-wd-structure shadow-[inset_3px_0_0_var(--footer-wd-structure)]",
+        td { class: "min-w-0 px-3 py-2 align-middle text-ui text-wd-structure shadow-[inset_3px_0_0_var(--footer-wd-structure)]",
             if let Some(url) = depict_url {
                 a {
                     href: "{url}",

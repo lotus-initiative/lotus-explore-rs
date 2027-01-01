@@ -50,7 +50,7 @@ pub(super) fn VirtualizedResultsTable(table_view_model: Memo<TableViewModel>) ->
             // one name, from the caption that already carries it.
             tabindex: "0",
             aria_labelledby: "results-table-caption",
-            class: "results-table-scroll w-full max-w-none rounded-xl border border-shell-border bg-shell-raised focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+            class: "results-table-scroll w-full max-w-none rounded-xl border border-panel-border bg-shell-raised focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
             onscroll: on_scroll,
 
             table {

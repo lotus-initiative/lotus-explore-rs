@@ -22,12 +22,12 @@ fn ElemStateSelect(
 
     rsx! {
         div { class: "flex flex-col gap-0.5",
-            label { class: "text-micro font-semibold uppercase tracking-wide text-subtle", r#for: "{select_id}", "{label}" }
+            label { class: "text-micro font-medium text-subtle", r#for: "{select_id}", "{label}" }
             select {
                 id: "{select_id}",
                 name: "{select_id}",
                 autocomplete: "off",
-                class: "min-h-[44px] w-full rounded-xl border border-border bg-surface px-2.5 py-1.5 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                class: "min-h-[44px] w-full rounded-lg border border-border bg-surface px-3 py-2 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 aria_label: "{label} {t(locale, TextKey::ElementRequirement)}",
                 value: "{value.as_str()}",
                 onchange: move |e| on_change.call(e.value().parse::<ElementState>().unwrap_or_default()),
@@ -54,17 +54,17 @@ fn NumPair(
     let max_id = format!("{}-max", label.to_lowercase());
 
     rsx! {
-        div { class: "flex flex-col gap-1.5 rounded-xl border border-shell-border bg-shell-raised p-1.5",
+        div { class: "flex flex-col gap-2 rounded-xl border border-panel-border bg-shell-raised p-2",
             span { class: "block text-micro text-subtle", "{label}" }
             div { class: "formula-minmax-grid",
                 div { class: "flex flex-col gap-0.5",
-                    label { class: "text-micro font-semibold uppercase tracking-wide text-subtle", r#for: "{min_id}", "{t(locale, TextKey::MinCount)}" }
+                    label { class: "text-micro font-medium text-subtle", r#for: "{min_id}", "{t(locale, TextKey::Min)}" }
                     input {
                         r#type: "number",
                         id: "{min_id}",
                         name: "{min_id}",
                         autocomplete: "off",
-                        class: "resize-field tabular-nums w-full min-h-[44px] rounded-xl border border-border bg-surface px-2.5 py-1.5 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                        class: "resize-field tabular-nums w-full min-h-[44px] rounded-lg border border-border bg-surface px-3 py-2 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                         min: "0",
                         max: "{limit_max}",
                         aria_label: "{label} {t(locale, TextKey::MinCountAria)}",
@@ -77,13 +77,13 @@ fn NumPair(
                     }
                 }
                 div { class: "flex flex-col gap-0.5",
-                    label { class: "text-micro font-semibold uppercase tracking-wide text-subtle", r#for: "{max_id}", "{t(locale, TextKey::MaxCount)}" }
+                    label { class: "text-micro font-medium text-subtle", r#for: "{max_id}", "{t(locale, TextKey::Max)}" }
                     input {
                         r#type: "number",
                         id: "{max_id}",
                         name: "{max_id}",
                         autocomplete: "off",
-                        class: "resize-field tabular-nums w-full min-h-[44px] rounded-xl border border-border bg-surface px-2.5 py-1.5 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                        class: "resize-field tabular-nums w-full min-h-[44px] rounded-lg border border-border bg-surface px-3 py-2 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                         min: "0",
                         max: "{limit_max}",
                         aria_label: "{label} {t(locale, TextKey::MaxCountAria)}",
@@ -130,7 +130,7 @@ pub fn FormulaSection() -> Element {
 
     rsx! {
         div { class: "flex flex-col gap-2",
-            label { class: "flex min-h-[44px] cursor-pointer items-center gap-2.5 py-2 text-ui font-semibold text-muted",
+            label { class: "flex min-h-[44px] cursor-pointer items-center gap-2 py-2 text-ui font-medium text-muted",
                 input {
                     r#type: "checkbox",
                     id: "formula-enabled",
@@ -146,8 +146,8 @@ pub fn FormulaSection() -> Element {
 
             if enabled {
                 div { class: "flex flex-col gap-3",
-                    div { class: "flex flex-col gap-1.5",
-                        label { class: "text-micro font-semibold uppercase tracking-wide text-subtle", r#for: "formula-exact",
+                    div { class: "flex flex-col gap-2",
+                        label { class: "text-micro font-medium text-subtle", r#for: "formula-exact",
                             "{t(locale, TextKey::ExactFormula)}"
                         }
                         input {
@@ -155,7 +155,7 @@ pub fn FormulaSection() -> Element {
                             name: "formula_exact",
                             "toolparamdescription": "Exact molecular formula filter, e.g. C7H5NO5.",
                             r#type: "text",
-                            class: "resize-field w-full min-h-[44px] rounded-xl border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                            class: "resize-field w-full min-h-[44px] rounded-lg border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                             autocomplete: "off",
                             spellcheck: "false",
                             placeholder: "C15H10O5",

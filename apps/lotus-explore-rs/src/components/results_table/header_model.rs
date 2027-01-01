@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 //! Pure model helpers for sortable results-table headers.
 
+use crate::components::ui::icon::IconShape;
 use crate::i18n::TextKey;
 use lotus_explore_core::sort::{SortColumn, SortDir, SortState};
 
@@ -10,7 +11,7 @@ pub(super) struct SortableHeaderModel {
     pub(super) col: SortColumn,
     pub(super) label: TextKey,
     pub(super) aria_sort: &'static str,
-    pub(super) sort_icon: &'static str,
+    pub(super) sort_icon: IconShape,
     pub(super) next_descending: bool,
 }
 
@@ -79,16 +80,16 @@ fn aria_sort_for(state: SortState, col: SortColumn) -> &'static str {
     }
 }
 
-fn sort_icon_for(state: SortState, col: SortColumn) -> &'static str {
+fn sort_icon_for(state: SortState, col: SortColumn) -> IconShape {
     if state.col == col {
         if state.dir == SortDir::Asc {
-            "▴"
+            IconShape::SortAscending
         } else {
-            "▾"
+            IconShape::SortDescending
         }
     } else {
         // Neutral indicator communicates that the column is sortable.
-        "⇅"
+        IconShape::SortNone
     }
 }
 

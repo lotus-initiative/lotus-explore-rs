@@ -192,8 +192,6 @@ pub enum TextKey {
     CopyExtendedSmilesMol,
     FormulaFilter,
     ExactFormula,
-    MinCount,
-    MaxCount,
     MinCountAria,
     MaxCountAria,
     ElementRequirement,

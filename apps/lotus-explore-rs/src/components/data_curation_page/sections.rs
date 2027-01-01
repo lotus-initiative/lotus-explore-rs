@@ -19,23 +19,23 @@ use crate::ui::notice::{NoticeBar, NoticeTone};
 use dioxus::prelude::*;
 use std::sync::Arc;
 
-pub(super) const FORM_INPUT_CLASS: &str = "form-input min-h-[44px] w-full rounded-xl border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
-pub(super) const SECONDARY_BUTTON_CLASS: &str = "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl border border-border bg-surface text-text font-semibold shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] gap-1.5 px-3.5 py-2 text-ui active:scale-[0.98] disabled:opacity-100 disabled:bg-panel-soft disabled:text-muted disabled:cursor-not-allowed";
+pub(super) const FORM_INPUT_CLASS: &str = "form-input min-h-[44px] w-full rounded-lg border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
+pub(super) const SECONDARY_BUTTON_CLASS: &str = "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-lg border border-border bg-surface text-text font-medium shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] gap-2 px-4 py-2 text-ui active:scale-[0.98] disabled:opacity-100 disabled:bg-panel-soft disabled:text-muted disabled:cursor-not-allowed";
 
 #[component]
 pub fn ShareBar(locale: Locale, share: Arc<str>) -> Element {
     let share_url = absolute_share_url(&share);
     let copy_text = Arc::<str>::from(share_url.as_str());
     rsx! {
-        div { class: "flex flex-col gap-2 p-3 rounded-xl border border-shell-border bg-shell-raised",
-            span { class: "text-ui font-semibold text-muted", "{t(locale, TextKey::Share)}" }
+        div { class: "flex flex-col gap-2 p-3 rounded-xl border border-panel-border bg-shell-raised",
+            span { class: "text-ui font-medium text-muted", "{t(locale, TextKey::Share)}" }
             div { class: "flex flex-col gap-2 sm:flex-row sm:items-center",
                 input {
                     id: "curation-share-url-field",
                     name: "share_url",
                     autocomplete: "off",
                     aria_label: "{t(locale, TextKey::CopyShareableLink)}",
-                    class: "min-h-[44px] min-w-0 flex-1 w-full font-mono rounded-xl border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                    class: "min-h-[44px] min-w-0 flex-1 w-full font-mono rounded-lg border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                     r#type: "text",
                     readonly: true,
                     value: "{share_url}",

@@ -18,8 +18,8 @@ use lotus_model::SearchCriteria;
 use lotus_query::ExportFormat;
 use std::sync::Arc;
 
-const DOWNLOAD_ACTION_BUTTON_CLASS: &str = "inline-flex shrink-0 items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl border border-border bg-surface text-text font-semibold shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] px-4 py-2 text-ui active:scale-[0.98]";
-const DOWNLOAD_STATUS_PILL_CLASS: &str = "inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-ui font-semibold text-muted shadow-xs";
+const DOWNLOAD_ACTION_BUTTON_CLASS: &str = "inline-flex shrink-0 items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-lg border border-border bg-surface text-text font-medium shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] px-4 py-2 text-ui active:scale-[0.98]";
+const DOWNLOAD_STATUS_PILL_CLASS: &str = "inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-ui font-medium text-muted shadow-xs";
 
 /// The three signals the download buttons share: what the download UI is currently
 /// showing. Grouped because passing them separately ran the argument count past the

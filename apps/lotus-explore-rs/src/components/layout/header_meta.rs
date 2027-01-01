@@ -25,8 +25,8 @@ fn ResolvedTaxonMetaItem(
     linked_names: bool,
 ) -> Element {
     rsx! {
-        span { class: "flex items-center gap-1.5 flex-wrap min-w-0",
-            span { class: "font-semibold text-muted", "{t(locale, TextKey::ResolvedTaxon)}" }
+        span { class: "flex items-center gap-2 flex-wrap min-w-0",
+            span { class: "font-medium text-muted", "{t(locale, TextKey::ResolvedTaxon)}" }
             span { class: "text-subtle", ":" }
             if !typed.eq_ignore_ascii_case(&qid) {
                 span { class: "italic text-text", "{typed}" }
@@ -43,8 +43,8 @@ fn ResolvedTaxonMetaItem(
 #[component]
 fn QueryHashMetaItem(locale: crate::i18n::Locale, full_hash: Arc<str>) -> Element {
     rsx! {
-        span { class: "flex items-center gap-1.5 flex-wrap min-w-0",
-            span { class: "font-semibold text-muted", "{t(locale, TextKey::QueryHash)}" }
+        span { class: "flex items-center gap-2 flex-wrap min-w-0",
+            span { class: "font-medium text-muted", "{t(locale, TextKey::QueryHash)}" }
             span { class: "text-subtle", ":" }
             span { class: "font-mono text-subtle", "{hash_prefix(&full_hash)}" }
             CopyButton { text: full_hash, title: t(locale, TextKey::CopyFullQueryHash), class: "meta-copy", locale }
@@ -55,8 +55,8 @@ fn QueryHashMetaItem(locale: crate::i18n::Locale, full_hash: Arc<str>) -> Elemen
 #[component]
 fn ResultHashMetaItem(locale: crate::i18n::Locale, full_hash: Arc<str>) -> Element {
     rsx! {
-        span { class: "flex items-center gap-1.5 flex-wrap min-w-0",
-            span { class: "font-semibold text-muted", "{t(locale, TextKey::ResultHash)}" }
+        span { class: "flex items-center gap-2 flex-wrap min-w-0",
+            span { class: "font-medium text-muted", "{t(locale, TextKey::ResultHash)}" }
             span { class: "text-subtle", ":" }
             span { class: "font-mono text-subtle", "{hash_prefix(&full_hash)}" }
             CopyButton { text: full_hash, title: t(locale, TextKey::CopyFullResultHash), class: "meta-copy", locale }
@@ -116,7 +116,7 @@ pub fn HeaderMetaSection() -> Element {
 
     rsx! {
         if has_meta {
-            div { class: "flex flex-wrap items-center gap-2 rounded-xl border border-border bg-panel-soft px-4 py-2.5 text-ui",
+            div { class: "flex flex-wrap items-center gap-2 rounded-xl border border-panel-border bg-panel-soft px-4 py-2 text-ui",
                 if let Some(qid) = resolved_qid_value.as_ref() {
                     // Use the executed criteria so typing new edits before pressing
                     // Search never mutates the metadata strip for the displayed results.

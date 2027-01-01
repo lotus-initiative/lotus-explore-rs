@@ -7,13 +7,14 @@ use crate::hooks::use_locale::use_locale;
 use crate::i18n::{Locale, TextKey, t};
 use dioxus::prelude::*;
 
-const FOOTER_PAIR_CLASS: &str = "flex flex-col gap-3 py-1 border-b border-border last:border-b-0 sm:flex-row sm:items-start sm:gap-x-6 sm:gap-y-0";
+const FOOTER_PAIR_CLASS: &str = "flex flex-col gap-3 py-1 border-b border-panel-border last:border-b-0 sm:flex-row sm:items-start sm:gap-x-6 sm:gap-y-0";
 const FOOTER_GROUP_CLASS: &str =
-    "flex flex-wrap items-start gap-2 py-0.5 sm:flex-[1_1_280px] sm:min-w-[280px]";
-const FOOTER_BADGE_BASE: &str = "inline-flex items-center font-bold uppercase tracking-[0.06em] leading-normal px-2 py-1 rounded-xl border border-current/30 border-l-4 border-current bg-current/14 min-h-[36px] text-ui shrink-0 mt-1";
+    "flex flex-wrap items-start gap-2 sm:flex-[1_1_280px] sm:min-w-[280px]";
+const FOOTER_LABEL_CLASS: &str =
+    "inline-flex min-h-[44px] shrink-0 items-center text-ui text-subtle";
 const FOOTER_UL_CLASS: &str =
     "flex flex-1 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 list-none m-0 p-0";
-const FOOTER_LINK_BASE: &str = "no-underline text-ui leading-snug min-h-[44px] min-w-[44px] inline-flex items-center px-2.5 py-2 rounded-xl hover:underline hover:bg-current/8 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 font-medium";
+const FOOTER_LINK_CLASS: &str = "text-text no-underline text-ui leading-snug min-h-[44px] min-w-[44px] inline-flex items-center px-3 py-2 rounded-lg hover:underline hover:bg-bg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 font-medium";
 
 #[component]
 pub fn Footer() -> Element {
@@ -24,14 +25,14 @@ pub fn Footer() -> Element {
             div {
                 class: FOOTER_GROUP_CLASS,
                 span {
-                    class: "{FOOTER_BADGE_BASE} text-wd-compound",
+                    class: FOOTER_LABEL_CLASS,
                     "{t(locale, TextKey::FooterArchive)}"
                 }
                 ul {
                     class: FOOTER_UL_CLASS,
                     li {
                         a {
-                            class: "{FOOTER_LINK_BASE} text-wd-compound",
+                            class: FOOTER_LINK_CLASS,
                             href: "https://doi.org/10.5281/zenodo.5794106",
                             target: "_blank",
                             rel: "noopener noreferrer",
@@ -47,14 +48,14 @@ pub fn Footer() -> Element {
             div {
                 class: FOOTER_GROUP_CLASS,
                 span {
-                    class: "{FOOTER_BADGE_BASE} text-wd-taxon",
+                    class: FOOTER_LABEL_CLASS,
                     "{t(locale, TextKey::FooterCode)}"
                 }
                 ul {
                     class: FOOTER_UL_CLASS,
                     li {
                         a {
-                            class: "{FOOTER_LINK_BASE} text-wd-taxon",
+                            class: FOOTER_LINK_CLASS,
                             href: env!("CARGO_PKG_REPOSITORY"),
                             target: "_blank",
                             rel: "noopener noreferrer",
@@ -66,14 +67,14 @@ pub fn Footer() -> Element {
             div {
                 class: FOOTER_GROUP_CLASS,
                 span {
-                    class: "{FOOTER_BADGE_BASE} text-wd-taxon",
+                    class: FOOTER_LABEL_CLASS,
                     "{t(locale, TextKey::FooterData)}"
                 }
                 ul {
                     class: FOOTER_UL_CLASS,
                     li {
                         a {
-                            class: "{FOOTER_LINK_BASE} text-wd-taxon",
+                            class: FOOTER_LINK_CLASS,
                             href: "https://www.wikidata.org/wiki/Q104225190",
                             target: "_blank",
                             rel: "noopener noreferrer",
@@ -82,7 +83,7 @@ pub fn Footer() -> Element {
                     }
                     li {
                         a {
-                            class: "{FOOTER_LINK_BASE} text-wd-taxon",
+                            class: FOOTER_LINK_CLASS,
                             href: "https://www.wikidata.org/",
                             target: "_blank",
                             rel: "noopener noreferrer",
@@ -97,14 +98,14 @@ pub fn Footer() -> Element {
             div {
                 class: FOOTER_GROUP_CLASS,
                 span {
-                    class: "{FOOTER_BADGE_BASE} text-wd-reference",
+                    class: FOOTER_LABEL_CLASS,
                     "{t(locale, TextKey::FooterPrograms)}"
                 }
                 ul {
                     class: FOOTER_UL_CLASS,
                     li {
                         a {
-                            class: "{FOOTER_LINK_BASE} text-wd-reference",
+                            class: FOOTER_LINK_CLASS,
                             href: "https://github.com/cdk/depict",
                             target: "_blank",
                             rel: "noopener noreferrer",
@@ -113,7 +114,7 @@ pub fn Footer() -> Element {
                     }
                     li {
                         a {
-                            class: "{FOOTER_LINK_BASE} text-wd-reference",
+                            class: FOOTER_LINK_CLASS,
                             href: "https://citation.js.org",
                             target: "_blank",
                             rel: "noopener noreferrer",
@@ -122,7 +123,7 @@ pub fn Footer() -> Element {
                     }
                     li {
                         a {
-                            class: "{FOOTER_LINK_BASE} text-wd-reference",
+                            class: FOOTER_LINK_CLASS,
                             href: "https://lifescience.opensource.epam.com/ketcher",
                             target: "_blank",
                             rel: "noopener noreferrer",
@@ -131,7 +132,7 @@ pub fn Footer() -> Element {
                     }
                     li {
                         a {
-                            class: "{FOOTER_LINK_BASE} text-wd-reference",
+                            class: FOOTER_LINK_CLASS,
                             href: "https://qlever.dev/wikidata",
                             target: "_blank",
                             rel: "noopener noreferrer",
@@ -140,7 +141,7 @@ pub fn Footer() -> Element {
                     }
                     li {
                         a {
-                            class: "{FOOTER_LINK_BASE} text-wd-reference",
+                            class: FOOTER_LINK_CLASS,
                             href: "https://www.rdkitjs.com",
                             target: "_blank",
                             rel: "noopener noreferrer",
@@ -149,7 +150,7 @@ pub fn Footer() -> Element {
                     }
                     li {
                         a {
-                            class: "{FOOTER_LINK_BASE} text-wd-reference",
+                            class: FOOTER_LINK_CLASS,
                             href: "https://doi.org/10.1186/s13321-018-0282-y",
                             target: "_blank",
                             rel: "noopener noreferrer",
@@ -173,14 +174,14 @@ fn FooterCitationRow(locale: Locale) -> Element {
         div {
             class: FOOTER_GROUP_CLASS,
             span {
-                class: "{FOOTER_BADGE_BASE} text-wd-compound",
+                class: FOOTER_LABEL_CLASS,
                 "{t(locale, TextKey::FooterCitation)}"
             }
             ul {
                 class: FOOTER_UL_CLASS,
                 li {
                     a {
-                        class: "{FOOTER_LINK_BASE} text-wd-compound",
+                        class: FOOTER_LINK_CLASS,
                         href: "https://doi.org/10.7554/eLife.70780",
                         target: "_blank",
                         rel: "noopener noreferrer",
@@ -189,7 +190,7 @@ fn FooterCitationRow(locale: Locale) -> Element {
                 }
                 li {
                     a {
-                        class: "{FOOTER_LINK_BASE} text-wd-compound",
+                        class: FOOTER_LINK_CLASS,
                         href: asset!("/public/docs/references.bib"),
                         download: "references.bib",
                         "BibTeX"
@@ -206,7 +207,7 @@ fn FooterLicenseRow(locale: Locale) -> Element {
         div {
             class: FOOTER_GROUP_CLASS,
             span {
-                class: "{FOOTER_BADGE_BASE} text-wd-entries",
+                class: FOOTER_LABEL_CLASS,
                 "{t(locale, TextKey::FooterLicense)}"
             }
             ul {
@@ -214,7 +215,7 @@ fn FooterLicenseRow(locale: Locale) -> Element {
                 li {
                     class: "inline-flex flex-wrap items-center gap-x-1",
                     a {
-                        class: "{FOOTER_LINK_BASE} text-wd-entries",
+                        class: FOOTER_LINK_CLASS,
                         href: "https://creativecommons.org/publicdomain/zero/1.0/",
                         target: "_blank",
                         rel: "noopener noreferrer",
@@ -228,7 +229,7 @@ fn FooterLicenseRow(locale: Locale) -> Element {
                 li {
                     class: "inline-flex flex-wrap items-center gap-x-1",
                     a {
-                        class: "{FOOTER_LINK_BASE} text-wd-entries",
+                        class: FOOTER_LINK_CLASS,
                         href: "https://www.gnu.org/licenses/agpl-3.0.html",
                         target: "_blank",
                         rel: "noopener noreferrer",

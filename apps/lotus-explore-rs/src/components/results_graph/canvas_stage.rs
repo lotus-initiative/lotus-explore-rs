@@ -9,6 +9,7 @@ use super::presentation::{
 };
 use crate::components::loading::{LotusLoader, query_phase_text, rows_so_far_text};
 use crate::components::ui::button::Button;
+use crate::components::ui::icon::{Icon, IconShape};
 use crate::features::explore::selectors::{ArcPtrEq, use_lifecycle_selector};
 use crate::i18n::{TextKey, aria_graph_kind_toggle, format_count, graph_two_type_note, t};
 use crate::state::use_results_context;
@@ -56,7 +57,7 @@ pub(super) fn GraphCanvasStage(
     };
 
     rsx! {
-        div { class: "flex min-w-0 flex-col gap-2.5",
+        div { class: "flex min-w-0 flex-col gap-2",
             if webgl_unavailable {
                 NoticeBar {
                     label: t(locale, TextKey::Notice).to_string(),
@@ -115,14 +116,14 @@ pub(super) fn GraphCanvasStage(
                 }
 
                 if let Some(center_label) = ego_center_label {
-                    div { class: "absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-panel-border bg-glass px-3 py-1.5 shadow-sm backdrop-blur-sm",
-                        span { class: "text-ui font-semibold text-text",
+                    div { class: "absolute left-3 top-3 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-panel-border bg-glass px-3 py-2 shadow-sm backdrop-blur-sm",
+                        span { class: "text-ui font-medium text-text",
                             "{t(locale, TextKey::GraphEgoBadgePrefix)} {center_label}"
                         }
                         Button {
                             r#type: "button",
                             label: t(locale, TextKey::GraphBackToOverview).to_string(),
-                            class: "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-ui font-semibold text-text hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                            class: "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-ui font-medium text-text hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                             onclick: move |_| on_back_to_overview.call(()),
                         }
                     }
@@ -197,7 +198,7 @@ pub(super) fn GraphCanvasStage(
                         "{t(locale, TextKey::GraphCappedNoticePrefix)} {format_count(locale, model.0.nodes.len())} / {format_count(locale, model.0.total_distinct_nodes)} {t(locale, TextKey::GraphCappedNoticeSuffix)}"
                     }
                     div { class: "flex flex-wrap items-center gap-2",
-                        span { class: "text-micro font-semibold text-subtle",
+                        span { class: "text-micro font-medium text-subtle",
                             "{t(locale, TextKey::GraphNodeLimitLabel)}"
                         }
                         for preset in OVERVIEW_MAX_NODE_PRESETS {
@@ -246,7 +247,7 @@ fn LegendPill(
         }
     } else if can_toggle {
         String::from(
-            "border-dashed border-border bg-surface text-text cursor-pointer hover:bg-panel-soft",
+            "border-dashed border-panel-border bg-surface text-text cursor-pointer hover:bg-panel-soft",
         )
     } else {
         String::from("border-dashed border-border bg-surface text-subtle cursor-default opacity-60")
@@ -258,14 +259,14 @@ fn LegendPill(
             disabled: !can_toggle,
             aria_pressed: pressed,
             aria_label: "{aria_label}",
-            class: "inline-flex min-h-[44px] min-w-[44px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-micro font-semibold tabular-nums focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 {style_cls}",
+            class: "inline-flex min-h-[44px] min-w-[44px] items-center gap-2 rounded-lg border px-3 py-2 text-micro font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 {style_cls}",
             onclick: move |_| {
                 if let Some(next) = next_proj {
                     on_pick.call(next);
                 }
             },
             if !active && can_toggle {
-                span { aria_hidden: "true", "+" }
+                Icon { shape: IconShape::Plus }
             }
             EntityShapeIcon { kind }
             span { "{label}" }
@@ -289,7 +290,7 @@ fn CapPresetButton(
     let class = if active {
         "inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg border border-accent bg-primary px-3 py-2 text-ui font-semibold text-white focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
     } else {
-        "inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-ui font-semibold text-text hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+        "inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-ui font-medium text-text hover:bg-panel focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
     };
     let pressed = if active {
         String::from("true")
