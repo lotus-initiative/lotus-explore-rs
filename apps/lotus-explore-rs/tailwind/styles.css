@@ -89,12 +89,12 @@ video {
   --wd-structure: var(--wd-entries);
 
   /* Radii - consistent 7-step scale */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 20px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
   --radius-3xl: 24px;
   --radius-full: 30px;
 
@@ -437,7 +437,7 @@ legend {
   flex: 1 1 auto;
   min-height: 0;
   overflow: visible;
-  gap: 10px;
+  gap: 8px;
   padding: 0 8px 12px;
   align-items: stretch;
 }
@@ -475,7 +475,7 @@ legend {
   color: var(--text);
   font-size: var(--fs-ui);
   font-weight: 600;
-  border-radius: 0 0 var(--radius-xs) var(--radius-xs);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
   text-decoration: none;
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
@@ -835,7 +835,6 @@ input[type="range"]::-moz-range-track {
 .notice-bar button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: var(--focus-ring-offset);
-  border-radius: var(--radius-xs);
 }
 
 /* ========================================

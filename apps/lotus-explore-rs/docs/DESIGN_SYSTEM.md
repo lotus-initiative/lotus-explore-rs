@@ -10,7 +10,7 @@ background token.
 | Page (canvas)          | `bg-shell-page`   | `--shell-page-bg`   | `#f2f5f8` | `#0a0f19` | none                 | none                             |
 | Header/footer/metadata | `bg-shell-chrome` | `--shell-chrome-bg` | `#e7ecf1` | `#1c2637` | header/footer only   | `border-shell-border`, no shadow |
 | Card / raised panel    | `bg-shell-raised` | `--shell-raised-bg` | `#ffffff` | `#131b29` | `rounded-xl` (12 px) | `border-shell-border`, no shadow |
-| Nested panel           | `bg-panel-soft`   | `--panel-bg-soft`   | `#eef1f5` | `#18212f` | `rounded-xl` (12 px) | `border border-border`           |
+| Nested panel           | `bg-panel-soft`   | `--panel-bg-soft`   | `#eef1f5` | `#18212f` | `rounded-xl` (12 px) | `border-panel-border`            |
 
 The canvas is 1.094:1 from pure white with a +6 blue cast, matching Apple's
 grouped background. It is deliberately _not_ pure white: white would collapse
@@ -31,12 +31,10 @@ behind it, on `/`, `/search` and `/curation`:
 | card over panel  | 1.133 | 1.067 |
 
 Every adjacent pair clears 1.08 except the **dark panel on card at 1.067**. That
-boundary is carried by the panel's own outline: `--border` on `--panel-bg-soft`
-is 4.37:1, far past the 1.4.11 requirement, so the plane reads as a distinct
-surface from its border rather than from its fill. Closing the 0.013 gap would
-mean re-tuning the `--footer-wd-*` mixes, which are calibrated against both
-chrome and the stat cards; that has bitten twice, so the deliberate choice is to
-leave the tokens alone and keep the measured value written down here.
+boundary is carried by the panel's hairline: `--border-soft` is 1.71:1 on the
+panel and 1.82:1 on the card. A panel is not a control, so 1.4.11 does not apply
+to its edge. Closing the 0.013 gap would mean re-tuning the `--footer-wd-*`
+mixes, which are calibrated against both chrome and the stat cards.
 
 Non-adjacent pairs are not constrained --- page and panel are always separated
 by a card, so their 1.035:1 (light) is never visible as a direct edge.
@@ -53,21 +51,26 @@ plane it can land on:
 | card   | 3.80 / 4.66 | 1.58 / 1.82     |
 | panel  | 3.36 / 4.37 | 1.39 / 1.71     |
 
-(light / dark.) `--border-soft` is for decorative hairlines only and is
-deliberately below 3:1 everywhere.
+(light / dark.) `--border-soft` (`border-panel-border`) is for hairlines that
+bound no control: nested panels, disclosures, table rows and dividers. It is
+deliberately below 3:1 everywhere, so the controls are the strongest outlines on
+the page.
 
-### Footer tints
+### Entity colours
 
-The footer organism badges sit on a `bg-current/14` tint of their own colour, so
-`--footer-wd-*` must be tuned against _both_ chrome and the stat card. Measured
-on the live results view, light and dark: 6.03--10.01:1 and 6.42--6.94:1 against
-a 4.5:1 requirement. **Any change to a plane colour invalidates these and
-requires re-measuring** --- a `color-mix()` tint cannot be checked by reading
-`background-color`, which resolves to `oklab(...)`.
+In search, results and the network, red, green and blue mean compound, taxon and
+reference. The footer is neutral so that it does not borrow those meanings.
+
+The stat cards and the notice and example tags sit on a tint, and the
+`--footer-wd-*` tokens also colour text on the card, so they are tuned against
+both. **Any change to a plane colour requires re-measuring** --- a `color-mix()`
+tint cannot be checked by reading `background-color`, which resolves to
+`oklab(...)`.
 
 ### Shell rules
 
-Controls keep their existing 8 px radius and may use the existing subtle shadow.
+Controls use `rounded-lg` (8 px) and may use the existing subtle shadow. Small
+status tags use `rounded-md` (6 px). Nothing is a full pill.
 Shell roles never combine a border and a shadow. A shell has no background when
 it is an unframed layout wrapper or an inner region of a raised panel; do not
 stack one raised surface inside another merely to create spacing. Tone-colored
@@ -75,6 +78,18 @@ notice backgrounds are semantic status surfaces, not shell levels.
 
 Tokens are defined only in `tailwind/styles.css`. Tailwind classes remain inline
 in RSX; do not wrap styling rules in Rust components.
+
+### Type
+
+Weights are 400 and 500, with 600 for headings, entity group names, stat figures
+and the primary action. Labels are sentence case without letter spacing.
+Identifiers (QID, InChIKey, DOI) are monospace links, 24 px tall for a mouse and
+44 px under `pointer-coarse`. Taxon names are italic by convention.
+
+### Icons
+
+Icons come from `components/ui/icon.rs`: 16 px, 1.5 stroke, in the colour of the
+text beside them. Do not use text characters such as `▶` or `⇅` as icons.
 
 ## Text-only controls and native radios: measured, and left alone
 
@@ -84,7 +99,7 @@ that it needs one. Measured on the live results view, in both themes:
 | Control                        | light   | dark    | Required |
 | ------------------------------ | ------- | ------- | -------- |
 | results sort button, label     | 17.74:1 | 15.59:1 | 4.5:1    |
-| results sort button, `⇅` glyph | 7.06:1  | 9.86:1  | 3:1      |
+| results sort button, icon      | 7.06:1  | 9.86:1  | 3:1      |
 | native radio, checked          | 6.04:1  | 7.90:1  | 3:1      |
 | native radio, unchecked        | 4.42:1  | 4.62:1  | 3:1      |
 
@@ -93,7 +108,7 @@ added to any of them**. A border on all six sort buttons would put a 3:1 rule
 across every table header to fix a failure that does not exist, and the radio
 ring is chosen by the user agent rather than by us --- its contrast is not a
 token we control, and `accent-accent` only tints the selected state. Their
-affordance is the label plus the `⇅` glyph, the `aria-sort` state, and
+affordance is the label plus the sort icon, the `aria-sort` state, and
 hover/focus, all of which are present and all of which are legible at the ratios
 above.
 

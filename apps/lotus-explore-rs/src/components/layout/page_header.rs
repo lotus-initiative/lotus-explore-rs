@@ -25,7 +25,7 @@ pub fn PageHeader() -> Element {
         header {
              // Phones get a static header: at 390px the wrapped nav plus subtitle
              // would otherwise keep over 40% of the viewport sticky for the whole session.
-             class: "z-3 bg-shell-chrome px-4 py-3 sm:sticky sm:top-0 sm:mx-2 sm:mt-2 sm:rounded-t-xl sm:px-8 sm:py-3.5",
+             class: "z-3 bg-shell-chrome px-4 py-3 sm:sticky sm:top-0 sm:mx-2 sm:mt-2 sm:rounded-t-xl sm:px-8 sm:py-3",
 
             div {
                 class: "flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-4",
@@ -41,7 +41,7 @@ pub fn PageHeader() -> Element {
                     div {
                         class: "min-w-0 max-w-full",
                     h1 { id: PAGE_TITLE_ID,
-                        class: "text-display font-bold min-w-0 break-words",
+                        class: "text-display font-semibold min-w-0 break-words",
                         Link {
                              to: NavigationTarget::Internal(home.navigation_string()),
 
@@ -69,7 +69,7 @@ pub fn PageHeader() -> Element {
             p {
                 // Not clamped: this sentence is the only explanation of the app a
                 // first visitor gets, and the header is not sticky on phones.
-                class: "mt-2.5 mb-0 break-words text-body leading-relaxed text-critical-muted sm:max-w-[72ch]",
+                class: "mt-2 mb-0 break-words text-body leading-relaxed text-critical-muted sm:max-w-[72ch]",
                 "{t(locale, TextKey::PageSubtitle)}"
             }
         }

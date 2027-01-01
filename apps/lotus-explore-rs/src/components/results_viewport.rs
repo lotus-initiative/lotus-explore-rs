@@ -5,6 +5,7 @@
 use crate::components::copy_button::CopyButton;
 use crate::components::loading::{DownloadDispatchState, DownloadOnlyState, LoadingState};
 use crate::components::results_table::ResultsTable;
+use crate::components::ui::icon::{Icon, IconShape};
 use crate::i18n::{TextKey, t};
 use crate::state::use_results_context;
 use crate::ui::content_phase::ContentPhase;
@@ -116,21 +117,17 @@ fn QueryDisplay(query: std::sync::Arc<str>) -> Element {
             id: "query-display",
             class: "query-display w-full max-w-none px-0 pt-3",
             details {
-                class: "group rounded-xl border border-border bg-panel-soft",
+                class: "group rounded-xl border border-panel-border bg-panel-soft",
                 summary {
                     id: "failed-query-summary",
                     // scroll-mt keeps the row clear of the sticky header when a tap
                     // focuses it; without it the browser scrolls it under the bar.
-                    class: "flex w-auto min-w-0 min-h-[44px] scroll-mt-16 cursor-pointer select-none items-center gap-2 rounded-xl group-open:rounded-b-none px-3 py-2 text-ui font-semibold text-muted hover:bg-bg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
-                    span {
-                        class: "inline-block text-subtle transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] group-open:rotate-90",
-                        aria_hidden: "true",
-                        "▶"
-                    }
+                    class: "flex w-auto min-w-0 min-h-[44px] scroll-mt-16 cursor-pointer select-none items-center gap-2 rounded-xl group-open:rounded-b-none px-3 py-2 text-ui font-medium text-muted hover:bg-bg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                    Icon { shape: IconShape::ChevronRight, class: "text-subtle transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] group-open:rotate-90" }
                     "{t(locale, TextKey::ShowFailedQuery)}"
                 }
                 div {
-                    class: "flex w-full min-w-0 flex-col gap-2 border-t border-border p-3 sm:p-4",
+                    class: "flex w-full min-w-0 flex-col gap-2 border-t border-panel-border p-3 sm:p-4",
                     p {
                         class: "mx-0 mt-0 mb-0 max-w-[68ch] text-body leading-relaxed text-muted",
                         "{t(locale, TextKey::FailedQueryReconstructed)}"
@@ -143,7 +140,7 @@ fn QueryDisplay(query: std::sync::Arc<str>) -> Element {
                     pre {
                         tabindex: "0",
                         aria_labelledby: "failed-query-summary",
-                        class: "m-0 max-h-96 overflow-auto whitespace-pre rounded-xl border border-border bg-surface p-4 font-mono text-ui text-text focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                        class: "m-0 max-h-96 overflow-auto whitespace-pre rounded-lg border border-border bg-surface p-4 font-mono text-ui text-text focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                         code { class: "block p-0", "{query}" }
                     }
                 }

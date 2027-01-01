@@ -28,7 +28,7 @@ pub fn SimpleAnalyticsBadge(domain: String) -> Element {
     rsx! {
         div { class: "flex justify-center py-1",
             a {
-                class: "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl px-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                class: "inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 href: "{href}",
                 "referrerpolicy": "origin",
                 target: "_blank",

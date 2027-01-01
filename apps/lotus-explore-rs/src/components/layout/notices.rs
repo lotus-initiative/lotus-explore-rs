@@ -4,6 +4,7 @@
 
 use crate::components::copy_button::CopyButton;
 use crate::components::ui::button::Button;
+use crate::components::ui::icon::{Icon, IconShape};
 use crate::features::explore::interactions::use_explore_interactions;
 use crate::features::explore::selectors::{use_lifecycle_selector, use_result_selector};
 use crate::features::explore::url_state::absolute_share_url;
@@ -40,7 +41,7 @@ pub fn ShareNotice(shareable_url: Memo<Option<Arc<str>>>) -> Element {
             // rather than pointing at the copy button beside it.
             label {
                 r#for: share_input_id,
-                class: "shrink-0 text-ui font-semibold text-muted",
+                class: "shrink-0 text-ui font-medium text-muted",
                 "{t(locale, TextKey::ShareableLink)}"
             }
             div {
@@ -52,7 +53,7 @@ pub fn ShareNotice(shareable_url: Memo<Option<Arc<str>>>) -> Element {
                     r#type: "text",
                     readonly: true,
                     value: "{share}",
-                    class: "min-h-[44px] min-w-0 flex-1 truncate font-mono w-full rounded-xl border border-border bg-surface px-2.5 py-2 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                    class: "min-h-[44px] min-w-0 flex-1 truncate font-mono w-full rounded-lg border border-border bg-surface px-3 py-2 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 }
                 CopyButton {
                     text: Arc::<str>::from(share.clone()),
@@ -117,16 +118,16 @@ pub fn ErrorNotice() -> Element {
                 Button {
                     r#type: "button",
                     label: t(locale, TextKey::Retry).to_string(),
-                    class: "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl border border-border bg-surface text-text font-semibold shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] gap-1.5 px-3.5 py-2 text-ui active:scale-[0.98]",
+                    class: "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-lg border border-border bg-surface text-text font-medium shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] gap-2 px-4 py-2 text-ui active:scale-[0.98]",
                     onclick: move |_| interactions.retry(),
                 }
             }
             button {
                 r#type: "button",
                 aria_label: "{t(locale, TextKey::DismissError)}",
-                class: "notice-dismiss flex size-11 min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-xl text-base font-bold text-subtle hover:bg-danger/15 hover:text-danger focus-visible:outline-2 focus-visible:outline-danger focus-visible:outline-offset-2",
+                class: "notice-dismiss flex size-11 min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-base font-medium text-subtle hover:bg-danger/15 hover:text-danger focus-visible:outline-2 focus-visible:outline-danger focus-visible:outline-offset-2",
                 onclick: move |_| interactions.dismiss_error(),
-                span { aria_hidden: "true", "×" }
+                Icon { shape: IconShape::Close }
             }
         }
     }

@@ -52,7 +52,7 @@ pub fn FieldExamples(
             "aria-labelledby": "{heading_id}",
             span {
                 id: "{heading_id}",
-                class: "text-micro font-semibold tracking-wide text-subtle uppercase",
+                class: "text-micro font-medium text-subtle",
                 "{t(locale, heading)}"
             }
             div {
@@ -69,7 +69,7 @@ pub fn FieldExamples(
                                 r#type: "button",
                                 // `max-w-full break-words`: a SMILES is one long word, and a
                                 // chip wider than a phone would scroll the page sideways.
-                                class: "max-w-full min-h-[44px] min-w-[44px] break-words text-left cursor-pointer rounded-2xl border border-border bg-panel px-3 py-2 text-ui text-subtle hover:border-accent hover:text-text focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                                class: "max-w-full min-h-[44px] min-w-[44px] break-words text-left cursor-pointer rounded-lg border border-border bg-panel px-3 py-2 text-ui text-subtle hover:border-accent hover:text-text focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                                 // The visible text is the bare value, which out of
                                 // context does not say what it does; this names the action.
                                 "aria-label": "{t(locale, TextKey::ExampleSets)} {value}",

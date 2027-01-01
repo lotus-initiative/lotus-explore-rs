@@ -76,7 +76,7 @@ pub(super) fn NetworkEmptyStarter(on_run: EventHandler<lotus_model::SearchCriter
 
     rsx! {
         div { class: "mx-auto flex w-full max-w-4xl flex-col gap-6 py-4",
-            div { class: "flex flex-col gap-1.5 text-center sm:text-left",
+            div { class: "flex flex-col gap-2 text-center sm:text-left",
                 h3 { class: "m-0 font-semibold text-title text-text",
                     "{t(locale, TextKey::NetworkStarterHeading)}"
                 }
@@ -100,7 +100,7 @@ pub(super) fn NetworkEmptyStarter(on_run: EventHandler<lotus_model::SearchCriter
                 div { class: "flex flex-wrap items-center justify-between gap-2",
                     label {
                         r#for: QUICK_SEARCH_INPUT_ID,
-                        class: "text-ui font-semibold text-text",
+                        class: "text-ui font-medium text-text",
                         "{t(locale, TextKey::NetworkQuickSearchLabel)}"
                     }
                     div { class: "min-w-0 max-w-full",
@@ -134,14 +134,14 @@ pub(super) fn NetworkEmptyStarter(on_run: EventHandler<lotus_model::SearchCriter
                         r#type: "search",
                         value: "{query_text}",
                         placeholder: "{t(locale, TextKey::NetworkQuickSearchPlaceholder)}",
-                        class: "min-h-[44px] min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-body text-text shadow-xs placeholder:text-subtle focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                        class: "min-h-[44px] min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 text-body text-text shadow-xs placeholder:text-subtle focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                         oninput: move |evt| query_text.set(evt.value()),
                     }
                     Button {
                         r#type: "submit",
                         disabled: !can_submit,
                         label: t(locale, TextKey::NetworkQuickSearchSubmit).to_string(),
-                        class: "inline-flex shrink-0 items-center justify-center rounded-xl bg-primary px-4 py-2 text-body font-semibold text-white shadow-xs transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55 min-h-[44px]",
+                        class: "inline-flex shrink-0 items-center justify-center rounded-lg bg-primary px-4 py-2 text-body font-semibold text-white shadow-xs transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55 min-h-[44px]",
                     }
                 }
             }
@@ -156,7 +156,7 @@ pub(super) fn NetworkEmptyStarter(on_run: EventHandler<lotus_model::SearchCriter
                 Button {
                     r#type: "button",
                     label: t(locale, TextKey::OpenAdvancedSearch).to_string(),
-                    class: "inline-flex items-center justify-center rounded-xl border border-border bg-surface px-3.5 py-2 text-ui font-semibold text-text shadow-xs hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 min-h-[44px]",
+                    class: "inline-flex items-center justify-center rounded-lg border border-border bg-surface px-4 py-2 text-ui font-medium text-text shadow-xs hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 min-h-[44px]",
                     onclick: move |_| Route::navigate_to_view("search"),
                 }
             }
@@ -183,10 +183,10 @@ fn StarterCard(
                 on_run.call(starter.to_criteria(crate::clock::current_year()));
             },
             div { class: "flex w-full items-center justify-between gap-2",
-                span { class: "font-semibold text-body text-text group-hover:underline",
+                span { class: "font-medium text-body text-text group-hover:underline",
                     "{title}"
                 }
-                span { class: "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-micro font-semibold {badge_class}",
+                span { class: "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-micro font-medium {badge_class}",
                     EntityShapeIcon { kind: starter.kind }
                 }
             }

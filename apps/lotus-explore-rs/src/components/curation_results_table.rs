@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
+use crate::components::ui::icon::{Icon, IconShape};
 use crate::components::ui::section_heading::SectionHeading;
 use crate::i18n::{
     Locale, TextKey, col_canonical_smiles, col_exact_mass, col_isomeric_smiles, col_name,
@@ -18,22 +19,22 @@ const NA_TEXT: &str = "n/a";
 const fn status_badge_class(status: &CurationStatus) -> &'static str {
     match status {
         CurationStatus::ExistingComplete => {
-            "inline-flex items-center rounded-full border border-shell-border bg-shell-raised px-2 py-0.5 text-micro font-semibold uppercase tracking-wide text-wd-taxon"
+            "inline-flex items-center rounded-md border border-panel-border bg-shell-raised px-2 py-0.5 text-micro font-medium text-wd-taxon"
         }
         CurationStatus::ExistingNeedsUpdates => {
-            "inline-flex items-center rounded-full border border-shell-border bg-shell-raised px-2 py-0.5 text-micro font-semibold uppercase tracking-wide text-wd-entries"
+            "inline-flex items-center rounded-md border border-panel-border bg-shell-raised px-2 py-0.5 text-micro font-medium text-wd-entries"
         }
         CurationStatus::NewCompound | CurationStatus::PendingDependencies => {
-            "inline-flex items-center rounded-full border border-shell-border bg-shell-raised px-2 py-0.5 text-micro font-semibold uppercase tracking-wide text-wd-reference"
+            "inline-flex items-center rounded-md border border-panel-border bg-shell-raised px-2 py-0.5 text-micro font-medium text-wd-reference"
         }
         CurationStatus::Error => {
-            "inline-flex items-center rounded-full border border-shell-border bg-shell-raised px-2 py-0.5 text-micro font-semibold uppercase tracking-wide text-wd-compound"
+            "inline-flex items-center rounded-md border border-panel-border bg-shell-raised px-2 py-0.5 text-micro font-medium text-wd-compound"
         }
         // Muted, and deliberately not one of the other colours: "not looked up"
         // is the absence of an answer, so it should not borrow the colour of
         // "already complete" or of "new".
         CurationStatus::NotChecked => {
-            "inline-flex items-center rounded-full border border-shell-border bg-shell-raised px-2 py-0.5 text-micro font-semibold uppercase tracking-wide text-muted"
+            "inline-flex items-center rounded-md border border-panel-border bg-shell-raised px-2 py-0.5 text-micro font-medium text-muted"
         }
     }
 }
@@ -41,7 +42,7 @@ const fn status_badge_class(status: &CurationStatus) -> &'static str {
 #[component]
 fn StatusSummaryBadges(locale: Locale, rows: Arc<[CurationResultRow]>) -> Element {
     rsx! {
-        div { class: "flex flex-wrap gap-1.5",
+        div { class: "flex flex-wrap gap-2",
             for (status, count) in status_counts(rows.as_ref()) {
                 span {
                     class: status_badge_class(&status),
@@ -54,25 +55,25 @@ fn StatusSummaryBadges(locale: Locale, rows: Arc<[CurationResultRow]>) -> Elemen
 
 fn render_curation_result_cells(locale: Locale, row: &CurationResultRow) -> Element {
     rsx! {
-        td { class: "border-b border-panel-border px-3 py-2.5 align-top text-ui text-text",
+        td { class: "border-b border-panel-border px-3 py-2 align-top text-ui text-text",
             span {
                 class: status_badge_class(&row.status),
                 "{status_label(locale, &row.status)}"
             }
             div { class: "mt-1 flex flex-wrap gap-1",
                 if !row.dependency_blocks.is_empty() {
-                    span { class: "inline-flex items-center rounded-full border border-shell-border bg-shell-raised px-2 py-0.5 text-micro font-semibold uppercase tracking-wide text-wd-reference",
+                    span { class: "inline-flex items-center rounded-md border border-panel-border bg-shell-raised px-2 py-0.5 text-micro font-medium text-wd-reference",
                         "{curation_badge_prerequisite_pending(locale)}"
                     }
                 }
                 if matches!(row.status, CurationStatus::PendingDependencies) {
-                    span { class: "inline-flex items-center rounded-full border border-shell-border bg-shell-raised px-2 py-0.5 text-micro font-semibold uppercase tracking-wide text-wd-reference",
+                    span { class: "inline-flex items-center rounded-md border border-panel-border bg-shell-raised px-2 py-0.5 text-micro font-medium text-wd-reference",
                         "{curation_badge_second_pass_required(locale)}"
                     }
                 }
                 if row.exact_mass.is_none() {
                     span {
-                        class: "inline-flex items-center rounded-full border border-shell-border bg-shell-raised px-2 py-0.5 text-micro font-semibold uppercase tracking-wide text-wd-entries",
+                        class: "inline-flex items-center rounded-md border border-panel-border bg-shell-raised px-2 py-0.5 text-micro font-medium text-wd-entries",
                         title: "{row.mass_warning.as_deref().unwrap_or(curation_mass_warning_title(locale))}",
                         "{curation_badge_mass_missing(locale)}"
                     }
@@ -82,7 +83,7 @@ fn render_curation_result_cells(locale: Locale, row: &CurationResultRow) -> Elem
                 div { class: "mt-1 whitespace-pre-line text-micro text-muted", "{row.note}" }
             }
         }
-        td { class: "border-b border-panel-border px-3 py-2.5 align-top text-ui text-text",
+        td { class: "border-b border-panel-border px-3 py-2 align-top text-ui text-text",
             if let Some(qid) = row.wikidata_qid.as_deref() {
                 a {
                     class: "inline-flex min-h-[44px] min-w-[44px] items-center font-mono text-micro text-wd-compound underline break-all",
@@ -95,14 +96,14 @@ fn render_curation_result_cells(locale: Locale, row: &CurationResultRow) -> Elem
                 span { class: "text-muted", "{label_new_item(locale)}" }
             }
         }
-        td { class: "border-b border-panel-border px-3 py-2.5 align-top text-ui text-text", "{row.input.name}" }
-        td { class: "border-b border-panel-border px-3 py-2.5 align-top text-ui text-text font-mono text-micro break-all", "{row.input.smiles}" }
-        td { class: "border-b border-panel-border px-3 py-2.5 align-top text-ui text-text font-mono text-micro break-all", "{row.canonical_smiles.as_deref().unwrap_or(NA_TEXT)}" }
-        td { class: "border-b border-panel-border px-3 py-2.5 align-top text-ui text-text font-mono text-micro break-all", "{row.isomeric_smiles.as_deref().unwrap_or(NA_TEXT)}" }
-        td { class: "border-b border-panel-border px-3 py-2.5 align-top text-ui text-text font-mono text-micro break-all", "{row.inchikey.as_deref().unwrap_or(NA_TEXT)}" }
-        td { class: "border-b border-panel-border px-3 py-2.5 align-top text-ui text-text font-mono text-micro break-all", "{row.inchi.as_deref().unwrap_or(NA_TEXT)}" }
-        td { class: "border-b border-panel-border px-3 py-2.5 align-top text-ui text-text font-mono text-micro break-all", "{row.formula.as_deref().unwrap_or(NA_TEXT)}" }
-        td { class: "border-b border-panel-border px-3 py-2.5 align-top text-ui text-text font-mono text-micro break-all", "{format_mass(row.exact_mass)}" }
+        td { class: "border-b border-panel-border px-3 py-2 align-top text-ui text-text", "{row.input.name}" }
+        td { class: "border-b border-panel-border px-3 py-2 align-top text-ui text-text font-mono text-micro break-all", "{row.input.smiles}" }
+        td { class: "border-b border-panel-border px-3 py-2 align-top text-ui text-text font-mono text-micro break-all", "{row.canonical_smiles.as_deref().unwrap_or(NA_TEXT)}" }
+        td { class: "border-b border-panel-border px-3 py-2 align-top text-ui text-text font-mono text-micro break-all", "{row.isomeric_smiles.as_deref().unwrap_or(NA_TEXT)}" }
+        td { class: "border-b border-panel-border px-3 py-2 align-top text-ui text-text font-mono text-micro break-all", "{row.inchikey.as_deref().unwrap_or(NA_TEXT)}" }
+        td { class: "border-b border-panel-border px-3 py-2 align-top text-ui text-text font-mono text-micro break-all", "{row.inchi.as_deref().unwrap_or(NA_TEXT)}" }
+        td { class: "border-b border-panel-border px-3 py-2 align-top text-ui text-text font-mono text-micro break-all", "{row.formula.as_deref().unwrap_or(NA_TEXT)}" }
+        td { class: "border-b border-panel-border px-3 py-2 align-top text-ui text-text font-mono text-micro break-all", "{format_mass(row.exact_mass)}" }
     }
 }
 
@@ -117,11 +118,11 @@ pub fn CurationResultsTable(locale: Locale, rows: Arc<[CurationResultRow]>) -> E
             p {
                 id: scroll_hint_id,
                 class: "inline-flex items-center gap-2 text-body text-muted",
-                span { class: "text-sm font-bold text-accent", aria_hidden: "true", "↔" }
+                Icon { shape: IconShape::ArrowsHorizontal, class: "text-subtle" }
                 "{hint_scroll_curation_results(locale)}"
             }
             div {
-                class: "w-full overflow-x-auto rounded-xl border border-shell-border bg-shell-raised focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                class: "w-full overflow-x-auto rounded-xl border border-panel-border bg-shell-raised focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 role: "region",
                 tabindex: "0",
                 aria_label: "{crate::i18n::heading_results(locale)}",
@@ -130,16 +131,16 @@ pub fn CurationResultsTable(locale: Locale, rows: Arc<[CurationResultRow]>) -> E
                     caption { class: "sr-only", "{crate::i18n::heading_results(locale)}" }
                     thead {
                         tr { class: "text-left",
-                            th { scope: "col", class: "border-b border-shell-border bg-shell-raised px-3 py-2 text-left text-micro font-semibold uppercase tracking-wide text-muted w-[160px] min-w-[160px]", "{col_status(locale)}" }
-                            th { scope: "col", class: "border-b border-shell-border bg-shell-raised px-3 py-2 text-left text-micro font-semibold uppercase tracking-wide text-muted w-[8ch] min-w-[8ch]", "Wikidata" }
-                            th { scope: "col", class: "border-b border-shell-border bg-shell-raised px-3 py-2 text-left text-micro font-semibold uppercase tracking-wide text-muted w-[14ch] min-w-[14ch]", "{col_name(locale)}" }
-                            th { scope: "col", class: "border-b border-shell-border bg-shell-raised px-3 py-2 text-left text-micro font-semibold uppercase tracking-wide text-muted w-[180px] min-w-[180px]", "{col_original_smiles(locale)}" }
-                            th { scope: "col", class: "border-b border-shell-border bg-shell-raised px-3 py-2 text-left text-micro font-semibold uppercase tracking-wide text-muted w-[180px] min-w-[180px]", "{col_canonical_smiles(locale)}" }
-                            th { scope: "col", class: "border-b border-shell-border bg-shell-raised px-3 py-2 text-left text-micro font-semibold uppercase tracking-wide text-muted w-[180px] min-w-[180px]", "{col_isomeric_smiles(locale)}" }
-                            th { scope: "col", class: "border-b border-shell-border bg-shell-raised px-3 py-2 text-left text-micro font-semibold uppercase tracking-wide text-muted w-[180px] min-w-[180px]", "InChIKey (P235)" }
-                            th { scope: "col", class: "border-b border-shell-border bg-shell-raised px-3 py-2 text-left text-micro font-semibold uppercase tracking-wide text-muted w-[180px] min-w-[180px]", "InChI (P234)" }
-                            th { scope: "col", class: "border-b border-shell-border bg-shell-raised px-3 py-2 text-left text-micro font-semibold uppercase tracking-wide text-muted w-[8ch] min-w-[8ch]", "{t(locale, TextKey::Formula)}" }
-                            th { scope: "col", class: "border-b border-shell-border bg-shell-raised px-3 py-2 text-left text-micro font-semibold uppercase tracking-wide text-muted w-[8ch] min-w-[8ch]", "{col_exact_mass(locale)}" }
+                            th { scope: "col", class: "border-b border-panel-border bg-shell-raised px-3 py-2 text-left text-micro font-medium text-muted w-[160px] min-w-[160px]", "{col_status(locale)}" }
+                            th { scope: "col", class: "border-b border-panel-border bg-shell-raised px-3 py-2 text-left text-micro font-medium text-muted w-[8ch] min-w-[8ch]", "Wikidata" }
+                            th { scope: "col", class: "border-b border-panel-border bg-shell-raised px-3 py-2 text-left text-micro font-medium text-muted w-[14ch] min-w-[14ch]", "{col_name(locale)}" }
+                            th { scope: "col", class: "border-b border-panel-border bg-shell-raised px-3 py-2 text-left text-micro font-medium text-muted w-[180px] min-w-[180px]", "{col_original_smiles(locale)}" }
+                            th { scope: "col", class: "border-b border-panel-border bg-shell-raised px-3 py-2 text-left text-micro font-medium text-muted w-[180px] min-w-[180px]", "{col_canonical_smiles(locale)}" }
+                            th { scope: "col", class: "border-b border-panel-border bg-shell-raised px-3 py-2 text-left text-micro font-medium text-muted w-[180px] min-w-[180px]", "{col_isomeric_smiles(locale)}" }
+                            th { scope: "col", class: "border-b border-panel-border bg-shell-raised px-3 py-2 text-left text-micro font-medium text-muted w-[180px] min-w-[180px]", "InChIKey (P235)" }
+                            th { scope: "col", class: "border-b border-panel-border bg-shell-raised px-3 py-2 text-left text-micro font-medium text-muted w-[180px] min-w-[180px]", "InChI (P234)" }
+                            th { scope: "col", class: "border-b border-panel-border bg-shell-raised px-3 py-2 text-left text-micro font-medium text-muted w-[8ch] min-w-[8ch]", "{t(locale, TextKey::Formula)}" }
+                            th { scope: "col", class: "border-b border-panel-border bg-shell-raised px-3 py-2 text-left text-micro font-medium text-muted w-[8ch] min-w-[8ch]", "{col_exact_mass(locale)}" }
                         }
                     }
                     tbody {

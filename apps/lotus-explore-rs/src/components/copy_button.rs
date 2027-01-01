@@ -3,6 +3,7 @@
 //! Reusable "copy to clipboard" button.
 
 use crate::components::ui::button::Button;
+use crate::components::ui::icon::{Icon, IconShape};
 use crate::i18n::{Locale, TextKey, t};
 use dioxus::prelude::*;
 use std::sync::Arc;
@@ -34,7 +35,7 @@ pub fn CopyButton(
             r#type: "button",
             title: (!redundant_title).then(|| title_attr.to_string()),
             aria_label: (!redundant_title).then(|| title_attr.to_string()),
-            class: "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-xl border border-border bg-surface text-text font-semibold shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] gap-1.5 px-3.5 py-2 text-ui active:scale-[0.98] {class}",
+            class: "inline-flex items-center justify-center font-sans select-none transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 rounded-lg border border-border bg-surface text-text font-medium shadow-xs hover:bg-bg active:bg-bg min-h-[44px] min-w-[44px] gap-2 px-4 py-2 text-ui active:scale-[0.98] {class}",
             onclick: move |_| {
                 copy_to_clipboard(text.as_ref());
                 let next_gen = copy_gen.peek().wrapping_add(1);
@@ -51,7 +52,10 @@ pub fn CopyButton(
                 });
             },
             if *copied.read() {
-                span { class: "font-semibold text-success", "aria-hidden": "true", "✓ {t(locale, TextKey::Copied)}" }
+                span { class: "inline-flex items-center gap-2 text-success", "aria-hidden": "true",
+                    Icon { shape: IconShape::Check }
+                    "{t(locale, TextKey::Copied)}"
+                }
             } else {
                 span { "{label_attr}" }
             }

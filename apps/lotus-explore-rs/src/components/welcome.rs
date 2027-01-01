@@ -3,6 +3,7 @@
 //! Search examples shown below the search form.
 
 use crate::components::copy_button::CopyButton;
+use crate::components::ui::icon::{Icon, IconShape};
 use crate::features::explore::url_state::absolute_current_url_with_query;
 use crate::i18n::{TextKey, t};
 use dioxus::prelude::*;
@@ -18,22 +19,18 @@ pub fn SearchExamples() -> Element {
             "prefix": "wd: http://www.wikidata.org/entity/ wdt: http://www.wikidata.org/prop/direct/",
             class: "w-full",
             article {
-                class: "flex flex-col gap-3 rounded-xl border border-shell-border bg-shell-raised p-4 pb-4 sm:pb-6",
+                class: "flex flex-col gap-3 rounded-xl border border-panel-border bg-shell-raised p-4 pb-4 sm:pb-6",
                         h2 { class: "text-body font-semibold text-text", "{t(locale, TextKey::SearchExamples)}" }
                         details {
                             class: "group",
                             summary {
-                                class: "flex w-full min-w-0 min-h-[44px] cursor-pointer select-none items-center gap-2 rounded-xl group-open:rounded-b-none px-3 py-2 text-ui font-semibold text-muted hover:bg-bg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
-                                span {
-                                    class: "inline-block text-subtle transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] group-open:rotate-90",
-                                    aria_hidden: "true",
-                                    "▶"
-                                },
+                                class: "flex w-full min-w-0 min-h-[44px] cursor-pointer select-none items-center gap-2 rounded-xl group-open:rounded-b-none px-3 py-2 text-ui font-medium text-muted hover:bg-bg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                                Icon { shape: IconShape::ChevronRight, class: "text-subtle transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] group-open:rotate-90" }
                                 "{t(locale, TextKey::ExampleApiUrls)}"
                             }
-                            div { class: "flex w-full min-w-0 flex-col gap-2 border-t border-border p-3 sm:p-4",
+                            div { class: "flex w-full min-w-0 flex-col gap-2 border-t border-panel-border p-3 sm:p-4",
                                 div {
-                                    class: "mt-1 grid grid-cols-1 gap-2.5 md:grid-cols-2",
+                                    class: "mt-1 grid grid-cols-1 gap-2 md:grid-cols-2",
                                     DownloadExampleRow {
                                         locale,
                                         format: t(locale, TextKey::ExampleQueryExecute),
@@ -86,9 +83,9 @@ fn DownloadExampleRow(
     let absolute = Arc::<str>::from(absolute);
     rsx! {
         div {
-            class: "flex flex-col gap-2 rounded-xl border border-shell-border bg-shell-page p-2.5 text-ui sm:flex-row sm:items-center",
+            class: "flex flex-col gap-2 rounded-xl border border-panel-border bg-shell-page p-3 text-ui sm:flex-row sm:items-center",
             span {
-                class: "self-start shrink-0 rounded-full bg-accent/12 px-2.5 py-1 text-micro font-semibold text-accent sm:self-auto",
+                class: "self-start shrink-0 rounded-md bg-accent/12 px-3 py-1 text-micro font-medium text-accent sm:self-auto",
                 "{format}"
             }
             div {
@@ -101,7 +98,7 @@ fn DownloadExampleRow(
                     readonly: true,
                     value: "{absolute}",
                     aria_label: "{format}",
-                    class: "min-h-[44px] min-w-0 flex-1 truncate rounded-xl border border-border bg-surface px-2.5 py-2 font-mono text-body text-muted shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                    class: "min-h-[44px] min-w-0 flex-1 truncate rounded-lg border border-border bg-surface px-3 py-2 font-mono text-body text-muted shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 }
                 CopyButton { text: absolute.clone(), locale }
             }

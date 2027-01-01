@@ -14,14 +14,14 @@ pub(super) fn TopHubsList(
     on_pick: EventHandler<usize>,
 ) -> Element {
     rsx! {
-        div { class: "flex flex-col gap-2.5",
+        div { class: "flex flex-col gap-2",
             h3 { class: "m-0 text-body font-semibold text-text",
                 "{t(locale, TextKey::TopConnectedEntities)}"
             }
             if model.0.top_hubs.is_empty() {
                 p { class: "m-0 text-body text-muted", "{t(locale, TextKey::NoResults)}" }
             } else {
-                ul { class: "m-0 flex list-none flex-col gap-1.5 p-0",
+                ul { class: "m-0 flex list-none flex-col gap-2 p-0",
                     for &hub_idx in &model.0.top_hubs {
                         if let Some(hub) = model.0.nodes.get(hub_idx) {
                             HubButtonRow {
@@ -57,11 +57,11 @@ fn HubButtonRow(
         li {
             button {
                 r#type: "button",
-                class: "flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-xl border border-panel-border bg-surface px-3 py-2 text-left transition-colors hover:border-border hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                class: "flex min-h-[44px] w-full cursor-pointer items-center gap-2 rounded-lg border border-panel-border bg-surface px-3 py-2 text-left transition-colors hover:border-border hover:bg-panel-soft focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 onclick: move |_| on_pick.call(hub_idx),
                 EntityShapeIcon { kind: node.key.kind }
                 span { class: label_cls, "{node.label}" }
-                span { class: "shrink-0 rounded-full border px-2 py-0.5 text-micro font-semibold tabular-nums {badge}",
+                span { class: "shrink-0 rounded-md border px-2 py-0.5 text-micro font-medium tabular-nums {badge}",
                     "{deg_str}"
                 }
             }

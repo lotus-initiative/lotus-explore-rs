@@ -122,7 +122,7 @@ pub(super) fn EntityShapeIcon(kind: NodeKind) -> Element {
     rsx! {
         svg {
             view_box: "0 0 16 16",
-            class: "size-3.5 shrink-0",
+            class: "size-4 shrink-0",
             "aria-hidden": "true",
             "focusable": "false",
             match kind {

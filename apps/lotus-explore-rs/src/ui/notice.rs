@@ -31,7 +31,7 @@ pub struct NoticeBarProps {
 pub fn NoticeBar(props: NoticeBarProps) -> Element {
     let (outer_tone, label_tone) = match props.tone {
         NoticeTone::Neutral => (
-            "border-border bg-panel-soft border-l-4 border-l-accent",
+            "border-panel-border bg-panel-soft border-l-4 border-l-accent",
             "bg-accent/12 text-accent",
         ),
         NoticeTone::Warning => (
@@ -44,9 +44,9 @@ pub fn NoticeBar(props: NoticeBarProps) -> Element {
         div {
             role: props.role,
             aria_live: props.aria_live,
-            class: "notice-bar flex flex-wrap items-baseline gap-2 rounded-xl border p-2.5 shadow-xs text-ui min-h-12 {outer_tone}",
+            class: "notice-bar flex flex-wrap items-baseline gap-2 rounded-xl border p-3 shadow-xs text-ui min-h-12 {outer_tone}",
             span {
-                class: "inline-flex items-center px-2 py-0.5 rounded-full font-bold uppercase tracking-[0.08em] text-micro shrink-0 whitespace-nowrap {label_tone}",
+                class: "inline-flex items-center px-2 py-0.5 rounded-md font-medium text-micro shrink-0 whitespace-nowrap {label_tone}",
                 "{props.label}"
             }
             if let Some(children) = props.children {

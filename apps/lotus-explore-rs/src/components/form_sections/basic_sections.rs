@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: Contributors to the lotus-explore-rs project
 
+use crate::components::ui::icon::{Icon, IconShape};
 use crate::features::explore::selectors::use_criteria_selector;
 use crate::i18n::{TextKey, t};
 use crate::state::form_context::use_form_criteria_context;
@@ -113,9 +114,9 @@ pub fn TaxonInput() -> Element {
     let taxon = use_criteria_selector(ctx.criteria, |c| c.taxon.clone());
 
     rsx! {
-        div { class: "flex min-w-0 flex-col gap-1.5",
+        div { class: "flex min-w-0 flex-col gap-2",
             label {
-                class: "text-body font-semibold text-text",
+                class: "text-body font-medium text-text",
                 r#for: "taxon-input",
                 "{t(locale, TextKey::TaxonField)}"
             }
@@ -131,7 +132,7 @@ pub fn TaxonInput() -> Element {
                 // The examples are a described group of buttons, not a hint in the
                 // placeholder, so the input points at them by name.
                 "aria-describedby": "taxon-input-examples-heading",
-                class: "resize-field w-full min-h-[44px] rounded-xl border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                class: "resize-field w-full min-h-[44px] rounded-lg border border-border bg-surface px-3 py-2 text-body text-text placeholder:text-subtle shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 list: "taxon-suggestions",
                 oninput: move |e| ctx.update(FormAction::Taxon(e.value())),
             }
@@ -180,13 +181,13 @@ pub fn TaxonNomenclatureFilters() -> Element {
             class: "flex flex-col gap-1",
             span {
                 id: "taxon-nomenclature-heading",
-                class: "block text-micro font-semibold uppercase tracking-wide text-subtle",
+                class: "block text-micro font-medium text-subtle",
                 "{t(locale, TextKey::TaxonNomenclature)}"
             }
             for (toggle, is_on) in NomenclatureToggle::ALL.into_iter().zip(nomenclature) {
                 label {
                     key: "{toggle.key()}",
-                    class: "flex min-h-[44px] cursor-pointer items-center gap-2.5 py-2 text-ui text-muted",
+                    class: "flex min-h-[44px] cursor-pointer items-center gap-2 py-2 text-ui text-muted",
                     input {
                         r#type: "checkbox",
                         id: "taxon-{toggle.key()}-input",
@@ -215,12 +216,12 @@ pub fn MassRangeInput() -> Element {
         div {
             role: "group",
             aria_labelledby: "mass-range-label",
-            class: "flex flex-col gap-1.5",
-            span { id: "mass-range-label", class: "block text-micro font-semibold uppercase tracking-wide text-subtle", "{t(locale, TextKey::MolecularMass)}" }
+            class: "flex flex-col gap-2",
+            span { id: "mass-range-label", class: "block text-micro font-medium text-subtle", "{t(locale, TextKey::MolecularMass)}" }
             div { class: "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2",
                 div { class: "flex min-w-0 flex-col gap-0.5",
                     label {
-                        class: "text-micro font-semibold uppercase tracking-wide text-subtle",
+                        class: "text-micro font-medium text-subtle",
                         r#for: "mass-min",
                         "{t(locale, TextKey::Min)}"
                     }
@@ -234,7 +235,7 @@ pub fn MassRangeInput() -> Element {
                         max: "{lotus_model::MASS_MAX}",
                         step: "any",
                         value: "{min_value}",
-                        class: "resize-field w-full min-h-[44px] rounded-xl border border-border bg-surface px-2.5 py-1.5 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                        class: "resize-field w-full min-h-[44px] rounded-lg border border-border bg-surface px-3 py-2 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                         oninput: move |e| {
                             if let Some(v) = parse_f64_input(&e.value()) {
                                 ctx.update(FormAction::MassMin(v));
@@ -245,7 +246,7 @@ pub fn MassRangeInput() -> Element {
                 span { aria_hidden: "true", class: "pb-2 text-subtle", "-" }
                 div { class: "flex min-w-0 flex-col gap-0.5",
                     label {
-                        class: "text-micro font-semibold uppercase tracking-wide text-subtle",
+                        class: "text-micro font-medium text-subtle",
                         r#for: "mass-max",
                         "{t(locale, TextKey::Max)}"
                     }
@@ -259,7 +260,7 @@ pub fn MassRangeInput() -> Element {
                         max: "{lotus_model::MASS_MAX}",
                         step: "any",
                         value: "{max_value}",
-                        class: "resize-field w-full min-h-[44px] rounded-xl border border-border bg-surface px-2.5 py-1.5 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                        class: "resize-field w-full min-h-[44px] rounded-lg border border-border bg-surface px-3 py-2 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                         oninput: move |e| {
                             if let Some(v) = parse_f64_input(&e.value()) {
                                 ctx.update(FormAction::MassMax(v));
@@ -273,7 +274,7 @@ pub fn MassRangeInput() -> Element {
     }
 }
 
-const FIELD_CLASS: &str = "resize-field w-full min-h-[44px] rounded-xl border border-border bg-surface px-2.5 py-1.5 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
+const FIELD_CLASS: &str = "resize-field w-full min-h-[44px] rounded-lg border border-border bg-surface px-3 py-2 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
 
 /// Fills the mass range from a measured m/z: the neutral monoisotopic mass of
 /// the molecule the ion came from, within a ppm tolerance. Nothing of its own
@@ -291,11 +292,14 @@ fn MzToMassRange() -> Element {
     });
 
     rsx! {
-        details { class: "mt-1 text-ui text-muted",
-            summary { class: "cursor-pointer py-1", "{t(locale, TextKey::MassFromMz)}" }
+        details { class: "group/mz mt-1 text-ui text-muted",
+            summary { class: "flex cursor-pointer items-center gap-2 py-1",
+                "{t(locale, TextKey::MassFromMz)}"
+                Icon { shape: IconShape::ChevronRight, class: "text-subtle transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] group-open/mz:rotate-90" }
+            }
             div { class: "mt-1 grid grid-cols-3 items-end gap-2",
                 div { class: "flex min-w-0 flex-col gap-0.5",
-                    label { class: "text-micro font-semibold uppercase tracking-wide text-subtle", r#for: "mass-mz", "{t(locale, TextKey::MassMzValue)}" }
+                    label { class: "text-micro font-medium text-subtle", r#for: "mass-mz", "{t(locale, TextKey::MassMzValue)}" }
                     input {
                         id: "mass-mz",
                         name: "mz",
@@ -308,7 +312,7 @@ fn MzToMassRange() -> Element {
                     }
                 }
                 div { class: "flex min-w-0 flex-col gap-0.5",
-                    label { class: "text-micro font-semibold uppercase tracking-wide text-subtle", r#for: "mass-ion", "{t(locale, TextKey::MassMzIon)}" }
+                    label { class: "text-micro font-medium text-subtle", r#for: "mass-ion", "{t(locale, TextKey::MassMzIon)}" }
                     select {
                         id: "mass-ion",
                         name: "adduct",
@@ -325,7 +329,7 @@ fn MzToMassRange() -> Element {
                     }
                 }
                 div { class: "flex min-w-0 flex-col gap-0.5",
-                    label { class: "text-micro font-semibold uppercase tracking-wide text-subtle", r#for: "mass-ppm", "{t(locale, TextKey::MassMzPpm)}" }
+                    label { class: "text-micro font-medium text-subtle", r#for: "mass-ppm", "{t(locale, TextKey::MassMzPpm)}" }
                     input {
                         id: "mass-ppm",
                         name: "ppm",
@@ -345,7 +349,7 @@ fn MzToMassRange() -> Element {
             }
             button {
                 r#type: "button",
-                class: "mt-2 min-h-[44px] rounded-xl border border-border px-3 text-ui text-text disabled:opacity-50",
+                class: "mt-2 min-h-[44px] rounded-lg border border-border px-3 text-ui text-text disabled:opacity-50",
                 disabled: range.read().is_none(),
                 onclick: move |_| {
                     if let Some((low, high)) = *range.read() {
@@ -371,12 +375,12 @@ pub fn YearRangeInput() -> Element {
         div {
             role: "group",
             aria_labelledby: "year-range-label",
-            class: "flex flex-col gap-1.5",
-            span { id: "year-range-label", class: "block text-micro font-semibold uppercase tracking-wide text-subtle", "{t(locale, TextKey::PublicationYear)}" }
+            class: "flex flex-col gap-2",
+            span { id: "year-range-label", class: "block text-micro font-medium text-subtle", "{t(locale, TextKey::PublicationYear)}" }
             div { class: "grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2",
                 div { class: "flex min-w-0 flex-col gap-0.5",
                     label {
-                        class: "text-micro font-semibold uppercase tracking-wide text-subtle",
+                        class: "text-micro font-medium text-subtle",
                         r#for: "year-min",
                         "{t(locale, TextKey::YearFrom)}"
                     }
@@ -390,7 +394,7 @@ pub fn YearRangeInput() -> Element {
                         max: "{current}",
                         step: "1",
                         value: "{min_value}",
-                        class: "resize-field w-full min-h-[44px] rounded-xl border border-border bg-surface px-2.5 py-1.5 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                        class: "resize-field w-full min-h-[44px] rounded-lg border border-border bg-surface px-3 py-2 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                         oninput: move |e| {
                             if let Some(v) = parse_u16_input(&e.value()) {
                                 ctx.update(FormAction::YearMin(v));
@@ -401,7 +405,7 @@ pub fn YearRangeInput() -> Element {
                 span { aria_hidden: "true", class: "pb-2 text-subtle", "-" }
                 div { class: "flex min-w-0 flex-col gap-0.5",
                     label {
-                        class: "text-micro font-semibold uppercase tracking-wide text-subtle",
+                        class: "text-micro font-medium text-subtle",
                         r#for: "year-max",
                         "{t(locale, TextKey::YearTo)}"
                     }
@@ -415,7 +419,7 @@ pub fn YearRangeInput() -> Element {
                         max: "{current}",
                         step: "1",
                         value: "{max_value}",
-                        class: "resize-field w-full min-h-[44px] rounded-xl border border-border bg-surface px-2.5 py-1.5 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                        class: "resize-field w-full min-h-[44px] rounded-lg border border-border bg-surface px-3 py-2 text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                         oninput: move |e| {
                             if let Some(v) = parse_u16_input(&e.value()) {
                                 ctx.update(FormAction::YearMax(v));

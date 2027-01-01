@@ -14,7 +14,7 @@ use crate::i18n::{
 use dioxus::prelude::*;
 use lotus_curation::QuickStatementsBundle;
 
-const QS_TEXTAREA_CLASS: &str = "form-textarea mono w-full min-h-[220px] rounded-xl border border-border bg-surface p-2.5 font-mono text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
+const QS_TEXTAREA_CLASS: &str = "form-textarea mono w-full min-h-[220px] rounded-lg border border-border bg-surface p-3 font-mono text-body text-text shadow-xs focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
 
 #[component]
 pub fn QuickStatementsCard(
@@ -47,7 +47,7 @@ pub fn QuickStatementsCard(
                     }
                     " - {curation_qs_prereq_hint(locale)}"
                 }
-                div { class: "flex flex-wrap items-center justify-between gap-2.5",
+                div { class: "flex flex-wrap items-center justify-between gap-2",
                     SectionHeading { text: heading_quickstatements_dependencies(locale).to_string() }
                     CopyButton {
                         text: qs_ref.dependencies.clone(),
@@ -82,7 +82,7 @@ pub fn QuickStatementsCard(
                     }
                     " - {curation_qs_main_hint(locale)}"
                 }
-                div { class: "flex flex-wrap items-center justify-between gap-2.5",
+                div { class: "flex flex-wrap items-center justify-between gap-2",
                     SectionHeading { text: heading_quickstatements(locale).to_string() }
                     CopyButton {
                         text: qs_ref.main.clone(),

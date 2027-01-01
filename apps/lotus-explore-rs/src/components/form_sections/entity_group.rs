@@ -17,6 +17,7 @@
 //! both alone. Nothing is removed, only relocated, so the same query is expressible
 //! either way.
 
+use crate::components::ui::icon::{Icon, IconShape};
 use crate::i18n::{TextKey, t};
 use dioxus::prelude::*;
 
@@ -86,7 +87,7 @@ pub fn EntityFilters(entity: FilterEntity, primary: Element, advanced: Option<El
 
     rsx! {
         div {
-            class: "flex min-w-0 flex-col gap-2 rounded-xl border border-shell-border {entity.stripe_class()} bg-shell-raised p-2.5",
+            class: "flex min-w-0 flex-col gap-2 rounded-xl border border-panel-border {entity.stripe_class()} bg-shell-raised p-3",
             role: "group",
             aria_labelledby: "{heading_id}",
             p {
@@ -124,16 +125,12 @@ fn AdvancedFilters(
 
     rsx! {
         details {
-            class: "group rounded-xl border border-shell-border bg-panel-soft",
+            class: "group rounded-xl border border-panel-border bg-panel-soft",
             summary {
                 id: "{summary_id}",
-                class: "flex w-auto min-w-0 min-h-[44px] cursor-pointer select-none items-center gap-1.5 rounded-xl group-open:rounded-b-none px-3 py-2 text-ui font-semibold text-muted hover:bg-bg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                class: "flex w-auto min-w-0 min-h-[44px] cursor-pointer select-none items-center gap-2 rounded-xl group-open:rounded-b-none px-3 py-2 text-ui font-medium text-muted hover:bg-bg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
                 span { class: "{entity.accent_class()}", "{t(locale, TextKey::AdvancedFilters)}" }
-                span {
-                    class: "inline-block text-subtle transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] group-open:rotate-90",
-                    aria_hidden: "true",
-                    "▶"
-                }
+                Icon { shape: IconShape::ChevronRight, class: "text-subtle transition-transform duration-150 ease-[cubic-bezier(.4,0,.2,1)] group-open:rotate-90" }
             }
             div {
                 id: "{body_id}",
@@ -141,7 +138,7 @@ fn AdvancedFilters(
                 // cell of a one-to-three column grid and can be a third of the
                 // page, which a viewport-keyed layout reads as a wide screen and
                 // packs eight fields into.
-                class: "@container flex w-full min-w-0 flex-col gap-3 border-t border-shell-border p-2",
+                class: "@container flex w-full min-w-0 flex-col gap-3 border-t border-panel-border p-2",
                 {children}
             }
         }

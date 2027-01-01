@@ -3,6 +3,7 @@
 //! Taxon identity cell for results-table rows.
 //! Renders the taxon name link and Scholia badge.
 
+use super::{ID_LINK_CLASS, NAME_LINK_CLASS};
 use crate::i18n::{Locale, TextKey, t};
 use dioxus::prelude::*;
 use lotus_model::CompoundEntry;
@@ -20,7 +21,7 @@ pub(in crate::components::results_table::row_cells) fn taxon_cell(
     if taxon_qid.trim().is_empty() {
         return rsx! {
             td {
-                class: "min-w-0 px-3 py-2.5 align-middle text-ui shadow-[inset_3px_0_0_var(--footer-wd-taxon)]",
+                class: "min-w-0 px-3 py-2 align-middle text-ui shadow-[inset_3px_0_0_var(--footer-wd-taxon)]",
             }
         };
     }
@@ -32,7 +33,7 @@ pub(in crate::components::results_table::row_cells) fn taxon_cell(
     };
 
     rsx! {
-        td { "property": "wdt:P703", "typeof": "Taxon", "resource": "https://www.wikidata.org/entity/{taxon_qid}", class: "min-w-0 px-3 py-2.5 align-middle text-ui shadow-[inset_3px_0_0_var(--footer-wd-taxon)]",
+        td { "property": "wdt:P703", "typeof": "Taxon", "resource": "https://www.wikidata.org/entity/{taxon_qid}", class: "min-w-0 px-3 py-2 align-middle text-ui shadow-[inset_3px_0_0_var(--footer-wd-taxon)]",
             div { class: "flex flex-col gap-1 max-w-[24ch]",
                 a {
                     "property": "name scientificName",
@@ -40,11 +41,11 @@ pub(in crate::components::results_table::row_cells) fn taxon_cell(
                     href: "https://www.wikidata.org/entity/{taxon_qid}",
                     target: "_blank",
                     rel: "noopener noreferrer",
-                    class: "inline-flex min-h-[44px] items-center py-1 break-words font-semibold italic leading-snug hover:underline text-wd-taxon",
+                    class: "{NAME_LINK_CLASS} italic text-wd-taxon",
                     span { class: "line-clamp-2", "{display_name}" }
                 }
             }
-            div { class: "mt-1 flex flex-wrap items-center gap-2 max-w-[24ch]",
+            div { class: "mt-1 flex flex-wrap items-center gap-x-3 max-w-[24ch]",
                 a {
                     href: "https://scholia.toolforge.org/taxon/{taxon_qid}",
                     target: "_blank",
@@ -52,7 +53,7 @@ pub(in crate::components::results_table::row_cells) fn taxon_cell(
                     // WCAG 2.5.3: keep the visible "{qid} • Scholia" text in the accessible
                     // name, then add what the link does.
                     aria_label: "{taxon_qid} • Scholia — {t(locale, TextKey::OpenInTaxonScholia)}",
-                    class: "inline-flex min-h-[44px] min-w-[44px] items-center rounded-full border border-wd-taxon/35 bg-surface px-3 py-2 text-micro font-semibold uppercase tracking-wide text-wd-taxon hover:bg-bg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2",
+                    class: "{ID_LINK_CLASS} text-wd-taxon",
                     "{taxon_qid} • Scholia"
                 }
             }
